@@ -421,6 +421,7 @@ class CustomerService:
             customer_id      = customer.id,
             department_id    = customer.assigned_department_id,
             owner_id         = caller.id if caller else None,
+            created_by       = caller.id if caller else None,
             ticket_number    = ticket,
             tenant_id        = tenant_id,
             pipeline_status  = "not_started",

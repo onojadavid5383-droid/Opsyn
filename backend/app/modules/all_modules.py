@@ -749,6 +749,7 @@ async def create_project(p: CreateProjectRequest, db: AsyncSession = Depends(get
         project_type=p.project_type,
         department_id=department_id,
         owner_id=p.owner_id,
+        created_by=caller.id,
         due_date=datetime.date.fromisoformat(p.due_date) if p.due_date else None,
         tenant_id=caller.tenant_id,
         ticket_number=ticket_number,

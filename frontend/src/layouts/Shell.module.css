@@ -393,6 +393,15 @@ a.healthItem:hover { background: var(--surface-hover); color: var(--text-primary
 .main[data-section-menu='true'] { grid-template-columns: 236px minmax(0, 1fr); }
 .sectionCell { position: relative; min-height: 0; height: 100%; }
 .sectionMenu { --drawer-w: 220px; --drawer-inset: var(--space-2); }
+.taskPageDropdown {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--chrome-border);
+  background: var(--chrome);
+}
+.taskPageDropdown > * { width: min(240px, 100%); }
 .sectionLink {
   display: flex;
   align-items: center;

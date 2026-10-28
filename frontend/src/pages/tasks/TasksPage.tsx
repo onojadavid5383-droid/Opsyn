@@ -101,7 +101,7 @@ export default function TasksPage() {
     enabled:         view === 'status_board',
   });
 
-  // E.1.2: Pending Approvals view — tasks awaiting creator sign-off
+  // E.1.2: Pending Approvals view — tasks awaiting an authorized approver
   const { data: pendingApprovals, isLoading: pendingLoading } = useQuery<Task[]>({
     queryKey:  ['tasks', 'pending-approvals'],
     queryFn:   () => tasksApi.getPipelineBoard(undefined, undefined, 'pending_approvals') as any,
@@ -321,7 +321,7 @@ export default function TasksPage() {
                 <div style={{ textAlign: 'center', padding: 80, color: 'var(--color-text-muted)' }}>
                   <div style={{ fontSize: 36, marginBottom: 12 }}>✓</div>
                   <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>No tasks awaiting approval</div>
-                  <div style={{ fontSize: 12 }}>Tasks marked done by their assignee will appear here for your sign-off.</div>
+                  <div style={{ fontSize: 12 }}>Tasks marked done by their assignee will appear here when they need your approval.</div>
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

@@ -92,6 +92,40 @@ async def _get_dept_manager(db: AsyncSession, dept_id: uuid.UUID) -> Optional[Us
     return None
 
 
+async def can_approve_task_completion(db: AsyncSession, task: Task, caller: User) -> bool:
+    """Completion approvals are global for admins, project-owner scoped, or department scoped."""
+    if task.tenant_id != caller.tenant_id:
+        return False
+
+    role_level = caller.role.level if caller.role else 1
+    if role_level >= 5:
+        return True
+
+    approval_department_id = task.department_id
+    if task.project_id:
+        from app.modules.projects.models import Project
+        project = (await db.execute(
+            select(Project).where(
+                Project.id == task.project_id,
+                Project.tenant_id == caller.tenant_id,
+            )
+        )).scalar_one_or_none()
+        if project:
+            approval_department_id = approval_department_id or project.department_id
+            if project.created_by == caller.id or (project.created_by is None and project.owner_id == caller.id):
+                return True
+
+    if role_level in (3, 4) and approval_department_id:
+        profile = caller.staff_profile
+        if profile is None:
+            profile = (await db.execute(
+                select(StaffProfile).where(StaffProfile.user_id == caller.id)
+            )).scalar_one_or_none()
+        return bool(profile and profile.department_id == approval_department_id)
+
+    return False
+
+
 async def _log_audit_event(
     db:           AsyncSession,
     actor_id:     uuid.UUID,
@@ -1048,13 +1082,47 @@ class TaskWorkflowService:
         ))
         await db.flush()
 
-        # Notify creator
-        if task.created_by and task.created_by != caller.id:
+        # Notify every eligible approver, rather than assuming the task creator
+        # is allowed to approve it.
+        approvers: dict[str, User] = {}
+        approval_department_id = task.department_id
+        if task.project_id:
+            from app.modules.projects.models import Project
+            project = (await db.execute(
+                select(Project).where(
+                    Project.id == task.project_id,
+                    Project.tenant_id == task.tenant_id,
+                )
+            )).scalar_one_or_none()
+            if project:
+                approval_department_id = approval_department_id or project.department_id
+            project_creator_id = (project.created_by or project.owner_id) if project else None
+            if project_creator_id:
+                project_creator = (await db.execute(
+                    select(User).where(User.id == project_creator_id, User.tenant_id == task.tenant_id)
+                )).scalar_one_or_none()
+                if project_creator:
+                    approvers[str(project_creator.id)] = project_creator
+
+        if approval_department_id:
+            for member in await _get_dept_members(db, approval_department_id):
+                if member.role and member.role.level in (3, 4):
+                    approvers[str(member.id)] = member
+
+        for candidate in (await db.execute(
+            select(User).where(User.tenant_id == task.tenant_id, User.is_active == True)  # noqa: E712
+        )).scalars().all():
+            if candidate.role and candidate.role.level >= 5:
+                approvers[str(candidate.id)] = candidate
+
+        for approver in approvers.values():
+            if approver.id == caller.id:
+                continue
             await _notify(
-                db, task.created_by, caller.tenant_id,
+                db, approver.id, caller.tenant_id,
                 "approval_needed",
                 f"Task is ready for your approval: {task.title}",
-                f"Task {task.ticket_number} is marked done by the assignee. Your approval is required to archive it.",
+                f"Task {task.ticket_number} is marked done by the assignee and is awaiting your approval.",
                 action_url=f"/tasks/{task.id}",
                 sender_id=caller.id,
                 related_task_id=task.id,
@@ -1077,11 +1145,13 @@ class TaskWorkflowService:
         if task.tenant_id != caller.tenant_id:
             raise HTTPException(status_code=404, detail="Task not found.")
 
-        role_level = caller.role.level if caller.role else 1
-        if task.created_by != caller.id and role_level < 4:
+        if not await can_approve_task_completion(db, task, caller):
             raise HTTPException(
                 status_code=403,
-                detail="Only the task creator (or an admin) can approve completion.",
+                detail=(
+                    "Completion approval is limited to admins, the linked project creator, "
+                    "or a manager/team lead in the task's department."
+                ),
             )
         if task.status != "done" or not task.assignee_confirmed_done:
             raise HTTPException(
@@ -1138,9 +1208,14 @@ class TaskWorkflowService:
         if task.tenant_id != caller.tenant_id:
             raise HTTPException(status_code=404, detail="Task not found.")
 
-        role_level = caller.role.level if caller.role else 1
-        if task.created_by != caller.id and role_level < 4:
-            raise HTTPException(status_code=403, detail="Only the task creator (or an admin) can reject completion.")
+        if not await can_approve_task_completion(db, task, caller):
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    "Completion rejection is limited to admins, the linked project creator, "
+                    "or a manager/team lead in the task's department."
+                ),
+            )
 
         if task.status != "done" or not task.assignee_confirmed_done or task.creator_approved_done:
             raise HTTPException(status_code=422, detail="Assignee has not marked the task done yet.")

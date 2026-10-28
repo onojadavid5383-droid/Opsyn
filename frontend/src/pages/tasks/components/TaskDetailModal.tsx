@@ -124,7 +124,7 @@ function PipelineStepper({ status, isPending }: { status: TaskStatus; isPending:
 // state machine refuses stays visible but disabled, with the reason.
 
 function ActionButtons({
-  status, task, dependencies, unresolvedActions, user, isPending, canApprove, onMove,
+  status, task, dependencies, unresolvedActions, user, isPending, canApprove, canApproveDone, onMove,
 }: {
   status:            TaskStatus;
   task:              Task;
@@ -133,6 +133,7 @@ function ActionButtons({
   user:              AuthState['user'];
   isPending:         boolean;
   canApprove:        boolean;
+  canApproveDone:    boolean;
   onMove:            (to: TaskStatus) => void;
 }) {
   if (!user || status === 'archived') return null;
@@ -173,7 +174,18 @@ function ActionButtons({
       {status === 'review' && canApprove && btn('done', 'Mark as done', 'primary', <CheckCircle2 size={14} aria-hidden="true" />)}
       {status === 'review' && canApprove && btn('in_progress', 'Reject', 'danger', <X size={14} aria-hidden="true" />, 'reject')}
       {status === 'blocked' && btn('in_progress', 'Resume work', 'primary', <Play size={14} aria-hidden="true" />)}
-      {status === 'done' && canApprove && btn('archived', 'Archive', 'secondary', <Archive size={14} aria-hidden="true" />)}
+      {status === 'done' && canApproveDone && (
+        <Button
+          key="archived"
+          variant="secondary"
+          size="sm"
+          leftIcon={<Archive size={14} aria-hidden="true" />}
+          onClick={() => !isPending && onMove('archived')}
+          disabled={isPending}
+        >
+          Archive
+        </Button>
+      )}
       {/* 'archived' is already excluded by the early return above */}
       {status !== 'blocked' && status !== 'done' && btn('blocked', 'Mark as blocked', 'danger', <Ban size={14} aria-hidden="true" />)}
       {getBackwardMoves(status).map(to =>
@@ -406,6 +418,43 @@ export default function TaskDetailModal({ task: taskProp, onClose }: Props) {
     },
   });
 
+  const doApproveDone = useMutation({
+    mutationFn: () => tasksApi.approveDone(task!.id),
+    onSuccess: async () => {
+      setLocalStatus('archived');
+      setTransitionError(null);
+      const fresh = await tasksApi.get(task!.id);
+      qc.setQueryData(['tasks', task!.id], fresh);
+      qc.invalidateQueries({ queryKey: ['tasks', 'board'] });
+      qc.invalidateQueries({ queryKey: ['tasks', 'pending-approvals'] });
+      qc.invalidateQueries({ queryKey: ['tasks'] });
+      addToast({ type: 'success', title: 'Task approved and archived.' });
+    },
+    onError: (err: ApiError) => {
+      const msg = err?.response?.data?.detail ?? 'Task approval failed.';
+      setTransitionError(typeof msg === 'string' ? msg : JSON.stringify(msg));
+    },
+  });
+
+  const doMarkDone = useMutation({
+    mutationFn: () => tasksApi.markDone(task!.id),
+    onSuccess: async () => {
+      setLocalStatus('done');
+      setTransitionError(null);
+      setShowDoneModal(false);
+      const fresh = await tasksApi.get(task!.id);
+      qc.setQueryData(['tasks', task!.id], fresh);
+      qc.invalidateQueries({ queryKey: ['tasks', 'board'] });
+      qc.invalidateQueries({ queryKey: ['tasks', 'pending-approvals'] });
+      addToast({ type: 'success', title: 'Task submitted for approval.' });
+    },
+    onError: (err: ApiError) => {
+      setShowDoneModal(false);
+      const msg = err?.response?.data?.detail ?? 'Could not submit task for approval.';
+      setTransitionError(typeof msg === 'string' ? msg : JSON.stringify(msg));
+    },
+  });
+
   // ── Comment mutations ────────────────────────────────────
   const postComment = useMutation({
     mutationFn: (payload: AddCommentRequest) => taskCommentsApi.add(task!.id, payload),
@@ -556,6 +605,14 @@ export default function TaskDetailModal({ task: taskProp, onClose }: Props) {
   function handleMove(toStatus: TaskStatus) {
     if (!task || !user) return;
 
+    // Completion approval has its own server-side permission rule and endpoint;
+    // it is not a normal state-machine transition.
+    if (toStatus === 'archived') {
+      setTransitionError(null);
+      doApproveDone.mutate();
+      return;
+    }
+
     const result = canMove({
       task:                 { ...task, dependencies },
       fromStatus:           localStatus,
@@ -585,7 +642,7 @@ export default function TaskDetailModal({ task: taskProp, onClose }: Props) {
   }
 
   function handleDoneConfirm() {
-    doTransition.mutate({ to_status: 'done' });
+    doMarkDone.mutate();
   }
 
   // ── Comment submit (pure work log — no workflow parsing) ──
@@ -609,7 +666,7 @@ export default function TaskDetailModal({ task: taskProp, onClose }: Props) {
   if (!task) return null;
 
   const isArchived = localStatus === 'archived';
-  const isMutating = doTransition.isPending || postComment.isPending || postReply.isPending;
+  const isMutating = doTransition.isPending || doMarkDone.isPending || doApproveDone.isPending || postComment.isPending || postReply.isPending;
 
   // ── Workflow routing visibility (Corrective Plan A + B) ──
   const td: any       = detail ?? task;
@@ -674,7 +731,7 @@ export default function TaskDetailModal({ task: taskProp, onClose }: Props) {
         {/* ── The work ── */}
         <div className={s.main}>
           {!isArchived ? (
-            <PipelineStepper status={localStatus} isPending={doTransition.isPending} />
+            <PipelineStepper status={localStatus} isPending={doTransition.isPending || doMarkDone.isPending || doApproveDone.isPending} />
           ) : (
             <div className={s.banner}>
               <Archive size={16} aria-hidden="true" />
@@ -702,8 +759,9 @@ export default function TaskDetailModal({ task: taskProp, onClose }: Props) {
               dependencies={dependencies}
               unresolvedActions={unresolvedActions}
               user={user}
-              isPending={doTransition.isPending}
+              isPending={doTransition.isPending || doApproveDone.isPending || doMarkDone.isPending}
               canApprove={perms.canApproveTask}
+              canApproveDone={Boolean((detail as any)?.can_approve_done)}
               onMove={handleMove}
             />
           )}
@@ -895,7 +953,7 @@ export default function TaskDetailModal({ task: taskProp, onClose }: Props) {
         <BlockReasonModal onConfirm={handleBlockConfirm} onClose={() => setShowBlockModal(false)} isPending={doTransition.isPending} />
       )}
       {showDoneModal && (
-        <MarkDoneModal taskTitle={task.title} onConfirm={handleDoneConfirm} onClose={() => setShowDoneModal(false)} isPending={doTransition.isPending} />
+        <MarkDoneModal taskTitle={task.title} onConfirm={handleDoneConfirm} onClose={() => setShowDoneModal(false)} isPending={doMarkDone.isPending} />
       )}
       {showPushBackModal && (
         <PushBackModal

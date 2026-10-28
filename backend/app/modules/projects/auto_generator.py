@@ -53,6 +53,7 @@ class ProjectAutoGenerator:
             source_app=source_app or "task_engine",
             department_id=task.department_id,
             owner_id=caller.id,
+            created_by=caller.id,
             due_date=due_date,
             ticket_number=ticket,
             tenant_id=task.tenant_id,

@@ -7,9 +7,27 @@
 // ============================================================
 
 import { Link } from 'react-router-dom';
-import { GlassSidebar } from '../components/glass';
+import { GlassSelect, GlassSidebar } from '../components/glass';
 import type { ActiveNav, BadgeKey, NavArea } from './navigation';
 import styles from './Shell.module.css';
+
+export function TaskPageDropdown({ area, active, onNavigate }: {
+  area: NavArea & { pages: NonNullable<NavArea['pages']> };
+  active: ActiveNav;
+  onNavigate: (path: string) => void;
+}) {
+  return (
+    <div className={styles.taskPageDropdown}>
+      <GlassSelect
+        ariaLabel="Task section"
+        value={active.page?.path ?? area.path}
+        onChange={onNavigate}
+        options={area.pages.map(page => ({ label: page.label, value: page.path }))}
+        compact
+      />
+    </div>
+  );
+}
 
 interface Props {
   area:    NavArea & { pages: NonNullable<NavArea['pages']> };

@@ -28,7 +28,7 @@ import NavDrawer from './NavDrawer';
 import { resolveNav } from './navigation';
 import PageBoundary from './PageBoundary';
 import PrimarySidebar from './PrimarySidebar';
-import { SectionMenu, SectionTabs } from './SectionMenu';
+import { SectionMenu, SectionTabs, TaskPageDropdown } from './SectionMenu';
 import { buildShellCommands } from './shellCommands';
 import TopBar from './Topbar';
 import { useShellData } from './useShellData';
@@ -57,7 +57,8 @@ export default function AppShell() {
   );
 
   const area = active.area?.pages?.length ? { ...active.area, pages: active.area.pages } : null;
-  const sectionDocked = !!area && !compact && sectionMenu;
+  const taskArea = area?.id === 'tasks' ? area : null;
+  const sectionDocked = !!area && area.id !== 'tasks' && !compact && sectionMenu;
   const criticalOpen = data.health.bySeverity.critical > 0;
 
   const openPalette = useCallback(() => setPaletteOpen(true), []);
@@ -125,7 +126,7 @@ export default function AppShell() {
         unreadCount={data.unreadCount}
         onOpenNav={() => setNavOpen(true)}
         onOpenPalette={openPalette}
-        sectionMenu={area && !compact ? { open: sectionMenu, onToggle: () => setSectionMenu(!sectionMenu) } : undefined}
+        sectionMenu={area && area.id !== 'tasks' && !compact ? { open: sectionMenu, onToggle: () => setSectionMenu(!sectionMenu) } : undefined}
       />
 
       <HealthBar
@@ -136,7 +137,7 @@ export default function AppShell() {
         loading={data.loading}
       />
 
-      {area && compact && <SectionTabs area={area} active={active} />}
+      {area && area.id !== 'tasks' && compact && <SectionTabs area={area} active={active} />}
 
       <div className={styles.main} data-section-menu={sectionDocked || undefined}>
         {sectionDocked && area && (
@@ -151,6 +152,7 @@ export default function AppShell() {
           </div>
         )}
         <main id="main" ref={mainRef} tabIndex={-1} className={styles.page}>
+          {taskArea && <TaskPageDropdown area={taskArea} active={active} onNavigate={navigate} />}
           {/* Keyed by route: navigating away always clears a page error */}
           <PageBoundary key={pathname}>
             <Outlet />

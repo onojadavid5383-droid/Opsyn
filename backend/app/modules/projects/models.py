@@ -25,6 +25,7 @@ class Project(Base):
     project_type:   Mapped[str]                = mapped_column(String(20), default="internal", nullable=False)
     department_id:  Mapped[uuid.UUID | None]   = mapped_column(ForeignKey("departments.id"))
     owner_id:       Mapped[uuid.UUID | None]   = mapped_column(ForeignKey("users.id"))
+    created_by:     Mapped[uuid.UUID | None]   = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     completion_pct: Mapped[int]                = mapped_column(Integer, default=0)
     due_date:       Mapped[datetime.date | None]     = mapped_column(Date)
     # Pipeline extensions

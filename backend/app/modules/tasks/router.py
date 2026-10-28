@@ -5,7 +5,7 @@
 # STATE MACHINE    : 7 controlled states — all moves via update_status()
 # PIPELINE STAGES  : 5 stages (backlog/in_progress/review/unit_done/archive)
 # COMMENT WORKFLOW : typed comments drive task transitions
-# DUAL APPROVAL    : assignee mark-done + creator approve-done required
+# DUAL APPROVAL    : assignee mark-done + authorized completion approver
 # SOFT DELETE      : admin soft-delete with mandatory reason; purge flow
 # DEPARTMENT ROUTING: TaskDeptRouting history for external tasks
 # AUDIT            : every action → AuditLog + TaskAuditEntry
@@ -39,6 +39,7 @@ from app.modules.tasks.models import (
 )
 from app.modules.tasks.service import (
     task_workflow_service,
+    can_approve_task_completion,
     _parse_mentions, _parse_archive_refs,
     _get_user_by_username, _get_task_by_ticket,
     _notify,
@@ -1145,7 +1146,7 @@ async def get_pipeline_board(
     caller: User          = Depends(get_current_user),
 ):
     """Tasks grouped by pipeline stage for kanban view."""
-    # E.1.1: pending_approvals — tasks awaiting creator sign-off
+    # E.1.1: pending_approvals — tasks awaiting an authorized approval
     if view == "pending_approvals":
         q = (
             select(Task)
@@ -1158,11 +1159,12 @@ async def get_pipeline_board(
                 Task.status                 == "done",
             )
         )
-        role_level = caller.role.level if caller.role else 1
-        if role_level < 4:
-            q = q.where(Task.created_by == caller.id)
         tasks = (await db.execute(q)).scalars().all()
-        return {"success": True, "data": [_task_dict(t) for t in tasks]}
+        approvable = []
+        for task in tasks:
+            if await can_approve_task_completion(db, task, caller):
+                approvable.append(task)
+        return {"success": True, "data": [_task_dict(t) for t in approvable]}
 
     # E.2.4: reopened — tasks that have been reopened from archive
     if view == "reopened":
@@ -1801,12 +1803,13 @@ async def post_task_timeline_comment(
 async def get_task(
     task_id: uuid.UUID    = Path(...),
     db:      AsyncSession = Depends(get_db),
-    _:       User         = Depends(get_current_user),
+    caller:  User         = Depends(get_current_user),
 ):
     task    = await task_service.get_detail(db, task_id)
     deps    = await task_service.get_dependencies(db, task_id)
     threads = _build_comment_threads(_as_list(task.comments))
     data    = _task_dict(task)
+    data["can_approve_done"] = await can_approve_task_completion(db, task, caller)
     data["comments"]     = threads
     data["dependencies"] = deps
     return {"success": True, "data": data}
