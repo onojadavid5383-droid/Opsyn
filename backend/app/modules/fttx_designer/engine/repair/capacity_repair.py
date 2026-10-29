@@ -82,6 +82,7 @@ def attempt_fdt_capacity_absorption(
     logger: 'PerformanceLogger',
     topo: Optional['RoadTopologyEngine'] = None,
     profile: Optional['CapacityProfile'] = None,
+    roads: Optional[Dict[int, 'RoadSegment']] = None,
 ) -> None:
     """Fill under-capacity FDTs by absorbing whole FATs from the nearest
     adjacent FDT when the receiver is short and the donor has spare capacity.
@@ -228,6 +229,7 @@ def attempt_fdt_capacity_absorption(
                     logger,
                     topo,
                     profile,
+                    roads=roads,
                 )
                 if moved:
                     logger.log(
@@ -281,8 +283,8 @@ def attempt_fdt_capacity_absorption(
             # v16 fix: anchor must be current BEFORE the angular split runs,
             # not after — recompute the centroid anchor first, then
             # re-derive wings/sequence against that fresh anchor.
-            _recompute_fdt_anchor(f, roads=None)
-            _renumber_fdt_wings(f, dist_calc=dist_calc, profile=profile)
+            _recompute_fdt_anchor(f, roads=roads)
+            _renumber_fdt_wings(f, dist_calc=dist_calc, profile=profile, roads=roads)
             f.total_fat = len(f.fats)
             f.total_customers = sum(_parse_homepass_value(x.total_customers) for x in f.fats)
 
@@ -294,6 +296,7 @@ def re_absorb_along_street(
     logger: 'PerformanceLogger',
     topo: Optional['RoadTopologyEngine'] = None,
     profile: Optional['CapacityProfile'] = None,
+    roads: Optional[Dict[int, 'RoadSegment']] = None,
 ) -> bool:
     """RE_ABSORB_ALONG_STREET — Mode 2 road-corridor rebalancing fallback.
 
@@ -494,8 +497,8 @@ def re_absorb_along_street(
                     )
 
                     giver.fats.remove(fat)
-                    _recompute_fdt_anchor(giver, roads=None)
-                    _renumber_fdt_wings(giver, dist_calc=dist_calc, profile=profile)
+                    _recompute_fdt_anchor(giver, roads=roads)
+                    _renumber_fdt_wings(giver, dist_calc=dist_calc, profile=profile, roads=roads)
 
                     _, wa, wb = insertion
                     wlo, whi = PON_WINGS[cand_pon]
@@ -626,7 +629,7 @@ def _rebalance_fdts_for_capacity(
         if not f.fats:
             return
         _recompute_fdt_anchor(f, roads=roads)
-        _renumber_fdt_wings(f, dist_calc=dist_calc, profile=profile)
+        _renumber_fdt_wings(f, dist_calc=dist_calc, profile=profile, roads=roads)
         f.total_fat = len(f.fats)
         f.total_customers = sum(_parse_homepass_value(x.total_customers) for x in f.fats)
         _apply_fat_traceability(f, dist_calc=dist_calc, topo=topo, roads=roads)

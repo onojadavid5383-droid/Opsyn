@@ -121,6 +121,7 @@ export const NAV_SECTIONS: NavSection[] = [
           { id: 'settings-roles', label: 'Roles', path: '/settings?tab=roles' },
           { id: 'settings-regions', label: 'Regions', path: '/settings?tab=regions' },
           { id: 'settings-pipelines', label: 'Pipelines', path: '/settings?tab=pipelines' },
+          { id: 'settings-shifts', label: 'Shift templates', path: '/settings?tab=shifts' },
           { id: 'settings-integrations', label: 'Integrations', path: '/settings?tab=integrations' },
           { id: 'settings-webhooks', label: 'Webhooks', path: '/settings?tab=webhooks' },
           { id: 'settings-rules', label: 'Notification rules', path: '/settings?tab=notification-rules' },

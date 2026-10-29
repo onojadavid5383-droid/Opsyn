@@ -592,7 +592,9 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
                                  road_to_street=_road_to_street, street_bboxes=_street_bboxes)
             _fdt_diagnostic("AFTER_WING_ASSIGNMENT")
 
-            attempt_fdt_capacity_absorption(fdts, dist_calc, logger, topo=topo, profile=profile)
+            attempt_fdt_capacity_absorption(
+                fdts, dist_calc, logger, topo=topo, profile=profile, roads=roads,
+            )
             _repair_fdt_outliers_by_relay(fdts, logger, roads=roads, dist_calc=dist_calc, topo=topo, profile=profile)
 
             if _arch != CascadeArchitecture.LEGACY:

@@ -4,12 +4,13 @@
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { settingsApi, webhooksApi } from '../../api/index';
+import { settingsApi, webhooksApi, shiftsApi } from '../../api/index';
 import type { OutageNotificationRule } from '@shared';
 import { useUIStore } from '../../store/ui.store';
 import { Button, Badge, Modal, Input, Select } from '../../components/ui';
 import type { ApiError } from '../../api/client';
 import { useUrlTab } from '../../hooks/useUrlTab';
+import { useAuthStore } from '../../store/auth.store';
 import { Page, PageHeader } from '../../components/layout/Page';
 import { GlassModal, GlassSelect } from '../../components/glass';
 
@@ -22,7 +23,7 @@ function useToast() {
   };
 }
 
-type SettingsTab = 'org' | 'departments' | 'roles' | 'regions' | 'pipelines' | 'integrations' | 'webhooks' | 'notification-rules';
+type SettingsTab = 'org' | 'departments' | 'roles' | 'regions' | 'pipelines' | 'shifts' | 'integrations' | 'webhooks' | 'notification-rules';
 
 // Config field definitions for the 4 configurable integrations
 const INTEGRATION_FIELDS: Record<string, { label: string; field: string; type?: string; placeholder?: string }[]> = {
@@ -44,6 +45,7 @@ const TABS: { key: SettingsTab; label: string }[] = [
   { key: 'roles',              label: 'Roles' },
   { key: 'regions',            label: 'Regions' },
   { key: 'pipelines',          label: 'Pipelines' },
+  { key: 'shifts',             label: 'Shift templates' },
   { key: 'integrations',       label: 'Integrations' },
   { key: 'webhooks',           label: 'Webhooks' },
   { key: 'notification-rules', label: 'Notification rules' },
@@ -55,6 +57,7 @@ const SECTION_LEDE: Record<SettingsTab, string> = {
   'roles':              'Roles and their access levels',
   'regions':            'Operating regions for sites, staff and reporting',
   'pipelines':          'Task and project pipelines and their stages',
+  'shifts':             'Define reusable NOC shifts before assigning staff on the weekly rota',
   'integrations':       'SmartOLT, email and other connected services',
   'webhooks':           'Outgoing webhooks and signing secrets',
   'notification-rules': 'Who is notified about which events',
@@ -118,6 +121,7 @@ function SectionHeader({ title, sub, action, onAction }: { title: string; sub?: 
 export default function SettingsPage() {
   const qc    = useQueryClient();
   const toast = useToast();
+  const canManageShifts = useAuthStore(s => s.roleLevel >= 3);
 
   // In the URL (?tab=…) so navigation links like /settings?tab=webhooks open the right tab
   const [tab]                                 = useUrlTab<SettingsTab>(TABS.map(t => t.key), 'org');
@@ -126,10 +130,12 @@ export default function SettingsPage() {
   const [roleModal, setRoleModal]             = useState(false);
   const [regionModal, setRegionModal]         = useState(false);
   const [pipelineModal, setPipelineModal]     = useState(false);
+  const [shiftModal, setShiftModal]           = useState(false);
   const [deptForm, setDeptForm]               = useState({ name: '', parent_id: '' });
   const [roleForm, setRoleForm]               = useState({ name: '', level: '2', description: '' });
   const [regionForm, setRegionForm]           = useState({ name: '', code: '', parent_id: '' });
   const [pipelineForm, setPipelineForm]       = useState({ name: '', description: '' });
+  const [shiftForm, setShiftForm] = useState({ name: '', shift_type: 'day', start_time: '08:00', end_time: '16:00', color: '#06b6d4' });
   const [orgForm, setOrgForm]                 = useState({ name: '', timezone: '' });
   const [orgEditMode, setOrgEditMode]         = useState(false);
   const [featureMinLevel] = useState<Record<string, number>>({});
@@ -166,6 +172,7 @@ export default function SettingsPage() {
   const { data: regions = [], isLoading: regionsLoading }      = useQuery({ queryKey: ['settings', 'regions'],            queryFn: () => settingsApi.getRegions() });
   const { data: allFeatures = [] }                             = useQuery({ queryKey: ['settings', 'feature-permissions'], queryFn: () => settingsApi.getFeaturePermissions() });
   const { data: pipelines = [], isLoading: pipelinesLoading }  = useQuery({ queryKey: ['settings', 'pipelines'],          queryFn: () => settingsApi.getPipelines(),          enabled: tab === 'pipelines' });
+  const { data: shifts = [], isLoading: shiftsLoading } = useQuery({ queryKey: ['shifts', 'list'], queryFn: () => shiftsApi.list(), enabled: tab === 'shifts' });
   const { data: integrations = [], isLoading: integrationsLoading, isError: integrationsError, refetch: refetchIntegrations } = useQuery({ queryKey: ['settings', 'integrations'], queryFn: () => settingsApi.getIntegrations(), enabled: tab === 'integrations', retry: 1 });
   const { data: webhookKeys = [], isLoading: webhookKeysLoading }   = useQuery({ queryKey: ['settings', 'webhook-keys'], queryFn: () => webhooksApi.listKeys(),               enabled: tab === 'webhooks' });
   const { data: notifRules = [], isLoading: notifRulesLoading }     = useQuery({ queryKey: ['settings', 'notification-rules'], queryFn: () => settingsApi.getNotificationRules(), enabled: tab === 'notification-rules' });
@@ -214,6 +221,16 @@ export default function SettingsPage() {
     mutationFn: () => settingsApi.createPipeline({ name: pipelineForm.name, description: pipelineForm.description || undefined }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['settings', 'pipelines'] }); toast.success('Pipeline template created'); setPipelineModal(false); setPipelineForm({ name: '', description: '' }); },
     onError: () => toast.error('Failed to create pipeline'),
+  });
+  const createShift = useMutation({
+    mutationFn: () => shiftsApi.create(shiftForm),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['shifts', 'list'] }); toast.success('Shift template created'); setShiftModal(false); setShiftForm({ name: '', shift_type: 'day', start_time: '08:00', end_time: '16:00', color: '#06b6d4' }); },
+    onError: (e: ApiError) => toast.error('Failed to create shift template', e?.response?.data?.detail ?? 'Check the shift details and try again'),
+  });
+  const deleteShift = useMutation({
+    mutationFn: (id: string) => shiftsApi.delete(id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['shifts', 'list'] }); toast.success('Shift template deleted'); },
+    onError: (e: ApiError) => toast.error('Cannot delete shift template', e?.response?.data?.detail ?? 'It may be used by existing assignments'),
   });
   const createWebhookKey = useMutation({
     mutationFn: () => webhooksApi.createKey(webhookApp),
@@ -544,6 +561,34 @@ export default function SettingsPage() {
                   No pipeline templates. Create one to apply to projects.
                 </div>
               )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'shifts' && (
+        <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+            <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14, color: 'var(--color-text-primary)' }}>
+              NOC Shift Templates <span style={{ fontSize: 11, color: 'var(--color-text-muted)', fontWeight: 400 }}>({(shifts as any[]).length})</span>
+            </div>
+            {canManageShifts && <Button variant="primary" size="sm" onClick={() => setShiftModal(true)}>+ New Shift Template</Button>}
+          </div>
+          {shiftsLoading ? <div style={{ color: 'var(--color-text-muted)', fontSize: 12 }}>Loading…</div> : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {(shifts as any[]).map((s: any) => (
+                <Card key={s.id} style={{ padding: 14 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span style={{ width: 10, height: 10, borderRadius: 3, background: s.color, flexShrink: 0 }} />
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--color-text-primary)' }}>{s.name}</div>
+                      <div style={{ fontSize: 11, color: 'var(--color-text-muted)', marginTop: 2 }}>{s.shift_type} · {s.start_time}–{s.end_time}</div>
+                    </div>
+                    {canManageShifts && <Button variant="danger" size="xs" onClick={() => deleteShift.mutate(s.id)} disabled={deleteShift.isPending}>Delete</Button>}
+                  </div>
+                </Card>
+              ))}
+              {(shifts as any[]).length === 0 && <div style={{ textAlign: 'center', color: 'var(--color-text-muted)', fontSize: 12, padding: 32 }}>No shift templates yet. Create day, night, or on-call shifts here, then assign them from the weekly rota.</div>}
             </div>
           )}
         </div>
@@ -885,6 +930,18 @@ export default function SettingsPage() {
             Rule active
           </label>
         </div>
+      </Modal>
+
+      <Modal open={canManageShifts && shiftModal} onClose={() => setShiftModal(false)} title="New NOC Shift Template"
+        footer={<><Button variant="secondary" onClick={() => setShiftModal(false)}>Cancel</Button><Button variant="primary" onClick={() => createShift.mutate()} disabled={!shiftForm.name.trim() || createShift.isPending} loading={createShift.isPending}>Create Template</Button></>}>
+        <Input label="Template Name *" value={shiftForm.name} onChange={v => setShiftForm(f => ({ ...f, name: v }))} placeholder="e.g. Day Shift" />
+        <Select label="Shift Type" value={shiftForm.shift_type} onChange={v => setShiftForm(f => ({ ...f, shift_type: v }))}
+          options={[{ label: 'Day', value: 'day' }, { label: 'Night', value: 'night' }, { label: 'On-call', value: 'oncall' }]} />
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <Input label="Start Time" value={shiftForm.start_time} onChange={v => setShiftForm(f => ({ ...f, start_time: v }))} placeholder="08:00" />
+          <Input label="End Time" value={shiftForm.end_time} onChange={v => setShiftForm(f => ({ ...f, end_time: v }))} placeholder="16:00" />
+        </div>
+        <Input label="Color" value={shiftForm.color} onChange={v => setShiftForm(f => ({ ...f, color: v }))} placeholder="#06b6d4" />
       </Modal>
     </Page>
   );

@@ -8,6 +8,7 @@ import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { shiftsApi } from '../../api/index';
 import { staffApi } from '../../api/staff.api';
+import { useAuthStore } from '../../store/auth.store';
 import { useToast } from '../../components/ui/Toast';
 import type { ShiftAssignment, Shift } from '@shared';
 import type { ApiError } from '../../api/client';
@@ -77,6 +78,7 @@ function dayLabel(d: Date): string {
 export default function ShiftSchedulerPage() {
   const qc    = useQueryClient();
   const toast = useToast();
+  const canManageShifts = useAuthStore(s => s.roleLevel >= 3);
   const [weekStart, setWeekStart] = useState<Date>(() => getMondayOf(new Date()));
   const [modal, setModal]         = useState<{ type: 'assign' | 'detail'; userId?: string; date?: string; assignment?: ShiftAssignment } | null>(null);
   const [assignShiftId, setAssignShiftId] = useState('');
@@ -225,15 +227,15 @@ export default function ShiftSchedulerPage() {
                               </div>
                             ) : (
                               <div
-                                onClick={() => openAssign(s.id, dateStr)}
+                                onClick={() => { if (canManageShifts) openAssign(s.id, dateStr); }}
                                 style={{
                                   height: 46, borderRadius: 6, border: '1px dashed var(--color-border)',
                                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                  cursor: 'pointer', color: 'var(--color-text-muted)', fontSize: 14,
+                                  cursor: canManageShifts ? 'pointer' : 'default', color: 'var(--color-text-muted)', fontSize: 14,
                                   transition: 'all .15s',
                                 }}
-                                title="Click to assign shift">
-                                +
+                                title={canManageShifts ? 'Click to assign shift' : 'Only team leads and managers can modify shifts'}>
+                                {canManageShifts ? '+' : '—'}
                               </div>
                             )}
                           </td>
@@ -314,7 +316,7 @@ export default function ShiftSchedulerPage() {
             ))}
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
               <Btn onClick={() => setModal(null)}>Close</Btn>
-              {modal.assignment.status !== 'cancelled' && (
+              {canManageShifts && modal.assignment.status !== 'cancelled' && (
                 <Btn variant="rose"
                   disabled={cancelAssignment.isPending}
                   onClick={() => cancelAssignment.mutate(modal.assignment!.id)}>

@@ -2016,6 +2016,17 @@ def _make_fdt(group_fats: List[FAT], counter: int,
     if not group_fats:
         raise ValidationError("Cannot create FDT from an empty FAT group")
 
+    # Routing falls back to the group's most common FAT road when the FDT has
+    # no valid primary road. Resolve that fallback here too, before calculating
+    # the FDT centroid, so placement and routing share the same road anchor.
+    if roads and (primary_road_id is None or primary_road_id not in roads):
+        road_counts = Counter(
+            fat.road_id for fat in group_fats
+            if fat.road_id is not None and fat.road_id in roads
+        )
+        if road_counts:
+            primary_road_id = road_counts.most_common(1)[0][0]
+
     # FDT point: centroid of PRIMARY-road FATs only, then snapped to that road.
     # Using all FATs (including borrowed cross-road neighbours) biases the
     # centroid toward side streets and produces a wrong snap position even

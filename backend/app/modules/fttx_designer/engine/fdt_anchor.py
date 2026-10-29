@@ -160,6 +160,7 @@ def _renumber_fdt_wings(
     fdt: FDT,
     dist_calc: Optional['DistanceCalculator'] = None,
     profile: Optional['CapacityProfile'] = None,
+    roads: Optional[Dict[int, 'RoadSegment']] = None,
 ) -> None:
     """Reassign wing labels, sequence numbers, and names for an FDT after ownership changes.
 
@@ -175,18 +176,18 @@ def _renumber_fdt_wings(
         )
 
     # v16 fix (was: fall back to a count-based half/half split when no
-    # anchor was set): a fixed FDT anchor cannot go stale here — this
-    # function's own job is to keep the anchor current after an ownership
-    # change, using the one authoritative rule (centroid of the FDT's
-    # current FAT set). It is not allowed to silently fall back to
+    # anchor was set): this function keeps the anchor current after an
+    # ownership change, using the one authoritative rule (centroid of the
+    # FDT's current FAT set, snapped to its primary road when available). It
+    # is not allowed to silently fall back to
     # ``ordered_fats[:split]``/``[split:]`` distance-count splitting,
     # which has no concept of direction at all: two FATs on opposite
     # sides of the FDT but similar distances would land in the same half.
-    # A raw (unsnapped) centroid is always computable from FAT geometries
-    # alone, so the only genuine failure case is an FDT with no FAT
-    # geometries at all, which fails loudly instead of producing a
-    # geographically-wrong wing split.
-    anchor = fdt.snapped_geometry or _compute_fdt_anchor_from_fats(fdt.fats)
+    # A centroid is always computable from FAT geometries alone, so the only
+    # genuine failure case is an FDT with no FAT geometries at all, which
+    # fails loudly instead of producing a geographically-wrong wing split.
+    primary_road = roads.get(fdt.primary_road_id) if roads and fdt.primary_road_id is not None else None
+    anchor = _compute_fdt_anchor_from_fats(fdt.fats, primary_road) or fdt.snapped_geometry
     if anchor is None:
         raise ValidationError(
             f"{fdt.name}: cannot renumber wings — no FAT has a usable geometry"

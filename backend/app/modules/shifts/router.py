@@ -15,8 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.dependencies.auth import get_current_user
-from app.dependencies.permissions import check_permission
+from app.dependencies.auth import get_current_user, require_role
 from app.modules.staff.models import User
 from app.modules.shifts.models import Shift, ShiftAssignment, ShiftSwapRequest
 
@@ -107,7 +106,7 @@ async def list_shifts(db: AsyncSession = Depends(get_db), caller: User = Depends
 async def create_shift(
     payload: ShiftCreate,
     db:      AsyncSession = Depends(get_db),
-    caller:  User         = Depends(check_permission("settings.admin")),
+    caller:  User         = Depends(require_role(3)),
 ):
     try:
         st = datetime.time.fromisoformat(payload.start_time)
@@ -131,10 +130,18 @@ async def create_shift(
 async def delete_shift(
     sid: uuid.UUID = Path(...),
     db:  AsyncSession = Depends(get_db),
-    _:   User         = Depends(check_permission("settings.admin")),
+    caller: User = Depends(require_role(3)),
 ):
-    s = (await db.execute(select(Shift).where(Shift.id == sid))).scalar_one_or_none()
+    s = (await db.execute(select(Shift).where(Shift.id == sid, Shift.tenant_id == caller.tenant_id))).scalar_one_or_none()
     if not s: raise HTTPException(404, "Shift not found.")
+    assigned = (await db.execute(
+        select(ShiftAssignment.id).where(
+            ShiftAssignment.tenant_id == caller.tenant_id,
+            ShiftAssignment.shift_id == sid,
+        ).limit(1)
+    )).scalar_one_or_none()
+    if assigned:
+        raise HTTPException(409, "This shift template has assignments. Cancel or remove those assignments before deleting it.")
     await db.delete(s); await db.commit()
 
 
@@ -228,12 +235,24 @@ async def list_assignments(
 async def create_assignment(
     payload: AssignmentCreate,
     db:      AsyncSession = Depends(get_db),
-    caller:  User         = Depends(check_permission("outage.manage")),
+    caller:  User         = Depends(require_role(3)),
 ):
     try:
         date = datetime.date.fromisoformat(payload.date)
     except ValueError:
         raise HTTPException(400, "date must be YYYY-MM-DD")
+
+    shift = (await db.execute(select(Shift.id).where(
+        Shift.id == payload.shift_id, Shift.tenant_id == caller.tenant_id,
+    ))).scalar_one_or_none()
+    if not shift:
+        raise HTTPException(404, "Shift template not found.")
+    user = (await db.execute(select(User.id).where(
+        User.id == payload.user_id, User.tenant_id == caller.tenant_id,
+        User.is_active.is_(True), User.is_deleted.is_(False),
+    ))).scalar_one_or_none()
+    if not user:
+        raise HTTPException(404, "Active staff member not found.")
 
     # Conflict check: same user + same date + active shift
     existing = (await db.execute(
@@ -265,9 +284,9 @@ async def update_assignment_status(
     aid:     uuid.UUID          = Path(...),
     payload: AssignmentStatusUpdate = ...,
     db:      AsyncSession       = Depends(get_db),
-    caller:  User               = Depends(check_permission("outage.manage")),
+    caller:  User               = Depends(require_role(3)),
 ):
-    a = (await db.execute(select(ShiftAssignment).where(ShiftAssignment.id == aid))).scalar_one_or_none()
+    a = (await db.execute(select(ShiftAssignment).where(ShiftAssignment.id == aid, ShiftAssignment.tenant_id == caller.tenant_id))).scalar_one_or_none()
     if not a: raise HTTPException(404, "Assignment not found.")
     if payload.status not in ("scheduled", "confirmed", "cancelled", "swapped"):
         raise HTTPException(400, "Invalid status.")
@@ -280,9 +299,9 @@ async def update_assignment_status(
 async def delete_assignment(
     aid: uuid.UUID    = Path(...),
     db:  AsyncSession = Depends(get_db),
-    _:   User         = Depends(check_permission("outage.manage")),
+    caller: User = Depends(require_role(3)),
 ):
-    a = (await db.execute(select(ShiftAssignment).where(ShiftAssignment.id == aid))).scalar_one_or_none()
+    a = (await db.execute(select(ShiftAssignment).where(ShiftAssignment.id == aid, ShiftAssignment.tenant_id == caller.tenant_id))).scalar_one_or_none()
     if not a: raise HTTPException(404, "Assignment not found.")
     await db.delete(a); await db.commit()
 
@@ -325,9 +344,9 @@ async def respond_swap_request(
     rid:     uuid.UUID        = Path(...),
     payload: SwapRequestRespond = ...,
     db:      AsyncSession     = Depends(get_db),
-    caller:  User             = Depends(check_permission("outage.manage")),
+    caller:  User             = Depends(require_role(3)),
 ):
-    req = (await db.execute(select(ShiftSwapRequest).where(ShiftSwapRequest.id == rid))).scalar_one_or_none()
+    req = (await db.execute(select(ShiftSwapRequest).where(ShiftSwapRequest.id == rid, ShiftSwapRequest.tenant_id == caller.tenant_id))).scalar_one_or_none()
     if not req: raise HTTPException(404, "Swap request not found.")
     if req.status != "pending": raise HTTPException(400, "Request already responded.")
     if payload.status not in ("approved", "rejected"):
@@ -340,7 +359,10 @@ async def respond_swap_request(
     if payload.status == "approved":
         # Execute the swap: cancel original, create new assignment for to_user
         original = (await db.execute(
-            select(ShiftAssignment).where(ShiftAssignment.id == req.from_assignment_id)
+            select(ShiftAssignment).where(
+                ShiftAssignment.id == req.from_assignment_id,
+                ShiftAssignment.tenant_id == caller.tenant_id,
+            )
         )).scalar_one_or_none()
         if original:
             new_a = ShiftAssignment(

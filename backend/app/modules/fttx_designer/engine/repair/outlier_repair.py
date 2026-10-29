@@ -174,7 +174,7 @@ def _relax_fdt_ownership(
         for fdt in fdts:
             # v16 fix: anchor must be current BEFORE the angular split runs.
             _recompute_fdt_anchor(fdt, roads=roads)
-            _renumber_fdt_wings(fdt, dist_calc=dist_calc, profile=profile)
+            _renumber_fdt_wings(fdt, dist_calc=dist_calc, profile=profile, roads=roads)
         logger.log(f"Post-generation Lloyd relaxation: {transfers} FAT(s) reassigned")
     else:
         logger.log("Post-generation Lloyd relaxation: no transfers needed")
@@ -241,7 +241,7 @@ def _repair_fdt_outliers_by_relay(
         # wings against it, exactly as every other ownership-changing path
         # in this module now does.
         _recompute_fdt_anchor(fdt, roads=roads)
-        _renumber_fdt_wings(fdt, dist_calc=dist_calc, profile=profile)
+        _renumber_fdt_wings(fdt, dist_calc=dist_calc, profile=profile, roads=roads)
         _invalidate_fdt_cache(dist_cache, fdt)
 
     for _pass in range(max_passes):
