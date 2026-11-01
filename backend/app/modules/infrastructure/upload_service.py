@@ -891,8 +891,8 @@ async def commit_session(
 # ── Error report xlsx generation ─────────────────────────────
 
 async def generate_error_report_xlsx(
-    db: AsyncSession, session_id: uuid.UUID
-) -> io.BytesIO:
+    db: AsyncSession, session_id: uuid.UUID, *, return_count: bool = False
+) -> io.BytesIO | tuple[io.BytesIO, int]:
     """Stream downloadable .xlsx error report for invalid staging rows.
 
     Columns: all original asset columns + 'Errors' column.
@@ -902,13 +902,17 @@ async def generate_error_report_xlsx(
     asset_type = session_obj.asset_type if session_obj else "splitter"
 
     # Fetch invalid staging rows ordered by row_number
+    from app.core.config import settings
     result = await db.execute(
         select(InfraUploadStaging).where(
             InfraUploadStaging.session_id == session_id,
             InfraUploadStaging.is_valid.is_(False),
-        ).order_by(InfraUploadStaging.row_number)
+        ).order_by(InfraUploadStaging.row_number).limit(settings.EXPORT_MAX_ROWS + 1)
     )
     invalid_rows = result.scalars().all()
+    if len(invalid_rows) > settings.EXPORT_MAX_ROWS:
+        from fastapi import HTTPException
+        raise HTTPException(413, "Error report exceeds the configured row limit.")
 
     display_cols = ASSET_COLUMNS_DISPLAY.get(asset_type, [])
     key_cols     = ASSET_COLUMNS_KEYS.get(asset_type, [])
@@ -947,4 +951,4 @@ async def generate_error_report_xlsx(
     buf = io.BytesIO()
     wb.save(buf)
     buf.seek(0)
-    return buf
+    return (buf, len(invalid_rows)) if return_count else buf

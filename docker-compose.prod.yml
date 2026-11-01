@@ -46,7 +46,7 @@ services:
 
   celery:
     image: ghcr.io/slimtech/opsyn/opsyn-backend:latest
-    command: celery -A app.core.celery_app worker --loglevel=warning --concurrency=4
+    command: celery -A app.core.celery_app worker --pool=prefork --loglevel=warning --concurrency=4
     restart: always
     volumes: []
 

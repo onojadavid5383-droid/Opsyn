@@ -4,7 +4,6 @@
 // ============================================================
 
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
 import type { AuthUser } from '@shared';
 import { tokenStore } from '../api/client';
 
@@ -13,31 +12,34 @@ export interface AuthState {
   isAuth:        boolean;
   roleLevel:     number;
   tenantId:      string | null;
-  _hasHydrated:  boolean;
+  idleTimeoutMinutes: number;
+  authStatus: 'initializing' | 'authenticated' | 'unauthenticated';
 
   setUser:        (user: AuthUser, token: string, tenantId?: string | null) => void;
   clearAuth:      () => void;
   updateUser:     (partial: Partial<AuthUser>) => void;
-  setHasHydrated: (v: boolean) => void;
+  setAuthStatus: (status: AuthState['authStatus']) => void;
+  setIdleTimeoutMinutes: (minutes: number) => void;
 }
 
-export const useAuthStore = create<AuthState>()(
-  persist(
-    (set, get) => ({
+export const useAuthStore = create<AuthState>()((set, get) => ({
       user:         null,
       isAuth:       false,
       roleLevel:    0,
       tenantId:     null,
-      _hasHydrated: false,
+      idleTimeoutMinutes: 30,
+      authStatus: 'initializing',
 
       setUser: (user, token, tenantId = null) => {
         tokenStore.set(token);
-        set({ user, isAuth: true, roleLevel: user.role.level, tenantId });
+        set({ user, isAuth: true, roleLevel: user.role.level, tenantId, authStatus: 'authenticated' });
       },
 
       clearAuth: () => {
         tokenStore.clear();
-        set({ user: null, isAuth: false, roleLevel: 0, tenantId: null });
+        localStorage.removeItem('opsyn_access_token');
+        localStorage.removeItem('opsyn-auth');
+        set({ user: null, isAuth: false, roleLevel: 0, tenantId: null, authStatus: 'unauthenticated' });
       },
 
       updateUser: (partial) => {
@@ -45,22 +47,9 @@ export const useAuthStore = create<AuthState>()(
         if (user) set({ user: { ...user, ...partial } });
       },
 
-      setHasHydrated: (v) => set({ _hasHydrated: v }),
-    }),
-    {
-      name: 'opsyn-auth',
-      partialize: state => ({
-        user:      state.user,
-        isAuth:    state.isAuth,
-        roleLevel: state.roleLevel,
-        tenantId:  state.tenantId,
-      }),
-      onRehydrateStorage: () => (state) => {
-        state?.setHasHydrated(true);
-      },
-    }
-  )
-);
+      setAuthStatus: (status) => set({ authStatus: status, isAuth: status === 'authenticated' }),
+      setIdleTimeoutMinutes: (minutes) => set({ idleTimeoutMinutes: minutes }),
+    }));
 
 // ── Selectors ─────────────────────────────────────────────────
 export const selectUser      = (s: AuthState) => s.user;

@@ -1,331 +1,393 @@
-// ============================================================
-// OPSYN SHIFT SCHEDULER — /shifts  (Stage 7 token update)
-// Weekly calendar grid: staff rows × day columns
-// Click empty → assign; click assigned → cancel/swap
-// ============================================================
-
-import { useState, useMemo } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Layers3, Plus, Users } from 'lucide-react';
 import { shiftsApi } from '../../api/index';
 import { staffApi } from '../../api/staff.api';
-import { useAuthStore } from '../../store/auth.store';
-import { useToast } from '../../components/ui/Toast';
-import type { ShiftAssignment, Shift } from '@shared';
 import type { ApiError } from '../../api/client';
 import { GlassModal, GlassSelect } from '../../components/glass';
-import { PageHeader } from '../../components/layout/Page';
+import { useToast } from '../../components/ui/Toast';
+import { useAuthStore } from '../../store/auth.store';
+import type { Shift, ShiftAssignment } from '@shared';
+import styles from './ShiftSchedulerPage.module.css';
 
-// ── Design primitives ─────────────────────────────────────────
-const card = (extra?: React.CSSProperties): React.CSSProperties => ({
-  background: 'var(--surface)', border: '1px solid var(--color-border)',
-  borderRadius: 12, padding: 16, ...extra,
-});
-
-function Btn({ variant = 'ghost', onClick, children, style, disabled }: any) {
-  const bg  = variant === 'brand' ? 'var(--brand)'
-            : variant === 'rose'  ? 'rgba(220,38,38,.1)'
-            : variant === 'jade'  ? 'rgba(22,163,74,.1)'
-            : variant === 'amber' ? 'rgba(245,158,11,.1)'
-            : 'rgba(100,116,139,.06)';
-  const col = variant === 'brand' ? 'var(--brand-contrast)'
-            : variant === 'rose'  ? 'var(--color-red)'
-            : variant === 'jade'  ? 'var(--color-green)'
-            : variant === 'amber' ? 'var(--color-amber)'
-            : 'var(--color-text-primary)';
-  return (
-    <button disabled={disabled} onClick={onClick} style={{
-      display: 'inline-flex', alignItems: 'center', gap: 5,
-      padding: '6px 13px', borderRadius: 8, fontSize: 12, fontWeight: 600,
-      cursor: disabled ? 'not-allowed' : 'pointer', fontFamily: 'var(--font-body)',
-      transition: 'all .15s', whiteSpace: 'nowrap', opacity: disabled ? 0.5 : 1,
-      background: bg, color: col, border: variant === 'ghost' ? '1px solid var(--color-border)' : 'none', ...style,
-    }}>{children}</button>
-  );
+function getMondayOf(date: Date): Date {
+  const monday = new Date(date);
+  monday.setDate(date.getDate() + (date.getDay() === 0 ? -6 : 1 - date.getDay()));
+  monday.setHours(0, 0, 0, 0);
+  return monday;
 }
 
-function Sel({ label, value, onChange, options, id }: any) {
+function addDays(date: Date, count: number): Date {
+  const result = new Date(date);
+  result.setDate(result.getDate() + count);
+  return result;
+}
+
+function dateKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function initials(name: string): string {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+}
+
+function dayLabel(date: Date): string {
+  return date.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' });
+}
+
+function formatWeek(date: Date): string {
+  return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+}
+
+function formatCommentTime(value: string | null): string {
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function ShiftSelect({ value, onChange, shifts }: { value: string; onChange: (value: string) => void; shifts: Shift[] }) {
   return (
-    <div style={{ marginBottom: 14 }}>
-      <label htmlFor={id || label} style={{ display: 'block', fontSize: 9, fontWeight: 700, color: 'var(--color-text-muted)', marginBottom: 5, textTransform: 'uppercase', letterSpacing: '.1em' }}>{label}</label>
-      <GlassSelect value={String(value)} onChange={v => onChange(v)} options={[...options.map((o: any) => ({ value: String(o.value), label: String(o.label) }))]} placeholder={`— ${label} —`} id={id || label} />
+    <div className={styles.field}>
+      <label htmlFor="shift-template">Shift template</label>
+      <GlassSelect
+        id="shift-template"
+        value={value}
+        onChange={onChange}
+        options={shifts.map(shift => ({ value: shift.id, label: `${shift.name} (${shift.start_time}–${shift.end_time})` }))}
+        placeholder="Choose a shift"
+      />
     </div>
   );
 }
 
-// ── Week navigation helpers ───────────────────────────────────
-function getMondayOf(d: Date): Date {
-  const day  = d.getDay();
-  const diff = (day === 0 ? -6 : 1 - day);
-  const mon  = new Date(d);
-  mon.setDate(d.getDate() + diff);
-  mon.setHours(0, 0, 0, 0);
-  return mon;
-}
-
-function addDays(d: Date, n: number): Date {
-  const r = new Date(d);
-  r.setDate(r.getDate() + n);
-  return r;
-}
-
-function fmt(d: Date): string { return d.toISOString().slice(0, 10); }
-
-function dayLabel(d: Date): string {
-  return d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' });
-}
-
-// ── Main Page ─────────────────────────────────────────────────
 export default function ShiftSchedulerPage() {
-  const qc    = useQueryClient();
+  const queryClient = useQueryClient();
   const toast = useToast();
-  const canManageShifts = useAuthStore(s => s.roleLevel >= 3);
-  const [weekStart, setWeekStart] = useState<Date>(() => getMondayOf(new Date()));
-  const [modal, setModal]         = useState<{ type: 'assign' | 'detail'; userId?: string; date?: string; assignment?: ShiftAssignment } | null>(null);
+  const canManageShifts = useAuthStore(state => state.roleLevel >= 3);
+  const currentUserId = useAuthStore(state => state.user?.id);
+  const [weekStart, setWeekStart] = useState(() => getMondayOf(new Date()));
+  const [modal, setModal] = useState<{ type: 'assign' | 'detail'; userId?: string; date?: string; assignment?: ShiftAssignment } | null>(null);
   const [assignShiftId, setAssignShiftId] = useState('');
-  const [assignNotes, setAssignNotes]     = useState('');
+  const [assignNotes, setAssignNotes] = useState('');
+  const [commentDraft, setCommentDraft] = useState('');
+  const [reassignmentReason, setReassignmentReason] = useState('');
 
-  const weekKey = fmt(weekStart);
-
+  const weekKey = dateKey(weekStart);
   const { data: weekData, isLoading } = useQuery({
     queryKey: ['shifts', 'weekly', weekKey],
-    queryFn:  () => shiftsApi.getWeekly(weekKey),
+    queryFn: () => shiftsApi.getWeekly(weekKey),
     refetchInterval: 60000,
   });
-
-  const { data: shiftsData } = useQuery({
-    queryKey: ['shifts', 'list'],
-    queryFn:  () => shiftsApi.list(),
+  const { data: shiftsData } = useQuery({ queryKey: ['shifts', 'list'], queryFn: () => shiftsApi.list() });
+  const { data: staffData } = useQuery({ queryKey: ['staff', 'active'], queryFn: () => staffApi.list({ status: 'active', size: 200 }) });
+  const detailAssignmentId = modal?.type === 'detail' ? modal.assignment?.id : undefined;
+  const { data: myReassignmentRequests = [], isLoading: requestsLoading } = useQuery({
+    queryKey: ['shifts', 'reassignment-requests', detailAssignmentId],
+    queryFn: () => shiftsApi.listReassignmentRequests(detailAssignmentId!),
+    enabled: !!detailAssignmentId && (!!canManageShifts || modal?.type === 'detail' && modal.assignment?.user_id === currentUserId),
   });
-
-  const { data: staffData } = useQuery({
-    queryKey: ['staff', 'active'],
-    queryFn:  () => staffApi.list({ status: 'active', size: 200 }),
+  const { data: handoverComments = [], isLoading: commentsLoading } = useQuery({
+    queryKey: ['shifts', 'handover-comments', detailAssignmentId],
+    queryFn: () => shiftsApi.listHandoverComments(detailAssignmentId!),
+    enabled: !!detailAssignmentId,
   });
 
   const createAssignment = useMutation({
-    mutationFn: (p: { shift_id: string; user_id: string; date: string; notes?: string }) => shiftsApi.createAssignment(p),
+    mutationFn: (payload: { shift_id: string; user_id: string; date: string; notes?: string }) => shiftsApi.createAssignment(payload),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['shifts', 'weekly', weekKey] });
-      setModal(null); setAssignShiftId(''); setAssignNotes('');
+      queryClient.invalidateQueries({ queryKey: ['shifts', 'weekly', weekKey] });
+      setModal(null);
+      setAssignShiftId('');
+      setAssignNotes('');
       toast.success('Shift assigned');
     },
-    onError: (e: ApiError) => toast.error('Conflict', e?.response?.data?.detail || 'Already assigned'),
+    onError: (error: ApiError) => toast.error('Could not assign shift', error?.response?.data?.detail || 'Check the selected staff member and date.'),
   });
-
   const cancelAssignment = useMutation({
     mutationFn: (id: string) => shiftsApi.updateAssignmentStatus(id, 'cancelled'),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['shifts', 'weekly', weekKey] });
+      queryClient.invalidateQueries({ queryKey: ['shifts', 'weekly', weekKey] });
       setModal(null);
-      toast.info('Assignment cancelled');
+      toast.info('Shift assignment cancelled');
     },
+    onError: (error: ApiError) => toast.error('Could not cancel shift', error?.response?.data?.detail || 'Please try again.'),
+  });
+  const postHandoverComment = useMutation({
+    mutationFn: (payload: { assignmentId: string; body: string }) => shiftsApi.postHandoverComment(payload.assignmentId, payload.body),
+    onSuccess: (_comment, payload) => {
+      queryClient.invalidateQueries({ queryKey: ['shifts', 'handover-comments', payload.assignmentId] });
+      setCommentDraft('');
+      toast.success('Handover comment posted');
+    },
+    onError: (error: ApiError) => toast.error('Could not post handover comment', error?.detail ?? error?.message ?? 'Please try again.'),
+  });
+  const requestReassignment = useMutation({
+    mutationFn: (payload: { assignmentId: string; reason: string }) => shiftsApi.requestReassignment(payload.assignmentId, payload.reason),
+    onSuccess: (_request, payload) => {
+      queryClient.invalidateQueries({ queryKey: ['shifts', 'reassignment-requests', payload.assignmentId] });
+      queryClient.invalidateQueries({ queryKey: ['shifts', 'reassignment-requests', 'pending'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      setReassignmentReason('');
+      toast.success('Reassignment request sent to team leads, managers, and superadmins');
+    },
+    onError: (error: ApiError) => toast.error('Could not request reassignment', error?.detail ?? error?.message ?? 'Please try again.'),
   });
 
-  // Memoised: the `?? []` fallback allocated a new array every render,
-  // which invalidated the useMemo below it on every pass.
-  const assignments: ShiftAssignment[] = useMemo(
-    () => (weekData as any)?.assignments ?? [],
-    [weekData],
-  );
-  const shifts: Shift[]                = Array.isArray(shiftsData) ? shiftsData : [];
-  const staff: any[]                   = (staffData as any)?.items ?? (Array.isArray(staffData) ? staffData : []);
-
-  const lookup = useMemo(() => {
-    const m: Record<string, ShiftAssignment> = {};
-    for (const a of assignments) {
-      if (a.status !== 'cancelled') m[`${a.user_id}__${a.date}`] = a;
-    }
-    return m;
+  const assignments: ShiftAssignment[] = useMemo(() => (weekData as any)?.assignments ?? [], [weekData]);
+  const shifts: Shift[] = Array.isArray(shiftsData) ? shiftsData : [];
+  const staff: any[] = (staffData as any)?.items ?? (Array.isArray(staffData) ? staffData : []);
+  const activeAssignments = assignments.filter(assignment => assignment.status !== 'cancelled');
+  const coveredStaff = new Set(activeAssignments.map(assignment => assignment.user_id)).size;
+  const assignmentLookup = useMemo(() => {
+    const lookup: Record<string, ShiftAssignment> = {};
+    assignments.forEach(assignment => {
+      if (assignment.status !== 'cancelled') lookup[`${assignment.user_id}__${assignment.date}`] = assignment;
+    });
+    return lookup;
   }, [assignments]);
+  const weekDays = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
+  const todayKey = dateKey(new Date());
 
-  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-
-  const openAssign = (userId: string, date: string) => { setAssignShiftId(''); setAssignNotes(''); setModal({ type: 'assign', userId, date }); };
-  const openDetail = (assignment: ShiftAssignment)  => { setModal({ type: 'detail', assignment }); };
-
+  const openAssign = (userId: string, date: string) => {
+    if (!canManageShifts) return;
+    setAssignShiftId('');
+    setAssignNotes('');
+    setModal({ type: 'assign', userId, date });
+  };
+  const openDetails = (assignment: ShiftAssignment) => {
+    setCommentDraft('');
+    setReassignmentReason('');
+    setModal({ type: 'detail', assignment });
+  };
   return (
-    <div style={{ overflow: 'auto', flex: 1, background: 'var(--color-surface)' }}>
+    <main className={styles.page}>
+      <header className={styles.hero}>
+        <div className={styles.heroCopy}>
+          <span className={styles.eyebrow}><CalendarDays size={14} /> OPERATIONS ROTA</span>
+          <h1>NOC shift scheduler</h1>
+          <p>Plan coverage and keep the team in sync across the week.</p>
+        </div>
+        <div className={styles.weekControls} aria-label="Schedule week controls">
+          <button className={styles.iconButton} onClick={() => setWeekStart(current => addDays(current, -7))} aria-label="Previous week" title="Previous week"><ChevronLeft size={18} /></button>
+          <button className={styles.todayButton} onClick={() => setWeekStart(getMondayOf(new Date()))}>This week</button>
+          <button className={styles.iconButton} onClick={() => setWeekStart(current => addDays(current, 7))} aria-label="Next week" title="Next week"><ChevronRight size={18} /></button>
+        </div>
+        <div className={styles.weekStamp}>
+          <span>WEEK STARTING</span>
+          <strong>{formatWeek(weekStart)}</strong>
+        </div>
+      </header>
 
-      {/* ── Header ── */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 20px', borderBottom: '1px solid var(--color-border)', background: 'var(--surface)' }}>
-        <PageHeader
-          title="NOC shift scheduler"
-          lede={`Week of ${weekStart.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })}`}
-          primary={<>
-          <Btn onClick={() => setWeekStart(w => addDays(w, -7))}>← Prev</Btn>
-          <Btn onClick={() => setWeekStart(getMondayOf(new Date()))}>This Week</Btn>
-          <Btn onClick={() => setWeekStart(w => addDays(w, 7))}>Next →</Btn>
-          </>}
-        />
-      </div>
+      <section className={styles.content}>
+        <div className={styles.metrics} aria-label="Weekly shift summary">
+          <article className={styles.metricCard}>
+            <span className={`${styles.metricIcon} ${styles.teal}`}><Clock3 size={17} /></span>
+            <div><strong>{activeAssignments.length}</strong><span>Shifts scheduled</span></div>
+          </article>
+          <article className={styles.metricCard}>
+            <span className={`${styles.metricIcon} ${styles.green}`}><Users size={17} /></span>
+            <div><strong>{coveredStaff}<small> / {staff.length}</small></strong><span>Staff covered</span></div>
+          </article>
+          <article className={styles.metricCard}>
+            <span className={`${styles.metricIcon} ${styles.purple}`}><Layers3 size={17} /></span>
+            <div><strong>{shifts.length}</strong><span>Shift templates</span></div>
+          </article>
+        </div>
 
-      <div style={{ padding: 20 }}>
-        {/* ── Stats bar ── */}
-        <div style={{ display: 'flex', gap: 12, marginBottom: 16 }}>
-          {[
-            { label: 'Shifts This Week', val: assignments.filter(a => a.status !== 'cancelled').length, color: 'var(--color-teal)' },
-            { label: 'Staff Covered',    val: new Set(assignments.filter(a => a.status !== 'cancelled').map(a => a.user_id)).size, color: 'var(--color-green)' },
-            { label: 'Shift Templates',  val: shifts.length, color: 'var(--color-indigo)' },
-          ].map(s => (
-            <div key={s.label} style={{ ...card({ padding: '10px 16px', flex: 1 }), display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: 20, color: s.color }}>{s.val}</span>
-              <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>{s.label}</span>
+        <section className={styles.rotaCard} aria-label="Weekly staff rota">
+          <div className={styles.rotaHeader}>
+            <div>
+              <h2>Weekly rota</h2>
+              <p>{staff.length} active staff · {weekDays[0].toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} – {weekDays[6].toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</p>
             </div>
-          ))}
-        </div>
-
-        {/* ── Weekly Grid ── */}
-        <div style={{ ...card({ padding: 0, overflowX: 'auto' }) }} tabIndex={0} role="region" aria-label="Weekly rota">
-          {isLoading ? (
-            <div style={{ padding: 40, textAlign: 'center', color: 'var(--color-text-muted)', fontSize: 12 }}>Loading schedule…</div>
-          ) : staff.length === 0 ? (
-            <div style={{ padding: 40, textAlign: 'center', color: 'var(--color-text-muted)', fontSize: 12 }}>No active staff found.</div>
-          ) : (
-            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
-              <thead>
-                <tr>
-                  <th style={{ textAlign: 'left', fontSize: 9, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--color-text-muted)', padding: '10px 14px', borderBottom: '1px solid var(--color-border)', minWidth: 140, position: 'sticky', left: 0, background: 'var(--surface)', zIndex: 1 }}>
-                    Staff Member
-                  </th>
-                  {weekDays.map((d, i) => (
-                    <th key={i} style={{ textAlign: 'center', fontSize: 9, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: fmt(d) === fmt(new Date()) ? 'var(--color-teal)' : 'var(--color-text-muted)', padding: '10px 8px', borderBottom: '1px solid var(--color-border)', minWidth: 100, borderLeft: '1px solid var(--color-border)' }}>
-                      {dayLabel(d)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {staff.map((s: any) => {
-                  const sp   = s.profile || s;
-                  const name = sp.first_name ? `${sp.first_name} ${sp.last_name}` : s.email;
-                  return (
-                    <tr key={s.id}>
-                      <td style={{ padding: '8px 14px', borderBottom: '1px solid var(--color-border)', position: 'sticky', left: 0, background: 'var(--surface)', zIndex: 1 }}>
-                        <div style={{ fontWeight: 500, fontSize: 12, color: 'var(--color-text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 130 }}>{name}</div>
-                        <div style={{ fontSize: 10, color: 'var(--color-text-muted)' }}>{sp.role_name ?? ''}</div>
-                      </td>
-                      {weekDays.map((d, di) => {
-                        const dateStr    = fmt(d);
-                        const assignment = lookup[`${s.id}__${dateStr}`];
-                        const isToday    = dateStr === fmt(new Date());
-                        return (
-                          <td key={di} style={{ padding: 4, borderBottom: '1px solid var(--color-border)', borderLeft: '1px solid var(--color-border)', textAlign: 'center', background: isToday ? 'rgba(0,194,168,.03)' : 'transparent' }}>
-                            {assignment ? (
-                              <div
-                                onClick={() => openDetail(assignment)}
-                                style={{
-                                  background: (assignment.shift as any)?.color ?? 'rgba(0,194,168,.15)',
-                                  border: `1px solid ${(assignment.shift as any)?.color ?? 'var(--color-teal)'}`,
-                                  borderRadius: 6, padding: '4px 6px', cursor: 'pointer',
-                                  fontSize: 10, fontWeight: 600, color: 'var(--color-text-primary)',
-                                  transition: 'opacity .15s',
-                                }}>
-                                {(assignment.shift as any)?.name ?? '—'}
-                                <div style={{ fontSize: 9, fontWeight: 400, color: 'var(--color-text-muted)', marginTop: 1 }}>
-                                  {(assignment.shift as any)?.start_time}–{(assignment.shift as any)?.end_time}
-                                </div>
-                              </div>
-                            ) : (
-                              <div
-                                onClick={() => { if (canManageShifts) openAssign(s.id, dateStr); }}
-                                style={{
-                                  height: 46, borderRadius: 6, border: '1px dashed var(--color-border)',
-                                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                  cursor: canManageShifts ? 'pointer' : 'default', color: 'var(--color-text-muted)', fontSize: 14,
-                                  transition: 'all .15s',
-                                }}
-                                title={canManageShifts ? 'Click to assign shift' : 'Only team leads and managers can modify shifts'}>
-                                {canManageShifts ? '+' : '—'}
-                              </div>
-                            )}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </div>
-
-        {/* ── Shift legend ── */}
-        {shifts.length > 0 && (
-          <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-            {shifts.map((s: Shift) => (
-              <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 6, border: `1px solid ${s.color}`, fontSize: 11, color: 'var(--color-text-primary)' }}>
-                <div style={{ width: 8, height: 8, borderRadius: 2, background: s.color }} />
-                {s.name} ({s.start_time}–{s.end_time})
-              </div>
-            ))}
+            <span className={styles.permissionNote}>{canManageShifts ? 'Select an empty day to assign a shift' : 'Read only · shift changes require a team lead, manager, or superadmin'}</span>
           </div>
-        )}
-      </div>
 
-      {/* ── Assign Modal ── */}
-      {modal?.type === 'assign' && (
-        <GlassModal open onClose={() => setModal(null)} ariaLabel="Assign shift" size="sm">
-            <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--color-text-primary)', marginBottom: 16 }}>Assign Shift</div>
-            <div style={{ fontSize: 12, color: 'var(--color-text-muted)', marginBottom: 12 }}>
-              Date: <span style={{ color: 'var(--color-teal)', fontFamily: 'var(--font-mono)' }}>{modal.date}</span>
-            </div>
-            <Sel label="Shift Template" value={assignShiftId} onChange={setAssignShiftId}
-              options={shifts.map((s: Shift) => ({ label: `${s.name} (${s.start_time}–${s.end_time})`, value: s.id }))}
-            />
-            <div style={{ marginBottom: 14 }}>
-              <label style={{ display: 'block', fontSize: 9, fontWeight: 700, color: 'var(--color-text-muted)', marginBottom: 5, textTransform: 'uppercase', letterSpacing: '.1em' }}>Notes</label>
-              <input value={assignNotes} onChange={e => setAssignNotes(e.target.value)} placeholder="Optional notes…"
-                style={{ width: '100%', background: 'var(--color-surface-2)', border: '1px solid var(--color-border)', borderRadius: 8, padding: '9px 12px', color: 'var(--color-text-primary)', fontFamily: 'var(--font-body)', fontSize: 12, outline: 'none', boxSizing: 'border-box' }} />
-            </div>
-            {shifts.length === 0 && (
-              <div style={{ fontSize: 11, color: 'var(--color-amber)', marginBottom: 12 }}>
-                No shift templates defined. Create shift templates in Settings first.
-              </div>
+          <div className={styles.tableScroll} tabIndex={0} role="region" aria-label="Weekly rota, scroll horizontally to see all days">
+            {isLoading ? (
+              <div className={styles.emptyState}>Loading this week’s rota…</div>
+            ) : staff.length === 0 ? (
+              <div className={styles.emptyState}>No active staff found for this schedule.</div>
+            ) : (
+              <table className={styles.rotaTable}>
+                <thead>
+                  <tr>
+                    <th className={styles.staffHeading}>Staff member</th>
+                    {weekDays.map(date => {
+                      const key = dateKey(date);
+                      return <th key={key} className={key === todayKey ? styles.todayHeading : undefined}>
+                        <span>{date.toLocaleDateString('en-GB', { weekday: 'short' })}</span>
+                        <strong>{date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</strong>
+                        {key === todayKey && <em>Today</em>}
+                      </th>;
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  {staff.map((person: any) => {
+                    const profile = person.profile || person;
+                    const name = profile.first_name ? `${profile.first_name} ${profile.last_name ?? ''}`.trim() : (person.email ?? 'Staff member');
+                    const subtitle = profile.job_title ?? profile.role_name ?? person.email ?? 'Active staff';
+                    return <tr key={person.id}>
+                      <th scope="row" className={styles.staffCell}>
+                        <span className={styles.avatar}>{initials(name) || 'S'}</span>
+                        <span className={styles.staffIdentity}><strong title={name}>{name}</strong><small title={subtitle}>{subtitle}</small></span>
+                      </th>
+                      {weekDays.map(date => {
+                        const key = dateKey(date);
+                        const assignment = assignmentLookup[`${person.id}__${key}`];
+                        return <td key={key} className={key === todayKey ? styles.todayCell : undefined}>
+                          {assignment ? <button
+                            type="button"
+                            className={styles.shiftBlock}
+                            style={{ '--shift-color': (assignment.shift as any)?.color ?? '#06b6d4' } as React.CSSProperties}
+                            onClick={() => openDetails(assignment)}
+                            aria-label={`${(assignment.shift as any)?.name ?? 'Shift'} for ${name} on ${dayLabel(date)}`}
+                          >
+                            <strong>{(assignment.shift as any)?.name ?? 'Shift'}</strong>
+                            <span>{(assignment.shift as any)?.start_time ?? '—'}–{(assignment.shift as any)?.end_time ?? '—'}</span>
+                          </button> : <button
+                            type="button"
+                            className={styles.emptySlot}
+                            disabled={!canManageShifts}
+                            onClick={() => openAssign(person.id, key)}
+                            aria-label={canManageShifts ? `Assign shift to ${name} on ${dayLabel(date)}` : `No shift assigned for ${name} on ${dayLabel(date)}`}
+                            title={canManageShifts ? 'Assign shift' : 'Only team leads and managers can modify shifts'}
+                          >
+                            {canManageShifts ? <><Plus size={15} /><span>Assign</span></> : <span className={styles.emptyDash}>—</span>}
+                          </button>}
+                        </td>;
+                      })}
+                    </tr>;
+                  })}
+                </tbody>
+              </table>
             )}
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <Btn onClick={() => setModal(null)}>Cancel</Btn>
-              <Btn variant="brand"
-                disabled={!assignShiftId || createAssignment.isPending}
-                onClick={() => createAssignment.mutate({
-                  shift_id: assignShiftId,
-                  user_id:  modal.userId!,
-                  date:     modal.date!,
-                  notes:    assignNotes || undefined,
-                })}>
-                {createAssignment.isPending ? 'Saving…' : 'Assign'}
-              </Btn>
-            </div>
-          </GlassModal>
-      )}
+          </div>
+        </section>
 
-      {/* ── Detail Modal ── */}
-      {modal?.type === 'detail' && modal.assignment && (
-        <GlassModal open onClose={() => setModal(null)} ariaLabel="Shift assignment" size="sm">
-            <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--color-text-primary)', marginBottom: 12 }}>Shift Assignment</div>
-            {[
-              ['Shift',  (modal.assignment.shift as any)?.name ?? '—'],
-              ['Date',   modal.assignment.date],
-              ['Time',   `${(modal.assignment.shift as any)?.start_time ?? '?'} – ${(modal.assignment.shift as any)?.end_time ?? '?'}`],
-              ['Status', modal.assignment.status],
-              ['Notes',  modal.assignment.notes ?? '—'],
-            ].map(([k, v]) => (
-              <div key={k} style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderBottom: '1px solid var(--color-border)' }}>
-                <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>{k}</span>
-                <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--color-text-primary)' }}>{v}</span>
+        {shifts.length > 0 && <section className={styles.templates} aria-label="Shift template legend">
+          <div className={styles.templatesTitle}>Shift types</div>
+          {shifts.map(shift => <div className={styles.templateChip} key={shift.id}>
+            <span style={{ background: shift.color }} />
+            <strong>{shift.name}</strong>
+            <small>{shift.start_time}–{shift.end_time}</small>
+          </div>)}
+        </section>}
+      </section>
+
+      {modal?.type === 'assign' && <GlassModal open onClose={() => setModal(null)} ariaLabel="Assign shift" size="sm">
+        <div className={styles.modalTitle}>Assign shift</div>
+        <p className={styles.modalDate}>Select a template for <strong>{modal.date}</strong></p>
+        <ShiftSelect value={assignShiftId} onChange={setAssignShiftId} shifts={shifts} />
+        <div className={styles.field}>
+          <label htmlFor="shift-notes">Notes <span>Optional</span></label>
+          <input id="shift-notes" value={assignNotes} onChange={event => setAssignNotes(event.target.value)} placeholder="Add handover notes" />
+        </div>
+        {shifts.length === 0 && <div className={styles.noTemplates}>No shift templates are available. Create one in Settings → Shift templates.</div>}
+        <div className={styles.modalActions}>
+          <button className={styles.secondaryButton} onClick={() => setModal(null)}>Cancel</button>
+          <button className={styles.primaryButton} disabled={!assignShiftId || createAssignment.isPending} onClick={() => createAssignment.mutate({
+            shift_id: assignShiftId,
+            user_id: modal.userId!,
+            date: modal.date!,
+            notes: assignNotes || undefined,
+          })}>{createAssignment.isPending ? 'Assigning…' : 'Assign shift'}</button>
+        </div>
+      </GlassModal>}
+
+      {modal?.type === 'detail' && modal.assignment && <GlassModal open onClose={() => setModal(null)} ariaLabel="Shift assignment details" size="sm">
+        <div className={styles.modalTitle}>Shift details</div>
+        <p className={styles.modalDate}>Shift information and handover.</p>
+        <dl className={styles.detailList}>
+          <div><dt>Shift</dt><dd>{(modal.assignment.shift as any)?.name ?? '—'}</dd></div>
+          <div><dt>Date</dt><dd>{modal.assignment.date}</dd></div>
+          <div><dt>Hours</dt><dd>{(modal.assignment.shift as any)?.start_time ?? '—'}–{(modal.assignment.shift as any)?.end_time ?? '—'}</dd></div>
+          <div><dt>Status</dt><dd><span className={styles.statusPill}>{modal.assignment.status}</span></dd></div>
+        </dl>
+        {modal.assignment.user_id === currentUserId && modal.assignment.status !== 'cancelled' && modal.assignment.status !== 'swapped' && <section className={styles.reassignmentRequestSection}>
+          <div className={styles.handoverHeading}>
+            <strong>Request reassignment</strong>
+            <span>A team lead, manager, or superadmin must review it</span>
+          </div>
+          {requestsLoading ? <div className={styles.commentEmpty}>Loading request status…</div> : <>
+            {myReassignmentRequests.map(request => <article className={styles.requestStatusCard} key={request.id}>
+              <div className={styles.commentMeta}>
+                <strong>Request {request.status}</strong>
+                <time dateTime={request.created_at ?? undefined}>{formatCommentTime(request.reviewed_at ?? request.created_at ?? null)}</time>
               </div>
-            ))}
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
-              <Btn onClick={() => setModal(null)}>Close</Btn>
-              {canManageShifts && modal.assignment.status !== 'cancelled' && (
-                <Btn variant="rose"
-                  disabled={cancelAssignment.isPending}
-                  onClick={() => cancelAssignment.mutate(modal.assignment!.id)}>
-                  {cancelAssignment.isPending ? 'Cancelling…' : 'Cancel Shift'}
-                </Btn>
-              )}
+              <p><b>Reason:</b> {request.reason}</p>
+              {request.review_reason && <p><b>Manager response:</b> {request.review_reason}</p>}
+            </article>)}
+            {!myReassignmentRequests.some(request => request.status === 'pending') && <>
+              <textarea
+                className={styles.commentInput}
+                value={reassignmentReason}
+                maxLength={3000}
+                onChange={event => setReassignmentReason(event.target.value)}
+                placeholder="Explain why you need this duty reassigned…"
+                aria-label="Reason for requesting shift reassignment"
+              />
+              <div className={styles.handoverFooter}>
+                <span>{reassignmentReason.length}/3000</span>
+                <button
+                  className={styles.primaryButton}
+                  disabled={!reassignmentReason.trim() || requestReassignment.isPending}
+                  onClick={() => requestReassignment.mutate({ assignmentId: modal.assignment!.id, reason: reassignmentReason.trim() })}
+                >{requestReassignment.isPending ? 'Sending…' : 'Send request'}</button>
+              </div>
+            </>}
+          </>}
+        </section>}
+        <section className={styles.handoverSection}>
+          <div className={styles.handoverHeading}>
+            <strong>Handover comments</strong>
+            <span>Posts cannot be edited or removed</span>
+          </div>
+          <div className={styles.commentThread} aria-live="polite">
+            {modal.assignment.notes && <article className={styles.comment}>
+              <div className={styles.commentMeta}><strong>Assignment note</strong><span>Added when shift was scheduled</span></div>
+              <p>{modal.assignment.notes}</p>
+            </article>}
+            {commentsLoading ? <div className={styles.commentEmpty}>Loading handover comments…</div>
+              : handoverComments.length === 0 && !modal.assignment.notes ? <div className={styles.commentEmpty}>No handover comments yet.</div>
+              : handoverComments.map(comment => <article className={styles.comment} key={comment.id}>
+                <div className={styles.commentMeta}><strong>{comment.author_name}</strong><time dateTime={comment.created_at ?? undefined}>{formatCommentTime(comment.created_at)}</time></div>
+                <p>{comment.body}</p>
+              </article>)}
+          </div>
+          {(canManageShifts || modal.assignment.user_id === currentUserId) && <div className={styles.commentComposer}>
+            <textarea
+              className={styles.commentInput}
+              value={commentDraft}
+              maxLength={5000}
+              onChange={event => setCommentDraft(event.target.value)}
+              placeholder={'Share what was completed and what the next shift should follow up on…'}
+              aria-label="Write a handover comment"
+            />
+            <div className={styles.handoverFooter}>
+              <span>{commentDraft.length}/5000</span>
+              <button
+                className={styles.primaryButton}
+                disabled={!commentDraft.trim() || postHandoverComment.isPending}
+                onClick={() => postHandoverComment.mutate({ assignmentId: modal.assignment!.id, body: commentDraft.trim() })}
+              >{postHandoverComment.isPending ? 'Posting…' : 'Post comment'}</button>
             </div>
-          </GlassModal>
-      )}
-    </div>
+          </div>}
+        </section>
+        <div className={styles.modalActions}>
+          <button className={styles.secondaryButton} onClick={() => setModal(null)}>Close</button>
+          {canManageShifts && modal.assignment.status !== 'cancelled' && <button
+            className={styles.dangerButton}
+            disabled={cancelAssignment.isPending}
+            onClick={() => cancelAssignment.mutate(modal.assignment!.id)}
+          >{cancelAssignment.isPending ? 'Cancelling…' : 'Cancel shift'}</button>}
+        </div>
+      </GlassModal>}
+
+    </main>
   );
 }

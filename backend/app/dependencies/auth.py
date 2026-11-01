@@ -54,11 +54,16 @@ async def get_current_user(
 
     user_id = payload.get("sub")
     if not user_id:
-        raise HTTPException(status_code=401, detail="Token missing subject.")
+        raise HTTPException(status_code=401, detail="Token missing subject.", headers={"WWW-Authenticate": "Bearer"})
+
+    try:
+        parsed_user_id = uuid.UUID(user_id)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=401, detail="Token subject is invalid.", headers={"WWW-Authenticate": "Bearer"})
 
     user = (await db.execute(
         select(User)
-        .where(User.id == uuid.UUID(user_id))
+        .where(User.id == parsed_user_id)
         .options(
             selectinload(User.role),
             selectinload(User.staff_profile),
@@ -67,7 +72,7 @@ async def get_current_user(
     )).scalar_one_or_none()
 
     if not user or getattr(user, "is_deleted", False):
-        raise HTTPException(status_code=401, detail="User not found.")
+        raise HTTPException(status_code=401, detail="User not found.", headers={"WWW-Authenticate": "Bearer"})
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Account is deactivated.")
 

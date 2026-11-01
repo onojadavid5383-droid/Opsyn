@@ -45,6 +45,10 @@ from app.modules.network.models import NetAsset, NetCable, NetConnection, NetFib
 from app.modules.design.models import (
     Design, DesignInput, DesignInputUpload, DesignOperation, DesignValidationIssue, DesignVersion,
 )
+from app.modules.shifts.models import (
+    Shift, ShiftAssignment, ShiftHandoverComment, ShiftReassignmentRequest,
+    ShiftSwapRequest, OutageNotificationRule, OutageNotificationLog,
+)
 
 # Legacy form system (renamed tables — kept for backward compatibility)
 from app.modules.forms.models import (

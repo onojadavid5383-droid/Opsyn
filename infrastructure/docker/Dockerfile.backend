@@ -20,6 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Create venv at /opt/venv — completely outside the app mount path
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
+ENV MPLCONFIGDIR=/tmp/matplotlib
 
 # Install all Python dependencies from requirements.txt
 COPY requirements.txt /build/requirements.txt
@@ -39,6 +40,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # This path is NEVER touched by the ./backend:/app volume mount
 COPY --from=builder /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
+ENV MPLCONFIGDIR=/tmp/matplotlib
 
 WORKDIR /app
 
@@ -48,6 +50,7 @@ COPY . .
 # Non-root user
 RUN addgroup --system opsyn && \
     adduser --system --ingroup opsyn opsyn && \
+    mkdir -p /tmp/matplotlib && chown -R opsyn:opsyn /tmp/matplotlib && \
     chown -R opsyn:opsyn /app && \
     chown -R opsyn:opsyn /opt/venv
 

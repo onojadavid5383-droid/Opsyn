@@ -31,21 +31,26 @@ def verify_password(plain: str, hashed: str) -> bool:
 def create_access_token(subject: str, extra: Optional[dict[str, Any]] = None) -> str:
     now     = datetime.now(timezone.utc)
     expires = now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    payload = {"sub": str(subject), "iat": now, "exp": expires,
-               "type": "access", **(extra or {})}
+    payload = {"sub": str(subject), **(extra or {}), "iat": now, "exp": expires,
+               "iss": settings.JWT_ISSUER, "aud": settings.JWT_AUDIENCE,
+               "type": "access"}
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
-def create_refresh_token(subject: str) -> str:
+def create_refresh_token(subject: str, family_id: Optional[str] = None) -> str:
     now     = datetime.now(timezone.utc)
     expires = now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
-    payload = {"sub": str(subject), "iat": now, "exp": expires, "type": "refresh"}
+    payload = {"sub": str(subject), "iat": now, "exp": expires,
+               "iss": settings.JWT_ISSUER, "aud": settings.JWT_AUDIENCE,
+               "type": "refresh", "jti": __import__("uuid").uuid4().hex,
+               "family_id": family_id or __import__("uuid").uuid4().hex}
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
 def decode_token(token: str) -> dict[str, Any]:
     """Raises JWTError if invalid or expired."""
-    return jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+    return jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM],
+                      issuer=settings.JWT_ISSUER, audience=settings.JWT_AUDIENCE)
 
 
 def verify_access_token(token: str) -> Optional[dict[str, Any]]:
@@ -65,5 +70,7 @@ def create_invite_token(user_id: str) -> str:
     """One-time 24h invite token for new staff activation links."""
     now     = datetime.now(timezone.utc)
     expires = now + timedelta(hours=24)
-    payload = {"sub": str(user_id), "iat": now, "exp": expires, "type": "invite"}
+    payload = {"sub": str(user_id), "iat": now, "exp": expires,
+               "iss": settings.JWT_ISSUER, "aud": settings.JWT_AUDIENCE,
+               "type": "invite"}
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)

@@ -479,7 +479,11 @@ export type NotificationType =
   | 'staff_created'
   | 'staff_deactivated'
   | 'task_assigned'
-  | 'task_overdue';
+  | 'task_overdue'
+  | 'shift_reassignment_requested'
+  | 'shift_reassignment_approved'
+  | 'shift_reassignment_rejected'
+  | 'shift_reassigned';
 
 export interface Notification {
   id: string;
@@ -893,6 +897,26 @@ export interface ShiftSwapRequest {
   responded_by?: string;
   responded_at?: string;
   created_at?: string;
+}
+
+export interface ShiftReassignmentRequest {
+  id: string;
+  assignment_id: string;
+  requester_id: string;
+  requester_name: string;
+  requester_email: string;
+  current_assignee_id: string;
+  reason: string;
+  status: 'pending' | 'approved' | 'rejected';
+  review_reason?: string | null;
+  new_assignee_id?: string | null;
+  shift_name: string;
+  shift_color?: string | null;
+  date: string;
+  start_time: string;
+  end_time: string;
+  created_at?: string | null;
+  reviewed_at?: string | null;
 }
 
 // ── Outage Notification Rules ──────────────────────────────────

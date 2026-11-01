@@ -4,6 +4,8 @@
 # ============================================================
 
 from datetime import datetime, timezone
+import hashlib
+import json
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, Response, Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,7 +21,7 @@ from app.modules.staff.models import User, StaffProfile
 from app.modules.tenants.models import Tenant
 from app.modules.tenants.setup_service import apply_fttx_template
 from app.modules.audit.service import audit_service
-from jose import JWTError
+from jose import JWTError, jwt
 
 import logging
 log = logging.getLogger("opsyn.auth")
@@ -28,6 +30,122 @@ router = APIRouter()
 
 REFRESH_COOKIE = "opsyn_refresh"
 REFRESH_TTL    = settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400
+ROTATE_REFRESH_LUA = """
+local raw = redis.call('GET', KEYS[1])
+if not raw then return 0 end
+local ok, data = pcall(cjson.decode, raw)
+if not ok then
+  if redis.call('DEL', KEYS[1]) == 1 then return 2 end
+  return 0
+end
+if data.state == 'used' then
+  redis.call('SET', KEYS[2], 'revoked', 'EX', ARGV[1])
+  return -1
+end
+if redis.call('GET', KEYS[2]) == 'revoked' then return -2 end
+data.state = 'used'
+redis.call('SET', KEYS[1], cjson.encode(data), 'EX', ARGV[1])
+return 1
+"""
+ISSUE_REFRESH_LUA = """
+local family = redis.call('GET', KEYS[1])
+if family == 'revoked' then return 0 end
+if not family then redis.call('SET', KEYS[1], 'active', 'EX', ARGV[1]) end
+redis.call('SET', KEYS[2], ARGV[2], 'EX', ARGV[1])
+redis.call('SADD', KEYS[3], ARGV[3])
+redis.call('EXPIRE', KEYS[3], ARGV[1])
+return 1
+"""
+
+async def _issue_refresh(user_id: str, request: Request, family_id: str | None = None,
+                         issued_at: int | None = None) -> str:
+    family_id = family_id or uuid.uuid4().hex
+    token = create_refresh_token(user_id, family_id)
+    claims = decode_token(token)
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    now = int(datetime.now(timezone.utc).timestamp())
+    payload = {"user_id": user_id, "jti": claims["jti"], "family_id": family_id,
+               "state": "active", "ua": request.headers.get("user-agent", "")[:512],
+               "issued_at": issued_at or now, "last_used": now, "expires": claims["exp"]}
+    client = redis_pool.client
+    issued = await client.eval(ISSUE_REFRESH_LUA, 3,
+        f"session-family:{family_id}", f"refresh:{token_hash}", f"user-families:{user_id}",
+        REFRESH_TTL, json.dumps(payload), family_id)
+    if not issued:
+        raise HTTPException(status_code=401, detail="Refresh session revoked.")
+    return token
+
+async def _consume_refresh(token: str, user_agent: str, legacy_issued_at: int,
+                           db: AsyncSession) -> tuple[str, str, int] | None:
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    client = redis_pool.client
+    # Existing deployments stored only user_id. Consume and migrate those
+    # cookies on their next refresh without forcing a global sign-out.
+    raw = await client.get(f"refresh:{token_hash}")
+    if not raw:
+        return None
+    if not str(raw).startswith("{"):
+        family_id = uuid.uuid4().hex
+        removed = await client.eval(
+            "local raw = redis.call('GET', KEYS[1]); "
+            "if raw ~= ARGV[1] then return 0 end; "
+            "redis.call('SET', KEYS[1], cjson.encode({state='used', user_id=raw, family_id=ARGV[2], legacy=true}), 'EX', ARGV[3]); "
+            "return 1",
+            1, f"refresh:{token_hash}", raw, family_id, REFRESH_TTL)
+        if not removed:
+            return None
+        if int(datetime.now(timezone.utc).timestamp()) - legacy_issued_at > settings.SESSION_ABSOLUTE_TIMEOUT_DAYS * 86400:
+            await client.setex(f"session-family:{family_id}", REFRESH_TTL, "revoked")
+            return None
+        return str(raw), family_id, legacy_issued_at
+    record = json.loads(raw)
+    status = await client.eval(ROTATE_REFRESH_LUA, 2, f"refresh:{token_hash}",
+                               f"session-family:{record['family_id']}", REFRESH_TTL)
+    if status == -1:
+        await redis_pool.client.setex(f"session-family:{record['family_id']}", REFRESH_TTL, "revoked")
+        log.warning("auth.refresh_reuse", extra={"family_id": record["family_id"]})
+        try:
+            await audit_service.log(db, uuid.UUID(record["user_id"]), "auth.refresh_reuse",
+                                    "session_family", after_state={"family_id": record["family_id"]},
+                                    user_agent=user_agent[:512])
+        except Exception:
+            log.exception("audit_log_write_failed")
+        return None
+    if status != 1:
+        return None
+    now = int(datetime.now(timezone.utc).timestamp())
+    reason = None
+    if now - int(record["last_used"]) > settings.SESSION_IDLE_TIMEOUT_MINUTES * 60:
+        reason = "idle_timeout"
+    elif now - int(record["issued_at"]) > settings.SESSION_ABSOLUTE_TIMEOUT_DAYS * 86400:
+        reason = "absolute_timeout"
+    elif record.get("ua", "") != user_agent[:512]:
+        reason = "user_agent_changed"
+    if reason:
+        await client.setex(f"session-family:{record['family_id']}", REFRESH_TTL, "revoked")
+        log.warning("auth.session_revoked", extra={"family_id": record["family_id"], "reason": reason})
+        return None
+    record["last_used"] = now
+    return record["user_id"], record["family_id"], int(record["issued_at"])
+
+def _require_csrf(request: Request) -> None:
+    origin = request.headers.get("origin")
+    if request.headers.get("x-opsyn-csrf") != "1" or origin not in settings.ALLOWED_ORIGINS:
+        log.warning("auth.csrf_denied", extra={"path": request.url.path, "origin": origin})
+        raise HTTPException(status_code=403, detail="CSRF validation failed.")
+
+def _set_refresh_cookie(response: Response, token: str) -> None:
+    response.set_cookie(REFRESH_COOKIE, token, httponly=True, secure=True,
+                        samesite="lax", max_age=REFRESH_TTL, path="/api/v1/auth")
+
+async def _revoke_user_sessions(user_id: str) -> None:
+    client = redis_pool.client
+    families = await client.smembers(f"user-families:{user_id}")
+    pipe = client.pipeline()
+    for family_id in families:
+        pipe.setex(f"session-family:{family_id}", REFRESH_TTL, "revoked")
+    pipe.delete(f"user-families:{user_id}")
+    await pipe.execute()
 
 
 # ── Schemas ───────────────────────────────────────────────────
@@ -49,6 +167,16 @@ async def login(
     request:  Request,
     db:       AsyncSession = Depends(get_db),
 ):
+    import hashlib
+    ip = request.client.host if request.client else "unknown"
+    login_key = "auth-login:" + hashlib.sha256(f"{ip}:{payload.email.lower()}".encode()).hexdigest()
+    attempts = await redis_pool.client.incr(login_key)
+    if attempts == 1:
+        await redis_pool.client.expire(login_key, settings.LOGIN_RATE_LIMIT_WINDOW)
+    if attempts > settings.LOGIN_RATE_LIMIT_ATTEMPTS:
+        log.warning("auth.login_locked", extra={"ip": ip})
+        raise HTTPException(status_code=429, detail="Too many login attempts. Try again later.",
+                            headers={"Retry-After": str(settings.LOGIN_RATE_LIMIT_WINDOW)})
     # Load user (explicitly join-load role so we can read role.name/level)
     from sqlalchemy.orm import joinedload as _jl
     user = (await db.execute(
@@ -58,6 +186,7 @@ async def login(
     )).scalar_one_or_none()
 
     if not user or not verify_password(payload.password, user.password_hash):
+        log.warning("auth.login_denied", extra={"ip": ip})
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
@@ -73,6 +202,8 @@ async def login(
             detail="Account is deactivated. Contact your administrator.",
         )
 
+    await redis_pool.client.delete(login_key)
+
     # Build token extra claims — tenant_id included for TenantMiddleware
     extra = {
         "role":       user.role.name,
@@ -82,23 +213,10 @@ async def login(
     }
 
     access_token   = create_access_token(str(user.id), extra)
-    refresh_token  = create_refresh_token(str(user.id))
-
-    # Store hashed refresh token in Redis
-    import hashlib
-    rh = hashlib.sha256(refresh_token.encode()).hexdigest()
-    await redis_pool.client.setex(f"refresh:{rh}", REFRESH_TTL, str(user.id))
+    refresh_token = await _issue_refresh(str(user.id), request)
 
     # Set httpOnly cookie for refresh token
-    response.set_cookie(
-        key=REFRESH_COOKIE,
-        value=refresh_token,
-        httponly=True,
-        secure=(settings.ENVIRONMENT == "production"),
-        samesite="lax",
-        max_age=REFRESH_TTL,
-        path="/api/v1/auth",
-    )
+    _set_refresh_cookie(response, refresh_token)
 
     # Update last login
     user.last_login_at = datetime.now(timezone.utc)
@@ -134,26 +252,35 @@ async def login(
 
 @router.post("/refresh", response_model=dict)
 async def refresh_token(request: Request, response: Response, db: AsyncSession = Depends(get_db)):
+    _require_csrf(request)
     token = request.cookies.get(REFRESH_COOKIE)
     if not token:
+        log.warning("auth.refresh_denied", extra={"reason": "missing_cookie"})
         raise HTTPException(status_code=401, detail="No refresh token.")
 
     try:
-        payload = decode_token(token)
+        try:
+            payload = decode_token(token)
+        except JWTError:
+            # Transitional decode for refresh JWTs minted before issuer/audience
+            # claims were introduced. Redis membership is still required below.
+            payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
         if payload.get("type") != "refresh":
             raise ValueError("Not a refresh token")
         user_id = payload["sub"]
     except (JWTError, ValueError):
+        log.warning("auth.refresh_denied", extra={"reason": "invalid_token"})
         raise HTTPException(status_code=401, detail="Invalid refresh token.")
 
-    import hashlib
-    rh = hashlib.sha256(token.encode()).hexdigest()
-    stored = await redis_pool.client.get(f"refresh:{rh}")
-    if not stored:
+    consumed = await _consume_refresh(token, request.headers.get("user-agent", ""),
+                                      int(payload.get("iat", 0)), db)
+    if not consumed:
+        log.warning("auth.refresh_denied", extra={"reason": "revoked_or_expired"})
         raise HTTPException(status_code=401, detail="Refresh token revoked or expired.")
-
-    # Rotate: delete old, issue new
-    await redis_pool.client.delete(f"refresh:{rh}")
+    consumed_user_id, family_id, issued_at = consumed
+    if consumed_user_id != str(user_id):
+        log.warning("auth.refresh_denied", extra={"reason": "subject_mismatch"})
+        raise HTTPException(status_code=401, detail="Invalid refresh session.")
 
     # Refresh requests run outside the login path, so eagerly load the role
     # before building the access-token claims. Accessing a lazy relationship
@@ -164,20 +291,20 @@ async def refresh_token(request: Request, response: Response, db: AsyncSession =
         select(User).where(User.id == user_id).options(joinedload(User.role))
     )).scalar_one_or_none()
     if not user or not user.is_active:
+        await redis_pool.client.setex(f"session-family:{family_id}", REFRESH_TTL, "revoked")
+        log.warning("auth.refresh_denied", extra={"user_id": str(user_id), "reason": "inactive_account"})
         raise HTTPException(status_code=401, detail="User not found or inactive.")
+
+    log.info("auth.refresh", extra={"user_id": str(user.id), "family_id": family_id})
 
     extra = {
         "role": user.role.name, "role_level": user.role.level, "username": user.username,
         "tenant_id": str(user.tenant_id) if hasattr(user, "tenant_id") and user.tenant_id else None,
     }
     new_access  = create_access_token(str(user.id), extra)
-    new_refresh = create_refresh_token(str(user.id))
-    new_rh      = hashlib.sha256(new_refresh.encode()).hexdigest()
-    await redis_pool.client.setex(f"refresh:{new_rh}", REFRESH_TTL, str(user.id))
+    new_refresh = await _issue_refresh(str(user.id), request, family_id, issued_at)
 
-    response.set_cookie(REFRESH_COOKIE, new_refresh, httponly=True,
-                        secure=(settings.ENVIRONMENT=="production"),
-                        samesite="lax", max_age=REFRESH_TTL, path="/api/v1/auth")
+    _set_refresh_cookie(response, new_refresh)
 
     return {"success": True, "data": {"access_token": new_access, "token_type": "bearer",
                                        "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60}}
@@ -234,17 +361,9 @@ async def activate_account(
         "tenant_id":  str(user.tenant_id) if user.tenant_id else None,
     }
     access_token  = create_access_token(str(user.id), extra)
-    refresh_token = create_refresh_token(str(user.id))
+    refresh_token = await _issue_refresh(str(user.id), request)
 
-    import hashlib
-    rh = hashlib.sha256(refresh_token.encode()).hexdigest()
-    await redis_pool.client.setex(f"refresh:{rh}", REFRESH_TTL, str(user.id))
-
-    response.set_cookie(
-        key=REFRESH_COOKIE, value=refresh_token,
-        httponly=True, secure=(settings.ENVIRONMENT == "production"),
-        samesite="lax", max_age=REFRESH_TTL, path="/api/v1/auth",
-    )
+    _set_refresh_cookie(response, refresh_token)
 
     try:
         await audit_service.log(db, user.id, "auth.account_activated", "user", user.id,
@@ -296,6 +415,7 @@ async def reset_password_with_token(
         raise HTTPException(status_code=422, detail="Password must be at least 8 characters.")
 
     user.password_hash = hash_password(body.new_password)
+    await _revoke_user_sessions(str(user.id))
     return {"success": True, "message": "Password reset successfully."}
 
 
@@ -420,17 +540,9 @@ async def register_tenant(
         "tenant_id":  str(tenant.id),
     }
     access_token  = create_access_token(str(admin_id), extra)
-    refresh_token = create_refresh_token(str(admin_id))
+    refresh_token = await _issue_refresh(str(admin_id), request)
 
-    import hashlib
-    rh = hashlib.sha256(refresh_token.encode()).hexdigest()
-    await redis_pool.client.setex(f"refresh:{rh}", REFRESH_TTL, str(admin_id))
-
-    response.set_cookie(
-        key=REFRESH_COOKIE, value=refresh_token,
-        httponly=True, secure=(settings.ENVIRONMENT == "production"),
-        samesite="lax", max_age=REFRESH_TTL, path="/api/v1/auth",
-    )
+    _set_refresh_cookie(response, refresh_token)
 
     return {
         "success": True,
@@ -452,11 +564,21 @@ async def register_tenant(
 @router.post("/logout")
 async def logout(response: Response, request: Request, caller: User = Depends(get_current_user),
                  db: AsyncSession = Depends(get_db)):
+    _require_csrf(request)
     token = request.cookies.get(REFRESH_COOKIE)
     if token:
-        import hashlib
-        rh = hashlib.sha256(token.encode()).hexdigest()
-        await redis_pool.client.delete(f"refresh:{rh}")
+        try:
+            payload = decode_token(token)
+        except JWTError:
+            try:
+                payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+            except JWTError:
+                payload = {}
+        if payload.get("family_id"):
+            await redis_pool.client.setex(f"session-family:{payload['family_id']}", REFRESH_TTL, "revoked")
+        else:
+            rh = hashlib.sha256(token.encode()).hexdigest()
+            await redis_pool.client.delete(f"refresh:{rh}")
     response.delete_cookie(REFRESH_COOKIE, path="/api/v1/auth")
     try:
         await audit_service.log(db, caller.id, "auth.logout", "user", caller.id,
@@ -466,3 +588,34 @@ async def logout(response: Response, request: Request, caller: User = Depends(ge
         # over one, but never lose it silently either.
         log.exception("audit_log_write_failed")
     return {"success": True, "message": "Logged out successfully."}
+
+
+@router.post("/logout-all")
+async def logout_all(request: Request, response: Response, caller: User = Depends(get_current_user),
+                     db: AsyncSession = Depends(get_db)):
+    _require_csrf(request)
+    families = await redis_pool.client.smembers(f"user-families:{caller.id}")
+    pipe = redis_pool.client.pipeline()
+    for family_id in families:
+        pipe.setex(f"session-family:{family_id}", REFRESH_TTL, "revoked")
+    pipe.delete(f"user-families:{caller.id}")
+    await pipe.execute()
+    response.delete_cookie(REFRESH_COOKIE, path="/api/v1/auth", secure=True,
+                           httponly=True, samesite="lax")
+    try:
+        await audit_service.log(db, caller.id, "auth.logout_all", "user", caller.id,
+                                tenant_id=caller.tenant_id)
+    except Exception:
+        log.exception("audit_log_write_failed")
+    return {"success": True, "message": "All sessions revoked."}
+
+
+@router.get("/me")
+async def auth_me(caller: User = Depends(get_current_user)):
+    return {"success": True, "data": {"user": {
+        "id": str(caller.id), "username": caller.username, "email": caller.email,
+        "role": {"id": str(caller.role.id), "name": caller.role.name,
+                 "level": caller.role.level, "is_system_role": caller.role.is_system_role},
+        "role_level": caller.role.level, "is_active": caller.is_active,
+        "tenant_id": str(caller.tenant_id) if caller.tenant_id else None,
+    }, "session_idle_timeout_minutes": settings.SESSION_IDLE_TIMEOUT_MINUTES}}

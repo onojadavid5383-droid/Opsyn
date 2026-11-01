@@ -6,16 +6,22 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { notificationsApi } from '../../api/index';
+import { notificationsApi, shiftsApi } from '../../api/index';
+import { staffApi } from '../../api/staff.api';
 import { useUIStore } from '../../store/ui.store';
+import { useAuthStore } from '../../store/auth.store';
 import { Button } from '../../components/ui';
+import { GlassModal, GlassSelect } from '../../components/glass';
 import { PageHeader } from '../../components/layout/Page';
 
 const toArr = (d: any): any[] => Array.isArray(d) ? d : (d?.items ?? []);
 
 function useToast() {
   const { addToast } = useUIStore();
-  return { success: (title: string) => addToast({ type: 'success', title }) };
+  return {
+    success: (title: string) => addToast({ type: 'success', title }),
+    error: (title: string) => addToast({ type: 'error', title }),
+  };
 }
 
 // ── Category definitions ──────────────────────────────────────
@@ -40,7 +46,8 @@ const CATEGORIES: Array<{ key: string; label: string; color: string; types: stri
     label: 'Approvals',
     color: 'var(--color-green)',
     types: ['approval_needed', 'done_approved', 'done_rejected', 'task_completed',
-            'onboarding_pending', 'onboarding_approved', 'onboarding_rejected'],
+            'onboarding_pending', 'onboarding_approved', 'onboarding_rejected',
+            'shift_reassignment_requested', 'shift_reassignment_approved', 'shift_reassignment_rejected', 'shift_reassigned'],
   },
   {
     key:   'transfer',
@@ -82,6 +89,10 @@ const TYPE_ICONS: Record<string, string> = {
   onboarding_pending:  '📋',
   onboarding_approved: '✅',
   onboarding_rejected: '❌',
+  shift_reassignment_requested: '🕒',
+  shift_reassignment_approved:  '✅',
+  shift_reassignment_rejected:  '❌',
+  shift_reassigned:             '🔁',
   dept_transfer:       '🔀',
   task_forwarded:      '➡️',
   task_pushed_back:    '⬅️',
@@ -98,13 +109,28 @@ export default function NotificationsPage() {
   const toast    = useToast();
   const navigate = useNavigate();
   const qc       = useQueryClient();
+  const canReviewReassignments = useAuthStore(state => state.roleLevel >= 3);
 
   const [activeCategory, setActiveCategory] = useState<string>('all');
+  const [decision, setDecision] = useState<{ request: any; notificationId: string; status: 'approved' | 'rejected' } | null>(null);
+  const [replacementUserId, setReplacementUserId] = useState('');
+  const [reviewReason, setReviewReason] = useState('');
 
   const { data, isLoading } = useQuery({
     queryKey: ['notifications'],
     queryFn:  notificationsApi.list,
     refetchInterval: 30000,
+  });
+  const { data: pendingReassignments = [] } = useQuery({
+    queryKey: ['shifts', 'reassignment-requests', 'pending'],
+    queryFn: shiftsApi.listPendingReassignmentRequests,
+    enabled: canReviewReassignments,
+    refetchInterval: 30000,
+  });
+  const { data: staffData } = useQuery({
+    queryKey: ['staff', 'active'],
+    queryFn: () => staffApi.list({ status: 'active', size: 200 }),
+    enabled: canReviewReassignments,
   });
 
   const markRead = useMutation({
@@ -124,7 +150,28 @@ export default function NotificationsPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
   });
 
+  const decideReassignment = useMutation({
+    mutationFn: (payload: { requestId: string; assignmentId: string; notificationId: string; status: 'approved' | 'rejected'; review_reason: string; new_assignee_id?: string }) =>
+      shiftsApi.decideReassignmentRequest(payload.requestId, {
+        status: payload.status,
+        review_reason: payload.review_reason,
+        new_assignee_id: payload.new_assignee_id,
+      }),
+    onSuccess: (_request, payload) => {
+      qc.invalidateQueries({ queryKey: ['shifts', 'reassignment-requests'] });
+      qc.invalidateQueries({ queryKey: ['shifts', 'weekly'] });
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+      markRead.mutate(payload.notificationId);
+      setDecision(null);
+      setReplacementUserId('');
+      setReviewReason('');
+      toast.success(payload.status === 'approved' ? 'Shift reassigned' : 'Reassignment request rejected');
+    },
+    onError: (error: any) => toast.error(error?.detail ?? error?.response?.data?.detail ?? 'Could not review reassignment request.'),
+  });
+
   const notifs = toArr(data);
+  const staff = toArr((staffData as any)?.items ?? staffData);
   const unread = notifs.filter((n: any) => !n.is_read).length;
 
   const filtered = activeCategory === 'all'
@@ -142,13 +189,28 @@ export default function NotificationsPage() {
     }
   }
 
+  function requestIdFromNotification(n: any): string | null {
+    if (n.type !== 'shift_reassignment_requested' || !n.action_url) return null;
+    try {
+      return new URL(n.action_url, window.location.origin).searchParams.get('reassignment_request_id');
+    } catch {
+      return null;
+    }
+  }
+
+  function openReassignmentDecision(request: any, notificationId: string, status: 'approved' | 'rejected') {
+    setReplacementUserId('');
+    setReviewReason('');
+    setDecision({ request, notificationId, status });
+  }
+
   // Category badge counts
   const catCounts: Record<string, number> = { all: unread };
   for (const cat of CATEGORIES) {
     catCounts[cat.key] = notifs.filter((n: any) => !n.is_read && getCategoryForType(n.type).key === cat.key).length;
   }
 
-  return (
+  return <>
     <div style={{ display: 'flex', height: '100%', overflow: 'hidden', background: 'var(--color-surface)' }}>
 
       {/* Sidebar: category tabs */}
@@ -245,6 +307,10 @@ export default function NotificationsPage() {
             const cat = getCategoryForType(n.type);
             const borderColor = n.is_read ? 'transparent' : cat.color;
             const hasLink = !!n.action_url;
+            const requestId = requestIdFromNotification(n);
+            const reassignmentRequest = requestId
+              ? pendingReassignments.find((request: any) => request.id === requestId)
+              : undefined;
             return (
               <div
                 key={n.id}
@@ -317,6 +383,18 @@ export default function NotificationsPage() {
                       <span style={{ fontSize: 10, color: cat.color, fontWeight: 600 }}>View →</span>
                     )}
                   </div>
+                  {canReviewReassignments && reassignmentRequest && (
+                    <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                      <Button variant="secondary" size="sm" onClick={(event: any) => {
+                        event.stopPropagation();
+                        openReassignmentDecision(reassignmentRequest, n.id, 'rejected');
+                      }}>Reject</Button>
+                      <Button variant="primary" size="sm" onClick={(event: any) => {
+                        event.stopPropagation();
+                        openReassignmentDecision(reassignmentRequest, n.id, 'approved');
+                      }}>Approve &amp; reassign</Button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Mark read */}
@@ -335,5 +413,65 @@ export default function NotificationsPage() {
         </div>
       </div>
     </div>
-  );
+
+    {decision && <GlassModal
+      open
+      onClose={() => setDecision(null)}
+      ariaLabel={decision.status === 'approved' ? 'Approve and reassign shift' : 'Reject shift reassignment'}
+      size="sm"
+    >
+      <h2 style={{ margin: '0 0 6px', color: 'var(--color-text-primary)', fontSize: 16 }}>
+        {decision.status === 'approved' ? 'Approve and reassign duty' : 'Reject reassignment request'}
+      </h2>
+      <p style={{ margin: '0 0 14px', color: 'var(--color-text-muted)', fontSize: 11 }}>
+        {decision.request.requester_name} · {decision.request.shift_name} · {decision.request.date}
+      </p>
+      <div style={{ marginBottom: 14, border: '1px solid var(--color-border)', borderRadius: 9, padding: 11, background: 'var(--color-surface-2)' }}>
+        <strong style={{ color: 'var(--color-text-muted)', fontSize: 10 }}>Request reason</strong>
+        <p style={{ margin: '6px 0 0', color: 'var(--color-text-primary)', fontSize: 11, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{decision.request.reason}</p>
+      </div>
+      {decision.status === 'approved' && <div style={{ marginBottom: 14 }}>
+        <label htmlFor="notification-replacement-staff" style={{ display: 'block', marginBottom: 6, color: 'var(--color-text-muted)', fontSize: 10, fontWeight: 700 }}>Reassign duty to</label>
+        <GlassSelect
+          id="notification-replacement-staff"
+          value={replacementUserId}
+          onChange={setReplacementUserId}
+          options={staff
+            .filter((person: any) => person.id !== decision.request.current_assignee_id)
+            .map((person: any) => {
+              const profile = person.profile || person;
+              const name = profile.first_name ? `${profile.first_name} ${profile.last_name ?? ''}`.trim() : (person.email ?? 'Staff member');
+              return { value: person.id, label: `${name}${person.email && profile.first_name ? ` · ${person.email}` : ''}` };
+            })}
+          placeholder="Choose the new assignee"
+        />
+      </div>}
+      <label htmlFor="notification-reassignment-reason" style={{ display: 'block', marginBottom: 6, color: 'var(--color-text-muted)', fontSize: 10, fontWeight: 700 }}>
+        Decision reason <span style={{ fontWeight: 400 }}>Sent to the requester{decision.status === 'approved' ? ' and new assignee' : ''}</span>
+      </label>
+      <textarea
+        id="notification-reassignment-reason"
+        value={reviewReason}
+        maxLength={3000}
+        onChange={event => setReviewReason(event.target.value)}
+        placeholder={decision.status === 'approved' ? 'Explain the approval and handover…' : 'Explain why this request was rejected…'}
+        style={{ display: 'block', width: '100%', minHeight: 86, boxSizing: 'border-box', resize: 'vertical', border: '1px solid var(--color-border)', borderRadius: 9, padding: 10, color: 'var(--color-text-primary)', background: 'var(--color-surface-2)', font: '11px/1.5 var(--font-body)' }}
+      />
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+        <Button variant="ghost" onClick={() => setDecision(null)}>Cancel</Button>
+        <Button
+          variant={decision.status === 'approved' ? 'primary' : 'danger'}
+          disabled={!reviewReason.trim() || (decision.status === 'approved' && !replacementUserId) || decideReassignment.isPending}
+          onClick={() => decideReassignment.mutate({
+            requestId: decision.request.id,
+            assignmentId: decision.request.assignment_id,
+            notificationId: decision.notificationId,
+            status: decision.status,
+            review_reason: reviewReason.trim(),
+            ...(decision.status === 'approved' ? { new_assignee_id: replacementUserId } : {}),
+          })}
+        >{decideReassignment.isPending ? 'Saving…' : decision.status === 'approved' ? 'Approve & reassign' : 'Reject request'}</Button>
+      </div>
+    </GlassModal>}
+  </>;
 }

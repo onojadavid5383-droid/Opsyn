@@ -11,10 +11,13 @@ import { usePermissions } from '../hooks/usePermissions';
 // ── RequireAuth — redirect to /login if not authenticated ─────
 export function RequireAuth({ children }: { children: React.ReactNode }) {
   const isAuth = useAuthStore(s => s.isAuth);
-  const { pathname } = useLocation();
+  const status = useAuthStore(s => s.authStatus);
+  const location = useLocation();
+
+  if (status === 'initializing') return null;
 
   if (!isAuth) {
-    return <Navigate to={`/login?next=${encodeURIComponent(pathname)}`} replace />;
+    return <Navigate to="/login" state={{ from: `${location.pathname}${location.search}` }} replace />;
   }
   return <>{children}</>;
 }

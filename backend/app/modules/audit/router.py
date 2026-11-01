@@ -9,14 +9,18 @@ import csv
 import io
 from typing import Optional, Any
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, String, Text, ForeignKey
+from sqlalchemy import select, func, String, Text, ForeignKey, Integer
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request, HTTPException
 from fastapi.responses import StreamingResponse
 
 from app.core.database import Base, get_db
+from app.core.config import settings
+from app.core.export_security import (export_guard, leased_response, stream_csv,
+                                      reject_unknown_query_params, set_export_statement_timeout)
 from app.dependencies.permissions import check_permission
+from app.dependencies.auth import require_role
 from app.modules.staff.models import User
 
 
@@ -34,6 +38,13 @@ class AuditLog(Base):
     after_state:  Mapped[dict | None]      = mapped_column(JSONB)
     ip_address:   Mapped[str | None]       = mapped_column(String(45))
     user_agent:   Mapped[str | None]       = mapped_column(Text)
+    request_id:   Mapped[str | None]       = mapped_column(String(100))
+    role_level:   Mapped[int | None]       = mapped_column(Integer())
+    endpoint:     Mapped[str | None]       = mapped_column(String(255))
+    filters:      Mapped[dict | None]      = mapped_column(JSONB)
+    columns:      Mapped[list | None]      = mapped_column(JSONB)
+    row_count:    Mapped[int | None]       = mapped_column(Integer())
+    status:       Mapped[str | None]       = mapped_column(String(20))
     created_at:   Mapped[datetime.datetime] = mapped_column(
         default=datetime.datetime.utcnow, index=True
     )
@@ -182,16 +193,78 @@ async def list_audit_logs(
     return {"success": True, "data": result}
 
 
+@router.get("/exports")
+async def list_export_audit_events(
+    page: int = Query(1, ge=1),
+    size: int = Query(50, ge=1, le=200),
+    db: AsyncSession = Depends(get_db),
+    caller: User = Depends(check_permission("settings.admin")),
+):
+    """Tenant-admin review of export metadata; exported contents are never stored here."""
+    q = select(AuditLog).where(
+        AuditLog.tenant_id == caller.tenant_id,
+        AuditLog.action.in_(["export.success", "export.denied", "export.failed", "export.alert"]),
+    )
+    total = (await db.execute(select(func.count()).select_from(q.subquery()))).scalar_one()
+    rows = (await db.execute(q.order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+        .offset((page - 1) * size).limit(size))).scalars().all()
+    return {"success": True, "data": {
+        "items": [{
+            "id": str(row.id), "actor_id": str(row.actor_id) if row.actor_id else None,
+            "role_level": row.role_level, "ip_address": row.ip_address,
+            "user_agent": row.user_agent, "endpoint": row.endpoint,
+            "filters": row.filters, "columns": row.columns, "row_count": row.row_count,
+            "status": row.status, "request_id": row.request_id,
+            "created_at": row.created_at.isoformat(), "action": row.action,
+            "target_type": row.target_type,
+        } for row in rows], "total": total, "page": page, "size": size,
+    }}
+
+
 @router.get("/export")
 async def export_audit_csv(
-    actor_id: Optional[uuid.UUID] = None,
-    action:   Optional[str] = None,
+    request: Request,
+    actor_id: Optional[uuid.UUID] = Query(None),
+    action:   Optional[str] = Query(None, max_length=100, pattern=r"^[A-Za-z0-9_.:-]+$"),
     db:       AsyncSession = Depends(get_db),
-    _:        User = Depends(check_permission("settings.admin")),
+    caller:   User = Depends(check_permission("audit.export")),
+    __:       User = Depends(require_role(5)),
+    lease=Depends(export_guard),
 ):
-    buf = await audit_service.export_csv(db, actor_id=actor_id, action=action)
-    return StreamingResponse(
-        buf,
-        media_type="text/csv",
-        headers={"Content-Disposition": f"attachment; filename=opsyn-audit-{datetime.date.today()}.csv"}
+    reject_unknown_query_params(request, {"actor_id", "action"})
+    q = select(AuditLog).where(AuditLog.tenant_id == caller.tenant_id)
+    if actor_id:
+        q = q.where(AuditLog.actor_id == actor_id)
+    if action:
+        q = q.where(AuditLog.action == action)
+    q = q.order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+    try:
+        await set_export_statement_timeout(db)
+        rows = (await db.execute(q.with_only_columns(AuditLog.id).limit(settings.EXPORT_MAX_ROWS + 1))).scalars().all()
+        if len(rows) > settings.EXPORT_MAX_ROWS:
+            raise HTTPException(413, "Export exceeds the configured row limit; narrow the filters.")
+    except Exception:
+        await lease.release()
+        raise
+    await db.commit()  # release the preflight connection before the streamed response
+    filename = datetime.datetime.now(datetime.timezone.utc).strftime("opsyn_audit_%Y%m%d_%H%M%S.csv")
+    statement = select(AuditLog.created_at, AuditLog.actor_id, AuditLog.action,
+                       AuditLog.target_type, AuditLog.target_id, AuditLog.ip_address).where(
+        AuditLog.tenant_id == caller.tenant_id, AuditLog.id.in_(rows)
     )
+    if actor_id:
+        statement = statement.where(AuditLog.actor_id == actor_id)
+    if action:
+        statement = statement.where(AuditLog.action == action)
+    statement = statement.order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+    return leased_response(stream_csv(statement,
+        ["timestamp", "actor_id", "action", "target_type", "target_id", "ip_address"], caller.tenant_id,
+        lambda row: [row[0].isoformat(), str(row[1] or ""), row[2],
+                     row[3] or "", str(row[4] or ""), row[5] or ""], lease, request=request),
+        lease, request=request, audit_resource="audit_logs",
+        audit_columns=["timestamp", "actor_id", "action", "target_type", "target_id", "ip_address"],
+        audit_rows=len(rows), media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"',
+                 "X-Content-Type-Options": "nosniff",
+                 "Cache-Control": "no-store, no-cache, must-revalidate, private",
+                 "Pragma": "no-cache"})

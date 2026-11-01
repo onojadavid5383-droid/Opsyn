@@ -40,6 +40,18 @@ class ShiftAssignment(Base):
     created_at: Mapped[datetime.datetime]       = mapped_column(DateTime(timezone=True), default=datetime.datetime.utcnow)
 
 
+class ShiftHandoverComment(Base):
+    __tablename__      = "shift_handover_comments"
+    __allow_unmapped__ = True
+
+    id:            Mapped[uuid.UUID]         = mapped_column(primary_key=True, default=uuid.uuid4)
+    tenant_id:     Mapped[uuid.UUID]         = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    assignment_id: Mapped[uuid.UUID]         = mapped_column(ForeignKey("shift_assignments.id", ondelete="CASCADE"), nullable=False)
+    author_id:     Mapped[uuid.UUID]         = mapped_column(ForeignKey("users.id"), nullable=False)
+    body:          Mapped[str]               = mapped_column(Text, nullable=False)
+    created_at:    Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), default=datetime.datetime.utcnow)
+
+
 class ShiftSwapRequest(Base):
     __tablename__      = "shift_swap_requests"
     __allow_unmapped__ = True
@@ -54,6 +66,23 @@ class ShiftSwapRequest(Base):
     responded_at:       Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True))
     created_by:         Mapped[uuid.UUID | None]        = mapped_column(ForeignKey("users.id"))
     created_at:         Mapped[datetime.datetime]       = mapped_column(DateTime(timezone=True), default=datetime.datetime.utcnow)
+
+
+class ShiftReassignmentRequest(Base):
+    __tablename__      = "shift_reassignment_requests"
+    __allow_unmapped__ = True
+
+    id:                 Mapped[uuid.UUID]               = mapped_column(primary_key=True, default=uuid.uuid4)
+    tenant_id:          Mapped[uuid.UUID]               = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    assignment_id:      Mapped[uuid.UUID]               = mapped_column(ForeignKey("shift_assignments.id", ondelete="CASCADE"), nullable=False)
+    requester_id:       Mapped[uuid.UUID]               = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    reason:             Mapped[str]                     = mapped_column(Text, nullable=False)
+    status:             Mapped[str]                     = mapped_column(String(20), default="pending", nullable=False)
+    reviewed_by:        Mapped[uuid.UUID | None]        = mapped_column(ForeignKey("users.id"))
+    review_reason:      Mapped[str | None]              = mapped_column(Text)
+    new_assignee_id:    Mapped[uuid.UUID | None]        = mapped_column(ForeignKey("users.id"))
+    created_at:         Mapped[datetime.datetime]       = mapped_column(DateTime(timezone=True), default=datetime.datetime.utcnow)
+    reviewed_at:        Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class OutageNotificationRule(Base):

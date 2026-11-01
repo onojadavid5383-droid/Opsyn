@@ -20,14 +20,18 @@ import uuid
 from datetime import datetime, date
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, field_validator
 from sqlalchemy import select, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.config import settings
+from app.core.export_security import (export_guard, leased_response, stream_csv,
+                                      reject_unknown_query_params, set_export_statement_timeout)
 from app.dependencies.auth import get_current_user
+from app.dependencies.permissions import check_permission
 from app.modules.customers.models import (
     Customer, PaymentRequest,
 )
@@ -390,12 +394,18 @@ async def import_customers(
 
 @router.get("/export")
 async def export_customers(
-    status:     Optional[str]  = Query(None),
-    source_app: Optional[str]  = Query(None),
+    request: Request,
+    status:     Optional[str]  = Query(None, max_length=30),
+    source_app: Optional[str]  = Query(None, max_length=80),
     db:         AsyncSession   = Depends(get_db),
-    caller:     User           = Depends(get_current_user),
+    caller:     User           = Depends(check_permission("customers.export")),
+    lease=Depends(export_guard),
 ):
-    role_level = caller.role.level if caller.role else 1
+    reject_unknown_query_params(request, {"status", "source_app"})
+    if status is not None and status not in VALID_STATUSES:
+        raise HTTPException(422, "Invalid status filter.")
+    if source_app is not None and source_app not in VALID_SOURCE_APPS:
+        raise HTTPException(422, "Invalid source_app filter.")
 
     filters = [
         Customer.tenant_id  == caller.tenant_id,
@@ -406,39 +416,45 @@ async def export_customers(
     if source_app:
         filters.append(Customer.source_app == source_app)
 
-    rows = (await db.execute(
-        select(Customer)
-        .where(and_(*filters))
-        .order_by(Customer.created_at.desc())
-        .limit(10000)
-    )).scalars().all()
+    await set_export_statement_timeout(db)
+    try:
+        rows = (await db.execute(select(Customer.id).where(and_(*filters))
+            .order_by(Customer.created_at.desc(), Customer.id.desc())
+            .limit(settings.EXPORT_MAX_ROWS + 1))).scalars().all()
+        if len(rows) > settings.EXPORT_MAX_ROWS:
+            raise HTTPException(413, "Export exceeds the configured row limit; narrow the filters.")
+    except Exception:
+        await lease.release()
+        raise
+    # Contact data requires its own grant. Role level 5 superadmins pass this
+    # check through the existing permission dependency's admin rule.
+    include_pii = False
+    try:
+        await check_permission("customers.export_pii")(db=db, caller=caller)
+        include_pii = True
+    except HTTPException as exc:
+        if exc.status_code != 403:
+            await lease.release()
+            raise
+    await db.commit()  # release the preflight connection before the streamed response
 
-    # Base columns always exported
+    # Explicit, role-authorized export columns only.
     columns = ["id", "first_name", "last_name", "status", "source_app", "created_at"]
-    # Sensitive columns only for managers+ (role level >= 3)
-    if role_level >= 3:
-        columns += ["email", "phone", "address", "external_ref_id"]
-
-    output = io.StringIO()
-    writer = csv.DictWriter(output, fieldnames=columns, extrasaction='ignore')
-    writer.writeheader()
-    for c in rows:
-        writer.writerow({
-            "id":             str(c.id),
-            "first_name":     c.first_name,
-            "last_name":      c.last_name,
-            "status":         c.status,
-            "source_app":     c.source_app,
-            "created_at":     c.created_at.isoformat() if c.created_at else "",
-            "email":          c.email or "",
-            "phone":          c.phone or "",
-            "address":        c.address or "",
-            "external_ref_id": c.external_ref_id or "",
-        })
-
-    output.seek(0)
-    return StreamingResponse(
-        iter([output.getvalue()]),
-        media_type="text/csv",
-        headers={"Content-Disposition": "attachment; filename=customers.csv"},
-    )
+    selected = [Customer.id, Customer.first_name, Customer.last_name, Customer.status,
+                Customer.source_app, Customer.created_at]
+    if include_pii:
+        columns.extend(["email", "phone", "address", "external_ref_id"])
+        selected.extend([Customer.email, Customer.phone, Customer.address, Customer.external_ref_id])
+    statement = (select(*selected)
+                 .where(and_(*filters), Customer.id.in_(rows))
+                 .order_by(Customer.created_at.desc(), Customer.id.desc()))
+    filename = datetime.now().strftime("customers_%Y%m%d_%H%M%S.csv")
+    return leased_response(stream_csv(statement, columns, caller.tenant_id,
+        lambda row: [str(row[0]), row[1], row[2], row[3], row[4],
+                     row[5].isoformat() if row[5] else "", *[value or "" for value in row[6:]]], lease, request=request), lease,
+        request=request, audit_resource="customers", audit_columns=columns, audit_rows=len(rows),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"',
+                 "X-Content-Type-Options": "nosniff",
+                 "Cache-Control": "no-store, no-cache, must-revalidate, private",
+                 "Pragma": "no-cache"})

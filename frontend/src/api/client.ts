@@ -5,6 +5,7 @@
 
 import axios, { AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
 import type { APIError } from '@shared';
+import type { AuthUser } from '@shared';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api/v1';
 
@@ -12,16 +13,16 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api
 export const apiClient: AxiosInstance = axios.create({
   baseURL: BASE_URL,
   timeout: 30_000,
-  headers: { 'Content-Type': 'application/json' },
+  headers: { 'Content-Type': 'application/json', 'X-Opsyn-CSRF': '1' },
 });
 
 // ── Token storage helpers ─────────────────────────────────────
-const TOKEN_KEY = 'opsyn_access_token';
+let accessToken: string | null = null;
 
 export const tokenStore = {
-  get:   ()           => localStorage.getItem(TOKEN_KEY),
-  set:   (t: string)  => localStorage.setItem(TOKEN_KEY, t),
-  clear: ()           => localStorage.removeItem(TOKEN_KEY),
+  get:   ()           => accessToken,
+  set:   (t: string)  => { accessToken = t; },
+  clear: ()           => { accessToken = null; },
 };
 
 // ── Request interceptor: inject JWT ──────────────────────────
@@ -80,11 +81,8 @@ apiClient.interceptors.response.use(
     isRefreshing    = true;
 
     try {
-      const { data } = await axios.post(`${BASE_URL}/auth/refresh`, {}, {
-        withCredentials: true, // refresh token lives in httpOnly cookie
-      });
-      const newToken: string = data.data?.access_token ?? data.access_token;
-      tokenStore.set(newToken);
+      await refreshSession();
+      const newToken = tokenStore.get()!;
       drainQueue(null, newToken);
       original.headers.Authorization = `Bearer ${newToken}`;
       return apiClient(original);
@@ -100,8 +98,7 @@ apiClient.interceptors.response.use(
       // guarantees the next request cannot recover.
       if (refreshStatus === 401 || refreshStatus === 403) {
         tokenStore.clear();
-        localStorage.removeItem('opsyn-auth');
-        window.location.href = '/login';
+        window.dispatchEvent(new CustomEvent('opsyn:session-expired'));
       }
       return Promise.reject(normaliseError(error));
     } finally {
@@ -152,3 +149,31 @@ function normaliseError(error: AxiosError<APIError>): Error & { detail: string; 
 }
 
 export default apiClient;
+
+export async function refreshSession(): Promise<void> {
+  const request = async () => {
+    const { data } = await axios.post(`${BASE_URL}/auth/refresh`, {}, {
+      withCredentials: true, headers: { 'X-Opsyn-CSRF': '1' },
+    });
+    tokenStore.set(data.data?.access_token ?? data.access_token);
+  };
+  const locks = (navigator as Navigator & { locks?: { request: (name: string, callback: () => Promise<void>) => Promise<void> } }).locks;
+  if (locks) await locks.request('opsyn-refresh-rotation', request);
+  else await request();
+}
+
+export async function bootstrapSession(): Promise<{ access_token: string; user: AuthUser; idle_timeout_minutes: number }> {
+  if (!bootstrapPromise) {
+    bootstrapPromise = (async () => {
+      await refreshSession();
+      const token = tokenStore.get()!;
+      const me = await apiClient.get('/auth/me');
+      const session = me.data.data;
+      return { access_token: token, user: session?.user ?? me.data.user,
+        idle_timeout_minutes: session?.session_idle_timeout_minutes ?? 30 };
+    })().finally(() => { bootstrapPromise = null; });
+  }
+  return bootstrapPromise;
+}
+
+let bootstrapPromise: Promise<{ access_token: string; user: AuthUser; idle_timeout_minutes: number }> | null = null;

@@ -11,7 +11,7 @@ import type {
   Project, APIResponse, PaginatedResponse,
   FormSchema, FormField, FormFieldDependency, FormSubmission,
   SmartOLTConfig, SmartOLTOltMap,
-  Shift, ShiftAssignment, ShiftSwapRequest, OutageNotificationRule,
+  Shift, ShiftAssignment, ShiftSwapRequest, ShiftReassignmentRequest, OutageNotificationRule,
   InfraPort, InfraCapacityAlert, InfraMonitoringConfig, InfraAlertRule,
   InfraMapData, InfraUtilisationPoint,
   TrendMetric, TrendBucket, TrendSeries,
@@ -524,6 +524,24 @@ export const shiftsApi = {
 
   updateAssignmentStatus: (id: string, status: string) =>
     apiClient.patch<APIResponse<ShiftAssignment>>(`/shifts/assignments/${id}/status`, { status }).then(r => r.data.data),
+
+  listHandoverComments: (id: string) =>
+    apiClient.get<APIResponse<{ id: string; body: string; author_id: string; author_name: string; created_at: string | null }[]>>(`/shifts/assignments/${id}/comments`).then(r => r.data.data),
+
+  postHandoverComment: (id: string, body: string) =>
+    apiClient.post<APIResponse<{ id: string; body: string; author_id: string; author_name: string; created_at: string | null }>>(`/shifts/assignments/${id}/comments`, { body }).then(r => r.data.data),
+
+  listReassignmentRequests: (assignmentId: string) =>
+    apiClient.get<APIResponse<ShiftReassignmentRequest[]>>(`/shifts/assignments/${assignmentId}/reassignment-requests`).then(r => r.data.data),
+
+  requestReassignment: (assignmentId: string, reason: string) =>
+    apiClient.post<APIResponse<ShiftReassignmentRequest>>(`/shifts/assignments/${assignmentId}/reassignment-requests`, { reason }).then(r => r.data.data),
+
+  listPendingReassignmentRequests: () =>
+    apiClient.get<APIResponse<ShiftReassignmentRequest[]>>('/shifts/reassignment-requests/pending').then(r => r.data.data),
+
+  decideReassignmentRequest: (id: string, payload: { status: 'approved' | 'rejected'; review_reason: string; new_assignee_id?: string }) =>
+    apiClient.patch<APIResponse<ShiftReassignmentRequest>>(`/shifts/reassignment-requests/${id}/decision`, payload).then(r => r.data.data),
 
   deleteAssignment: (id: string) =>
     apiClient.delete(`/shifts/assignments/${id}`).then(r => r.data),

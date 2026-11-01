@@ -1,7 +1,7 @@
 # ============================================================
 # OPSYN TENANT SETUP SERVICE — app/modules/tenants/setup_service.py
 # Provisions every new FTTx subscriber with baseline template data:
-#   8 default roles, 5 dept placeholders, 12 permission keys,
+#   8 default roles, 5 dept placeholders, feature permission keys,
 #   1 region placeholder, default feature grants.
 # ============================================================
 
@@ -25,6 +25,12 @@ FEATURE_PERMISSION_KEYS = [
     ("reports.financial",  "View Financial Reports",    "reports",        "Access financial and cost reports"),
     ("pipeline.advance",   "Advance Pipeline",          "projects",       "Move projects through pipeline stages"),
     ("settings.admin",     "Administration Settings",   "settings",       "Configure system settings"),
+    ("customers.export",   "Export Customers",          "customers",      "Export tenant customer records"),
+    ("customers.export_pii", "Export Customer PII",     "customers",      "Export unmasked customer contact data"),
+    ("audit.export",       "Export Audit Logs",          "audit",          "Export tenant audit records"),
+    ("staff.export",       "Export Staff Reports",       "staff",          "Export staff report records"),
+    ("forms.export",       "Export Form Submissions",    "forms",          "Export tenant form submissions"),
+    ("infrastructure.export", "Export Infrastructure Files", "infrastructure", "Download upload templates and error reports"),
 ]
 
 # Default FTTx department placeholders

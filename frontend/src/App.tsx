@@ -2,12 +2,13 @@
 // OPSYN APP.TSX — Router tree, layout switch, auth boundary
 // ============================================================
 
-import { Suspense, lazy } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Suspense, lazy, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from './store/auth.store';
 import AppShell from './layouts/AppShell';
 import AuthLayout from './layouts/AuthLayout';
+import { bootstrapSession, refreshSession } from './api/client';
 
 // ── Lazy-loaded pages (code splitting) ───────────────────────
 const LoginPage          = lazy(() => import('./pages/auth/LoginPage'));
@@ -70,10 +71,69 @@ const queryClient = new QueryClient({
 // ── Auth guard ─────────────────────────────────────────────
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const isAuth        = useAuthStore(s => s.isAuth);
-  const hasHydrated   = useAuthStore(s => s._hasHydrated);
-  if (!hasHydrated) return null;
-  if (!isAuth) return <Navigate to="/login" replace />;
+  const status        = useAuthStore(s => s.authStatus);
+  const location = useLocation();
+  if (status === 'initializing') return <PageSpinner />;
+  if (!isAuth) return <Navigate to="/login" state={{ from: `${location.pathname}${location.search}` }} replace />;
   return <>{children}</>;
+}
+
+function AuthBootstrap() {
+  const setUser = useAuthStore(s => s.setUser);
+  const clearAuth = useAuthStore(s => s.clearAuth);
+  const setIdleTimeoutMinutes = useAuthStore(s => s.setIdleTimeoutMinutes);
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    let active = true;
+    localStorage.removeItem('opsyn_access_token');
+    localStorage.removeItem('opsyn-auth');
+    const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('opsyn-auth') : null;
+    const expire = () => { clearAuth(); queryClient.clear(); window.location.assign('/login'); };
+    window.addEventListener('opsyn:session-expired', expire);
+    channel?.addEventListener('message', e => { if (e.data === 'logout') expire(); });
+    const activity = () => { lastActivity.current = Date.now(); };
+    const lastActivity = { current: Date.now() };
+    let warned = false;
+    for (const name of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(name, activity, { passive: true });
+    const idleTimer = window.setInterval(() => {
+      let idleFor = Date.now() - lastActivity.current;
+      const idleLimitMs = useAuthStore.getState().idleTimeoutMinutes * 60_000;
+      const warningAt = Math.max(0, idleLimitMs - 2 * 60_000);
+      if (idleFor < warningAt) warned = false;
+      if (idleFor >= warningAt && !warned && useAuthStore.getState().isAuth) {
+        warned = true;
+        if (window.confirm('You have been inactive. Your Opsyn session will end in two minutes. Continue working?')) {
+          lastActivity.current = Date.now(); warned = false; idleFor = 0;
+        }
+      }
+      if (idleFor > idleLimitMs && useAuthStore.getState().isAuth) {
+        void import('./api/index').then(({ authApi }) => authApi.logout()).catch(() => undefined);
+        channel?.postMessage('logout'); expire();
+      }
+    }, 60_000);
+    const keepAliveTimer = window.setInterval(() => {
+      if (useAuthStore.getState().isAuth && Date.now() - lastActivity.current < useAuthStore.getState().idleTimeoutMinutes * 60_000) {
+        void refreshSession().catch(error => {
+          const status = (error as { response?: { status?: number } })?.response?.status;
+          if (status === 401 || status === 403) window.dispatchEvent(new CustomEvent('opsyn:session-expired'));
+        });
+      }
+    }, 5 * 60_000);
+    bootstrapSession().then(({ access_token, user, idle_timeout_minutes }) => {
+      if (active) {
+        setIdleTimeoutMinutes(idle_timeout_minutes);
+        setUser(user, access_token, (user as typeof user & { tenant_id?: string }).tenant_id ?? null);
+      }
+    }).catch(() => {
+      if (active) clearAuth();
+    });
+    return () => {
+      active = false; window.clearInterval(idleTimer); window.clearInterval(keepAliveTimer); channel?.close();
+      window.removeEventListener('opsyn:session-expired', expire);
+      for (const name of ['pointerdown', 'keydown', 'touchstart']) window.removeEventListener(name, activity);
+    };
+  }, [clearAuth, queryClient, setIdleTimeoutMinutes, setUser]);
+  return null;
 }
 
 // ── Page loading fallback ──────────────────────────────────
@@ -93,6 +153,7 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
+        <AuthBootstrap />
         <Suspense fallback={<PageSpinner />}>
           <Routes>
             {/* ── Public ── */}

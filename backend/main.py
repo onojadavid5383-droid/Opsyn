@@ -97,6 +97,7 @@ def create_app() -> FastAPI:
         version="2.0.0",
         docs_url="/api/docs" if settings.ENVIRONMENT == "development" else None,
         redoc_url="/api/redoc" if settings.ENVIRONMENT == "development" else None,
+        openapi_url="/openapi.json" if settings.ENVIRONMENT == "development" else None,
         lifespan=lifespan,
     )
 
@@ -105,8 +106,9 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.ALLOWED_ORIGINS,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Opsyn-CSRF", "X-Request-ID",
+                       "X-Webhook-Tenant", "X-Webhook-App", "X-Webhook-Signature", "X-Webhook-Ref"],
     )
 
     # ── Custom middleware (order matters — outermost first) ──

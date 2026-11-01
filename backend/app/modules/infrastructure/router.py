@@ -11,13 +11,15 @@ from typing import Optional
 
 import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, status, Query, File, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, status, Query, File, UploadFile, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.export_security import (export_guard, leased_response, set_export_statement_timeout,
+                                      reject_unknown_query_params)
 from app.dependencies.permissions import check_permission
 from app.modules.staff.models import User
 from app.modules.infrastructure.models import (
@@ -956,12 +958,16 @@ async def list_upload_types(
     tags=["Infrastructure Upload"],
 )
 async def download_upload_template(
+    request: Request,
     asset_type: str,
     db: AsyncSession = Depends(get_db),
-    caller: User = Depends(check_permission("infrastructure.view")),
+    caller: User = Depends(check_permission("infrastructure.export")),
+    lease=Depends(export_guard),
 ):
     import io
 
+    reject_unknown_query_params(request, set())
+    await set_export_statement_timeout(db)
     import openpyxl
     from app.modules.infrastructure.upload_service import ASSET_COLUMNS_DISPLAY, get_upload_schema_snapshot
     from app.modules.network.upload import NET_UPLOAD_TYPES, template_xlsx
@@ -980,10 +986,16 @@ async def download_upload_template(
         buf.seek(0)
     else:
         raise HTTPException(status_code=404, detail=f"Unknown upload type '{asset_type}'")
-    return StreamingResponse(
+    await db.commit()
+    return leased_response(
         buf,
+        lease,
+        request=request, audit_resource="infrastructure_template",
+        audit_columns=[asset_type], audit_rows=0,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="opsyn_{asset_type}_template.xlsx"'},
+        headers={"Content-Disposition": f'attachment; filename="opsyn_{asset_type}_template.xlsx"',
+                 "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store, no-cache, private",
+                 "Pragma": "no-cache"},
     )
 
 
@@ -1089,25 +1101,40 @@ async def commit_upload_session(
     tags=["Infrastructure Upload"],
 )
 async def download_error_report(
+    request: Request,
     session_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-    caller: User = Depends(check_permission("infrastructure.view")),
+    caller: User = Depends(check_permission("infrastructure.export")),
+    lease=Depends(export_guard),
 ):
     """Stream a downloadable xlsx error report for the given upload session.
 
     Columns: all original asset columns + 'Errors' column with pipe-separated messages.
     """
+    reject_unknown_query_params(request, set())
+    await set_export_statement_timeout(db)
     session_obj = await db.get(InfraUploadSession, session_id)
     if session_obj is None or session_obj.tenant_id != caller.tenant_id:
         raise HTTPException(status_code=404, detail="Upload session not found")
 
-    buf = await generate_error_report_xlsx(db, session_id)
+    try:
+        await set_export_statement_timeout(db)
+        buf, row_count = await generate_error_report_xlsx(db, session_id, return_count=True)
+    except Exception:
+        await lease.release()
+        raise
+    await db.commit()  # file delivery no longer needs this request's DB connection
     buf.seek(0)
     fname = f"errors_{session_obj.asset_type}_{session_id}.xlsx"
-    return StreamingResponse(
+    return leased_response(
         buf,
+        lease,
+        request=request, audit_resource="infrastructure_error_report",
+        audit_columns=["row_number", "asset_fields", "errors"], audit_rows=row_count,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+        headers={"Content-Disposition": f'attachment; filename="{fname}"',
+                 "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store, no-cache, private",
+                 "Pragma": "no-cache"},
     )
 
 

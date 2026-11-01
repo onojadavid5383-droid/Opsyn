@@ -4,14 +4,16 @@
 // ============================================================
 
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store';
 import { authApi } from '../../api/index';
 import OpsynMark from '../../components/brand/OpsynMark';
 import { PoweredBy } from '../../components/brand/OpsynMark';
+import { sameOriginReturnPath } from '../../utils/auth';
 
 export default function LoginPage() {
   const navigate   = useNavigate();
+  const location = useLocation();
   const setUser    = useAuthStore(s => s.setUser);
   const [email,    setEmail]    = useState('');
   const [password, setPassword] = useState('');
@@ -41,7 +43,9 @@ export default function LoginPage() {
         is_active: true,
       }, access_token);
 
-      navigate('/dashboard', { replace: true });
+      const from = (location.state as { from?: unknown } | null)?.from;
+      const safePath = sameOriginReturnPath(from);
+      navigate(safePath, { replace: true });
     } catch (err: any) {
       setError(err?.detail || err?.message || 'Login failed. Check your credentials.');
     } finally {

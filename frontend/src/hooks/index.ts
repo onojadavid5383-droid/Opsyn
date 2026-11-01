@@ -26,6 +26,7 @@ export function useAuth() {
   const { user, isAuth, clearAuth, setUser } = useAuthStore();
   const navigate = useNavigate();
   const { addToast } = useUIStore();
+  const queryClient = useQueryClient();
 
   const login = useCallback(async (email: string, password: string) => {
     const data = await authApi.login(email, password) as any;
@@ -57,10 +58,16 @@ export function useAuth() {
 
   const logout = useCallback(async () => {
     try { await authApi.logout(); } catch { /* ignore */ }
+    if (typeof BroadcastChannel !== 'undefined') {
+      const channel = new BroadcastChannel('opsyn-auth');
+      channel.postMessage('logout');
+      channel.close();
+    }
     clearAuth();
+    queryClient.clear();
     navigate('/login', { replace: true });
     addToast({ type: 'info', title: 'Signed out of Opsyn' });
-  }, [clearAuth, navigate, addToast]);
+  }, [clearAuth, navigate, addToast, queryClient]);
 
   return { user, isAuth, login, logout };
 }

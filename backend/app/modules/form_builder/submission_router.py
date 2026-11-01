@@ -37,7 +37,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, or_, select
@@ -45,6 +45,8 @@ from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.config import settings
+from app.core.export_security import export_guard, leased_response, set_export_statement_timeout
 from app.dependencies.auth import get_current_user
 from app.dependencies.permissions import check_permission
 from app.modules.form_builder.models import (
@@ -705,14 +707,19 @@ async def get_latest_draft(
 
 @router.get("/submissions/export")
 async def export_submissions(
+    request: Request,
     schema_id: uuid.UUID = Query(...),
     sub_status: Optional[str] = Query(None, alias="status"),
     db: AsyncSession = Depends(get_db),
-    caller=Depends(get_current_user),
+    caller=Depends(check_permission("forms.export")),
+    lease=Depends(export_guard),
 ):
     """Export non-draft schema submissions to an authenticated Excel workbook."""
+    from app.core.export_security import reject_unknown_query_params
+    reject_unknown_query_params(request, {"schema_id", "status"})
     from openpyxl import Workbook
 
+    await set_export_statement_timeout(db)
     schema = await _load_schema(db, schema_id, caller.tenant_id)
     conditions = [
         FormSubmission.tenant_id == caller.tenant_id,
@@ -724,9 +731,18 @@ async def export_submissions(
         if sub_status not in SUBMISSION_STATUSES:
             raise HTTPException(400, "Invalid submission status.")
         conditions.append(FormSubmission.status == sub_status)
-    rows = (await db.execute(
-        select(FormSubmission).where(*conditions).order_by(FormSubmission.submitted_at.asc())
-    )).scalars().all()
+    try:
+        await set_export_statement_timeout(db)
+        rows = (await db.execute(
+            select(FormSubmission).where(*conditions)
+            .order_by(FormSubmission.submitted_at.asc(), FormSubmission.id.asc())
+            .limit(settings.EXPORT_MAX_ROWS + 1)
+        )).scalars().all()
+        if len(rows) > settings.EXPORT_MAX_ROWS:
+            raise HTTPException(413, "Export exceeds the configured row limit; narrow the filters.")
+    except Exception:
+        await lease.release()
+        raise
 
     fields: dict[str, str] = {}
     snapshots = (await db.execute(
@@ -743,6 +759,7 @@ async def export_submissions(
         for key in (row.data or {}):
             fields.setdefault(key, key)
 
+    await db.commit()  # workbook creation and download no longer hold a DB connection
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = "Submissions"
@@ -760,10 +777,15 @@ async def export_submissions(
     buffer = io.BytesIO()
     workbook.save(buffer)
     safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in schema.machine_name)
-    return StreamingResponse(
+    return leased_response(
         io.BytesIO(buffer.getvalue()),
+        lease,
+        request=request, audit_resource="form_submissions",
+        audit_columns=metadata + list(fields.values()), audit_rows=len(rows),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{safe_name}_submissions.xlsx"'},
+        headers={"Content-Disposition": f'attachment; filename="{safe_name}_submissions.xlsx"',
+                 "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store, no-cache, private",
+                 "Pragma": "no-cache"},
     )
 
 
@@ -1006,23 +1028,34 @@ async def reject_submission(
 
 @router.get("/submissions/{submission_id}/export")
 async def export_submission(
+    request: Request,
     submission_id: uuid.UUID = Path(...),
     db: AsyncSession = Depends(get_db),
-    caller=Depends(get_current_user),
+    caller=Depends(check_permission("forms.export")),
+    lease=Depends(export_guard),
 ):
     """
+    from app.core.export_security import reject_unknown_query_params
+    reject_unknown_query_params(request, set())
     Download submission data as a JSON file.
     Content-Disposition: attachment — triggers browser download.
     """
-    sub = (await db.execute(
+    try:
+        await set_export_statement_timeout(db)
+        sub = (await db.execute(
         select(FormSubmission).where(
             FormSubmission.id        == submission_id,
             FormSubmission.tenant_id == caller.tenant_id,
             FormSubmission.is_deleted == False,
         )
-    )).scalar_one_or_none()
+        )).scalar_one_or_none()
+    except Exception:
+        await lease.release()
+        raise
     if not sub:
+        await lease.release()
         raise HTTPException(404, "Submission not found.")
+    await db.commit()  # JSON serialization and download no longer hold a DB connection
 
     export_data = {
         "export_version": "1.0",
@@ -1041,8 +1074,13 @@ async def export_submission(
     payload = json.dumps(export_data, indent=2, default=str).encode("utf-8")
     filename = f"submission_{submission_id}.json"
 
-    return StreamingResponse(
+    return leased_response(
         io.BytesIO(payload),
+        lease,
+        request=request, audit_resource="form_submission_json",
+        audit_columns=list(export_data.keys()), audit_rows=1,
         media_type="application/json",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Content-Disposition": f'attachment; filename="{filename}"',
+                 "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store, no-cache, private",
+                 "Pragma": "no-cache"},
     )

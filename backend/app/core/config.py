@@ -5,7 +5,8 @@
 # ============================================================
 
 from pydantic_settings import BaseSettings
-from pydantic import ConfigDict
+from pydantic import ConfigDict, Field, field_validator
+from typing import Literal
 
 
 class Settings(BaseSettings):
@@ -14,6 +15,13 @@ class Settings(BaseSettings):
         case_sensitive=True,
         extra="ignore",
     )
+
+    @field_validator("SECRET_KEY")
+    @classmethod
+    def validate_secret_key(cls, value: str) -> str:
+        if len(value) < 32 or value.lower().startswith(("replace-", "change-me")):
+            raise ValueError("SECRET_KEY must be a unique secret of at least 32 characters.")
+        return value
 
     # ── App ──────────────────────────────────────────────────
     APP_NAME:    str  = "Opsyn"
@@ -29,9 +37,13 @@ class Settings(BaseSettings):
 
     # ── JWT ──────────────────────────────────────────────────
     SECRET_KEY:                   str
-    ALGORITHM:                    str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES:  int = 15
+    ALGORITHM:                    Literal["HS256"] = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES:  int = Field(default=15, ge=5, le=15)
     REFRESH_TOKEN_EXPIRE_DAYS:    int = 7
+    JWT_ISSUER: str = "opsyn-api"
+    JWT_AUDIENCE: str = "opsyn-web"
+    SESSION_IDLE_TIMEOUT_MINUTES: int = 30
+    SESSION_ABSOLUTE_TIMEOUT_DAYS: int = 7
 
     # ── Email ────────────────────────────────────────────────
     SMTP_HOST:     str = "smtp.sendgrid.net"
@@ -54,6 +66,14 @@ class Settings(BaseSettings):
     # ── Rate limiting ────────────────────────────────────────
     LOGIN_RATE_LIMIT_ATTEMPTS: int = 5
     LOGIN_RATE_LIMIT_WINDOW:   int = 900
+
+    # Export budgets (shared across API workers through Redis)
+    EXPORT_MAX_ROWS: int = Field(default=5000, ge=1, le=40000)
+    EXPORT_RATE_LIMIT: int = Field(default=5, ge=1, le=1000)
+    EXPORT_MAX_CONCURRENT: int = Field(default=3, ge=1, le=100)
+    EXPORT_MAX_DURATION_SECONDS: int = Field(default=900, ge=30, le=7200)
+    EXPORT_STATEMENT_TIMEOUT_MS: int = Field(default=30000, ge=1000, le=300000)
+    EXPORT_ALERT_REPEAT_COUNT: int = Field(default=5, ge=2, le=100)
 
     # ── Monitoring ───────────────────────────────────────────
     SENTRY_DSN: str = ""

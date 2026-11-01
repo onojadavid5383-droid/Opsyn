@@ -13,6 +13,7 @@ import { useUrlTab } from '../../hooks/useUrlTab';
 import { useAuthStore } from '../../store/auth.store';
 import { Page, PageHeader } from '../../components/layout/Page';
 import { GlassModal, GlassSelect } from '../../components/glass';
+import settingsStyles from './ShiftColorPicker.module.css';
 
 function useToast() {
   const { addToast } = useUIStore();
@@ -89,6 +90,34 @@ const INTEGRATION_CAT_BG: Record<string, string> = {
   automation: 'rgba(13,27,42,.06)',
 };
 
+function hueToHex(hue: number): string {
+  const saturation = 0.88;
+  const lightness = 0.52;
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const section = hue / 60;
+  const x = chroma * (1 - Math.abs(section % 2 - 1));
+  const [r, g, b] = section < 1 ? [chroma, x, 0]
+    : section < 2 ? [x, chroma, 0]
+    : section < 3 ? [0, chroma, x]
+    : section < 4 ? [0, x, chroma]
+    : section < 5 ? [x, 0, chroma]
+    : [chroma, 0, x];
+  const match = lightness - chroma / 2;
+  return `#${[r, g, b].map(value => Math.round((value + match) * 255).toString(16).padStart(2, '0')).join('')}`;
+}
+
+function hexToHue(hex: string): number {
+  const match = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(hex);
+  if (!match) return 190;
+  const [r, g, b] = match.slice(1).map(value => parseInt(value, 16) / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+  if (delta === 0) return 0;
+  const hue = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+  return Math.round((hue * 60 + 360) % 360);
+}
+
 const TH: React.CSSProperties = {
   textAlign: 'left', fontSize: 9, fontWeight: 700, letterSpacing: '.1em',
   textTransform: 'uppercase', color: 'var(--color-text-muted)',
@@ -136,6 +165,7 @@ export default function SettingsPage() {
   const [regionForm, setRegionForm]           = useState({ name: '', code: '', parent_id: '' });
   const [pipelineForm, setPipelineForm]       = useState({ name: '', description: '' });
   const [shiftForm, setShiftForm] = useState({ name: '', shift_type: 'day', start_time: '08:00', end_time: '16:00', color: '#06b6d4' });
+  const [shiftHue, setShiftHue] = useState(190);
   const [orgForm, setOrgForm]                 = useState({ name: '', timezone: '' });
   const [orgEditMode, setOrgEditMode]         = useState(false);
   const [featureMinLevel] = useState<Record<string, number>>({});
@@ -225,7 +255,9 @@ export default function SettingsPage() {
   const createShift = useMutation({
     mutationFn: () => shiftsApi.create(shiftForm),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['shifts', 'list'] }); toast.success('Shift template created'); setShiftModal(false); setShiftForm({ name: '', shift_type: 'day', start_time: '08:00', end_time: '16:00', color: '#06b6d4' }); },
-    onError: (e: ApiError) => toast.error('Failed to create shift template', e?.response?.data?.detail ?? 'Check the shift details and try again'),
+    // The API client normalises Axios failures to Error.detail and does not
+    // retain response.data, so read the normalised fields before falling back.
+    onError: (e: ApiError) => toast.error('Failed to create shift template', e?.detail ?? e?.message ?? 'Check the shift details and try again'),
   });
   const deleteShift = useMutation({
     mutationFn: (id: string) => shiftsApi.delete(id),
@@ -938,10 +970,45 @@ export default function SettingsPage() {
         <Select label="Shift Type" value={shiftForm.shift_type} onChange={v => setShiftForm(f => ({ ...f, shift_type: v }))}
           options={[{ label: 'Day', value: 'day' }, { label: 'Night', value: 'night' }, { label: 'On-call', value: 'oncall' }]} />
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-          <Input label="Start Time" value={shiftForm.start_time} onChange={v => setShiftForm(f => ({ ...f, start_time: v }))} placeholder="08:00" />
-          <Input label="End Time" value={shiftForm.end_time} onChange={v => setShiftForm(f => ({ ...f, end_time: v }))} placeholder="16:00" />
+          <Input type="time" label="Start Time" value={shiftForm.start_time} onChange={v => setShiftForm(f => ({ ...f, start_time: v }))} required />
+          <Input type="time" label="End Time" value={shiftForm.end_time} onChange={v => setShiftForm(f => ({ ...f, end_time: v }))} required />
         </div>
-        <Input label="Color" value={shiftForm.color} onChange={v => setShiftForm(f => ({ ...f, color: v }))} placeholder="#06b6d4" />
+        <div style={{ marginBottom: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+            <label htmlFor="shift-color-spectrum" style={{ color: 'var(--color-text-muted)', fontSize: 9, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase' }}>Shift color</label>
+            <span style={{ color: 'var(--color-text-muted)', fontSize: 10 }}>Choose a color for this shift</span>
+          </div>
+          <input
+            id="shift-color-spectrum"
+            className={settingsStyles.spectrum}
+            type="range"
+            min="0"
+            max="359"
+            value={shiftHue}
+            aria-label="Shift color spectrum"
+            onChange={event => {
+              const hue = Number(event.target.value);
+              setShiftHue(hue);
+              setShiftForm(form => ({ ...form, color: hueToHex(hue) }));
+            }}
+          />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
+            <span aria-hidden="true" style={{ width: 28, height: 28, borderRadius: 8, border: '1px solid var(--color-border)', background: shiftForm.color, boxShadow: `0 0 0 3px color-mix(in srgb, ${shiftForm.color} 18%, transparent)` }} />
+            <span style={{ flex: 1, color: 'var(--color-text-muted)', fontSize: 11 }}>Preview on the rota</span>
+            <input
+              type="color"
+              value={shiftForm.color}
+              aria-label="Choose custom shift color"
+              title="Choose any custom color"
+              onChange={event => {
+                const color = event.target.value;
+                setShiftForm(form => ({ ...form, color }));
+                setShiftHue(hexToHue(color));
+              }}
+              style={{ width: 38, height: 34, padding: 3, border: '1px solid var(--color-border)', borderRadius: 8, background: 'var(--color-surface-2)', cursor: 'pointer' }}
+            />
+          </div>
+        </div>
       </Modal>
     </Page>
   );

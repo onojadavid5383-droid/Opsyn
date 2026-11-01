@@ -4,7 +4,7 @@
 # Fixed: fastapi_limiter.depends.RateLimiter (v0.2.x API)
 # ============================================================
 
-import time, uuid
+import time, uuid, logging
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from fastapi import FastAPI as FA
@@ -14,29 +14,43 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.security import verify_access_token
 
+security_log = logging.getLogger("opsyn.security")
+
 
 # ══ AuthMiddleware ════════════════════════════════════════════
 class AuthMiddleware(BaseHTTPMiddleware):
-    SKIP = {"/health", "/api/docs", "/api/redoc", "/openapi.json",
-            "/api/v1/auth/login", "/api/v1/auth/refresh"}
+    PUBLIC = {"/health", "/api/docs", "/api/redoc", "/openapi.json",
+              "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/activate",
+              "/api/v1/auth/reset-password", "/api/v1/auth/register-tenant",
+              "/api/v1/tenants/register", "/api/v1/external/tasks",
+              "/api/v1/external/payment-confirm",
+              "/api/v1/webhooks/receive"}
 
     async def dispatch(self, request: Request, call_next):
         request.state.user    = None
         request.state.user_id = None
-        if request.url.path not in self.SKIP:
+        request.state.tenant_id = None
+        if request.url.path not in self.PUBLIC and request.method != "OPTIONS":
             auth = request.headers.get("Authorization", "")
             if auth.startswith("Bearer "):
                 payload = verify_access_token(auth[7:])
                 if payload:
                     request.state.user_id    = payload.get("sub")
                     request.state.role_level = payload.get("role_level", 0)
+                    request.state.tenant_id  = payload.get("tenant_id")
+            if request.url.path.startswith("/api/") and not request.state.user_id:
+                security_log.warning("auth.denied", extra={"path": request.url.path,
+                                                            "method": request.method})
+                return JSONResponse(status_code=401,
+                    content={"success": False, "detail": "Not authenticated."},
+                    headers={"WWW-Authenticate": "Bearer"})
         return await call_next(request)
 
 
 # ══ RequestIDMiddleware ═══════════════════════════════════════
 class RequestIDMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
-        rid = request.headers.get("X-Request-ID", str(uuid.uuid4()))
+        rid = getattr(request.state, "request_id", None) or request.headers.get("X-Request-ID", str(uuid.uuid4()))
         request.state.request_id = rid
         resp = await call_next(request)
         resp.headers["X-Request-ID"] = rid
@@ -69,9 +83,45 @@ class TimingMiddleware(BaseHTTPMiddleware):
 class AuditMiddleware(BaseHTTPMiddleware):
     METHODS = {"POST", "PUT", "PATCH", "DELETE"}
     SKIP    = {"/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/auth/refresh"}
+    EXPORT_PATHS = (
+        "/api/v1/customers/export",
+        "/api/v1/audit-logs/export",
+        "/api/v1/reports/export/csv",
+        "/api/v1/form-builder/submissions/export",
+        "/api/v1/form-builder/submissions/",
+        "/api/v1/infrastructure/upload-types/",
+        "/api/v1/infrastructure/upload/",
+    )
 
     async def dispatch(self, request: Request, call_next):
-        resp = await call_next(request)
+        request.state.request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+        path = request.url.path
+        is_export = (
+            path in self.EXPORT_PATHS[:4]
+            or (path.startswith(self.EXPORT_PATHS[4]) and path.endswith("/export"))
+            or (path.startswith(self.EXPORT_PATHS[5]) and path.endswith("/template"))
+            or (path.startswith(self.EXPORT_PATHS[6]) and path.endswith("/error-report"))
+        )
+        try:
+            resp = await call_next(request)
+        except Exception:
+            if is_export:
+                try:
+                    from app.core.export_security import record_export_event
+                    await record_export_event(request, path.split("/")[3], "failed", 500,
+                                              row_count=0, columns=[])
+                except Exception:
+                    security_log.exception("export.failure_audit_failed", extra={"path": path})
+            raise
+        if is_export and resp.status_code >= 400:
+            try:
+                from app.core.export_security import record_export_event
+                outcome = "denied" if resp.status_code in {401, 403, 429} else "failed"
+                await record_export_event(
+                    request, path.split("/")[3], outcome, resp.status_code, row_count=0, columns=[]
+                )
+            except Exception:
+                security_log.exception("export.denial_audit_failed", extra={"path": path})
         if (request.method in self.METHODS
                 and request.url.path not in self.SKIP
                 and getattr(request.state, "user_id", None)
@@ -99,6 +149,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         resp.headers["X-Frame-Options"]        = "DENY"
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["Referrer-Policy"]        = "same-origin"
+        resp.headers["Content-Security-Policy"] = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
         resp.headers["X-XSS-Protection"]       = "1; mode=block"
         resp.headers["Permissions-Policy"]     = "geolocation=(), camera=(), microphone=()"
         # Only send HSTS over HTTPS — detect via proxy header

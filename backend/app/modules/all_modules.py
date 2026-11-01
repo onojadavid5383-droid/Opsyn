@@ -17,6 +17,9 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, field_validator
 
 from app.core.database import Base, get_db
+from app.core.config import settings
+from app.core.export_security import (export_guard, leased_response, stream_csv,
+                                      reject_unknown_query_params, set_export_statement_timeout)
 from app.core.context import tenant_id_ctx
 from app.dependencies.auth import get_current_user
 from app.dependencies.permissions import check_permission
@@ -963,29 +966,48 @@ async def get_summary(
 
 @router_reports.get("/export/csv")
 async def export_csv(
-    date_from: Optional[str] = Query(None),
-    date_to:   Optional[str] = Query(None),
+    request: Request,
+    date_from: Optional[datetime.date] = Query(None),
+    date_to:   Optional[datetime.date] = Query(None),
     db: AsyncSession = Depends(get_db),
-    caller: User = Depends(check_permission("reports.view")),
+    caller: User = Depends(check_permission("staff.export")),
+    lease=Depends(export_guard),
 ):
-    q = select(SP).join(User, User.id == SP.user_id).where(
-        User.tenant_id == caller.tenant_id
+    reject_unknown_query_params(request, {"date_from", "date_to"})
+    if date_from and date_to and date_to < date_from:
+        raise HTTPException(422, "date_to must be on or after date_from.")
+    q = select(SP.staff_code, SP.first_name, SP.last_name, SP.status,
+               SP.employment_type, Department.name, SP.joined_at, SP.created_at, SP.id).join(
+        User, User.id == SP.user_id
+    ).outerjoin(Department, Department.id == SP.department_id).where(
+        User.tenant_id == caller.tenant_id,
+        SP.tenant_id == caller.tenant_id,
     )
     if date_from:
-        q = q.where(SP.created_at >= datetime.datetime.fromisoformat(date_from))
+        q = q.where(SP.created_at >= datetime.datetime.combine(date_from, datetime.time.min))
     if date_to:
-        q = q.where(SP.created_at < datetime.datetime.fromisoformat(date_to) + datetime.timedelta(days=1))
-    rows = (await db.execute(q.limit(1000))).scalars().all()
-    buf  = io.StringIO()
-    w    = csv.writer(buf)
-    w.writerow(["staff_code","first_name","last_name","status","employment_type","department","joined_at"])
-    for r in rows:
-        dept_name = r.department.name if r.department else ""
-        w.writerow([r.staff_code, r.first_name, r.last_name, r.status,
-                     r.employment_type, dept_name, str(r.joined_at or "")])
-    buf.seek(0)
-    return StreamingResponse(buf, media_type="text/csv",
-                              headers={"Content-Disposition": "attachment; filename=opsyn-report.csv"})
+        q = q.where(SP.created_at < datetime.datetime.combine(date_to + datetime.timedelta(days=1), datetime.time.min))
+    q = q.where(SP.id.in_(rows)).order_by(SP.created_at.desc(), SP.id.desc())
+    try:
+        await set_export_statement_timeout(db)
+        rows = (await db.execute(q.with_only_columns(SP.id).limit(settings.EXPORT_MAX_ROWS + 1))).scalars().all()
+        if len(rows) > settings.EXPORT_MAX_ROWS:
+            raise HTTPException(413, "Export exceeds the configured row limit; narrow the filters.")
+    except Exception:
+        await lease.release()
+        raise
+    await db.commit()  # release the preflight connection before the streamed response
+    filename = datetime.datetime.now(datetime.timezone.utc).strftime("opsyn_report_%Y%m%d_%H%M%S.csv")
+    return leased_response(stream_csv(q, ["staff_code", "first_name", "last_name", "status",
+        "employment_type", "department", "joined_at"], caller.tenant_id,
+        lambda row: [row[0], row[1], row[2], row[3], row[4], row[5] or "", str(row[6] or "")], lease, request=request),
+        lease, request=request, audit_resource="staff_report",
+        audit_columns=["staff_code", "first_name", "last_name", "status", "employment_type", "department", "joined_at"],
+        audit_rows=len(rows), media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"',
+                 "X-Content-Type-Options": "nosniff",
+                 "Cache-Control": "no-store, no-cache, must-revalidate, private",
+                 "Pragma": "no-cache"})
 
 
 @router_reports.get("/outages/mttr")
