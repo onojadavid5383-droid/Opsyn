@@ -101,7 +101,9 @@ def test_same_road_devices_one_metre_apart_follow_their_valid_road():
     cable = route_single_hop(router, fdt)
 
     assert cable.length <= 3.0
-    assert router.route_stats["temp_graph"] == 1
+    # A same-road hop walks the road substring; it is not a graph rebuild.
+    assert router.route_stats["same_road"] == 1
+    assert router.route_stats["temp_graph"] == 0
     assert router.route_stats["fallback"] == 0
 
 
@@ -185,9 +187,11 @@ def test_same_road_route_has_zero_anchor_misses_and_headroom_disagreements():
 
     assert summary["oracle_disagreements"] == []
     assert any("Decision-time and routed distances agree on every hop" in m for m in logger.messages)
-    assert router.route_stats["temp_graph"] == 1
+    assert router.route_stats["same_road"] == 1
+    assert router.route_stats["temp_graph"] == 0
     assert router.route_stats["fallback"] == 0
     assert router.route_stats["master"] == 0
+    assert router.route_anchor_misses == []
 
 
 def test_route_stats_record_temporary_graph_and_fallback_answers():
@@ -199,14 +203,14 @@ def test_route_stats_record_temporary_graph_and_fallback_answers():
     router.build_master_graph([])
     route, _length = router.find_shortest_path_points(fdt_point, fat_point)
     assert not route.isEmpty()
-    assert router.route_stats == {"master": 0, "temp_graph": 1, "fallback": 0}
+    assert router.route_stats == {"master": 0, "same_road": 0, "temp_graph": 1, "fallback": 0}
 
     empty_router = CableRouter(
         QgsVectorLayer.from_records([], crs=QgsCoordinateReferenceSystem("EPSG:32631")),
         DistanceCalculator(QgsCoordinateReferenceSystem("EPSG:32631")),
     )
     empty_router.find_shortest_path_points(fdt_point, fat_point)
-    assert empty_router.route_stats == {"master": 0, "temp_graph": 0, "fallback": 1}
+    assert empty_router.route_stats == {"master": 0, "same_road": 0, "temp_graph": 0, "fallback": 1}
 
 
 def test_moved_device_rebuild_clears_master_lookup_and_dijkstra_cache():

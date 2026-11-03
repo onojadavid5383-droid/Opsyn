@@ -77,7 +77,7 @@ from .config import (
 )
 from .domain import FAT, FDT, CableSegment, Homepass, RoadSegment
 from .errors import ValidationError
-from .hop_limits import _b2b_endpoint, b2b_hop_limit
+from .hop_limits import _b2b_endpoint, b2b_hop_limit, is_b2b_detour
 from .pole_routing import build_pole_graph, route_between_supports
 from .geometry_compat import (
     QgsFeature,
@@ -448,7 +448,7 @@ class CableRouter:
         self._master_lookup: Dict[Tuple[float, float], int] = {}
         self._master_vcount = 0
         self._master_ecount = 0
-        self.route_stats = {'master': 0, 'temp_graph': 0, 'fallback': 0}
+        self.route_stats = {'master': 0, 'same_road': 0, 'temp_graph': 0, 'fallback': 0}
         self.route_failures: List[str] = []
         self.route_anchor_misses: List[str] = []
         self.anchor_errors: Dict[Tuple[float, float], str] = {}
@@ -643,7 +643,7 @@ class CableRouter:
         self._master_vcount = 0
         self._master_ecount = 0
         self._master_tree_cache = {}
-        self.route_stats = {'master': 0, 'temp_graph': 0, 'fallback': 0}
+        self.route_stats = {'master': 0, 'same_road': 0, 'temp_graph': 0, 'fallback': 0}
         self.route_anchor_misses = []
         self.route_failures = []
         self.anchor_errors = {}
@@ -848,7 +848,10 @@ class CableRouter:
                         + [end_snap, end]
                     )
                     if len(pts) >= 2:
-                        self.route_stats['temp_graph'] += 1
+                        # Counted on its own: this is a road-substring walk,
+                        # not a per-hop graph rebuild, and must not inflate the
+                        # "missed the master graph" figure.
+                        self.route_stats['same_road'] += 1
                         geom = QgsGeometry.fromPolylineXY(pts)
                         return geom, geom.length()
 
@@ -860,8 +863,7 @@ class CableRouter:
             self.route_stats['master'] += 1
             master_geom, master_length = via_master
             straight_length = self.dist_calc.distance_points(start, end)
-            if (straight_length > 0.01 and master_length >= 120.0
-                    and master_length / straight_length >= 2.5):
+            if is_b2b_detour(master_length, straight_length):
                 # The master graph can still inherit a cut where input roads
                 # are disconnected. Compare with the topology graph, which
                 # knows about road IDs and its explicit gap-healing links.
@@ -1204,6 +1206,14 @@ class NetworkDistanceOracle:
         # point always resolves to the same vertex against a fixed graph),
         # invalidated in refresh() below whenever the graph itself changes.
         self._fallback_cache: Dict[Tuple[float, float], Tuple[int, float]] = {}
+        # Lengths of cables the router actually built, keyed by the exact
+        # endpoint pair. Where the router's path differs from the graph's
+        # shortest path (the same-road substring shortcut, the topology
+        # fallback) these are the truth the post-routing repair must plan
+        # against. Keyed by coordinates, so an endpoint that moves can never
+        # inherit a stale entry; refresh() does not drop them because a graph
+        # rebuild for OTHER endpoints does not change these routes.
+        self._routed_lengths: Dict[Tuple[Tuple[float, float], Tuple[float, float]], float] = {}
         self._generation = 0
         self.stats = {'exact': 0, 'nearest': 0, 'nearest_cached': 0, 'dijkstra': 0, 'unanswered': 0}
 
@@ -1254,10 +1264,16 @@ class NetworkDistanceOracle:
         """Resolve a point to a master-graph vertex.
 
         Returns ``(vertex_id, residual_m)`` where residual_m is the straight-line
-        gap between the requested point and the vertex it resolved to. For points
-        tied into the graph at build time the residual is zero; for anything else
-        it is the frontage/anchor offset, which is added back into the reported
+        gap between the requested point and the vertex it resolved to. That gap
+        is the frontage/anchor offset, which is added back into the reported
         distance so the answer still describes the full cable run.
+
+        Points tied into the graph at build time are tied by their ROAD
+        PROJECTION (build_master_graph road-snaps them), so their vertex is not
+        the device coordinate either. _shortest_path_via_master() draws a stub
+        from the device to that vertex and counts it in the cable length; the
+        residual here must count it too, or every planning decision under-reads
+        the routed cable by both stubs (5-11 m on pole-snapped FATs).
         """
         graph = self._graph()
         if graph is None or pt is None:
@@ -1268,7 +1284,10 @@ class NetworkDistanceOracle:
         v = lookup.get(key, -1)
         if v >= 0:
             self.stats['exact'] += 1
-            return v, 0.0
+            vpt = graph.vertex(v).point()
+            if self._dist_calc is not None:
+                return v, self._dist_calc.distance_points(pt, vpt)
+            return v, math.sqrt((pt.x() - vpt.x()) ** 2 + (pt.y() - vpt.y()) ** 2)
 
         cached = self._fallback_cache.get(key)
         if cached is not None:
@@ -1313,10 +1332,25 @@ class NetworkDistanceOracle:
         return cost
 
     # ── public API ───────────────────────────────────────────────────────
+    @staticmethod
+    def _pair_key(pt_a: QgsPointXY, pt_b: QgsPointXY):
+        ka = (round(pt_a.x(), 6), round(pt_a.y(), 6))
+        kb = (round(pt_b.x(), 6), round(pt_b.y(), 6))
+        return (ka, kb) if ka <= kb else (kb, ka)
+
+    def record_routed_length(self, pt_a: QgsPointXY, pt_b: QgsPointXY, length: float) -> None:
+        """Make a routed cable's length authoritative for its endpoint pair."""
+        if pt_a is None or pt_b is None:
+            return
+        self._routed_lengths[self._pair_key(pt_a, pt_b)] = float(length)
+
     def distance(self, pt_a: QgsPointXY, pt_b: QgsPointXY) -> Optional[float]:
         """Road-network distance between two device anchors, or None."""
         if pt_a is None or pt_b is None:
             return None
+        routed = self._routed_lengths.get(self._pair_key(pt_a, pt_b))
+        if routed is not None:
+            return routed
         if self._graph() is None:
             return None
 

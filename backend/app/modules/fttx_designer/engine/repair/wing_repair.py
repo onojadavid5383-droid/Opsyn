@@ -26,6 +26,8 @@ on whether to fix it upstream (with its own golden-output re-verification).
 
 from __future__ import annotations
 
+import itertools
+
 from typing import Dict, List, Optional, Tuple
 
 from ..config import MIN_REPAIR_GAIN_M, PON_WINGS, WING_TO_PON, CapacityProfile, PONArchitecture, CAPACITY_PROFILES
@@ -43,6 +45,8 @@ from ..wing_chain import (
     _ordered_wing_fats,
     _record_repair_move,
     _repair_budget_left,
+    _wing_chain_cost,
+    _wing_chain_is_valid,
     _wing_chain_objective,
     _wing_chain_violations,
 )
@@ -413,6 +417,22 @@ def _repair_wing_chain_continuity(
                 break
 
         if not applied:
+            # ---- Cluster relay: the stranded tail moves as one unit -----------
+            # No single-FAT move, swap or reorder fixed any violation. When the
+            # broken hop leads into a small cluster, move the whole tail.
+            for _, source, wing_label, idx, bad_fat, _bd, _lim, _prev in violations:
+                if bad_fat not in source.fats:
+                    continue
+                if _cluster_relay_repair(
+                    source, wing_label, idx, fdts, logger,
+                    roads=roads, dist_calc=dist_calc, topo=topo, profile=profile,
+                ):
+                    repairs += 1
+                    applied = True
+                    break
+            if applied:
+                continue
+
             # ---- Cascade / multi-hop relay recalibration ----------------------
             # Instead of stopping at the first unresolvable violation, try a
             # chain of moves: bad_fat -> FDT_A, FDT_A's farthest FAT -> FDT_B,
@@ -673,3 +693,166 @@ def _cascade_relay_repair(
         return True
 
     return False
+
+
+# ── Cluster relay [B2B corrective plan, chunk 3] ─────────────────────────────
+# Every other repair here moves ONE FAT. A wing whose broken hop leads into a
+# small cluster (two FATs on a side road far from the rest of the wing) cannot
+# be fixed that way: moving either FAT alone leaves the other stranded, and the
+# owning FDT is often at MIN so a direct move is refused. On the reference run
+# that left FDT-12 Wing A with a 543 m hop into a two-FAT cluster on road 20
+# through every convergence pass. The cluster has to move as a unit, with the
+# receiving FDT handing back as many FATs as capacity requires.
+
+MAX_CLUSTER_RELAY_SIZE = 3
+
+
+def _place_fats_in_pon(
+    fdt: FDT,
+    base_lo: List[FAT],
+    base_hi: List[FAT],
+    incoming: List[FAT],
+    profile: 'CapacityProfile',
+    dist_calc: Optional['DistanceCalculator'] = None,
+    topo: Optional['RoadTopologyEngine'] = None,
+) -> Optional[Tuple[float, List[FAT], List[FAT]]]:
+    """Place ``incoming`` into one PON's two wings of ``fdt`` so that BOTH
+    wings satisfy every hard hop rule; return the cheapest ``(cost, lo, hi)``
+    or None. Pure: nothing on ``fdt`` is mutated.
+
+    Each FAT is inserted at the cheapest valid position, trying every arrival
+    order of ``incoming`` (at most 3! = 6 orders), and each resulting wing is
+    then re-sequenced hop-optimally.
+    """
+    best: Optional[Tuple[float, List[FAT], List[FAT]]] = None
+    for arrival in itertools.permutations(incoming):
+        lo, hi = list(base_lo), list(base_hi)
+        placed = True
+        for fat in arrival:
+            choice = None
+            for which, wing in (("lo", lo), ("hi", hi)):
+                if len(wing) >= profile.max_fat_per_wing:
+                    continue
+                for pos in range(len(wing) + 1):
+                    trial = wing[:pos] + [fat] + wing[pos:]
+                    if not _wing_chain_is_valid(fdt, trial, dist_calc=dist_calc, topo=topo):
+                        continue
+                    cost = _wing_chain_cost(fdt, trial, dist_calc=dist_calc, topo=topo)
+                    if choice is None or cost < choice[0]:
+                        choice = (cost, which, trial)
+            if choice is None:
+                placed = False
+                break
+            if choice[1] == "lo":
+                lo = choice[2]
+            else:
+                hi = choice[2]
+        if not placed:
+            continue
+        lo = _optimal_wing_order(fdt, lo, dist_calc=dist_calc, topo=topo)
+        hi = _optimal_wing_order(fdt, hi, dist_calc=dist_calc, topo=topo)
+        if not (_wing_chain_is_valid(fdt, lo, dist_calc=dist_calc, topo=topo)
+                and _wing_chain_is_valid(fdt, hi, dist_calc=dist_calc, topo=topo)):
+            continue
+        cost = (_wing_chain_cost(fdt, lo, dist_calc=dist_calc, topo=topo)
+                + _wing_chain_cost(fdt, hi, dist_calc=dist_calc, topo=topo))
+        if best is None or cost < best[0]:
+            best = (cost, lo, hi)
+    return best
+
+
+def _cluster_relay_repair(
+    source: FDT,
+    wing_label: str,
+    break_idx: int,
+    fdts: List[FDT],
+    logger: PerformanceLogger,
+    roads: Optional[Dict[int, 'RoadSegment']] = None,
+    dist_calc: Optional['DistanceCalculator'] = None,
+    topo: Optional['RoadTopologyEngine'] = None,
+    profile: Optional['CapacityProfile'] = None,
+) -> bool:
+    """Move the stranded tail of a wing (the FAT at ``break_idx`` and every FAT
+    after it) to another FDT as one unit, taking back as many FATs as both
+    FDTs' MIN/MAX capacity requires.
+
+    Accepted only when the source's and the target's wings of that PON are all
+    fully valid afterwards (length limit AND detour rule), so the relay can
+    neither leave the source broken nor push the problem into the target.
+    Capacity, PON scope (spec §A.6) and the per-FAT move budget are the same
+    rules every other ownership repair obeys. Deterministic: candidates are
+    ranked by total chain cost, then target name, then returned FAT names.
+    """
+    profile = profile or CAPACITY_PROFILES[PONArchitecture.SINGLE_PON]
+    pon = WING_TO_PON.get(wing_label, 1)
+    if pon not in PON_WINGS:
+        return False
+    wing_lo, wing_hi = PON_WINGS[pon]
+    cluster = _ordered_wing_fats(source, wing_label)[break_idx:]
+    if not cluster or len(cluster) > MAX_CLUSTER_RELAY_SIZE:
+        return False
+    if not all(_repair_budget_left(f) for f in cluster):
+        return False
+    k = len(cluster)
+    in_cluster = {id(f) for f in cluster}
+    src_lo = [f for f in _ordered_wing_fats(source, wing_lo) if id(f) not in in_cluster]
+    src_hi = [f for f in _ordered_wing_fats(source, wing_hi) if id(f) not in in_cluster]
+
+    best = None
+    for target in fdts:
+        if target is source:
+            continue
+        n_s, n_t = len(source.fats), len(target.fats)
+        m_min = max(0, profile.min_fat_per_fdt - (n_s - k), n_t + k - profile.max_fat_per_fdt)
+        m_max = min(k, n_t + k - profile.min_fat_per_fdt)
+        if m_min > m_max:
+            continue
+        tgt_lo = _ordered_wing_fats(target, wing_lo)
+        tgt_hi = _ordered_wing_fats(target, wing_hi)
+        pool = [f for f in tgt_lo + tgt_hi if _repair_budget_left(f)]
+        for m in range(m_min, m_max + 1):
+            for returning in itertools.combinations(pool, m):
+                out = {id(f) for f in returning}
+                placed_t = _place_fats_in_pon(
+                    target, [f for f in tgt_lo if id(f) not in out],
+                    [f for f in tgt_hi if id(f) not in out], cluster, profile,
+                    dist_calc=dist_calc, topo=topo)
+                if placed_t is None:
+                    continue
+                placed_s = _place_fats_in_pon(
+                    source, src_lo, src_hi, list(returning), profile,
+                    dist_calc=dist_calc, topo=topo)
+                if placed_s is None:
+                    continue
+                key = (placed_t[0] + placed_s[0], target.name,
+                       tuple(sorted(f.name for f in returning)))
+                if best is None or key < best[0]:
+                    best = (key, target, list(returning), placed_t, placed_s)
+
+    if best is None:
+        return False
+
+    _key, target, returning, (_ct, t_lo, t_hi), (_cs, s_lo, s_hi) = best
+    src_before, dst_before = len(source.fats), len(target.fats)
+    cluster_names = [f.name for f in cluster]
+    returning_names = [f.name for f in returning]
+    out_t = {id(f) for f in returning}
+    source.fats = [f for f in source.fats if id(f) not in in_cluster]
+    target.fats = [f for f in target.fats if id(f) not in out_t]
+    _apply_explicit_wing_order(source, [], [], dist_calc=dist_calc, topo=topo, roads=roads,
+                               wings={wing_lo: s_lo, wing_hi: s_hi}, profile=profile)
+    _apply_explicit_wing_order(target, [], [], dist_calc=dist_calc, topo=topo, roads=roads,
+                               wings={wing_lo: t_lo, wing_hi: t_hi}, profile=profile)
+    for fat in cluster:
+        fat.allocation_type = "chain-cluster-relay-out"
+    for fat in returning:
+        fat.allocation_type = "chain-cluster-relay-in"
+    _record_repair_move(*cluster, *returning)
+    logger.log(
+        f"[FDT-MOVE] FATS={cluster_names} FROM={source.name} TO={target.name} "
+        f"SOURCE_BEFORE={src_before} TARGET_BEFORE={dst_before} "
+        f"SOURCE_AFTER={len(source.fats)} TARGET_AFTER={len(target.fats)} "
+        f"REASON=CHAIN_REPAIR_CLUSTER_RELAY (returned {returning_names or 'none'} "
+        f"{target.name}->{source.name})"
+    )
+    return True

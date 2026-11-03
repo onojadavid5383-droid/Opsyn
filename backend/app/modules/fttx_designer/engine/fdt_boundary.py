@@ -19,6 +19,7 @@ from .cascade import _project_tag
 from .perf_logger import PerformanceLogger
 from .spatial_utils import DistanceCalculator
 from .topology import RoadTopologyEngine
+from .wing_chain import _ownership_change_keeps_reachability
 
 
 def _resolve_legacy_fat_boundaries(
@@ -337,6 +338,17 @@ def _enforce_fdt_boundaries(fdts: list,
             src_fdt = fdt_by_name[from_name]
             dst_fdt = fdt_by_name[to_name]
             if fat not in src_fdt.fats:
+                continue
+            # Nearer to the target anchor is not the same as chainable from it:
+            # never hand an FDT a FAT that no box-to-box chain can reach within
+            # the hop length and detour rules.
+            if not _ownership_change_keeps_reachability(
+                    [(fat, src_fdt, dst_fdt)], dist_calc=dist_calc, topo=topo):
+                logger.log(
+                    f"[FDT-MOVE-BLOCKED] FAT={getattr(fat, 'name', '<unnamed>')} "
+                    f"FROM={from_name} TO={to_name} "
+                    f"REASON=WOULD_BREAK_B2B_HOP_RULES"
+                )
                 continue
 
             src_before, dst_before = live_count[from_name], live_count[to_name]

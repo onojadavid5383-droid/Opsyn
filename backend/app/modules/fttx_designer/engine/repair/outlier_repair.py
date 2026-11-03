@@ -25,7 +25,11 @@ from ..homepass_assignment import _parse_homepass_value
 from ..perf_logger import PerformanceLogger
 from ..spatial_utils import DistanceCalculator
 from ..topology import RoadTopologyEngine
-from ..wing_chain import _record_repair_move, _repair_budget_left
+from ..wing_chain import (
+    _ownership_change_keeps_reachability,
+    _record_repair_move,
+    _repair_budget_left,
+)
 
 NEIGHBOR_FDT_K = 15  # k-nearest FDTs considered as borrow/swap candidates
 
@@ -213,6 +217,7 @@ def _repair_fdt_outliers_by_relay(
     MIN_SWAP_GAIN_M = 10.0
     moved = 0
     swapped = 0
+    blocked_logged = set()
 
     # v12 speed: memoize road-graph distances across the whole repair (safe:
     # anchors only shift when we mutate an FDT, and we invalidate that FDT's
@@ -245,8 +250,9 @@ def _repair_fdt_outliers_by_relay(
         _invalidate_fdt_cache(dist_cache, fdt)
 
     for _pass in range(max_passes):
-        best_action = None
-        best_gain = 0.0
+        # Every qualifying action, ranked below by gain (ties keep discovery
+        # order, i.e. the action the old single-best scan would have picked).
+        actions = []
 
         for source in fdts:
             if not _anchor(source):
@@ -282,10 +288,9 @@ def _repair_fdt_outliers_by_relay(
                 # simple 8→7 / 7→8 corrections without needing a swap.
                 if (len(source.fats) > profile.min_fat_per_fdt
                         and len(target.fats) < profile.max_fat_per_fdt
-                        and d_x_target <= rc.MAX_BOX_TO_BOX_DISTANCE
-                        and direct_gain > best_gain):
-                    best_action = ('move', source, target, fat_x, None)
-                    best_gain = direct_gain
+                        and d_x_target <= rc.MAX_BOX_TO_BOX_DISTANCE):
+                    actions.append((direct_gain, len(actions),
+                                    ('move', source, target, fat_x, None)))
 
                 # Relay swap when the donor is already at MIN or receiver is full.
                 if d_x_target > rc.MAX_BOX_TO_BOX_DISTANCE:
@@ -308,9 +313,30 @@ def _repair_fdt_outliers_by_relay(
                     if swap_gain < MIN_SWAP_GAIN_M:
                         continue
 
-                    if swap_gain > best_gain:
-                        best_action = ('swap', source, target, fat_x, fat_y)
-                        best_gain = swap_gain
+                    actions.append((swap_gain, len(actions),
+                                    ('swap', source, target, fat_x, fat_y)))
+
+        # Anchor distance says nothing about whether the receiving FDT can
+        # still chain the FAT within the hop rules. Take the best action that
+        # does not leave either FDT with a FAT no box-to-box chain can reach.
+        best_action = None
+        best_gain = 0.0
+        for gain, _seq, action in sorted(actions, key=lambda a: (-a[0], a[1])):
+            kind, source, target, fat_x, fat_y = action
+            changes = [(fat_x, source, target)]
+            if fat_y is not None:
+                changes.append((fat_y, target, source))
+            if _ownership_change_keeps_reachability(changes, dist_calc=dist_calc, topo=topo):
+                best_action, best_gain = action, gain
+                break
+            blocked_key = (id(fat_x), source.name, target.name, kind)
+            if blocked_key not in blocked_logged:
+                blocked_logged.add(blocked_key)
+                logger.log(
+                    f"[FDT-MOVE-BLOCKED] FAT={getattr(fat_x, 'name', '<unnamed>')} "
+                    f"FROM={source.name} TO={target.name} "
+                    f"REASON=WOULD_BREAK_B2B_HOP_RULES (relay {kind})"
+                )
 
         if best_action is None:
             break

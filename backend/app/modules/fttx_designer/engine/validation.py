@@ -54,7 +54,7 @@ from .distance_oracle import _network_distance
 from .domain import FAT, FDT, CableSegment
 from .errors import ValidationError
 from .fdt_generation import _apply_fat_traceability
-from .hop_limits import _b2b_endpoint, b2b_hop_limit
+from .hop_limits import _b2b_endpoint, b2b_hop_limit, is_b2b_detour
 from .perf_logger import PerformanceLogger
 from .spatial_utils import DistanceCalculator
 from .topology import RoadTopologyEngine
@@ -294,13 +294,16 @@ def audit_b2b_detours(b2b_cables: List['CableSegment'],
                       abs_limit: float = B2B_DETOUR_ABS_LIMIT) -> List[Dict]:
     """Flag hops whose routed length is implausible against straight line.
 
-    A genuinely long hop (river crossing, dual carriageway, a stretch with
-    no frontage) has a routed/straight ratio near 1.0-1.6. A cut in the
-    routing graph produces a large routed length over a tiny straight line.
+    The rule is is_b2b_detour() — the same one wing-chain planning enforces.
+    Two different causes produce it: a cut in the routing graph (an unnoded
+    junction or gap forcing a long way round), or real street geometry (two
+    boxes back-to-back across a block, reachable only around it). This audit
+    measures; it does not decide which — diagnose_b2b_detour_causes() checks
+    the road graph and validate_b2b_detours() reports the outcome.
 
-    This runs BEFORE validate_box_to_box_cable_constraints so that a graph
-    defect is named as a graph defect rather than laundered into a costed
-    engineering exception by ALLOW_DOCUMENTED_B2B_EXCEPTIONS.
+    This runs BEFORE validate_box_to_box_cable_constraints so that a detour
+    is named as a detour rather than laundered into a costed engineering
+    exception by ALLOW_DOCUMENTED_B2B_EXCEPTIONS.
 
     Advisory only — never raises, never mutates a cable.
     """
@@ -316,11 +319,9 @@ def audit_b2b_detours(b2b_cables: List['CableSegment'],
         if not pts or len(pts) < 2:
             continue
         straight = dist_calc.distance_points(pts[0], pts[-1])
-        if straight <= 0.01:
-            continue
         routed = float(getattr(c, 'length', 0.0) or g.length())
-        ratio  = routed / straight
-        if ratio >= ratio_limit and routed >= abs_limit:
+        if is_b2b_detour(routed, straight, ratio_limit, abs_limit):
+            ratio = routed / straight
             suspects.append({
                 'name':     getattr(c, 'name', '?'),
                 'from':     getattr(c, 'start_device', '?'),
@@ -338,11 +339,10 @@ def audit_b2b_detours(b2b_cables: List['CableSegment'],
 
     suspects.sort(key=lambda s: -s['ratio'])
     logger.log(
-        f'WARNING [B2B_DETOUR]: {len(suspects)} hop(s) route far longer than '
-        f'their straight-line separation. This is almost always an unnoded '
-        f'junction in the routing graph, not real geography — run '
-        f'audit_road_layer_noding() and inspect the coordinates below '
-        f'before accepting these as engineering exceptions.'
+        f'WARNING [B2B_DETOUR]: {len(suspects)} hop(s) route at least '
+        f'{ratio_limit:g}x their straight-line separation and at least '
+        f'{abs_limit:g} m. Cause not yet determined — either a road-graph '
+        f'defect or real street geometry; the noding diagnosis below decides.'
     )
     for s in suspects[:25]:
         logger.log(
@@ -353,23 +353,69 @@ def audit_b2b_detours(b2b_cables: List['CableSegment'],
     return suspects
 
 
-def validate_b2b_detours(suspects: List[Dict]) -> None:
+def validate_b2b_detours(suspects: List[Dict],
+                         diagnosis: Optional[Dict] = None,
+                         device_roads: Optional[Dict[str, object]] = None) -> None:
     """Fail the design when a routed B2B cable is an implausible detour.
 
-    These graph-cut signatures must be resolved before optical and BOQ output
-    is treated as a valid design. They cannot be waived as length exceptions.
+    Detours cannot be waived as length exceptions. The error names the cause
+    only as far as the evidence supports it:
+
+      [B2B_GRAPH_DETOUR]       noding defects were found near the hop — the
+                               road graph is the confirmed suspect.
+      [B2B_GEOGRAPHIC_DETOUR]  the noding diagnosis ran and found no defect
+                               near the hop — the route follows real streets.
+      [B2B_DETOUR]             no diagnosis is available — cause undetermined.
+
+    ``diagnosis`` is diagnose_b2b_detour_causes()'s result; ``device_roads``
+    maps device name -> road id so each hop names the roads it joins.
     """
     if not suspects:
         return
-    details = "\n".join(
-        f"  {row['name']}: routed {row['routed']:.2f}m, "
-        f"straight {row['straight']:.2f}m ({row['ratio']:.2f}x)"
-        for row in suspects
-    )
+    roads = device_roads or {}
+    rule = (f"rule: routed >= {B2B_DETOUR_RATIO_LIMIT:g}x straight and "
+            f">= {B2B_DETOUR_ABS_LIMIT:g} m")
+
+    def _hop(row: Dict) -> str:
+        return (
+            f"  {row['name']}: {row['from']} (road {roads.get(row['from'], '?')}) -> "
+            f"{row['to']} (road {roads.get(row['to'], '?')}) routed "
+            f"{row['routed']:.2f}m vs straight {row['straight']:.2f}m "
+            f"({row['ratio']:.2f}x; {rule})"
+        )
+
+    if diagnosis is None:
+        raise ValidationError(
+            f"[B2B_DETOUR] {len(suspects)} box-to-box hop(s) are implausible "
+            f"detours; the road-graph diagnosis did not run, so the cause is "
+            f"undetermined:\n" + "\n".join(_hop(r) for r in suspects)
+        )
+
+    matched = diagnosis.get('suspect_matches') or {}
+    graph_rows = [r for r in suspects if matched.get(r['name'])]
+    geo_rows = [r for r in suspects if not matched.get(r['name'])]
+    parts = []
+    if graph_rows:
+        parts.append(
+            f"{len(graph_rows)} hop(s) have road-graph noding defects nearby "
+            f"(see the noding_defects layer and repair instructions in the log). "
+            f"Correct the road graph, then re-run:\n"
+            + "\n".join(_hop(r) for r in graph_rows)
+        )
+    if geo_rows:
+        parts.append(
+            f"{len(geo_rows)} hop(s) have no road-graph noding defect nearby "
+            f"({diagnosis.get('total_defects', 0)} defect(s) in the whole road "
+            f"layer), so the cable follows real street geometry around a block. "
+            f"Planning could not find a wing order or membership that avoids "
+            f"these adjacencies within the hop rules; re-partition the area "
+            f"(add or move an FDT) or check the two boxes' road assignment:\n"
+            + "\n".join(_hop(r) for r in geo_rows)
+        )
+    code = "[B2B_GRAPH_DETOUR]" if graph_rows else "[B2B_GEOGRAPHIC_DETOUR]"
     raise ValidationError(
-        f"[B2B_GRAPH_DETOUR] {len(suspects)} box-to-box route(s) have "
-        f"implausible detours. Correct the road graph or device anchors "
-        f"before accepting this design:\n{details}"
+        f"{code} {len(suspects)} box-to-box hop(s) are implausible detours. "
+        + "\n".join(parts)
     )
 
 

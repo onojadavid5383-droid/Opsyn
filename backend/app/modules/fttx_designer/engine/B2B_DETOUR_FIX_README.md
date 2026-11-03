@@ -1,5 +1,23 @@
 # B2B Graph Detour Fix - Implementation Guide
 
+> **Update — not every detour is a graph defect.** A hop is a detour when it
+> routes at least 2.5x its straight-line span **and** at least 120 m
+> (`hop_limits.is_b2b_detour`). That happens for two different reasons:
+> a cut in the road graph (this guide), or real street geometry — two boxes
+> back-to-back across a block, 87 m apart but 230 m by road. Wing planning
+> now enforces the same rule, so the second kind is normally designed out
+> before routing. When one still reaches the final gate, the error code says
+> which kind it is:
+>
+> | Code | Meaning | What to do |
+> |---|---|---|
+> | `[B2B_GRAPH_DETOUR]` | Noding defects were found near the hop | Follow this guide |
+> | `[B2B_GEOGRAPHIC_DETOUR]` | Road graph is clean near the hop | Re-partition the area (add/move an FDT) or check the boxes' road assignment — noding repair will not help |
+> | `[B2B_DETOUR]` | The road-graph diagnosis did not run | Cause undetermined; check the log |
+>
+> QGIS noding instructions are only logged when defects were actually found
+> near a failing hop.
+
 ## Problem Summary
 
 Your FTTx design is failing with the error:

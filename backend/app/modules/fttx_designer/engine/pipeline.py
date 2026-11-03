@@ -67,7 +67,7 @@ from .boq import (
 )
 from .cable_routing import CableRouter, NetworkDistanceOracle, audit_road_layer_noding, route_fat_to_homepasses
 from .cascade import _override_legacy_connections, create_fat_cascade, create_legacy_cascade
-from .noding_repair import diagnose_b2b_detour_causes, generate_noding_repair_layer, generate_repair_instructions
+from .noding_repair import diagnose_and_report_b2b_detours
 from .auto_node import apply_auto_noding_to_pipeline
 from .closures import (
     correct_cable_zone_violations,
@@ -131,6 +131,7 @@ from .validation import (
     validate_wing_sequences,
 )
 from .wing_assignment import assign_wings_per_fdt, create_fdt_wing_cascades
+from .final_settle import repair_routed_violations, settle_wings_on_final_endpoints
 from .wing_chain import _REPAIR_MOVE_LEDGER, _ordered_wing_fats, _wing_chain_violations, reset_repair_move_ledger
 
 
@@ -768,6 +769,32 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
                 "post-snap cable endpoints."
             )
 
+        # Every wing order above was decided on pre-snap positions. Snapping
+        # and the reconciliation just moved the real cable endpoints, so decide
+        # order and wing membership again on those endpoints, on a graph built
+        # for them, before anything is routed.
+        if _arch != CascadeArchitecture.LEGACY:
+            def _rebuild_graph_for_current_endpoints() -> None:
+                _pts = _collect_master_points(
+                    [_fat for _fdt in fdts for _fat in _fdt.fats], fdts
+                )
+                if _pts:
+                    cable_router.build_master_graph(
+                        _pts, point_road_ids=_master_road_ids)
+                if _distance_oracle is not None:
+                    _distance_oracle.refresh()
+
+            settle_wings_on_final_endpoints(
+                fdts, logger, _rebuild_graph_for_current_endpoints,
+                roads=roads, dist_calc=dist_calc, topo=topo, profile=profile,
+                cascade_architecture=_arch,
+            )
+            validate_capacity_and_absorption_model(fdts, logger, profile=profile)
+            validate_fdt_wing_structure(fdts, profile)
+            validate_pon_partition(fdts, profile, logger=logger)
+            validate_wing_sequences(fdts, dist_calc, logger, profile=profile)
+            validate_fat_fdt_ownership(fdts, logger)
+
         # For selected pole-to-pole routing, inspect the actual planned road
         # paths after devices are snapped. Any intermediate turn without an
         # existing or previously proposed pole gets a proposed corner support
@@ -876,36 +903,49 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
                 )
 
         if _arch != CascadeArchitecture.LEGACY:
+            # Hops the router built longer than planned (or as detours) get a
+            # bounded repair + re-route of just the FDTs involved before the
+            # authoritative gates below judge the design.
+            _failures_before = len(cable_router.route_failures)
+            b2b_cables, _post_route = repair_routed_violations(
+                fdts, b2b_cables, logger,
+                route_fdts=lambda _subset: strategy.route_cable(
+                    _subset, cable_router, logger, profile=profile),
+                rebuild_graph=_rebuild_graph_for_current_endpoints,
+                oracle=_distance_oracle, roads=roads, dist_calc=dist_calc,
+                topo=topo, profile=profile, cascade_architecture=_arch,
+            )
+            if len(cable_router.route_failures) > _failures_before:
+                _failed_hops = cable_router.route_failures[_failures_before:]
+                raise ValidationError(
+                    f"[B2B_ROUTING_FAILED] {len(_failed_hops)} box-to-box hop(s) "
+                    f"could not be routed after post-routing repair. First "
+                    f"failures: {', '.join(_failed_hops[:5])}"
+                )
+            if _post_route['attempts']:
+                validate_fdt_wing_structure(fdts, profile)
+                validate_pon_partition(fdts, profile, logger=logger)
+                validate_fat_fdt_ownership(fdts, logger)
+                validate_capacity_and_absorption_model(fdts, logger, profile=profile)
+
+        if _arch != CascadeArchitecture.LEGACY:
             diagnose_b2b_headroom(fdts, b2b_cables, logger, profile=profile,
                                   dist_calc=dist_calc, topo=topo)
 
         _detour_suspects = audit_b2b_detours(b2b_cables, dist_calc, logger)
 
-        # [B2B DETOUR FIX] When detours are found, diagnose the root cause
-        # (noding defects) before raising the validation error. Store the
-        # repair layer to add to outputs later.
-        _noding_repair_layer = None
-        if _detour_suspects:
-            logger.start_module("B2B Detour Root Cause Diagnosis")
-            try:
-                _diagnosis = diagnose_b2b_detour_causes(
-                    _detour_suspects, layers['road'], fats, fdts,
-                    dist_calc, logger
-                )
-                # Generate a repair layer for QGIS inspection
-                _noding_repair_layer = generate_noding_repair_layer(
-                    layers['road'], dist_calc, logger
-                )
+        # [B2B DETOUR FIX] When detours are found, check the road graph for
+        # noding defects near them before raising. Road-graph repair advice is
+        # only given when defects were actually found there; a clean graph
+        # means the detour is street geometry and is reported as such.
+        _diagnosis, _noding_repair_layer = diagnose_and_report_b2b_detours(
+            _detour_suspects, layers['road'], fats, fdts, dist_calc, logger,
+        )
 
-                # Log detailed repair instructions
-                _instructions = generate_repair_instructions(_diagnosis, logger)
-                logger.log(_instructions)
-            except Exception as _exc:
-                logger.log(f"B2B detour diagnosis failed: {_exc}")
-            finally:
-                logger.end_module("B2B Detour Root Cause Diagnosis")
-
-        validate_b2b_detours(_detour_suspects)
+        _device_roads = {_fdt.name: _fdt.primary_road_id for _fdt in fdts}
+        _device_roads.update({_f.name: _f.road_id for _fdt in fdts for _f in _fdt.fats})
+        validate_b2b_detours(_detour_suspects, diagnosis=_diagnosis,
+                             device_roads=_device_roads)
 
         validate_box_to_box_cable_constraints(
             b2b_cables,

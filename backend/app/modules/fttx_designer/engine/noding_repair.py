@@ -312,3 +312,49 @@ def generate_repair_instructions(
     )
 
     return instructions
+
+
+def diagnose_and_report_b2b_detours(
+    suspects: List[Dict],
+    road_layer: QgsVectorLayer,
+    fats: List[Any],
+    fdts: List[Any],
+    dist_calc: DistanceCalculator,
+    logger: PerformanceLogger,
+) -> Tuple[Optional[Dict[str, Any]], Optional[QgsVectorLayer]]:
+    """Diagnose detour suspects and log only advice the evidence supports.
+
+    Returns ``(diagnosis, repair_layer)``. ``diagnosis`` is None when there
+    were no suspects or the diagnosis itself failed (the caller then reports
+    the cause as undetermined). The noding repair layer is built only when the
+    road layer has defects, and the QGIS noding instructions are logged only
+    when defects were found near a failing hop. Detours with no defect nearby
+    are reported as street geometry, which road-graph repair cannot change.
+    """
+    if not suspects:
+        return None, None
+    logger.start_module("B2B Detour Root Cause Diagnosis")
+    diagnosis: Optional[Dict[str, Any]] = None
+    repair_layer: Optional[QgsVectorLayer] = None
+    try:
+        diagnosis = diagnose_b2b_detour_causes(
+            suspects, road_layer, fats, fdts, dist_calc, logger,
+        )
+        if diagnosis.get('total_defects', 0):
+            repair_layer = generate_noding_repair_layer(road_layer, dist_calc, logger)
+        traced = diagnosis.get('suspects_near_defects', 0)
+        if traced:
+            logger.log(generate_repair_instructions(diagnosis, logger))
+        if traced < len(suspects):
+            logger.log(
+                f"[B2B-DETOUR-DIAGNOSIS] {len(suspects) - traced} detour(s) have "
+                f"no road-graph noding defect nearby — they follow real street "
+                f"geometry. Road-graph repair will not change them; wing "
+                f"membership or FDT placement will."
+            )
+    except Exception as exc:
+        diagnosis = None
+        logger.log(f"B2B detour diagnosis failed: {exc}")
+    finally:
+        logger.end_module("B2B Detour Root Cause Diagnosis")
+    return diagnosis, repair_layer

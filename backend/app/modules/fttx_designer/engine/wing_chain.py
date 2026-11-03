@@ -29,7 +29,12 @@ from .distance_oracle import _network_distance
 from .domain import FAT, FDT, RoadSegment
 from .errors import ValidationError
 from .fdt_generation import _apply_fat_traceability
-from .hop_limits import _b2b_endpoint, b2b_hop_limit
+from .hop_limits import (
+    _b2b_endpoint,
+    b2b_detour_allowed_length,
+    b2b_detour_excess,
+    b2b_hop_limit,
+)
 from .cascade import _project_tag
 from .homepass_assignment import _parse_homepass_value
 from .spatial_utils import DistanceCalculator
@@ -90,6 +95,12 @@ def _wing_chain_violations(
     warning and the hard validation gate by construction.
     [Fix 5] Endpoints come from _b2b_endpoint() so the distance measured here
     is the same run the cable router will build.
+
+    A hop that is short enough but is an implausible detour (is_b2b_detour —
+    the rule the final audit fails the design on) is a violation too; its
+    ``limit`` is then the routed length at which that hop's straight-line span
+    becomes a detour. Before this, a 229 m hop across a block from a FAT 87 m
+    away passed every planning check and was only rejected after routing.
     """
     violations: List[Tuple[int, FAT, float, float, str]] = []
     if not wing_fats:
@@ -99,37 +110,35 @@ def _wing_chain_violations(
     if not fdt_pt:
         return violations
 
-    first = wing_fats[0]
-    first_pt = _b2b_endpoint(first)
-    first_limit = b2b_hop_limit(0)
-    first_dist = _network_distance(
-        fdt_pt,
-        first_pt,
-        road_a_id=fdt.primary_road_id,
-        road_b_id=first.road_id,
-        topo=topo,
-        dist_calc=dist_calc,
-    )
-    if first_dist > first_limit + rc.DROP_LENGTH_TOLERANCE:
-        violations.append((0, first, first_dist, first_limit, fdt.name))
-
-    for idx in range(1, len(wing_fats)):
-        prev_fat = wing_fats[idx - 1]
-        fat = wing_fats[idx]
-        prev_pt = _b2b_endpoint(prev_fat)
+    prev_pt, prev_road, prev_name = fdt_pt, fdt.primary_road_id, fdt.name
+    for idx, fat in enumerate(wing_fats):
         fat_pt = _b2b_endpoint(fat)
         hop_limit = b2b_hop_limit(idx)
         hop_dist = _network_distance(
             prev_pt,
             fat_pt,
-            road_a_id=prev_fat.road_id,
+            road_a_id=prev_road,
             road_b_id=fat.road_id,
             topo=topo,
             dist_calc=dist_calc,
         )
         if hop_dist > hop_limit + rc.DROP_LENGTH_TOLERANCE:
-            violations.append((idx, fat, hop_dist, hop_limit, prev_fat.name))
+            violations.append((idx, fat, hop_dist, hop_limit, prev_name))
+        else:
+            straight = _straight_distance(prev_pt, fat_pt, dist_calc)
+            if b2b_detour_excess(hop_dist, straight) > 0.0:
+                violations.append((idx, fat, hop_dist,
+                                   b2b_detour_allowed_length(straight), prev_name))
+        prev_pt, prev_road, prev_name = fat_pt, fat.road_id, fat.name
     return violations
+
+
+def _straight_distance(pt_a, pt_b, dist_calc: Optional['DistanceCalculator'] = None) -> float:
+    """Straight-line span between two endpoints, measured the way the final
+    detour audit measures it."""
+    if dist_calc is not None:
+        return dist_calc.distance_points(pt_a, pt_b)
+    return ((pt_a.x() - pt_b.x()) ** 2 + (pt_a.y() - pt_b.y()) ** 2) ** 0.5
 
 
 def _wing_chain_objective(
@@ -147,10 +156,12 @@ def _wing_chain_objective(
     would silently get the wrong objective, or crash unpacking a float.
 
     Returns ``(worst_excess, total_length)``:
-      worst_excess  largest amount by which any single hop overshoots its own
-                    limit, 0.0 if the chain is fully compliant. This is the
-                    primary term because the validation gate is a per-hop
-                    maximum, not a sum.
+      worst_excess  largest amount by which any single hop breaks a hard hop
+                    rule — overshoots its length limit, or is a detour by
+                    b2b_detour_excess() — 0.0 if the chain is fully compliant.
+                    This is the primary term because both validation gates are
+                    per-hop, not sums, and it is what makes a compliant order
+                    beat a shorter one that the final audit would reject.
       total_length  total chain length, the tiebreaker among compliant orders
                     so we do not pay extra cable for no reason.
     """
@@ -173,7 +184,8 @@ def _wing_chain_objective(
             topo=topo, dist_calc=dist_calc,
         )
         total += hop
-        excess = hop - b2b_hop_limit(idx)
+        excess = max(hop - b2b_hop_limit(idx),
+                     b2b_detour_excess(hop, _straight_distance(prev_pt, fat_pt, dist_calc)))
         if excess > worst_excess:
             worst_excess = excess
         prev_pt = fat_pt
@@ -271,14 +283,18 @@ def _wing_chain_cost(
     dist_calc: Optional['DistanceCalculator'] = None,
     topo: Optional['RoadTopologyEngine'] = None,
 ) -> float:
+    # [Fix 5] Same endpoints as _wing_chain_violations/_wing_chain_objective:
+    # the frontage-offset point the cable terminates on. Measuring this cost to
+    # snapped_geometry instead ranked insertions by a different run than the
+    # one the validity check (and the router) used.
     if not wing_fats:
         return 0.0
     total = 0.0
-    fdt_pt = fdt.snapped_geometry or fdt.geometry
+    fdt_pt = _b2b_endpoint(fdt)
     first = wing_fats[0]
     total += _network_distance(
         fdt_pt,
-        first.snapped_geometry or first.geometry,
+        _b2b_endpoint(first),
         road_a_id=fdt.primary_road_id,
         road_b_id=first.road_id,
         topo=topo,
@@ -288,8 +304,8 @@ def _wing_chain_cost(
         prev_fat = wing_fats[idx - 1]
         fat = wing_fats[idx]
         total += _network_distance(
-            prev_fat.snapped_geometry or prev_fat.geometry,
-            fat.snapped_geometry or fat.geometry,
+            _b2b_endpoint(prev_fat),
+            _b2b_endpoint(fat),
             road_a_id=prev_fat.road_id,
             road_b_id=fat.road_id,
             topo=topo,
@@ -417,3 +433,88 @@ def _current_wings_without(
         [fat for fat in _ordered_wing_fats(fdt, wing_lo) if fat is not removed],
         [fat for fat in _ordered_wing_fats(fdt, wing_hi) if fat is not removed],
     )
+
+
+def _hop_is_feasible(
+    pt_a,
+    road_a: Optional[int],
+    pt_b,
+    road_b: Optional[int],
+    hop_index: int,
+    dist_calc: Optional['DistanceCalculator'] = None,
+    topo: Optional['RoadTopologyEngine'] = None,
+) -> bool:
+    """One box-to-box hop passes both hard hop rules: the length limit (with
+    the same tolerance as _wing_chain_violations) and the detour rule."""
+    hop = _network_distance(pt_a, pt_b, road_a_id=road_a, road_b_id=road_b,
+                            topo=topo, dist_calc=dist_calc)
+    if hop > b2b_hop_limit(hop_index) + rc.DROP_LENGTH_TOLERANCE:
+        return False
+    return b2b_detour_excess(hop, _straight_distance(pt_a, pt_b, dist_calc)) == 0.0
+
+
+def _unreachable_members(
+    fdt: FDT,
+    members: List[FAT],
+    dist_calc: Optional['DistanceCalculator'] = None,
+    topo: Optional['RoadTopologyEngine'] = None,
+) -> List[FAT]:
+    """FATs that no chain rooted at ``fdt`` could ever reach.
+
+    Builds the graph whose edges are the feasible hops (FDT->FAT under the
+    first-hop rule, FAT->FAT under the cascade-hop rule) and returns the
+    members not connected to the FDT anchor. Any member returned here breaks
+    a hop rule in EVERY wing order and wing split, so it is a necessary
+    condition for a valid design, cheap enough (<= 9 nodes) to check on every
+    candidate ownership move — including the FDT-level passes that run before
+    wings exist (boundary enforcement, relay repair).
+    """
+    anchor = _b2b_endpoint(fdt)
+    if anchor is None or not members:
+        return []
+    reached: List[FAT] = []
+    frontier: List[FAT] = []
+    pending = list(members)
+    for fat in list(pending):
+        if _hop_is_feasible(anchor, fdt.primary_road_id, _b2b_endpoint(fat), fat.road_id,
+                            0, dist_calc=dist_calc, topo=topo):
+            pending.remove(fat)
+            reached.append(fat)
+            frontier.append(fat)
+    while frontier and pending:
+        src = frontier.pop()
+        for fat in list(pending):
+            if _hop_is_feasible(_b2b_endpoint(src), src.road_id, _b2b_endpoint(fat), fat.road_id,
+                                1, dist_calc=dist_calc, topo=topo):
+                pending.remove(fat)
+                reached.append(fat)
+                frontier.append(fat)
+    return pending
+
+
+def _ownership_change_keeps_reachability(
+    changes: List[Tuple[FAT, FDT, FDT]],
+    dist_calc: Optional['DistanceCalculator'] = None,
+    topo: Optional['RoadTopologyEngine'] = None,
+) -> bool:
+    """Shared feasibility check for a FAT ownership move or swap.
+
+    ``changes`` lists ``(fat, from_fdt, to_fdt)``. The change is acceptable
+    only if no affected FDT ends up with MORE members that no chain can reach
+    than it has now — so a move can never manufacture an over-length or
+    detour hop, while a move that leaves an already-broken FDT no worse is
+    still allowed.
+    """
+    affected: Dict[int, FDT] = {}
+    for _fat, src, dst in changes:
+        affected[id(src)] = src
+        affected[id(dst)] = dst
+    moving_out = {id(f) for f, _s, _d in changes}
+    for fdt in affected.values():
+        after = [f for f in fdt.fats if id(f) not in moving_out]
+        after += [f for f, _s, dst in changes if dst is fdt]
+        before_bad = len(_unreachable_members(fdt, list(fdt.fats), dist_calc=dist_calc, topo=topo))
+        after_bad = len(_unreachable_members(fdt, after, dist_calc=dist_calc, topo=topo))
+        if after_bad > before_bad:
+            return False
+    return True
