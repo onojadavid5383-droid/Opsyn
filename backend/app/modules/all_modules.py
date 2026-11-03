@@ -180,7 +180,19 @@ async def get_user_scopes(user_id: uuid.UUID = Path(...), db: AsyncSession = Dep
 @router_roles.post("/user-scopes", status_code=201)
 async def grant_scope(req: AssignScopeRequest, db: AsyncSession = Depends(get_db),
                        caller: User = Depends(check_permission("settings.admin"))):
-    s = UserScope(user_id=req.user_id, scope_type=req.scope_type,
+    # tenant_id is NOT NULL and RLS checks it, so leaving it unset made every
+    # grant fail with 500. Both references must also be in the caller's
+    # tenant; RLS hides other tenants' rows, so a foreign id reads as missing.
+    ref_model = {"department": Department, "team": Team, "region": Region}.get(req.scope_type)
+    if ref_model is None:
+        raise HTTPException(422, "scope_type must be department, team or region.")
+    if not (await db.execute(select(User.id).where(
+            User.id == req.user_id, User.tenant_id == caller.tenant_id))).first():
+        raise HTTPException(404, "User not found.")
+    if not (await db.execute(select(ref_model.id).where(
+            ref_model.id == req.scope_reference_id, ref_model.tenant_id == caller.tenant_id))).first():
+        raise HTTPException(404, f"{req.scope_type.capitalize()} not found.")
+    s = UserScope(tenant_id=caller.tenant_id, user_id=req.user_id, scope_type=req.scope_type,
                    scope_reference_id=req.scope_reference_id, granted_by=caller.id)
     db.add(s); await db.flush()
     return {"success": True, "data": {"id": str(s.id)}}
