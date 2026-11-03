@@ -63,6 +63,6 @@ echo "==> Deployed $TAG ($health)"
 users=$("${compose[@]}" exec -T postgres psql -U opsyn -d opsyn -tAc "SELECT count(*) FROM users" 2>/dev/null || echo "?")
 if [[ "${users//[[:space:]]/}" == "0" ]]; then
     echo "==> No users yet. Create the first organisation and admin:"
-    echo "    docker compose -f docker-compose.prod.yml run --rm -it backend python -m scripts.create_platform_admin \\"
+    echo "    OPSYN_TAG=$TAG docker compose -f docker-compose.prod.yml run --rm -it backend python -m scripts.create_platform_admin \\"
     echo "        --org-name \"Your Org\" --slug your-org --email you@example.com --first-name First --last-name Last"
 fi

@@ -234,6 +234,7 @@ to `main` once the repository variable `DEPLOY_ENABLED` is `true`.
 3. **First install** — the database starts empty and seeds refuse to run in production, so create the
    first organisation and admin on the server:
    ```bash
+   export OPSYN_TAG=$(cat .deployed_tag)   # every manual compose command needs the deployed tag
    docker compose -f docker-compose.prod.yml run --rm -it backend \
      python -m scripts.create_platform_admin --org-name "Your Org" --slug your-org \
      --email you@example.com --first-name First --last-name Last
