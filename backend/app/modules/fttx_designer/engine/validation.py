@@ -355,7 +355,10 @@ def audit_b2b_detours(b2b_cables: List['CableSegment'],
 
 def validate_b2b_detours(suspects: List[Dict],
                          diagnosis: Optional[Dict] = None,
-                         device_roads: Optional[Dict[str, object]] = None) -> None:
+                         device_roads: Optional[Dict[str, object]] = None,
+                         allow_documented_exceptions: Optional[bool] = None,
+                         b2b_cables: Optional[List['CableSegment']] = None,
+                         logger: Optional['PerformanceLogger'] = None) -> None:
     """Fail the design when a routed B2B cable is an implausible detour.
 
     Detours cannot be waived as length exceptions. The error names the cause
@@ -369,6 +372,13 @@ def validate_b2b_detours(suspects: List[Dict],
 
     ``diagnosis`` is diagnose_b2b_detour_causes()'s result; ``device_roads``
     maps device name -> road id so each hop names the roads it joins.
+
+    A geographic detour's routed length is real cable on real streets, the
+    same kind of hop validate_box_to_box_cable_constraints lets through as a
+    costed exception. So when documented exceptions are enabled and every
+    detour is geographic, the hops are tagged (``detour_exception``) in
+    ``b2b_cables``' core_info and logged instead of raised. Graph and
+    undiagnosed detours always raise: their routed length is not trustworthy.
     """
     if not suspects:
         return
@@ -409,14 +419,37 @@ def validate_b2b_detours(suspects: List[Dict],
             f"layer), so the cable follows real street geometry around a block. "
             f"Planning could not find a wing order or membership that avoids "
             f"these adjacencies within the hop rules; re-partition the area "
-            f"(add or move an FDT) or check the two boxes' road assignment:\n"
+            f"(add or move an FDT) or check the two boxes' road assignment. If "
+            f"the street layout is real and unavoidable, enable "
+            f"allow_documented_b2b_exceptions to complete the design with "
+            f"these hops flagged for engineering sign-off:\n"
             + "\n".join(_hop(r) for r in geo_rows)
         )
     code = "[B2B_GRAPH_DETOUR]" if graph_rows else "[B2B_GEOGRAPHIC_DETOUR]"
-    raise ValidationError(
+    message = (
         f"{code} {len(suspects)} box-to-box hop(s) are implausible detours. "
         + "\n".join(parts)
     )
+    allow_exceptions = (ALLOW_DOCUMENTED_B2B_EXCEPTIONS
+                        if allow_documented_exceptions is None
+                        else allow_documented_exceptions)
+    if graph_rows or not allow_exceptions:
+        raise ValidationError(message)
+
+    by_name = {getattr(c, 'name', None): c for c in b2b_cables or []}
+    for row in geo_rows:
+        info = getattr(by_name.get(row['name']), 'core_info', None)
+        if isinstance(info, dict):
+            info['detour_exception'] = True
+            info['detour_ratio'] = row['ratio']
+            info['detour_straight_m'] = row['straight']
+    if logger is not None:
+        logger.log(
+            "WARNING [B2B_DETOUR_EXCEPTION] " + message
+            + f"\n\nDocumented B2B exceptions are enabled for this run: continuing "
+              f"with {len(geo_rows)} cable(s) flagged detour_exception=True. "
+              f"These require engineering sign-off before build."
+        )
 
 
 def validate_box_to_box_cable_constraints(

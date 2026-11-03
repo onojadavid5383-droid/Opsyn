@@ -483,6 +483,45 @@ def test_relay_and_boundary_moves_that_would_create_a_detour_are_rejected():
     assert any("FAT=X" in m and "WOULD_BREAK_B2B_HOP_RULES" in m for m in logger.messages)
 
 
+def test_cascade_relay_search_is_bounded_when_no_chain_exists(monkeypatch):
+    """Twelve full FDTs close together: every displacement is a legal
+    insertion, so the DFS fans out at every level, yet no FDT has spare
+    capacity to end a chain. Unbounded, this search grows exponentially."""
+    from app.modules.fttx_designer.engine.repair import wing_repair
+
+    net = Net({1: [(x, 0) for x in range(0, 2401, 10)]})
+    source = make_fdt("FDT-00", (0, 0), 1, [make_fat("s1", (20, 0), 1, seq=1),
+                                            make_fat("bad", (120, 0), 1, seq=2)])
+    others = [
+        make_fdt(f"FDT-{i:02d}", (100 * i, 0), 1,
+                 [make_fat(f"f{i}-{k}", (100 * i + 20 * k, 0), 1, seq=k) for k in (1, 2, 3)],
+                 serial=f"{i:02d}")
+        for i in range(1, 12)
+    ]
+    net.fdts = [source] + others
+    net.rebuild()
+    bad = next(f for f in source.fats if f.name == "bad")
+    before = [(fdt.name, [f.name for f in fdt.fats]) for fdt in net.fdts]
+
+    probed, real = [], wing_repair._best_valid_wing_insertion
+
+    def counting(fdt, fat, **kwargs):
+        probed.append(fdt.name)
+        return real(fdt, fat, **kwargs)
+
+    monkeypatch.setattr(wing_repair, "_best_valid_wing_insertion", counting)
+    monkeypatch.setattr(wing_repair, "MAX_CASCADE_RELAY_EVALUATIONS", 200)
+    logger = FakeLogger()
+    assert not wing_repair._cascade_relay_repair(
+        bad, source, net.fdts, logger, roads=net.roads, dist_calc=net.dist_calc,
+        max_depth=4, profile=LOOSE)
+
+    assert len(probed) == 200
+    assert set(probed) <= {f"FDT-{i:02d}" for i in range(1, 1 + wing_repair.MAX_CASCADE_RELAY_NEIGHBOURS)}
+    assert any(m.startswith("[CASCADE-RELAY-BUDGET] FAT=bad FROM=FDT-00") for m in logger.messages)
+    assert [(fdt.name, [f.name for f in fdt.fats]) for fdt in net.fdts] == before
+
+
 def test_infeasible_partition_ends_in_an_actionable_failure():
     net = Net(LONG_ROAD)
     s = make_fdt("FDT-S", (0, 0), 1, [make_fat("s1", (60, 0), 1, seq=1),
@@ -665,6 +704,38 @@ def test_detected_noding_defect_still_gets_graph_repair_guidance():
     assert any(NODING_INSTRUCTIONS in m and "T_UNNODED" in m for m in logger.messages)
     with pytest.raises(ValidationError, match=r"^\[B2B_GRAPH_DETOUR\].*noding defects nearby"):
         validate_b2b_detours([suspect], diagnosis=diagnosis, device_roads={"X": 1, "Y": 2})
+
+
+def test_geographic_detour_is_a_documented_exception_when_exceptions_are_enabled():
+    net, fdt, _f = _block(["Q", "P"])
+    cables, suspects = _route_and_audit(net, fdt)
+    logger = FakeLogger()
+    diagnosis, _layer = diagnose_and_report_b2b_detours(
+        suspects, net.layer, list(fdt.fats), [fdt], net.dist_calc, logger)
+
+    with pytest.raises(ValidationError, match=r"allow_documented_b2b_exceptions"):
+        validate_b2b_detours(suspects, diagnosis=diagnosis,
+                             allow_documented_exceptions=False, b2b_cables=cables)
+
+    validate_b2b_detours(suspects, diagnosis=diagnosis, allow_documented_exceptions=True,
+                         b2b_cables=cables, logger=logger)
+    flagged = [c for c in cables if c.core_info.get("detour_exception")]
+    assert [c.name for c in flagged] == [suspects[0]["name"]]
+    assert flagged[0].core_info["detour_ratio"] == pytest.approx(3.0)
+    assert any(m.startswith("WARNING [B2B_DETOUR_EXCEPTION] [B2B_GEOGRAPHIC_DETOUR]")
+               for m in logger.messages)
+
+
+def test_graph_detour_still_fails_when_exceptions_are_enabled():
+    net = Net({1: [(0, 0), (300, 0)], 2: [(150, 0), (150, 100)]})
+    suspect = {"name": "B2B_FDT-01A_02_X_Y", "from": "X", "to": "Y", "routed": 200.0,
+               "straight": 60.0, "ratio": 3.33, "x": 150.0, "y": 10.0}
+    diagnosis, _layer = diagnose_and_report_b2b_detours(
+        [suspect], net.layer, [], [], net.dist_calc, FakeLogger())
+    with pytest.raises(ValidationError, match=r"^\[B2B_GRAPH_DETOUR\]"):
+        validate_b2b_detours([suspect], diagnosis=diagnosis, allow_documented_exceptions=True)
+    with pytest.raises(ValidationError, match=r"^\[B2B_DETOUR\]"):
+        validate_b2b_detours([suspect], diagnosis=None, allow_documented_exceptions=True)
 
 
 def test_route_stats_count_same_road_master_and_graph_rebuild_separately():

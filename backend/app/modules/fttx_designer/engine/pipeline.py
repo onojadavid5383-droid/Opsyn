@@ -944,8 +944,11 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
 
         _device_roads = {_fdt.name: _fdt.primary_road_id for _fdt in fdts}
         _device_roads.update({_f.name: _f.road_id for _fdt in fdts for _f in _fdt.fats})
-        validate_b2b_detours(_detour_suspects, diagnosis=_diagnosis,
-                             device_roads=_device_roads)
+        validate_b2b_detours(
+            _detour_suspects, diagnosis=_diagnosis, device_roads=_device_roads,
+            allow_documented_exceptions=config.allow_documented_b2b_exceptions,
+            b2b_cables=b2b_cables, logger=logger,
+        )
 
         validate_box_to_box_cable_constraints(
             b2b_cables,

@@ -476,6 +476,14 @@ def _repair_wing_chain_continuity(
     )
 
 
+MAX_CASCADE_RELAY_NEIGHBOURS = 8
+MAX_CASCADE_RELAY_EVALUATIONS = 1500
+
+
+class _CascadeBudgetExhausted(Exception):
+    """The cascade DFS used up MAX_CASCADE_RELAY_EVALUATIONS insertion checks."""
+
+
 def _cascade_relay_repair(
     bad_fat: FAT,
     source: FDT,
@@ -611,10 +619,22 @@ def _cascade_relay_repair(
             f"{bad_fat.name} without breaching the floor)"
         )
 
+    # Unbounded, this DFS is (neighbours x 6)^(depth-1) x neighbours insertion
+    # searches per bad FAT — hundreds of millions on a ~45-FDT area, i.e. a run
+    # that never finishes. Only nearby FDTs can legally take the carried FATs
+    # under the hop limits, and the evaluation budget bounds the rest; running
+    # out leaves bad_fat as an unresolved outlier, exactly as a failed search.
     neighbours = sorted(
         [f for f in fdts if f is not source],
         key=lambda f: anchor_dist(source, f),
-    )
+    )[:MAX_CASCADE_RELAY_NEIGHBOURS]
+    evaluations = [0]
+
+    def _insertion(fdt: FDT, fat: FAT, **kwargs):
+        if evaluations[0] >= MAX_CASCADE_RELAY_EVALUATIONS:
+            raise _CascadeBudgetExhausted
+        evaluations[0] += 1
+        return _best_valid_wing_insertion(fdt, fat, dist_calc=dist_calc, topo=topo, **kwargs)
 
     # Try increasing chain depths — shortest cascade first.
     for depth in range(1, max_depth + 1):
@@ -629,9 +649,7 @@ def _cascade_relay_repair(
                     continue
                 # Case A: cand has spare capacity — absorb carry_fat, done.
                 if len(cand.fats) < profile.max_fat_per_fdt:
-                    insert = _best_valid_wing_insertion(
-                        cand, carry_fat, dist_calc=dist_calc, topo=topo, pon=carry_pon,
-                    )
+                    insert = _insertion(cand, carry_fat, pon=carry_pon)
                     if insert is not None:
                         _, a, b = insert
                         return chain + [(cand, carry_fat, a, b, carry_pon)]
@@ -648,10 +666,7 @@ def _cascade_relay_repair(
                     reverse=True,
                 )
                 for displaced in cand_fats_sorted[:6]:  # cap fan-out
-                    insert = _best_valid_wing_insertion(
-                        cand, carry_fat, dist_calc=dist_calc, topo=topo,
-                        remove_fat=displaced, pon=carry_pon,
-                    )
+                    insert = _insertion(cand, carry_fat, remove_fat=displaced, pon=carry_pon)
                     if insert is None:
                         continue
                     _, a, b = insert
@@ -660,7 +675,15 @@ def _cascade_relay_repair(
                         return tail
             return None
 
-        plan = dfs(bad_fat, source, [], depth)
+        try:
+            plan = dfs(bad_fat, source, [], depth)
+        except _CascadeBudgetExhausted:
+            logger.log(
+                f"[CASCADE-RELAY-BUDGET] FAT={bad_fat.name} FROM={source.name}: "
+                f"no relay chain within {MAX_CASCADE_RELAY_EVALUATIONS} insertion "
+                f"checks (depth {depth}/{max_depth}); left for the outlier report."
+            )
+            return False
         if plan is None:
             continue
 
