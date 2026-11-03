@@ -102,7 +102,7 @@ class Role(Base):
     level:          Mapped[int]              = mapped_column(Integer, nullable=False)
     is_system_role: Mapped[bool]             = mapped_column(Boolean, default=False)
     description:    Mapped[str | None]       = mapped_column(Text)
-    users:          list                     = relationship("User", back_populates="role")
+    users:          Mapped[list["User"]]     = relationship("User", back_populates="role")
 
 
 class UserScope(Base):

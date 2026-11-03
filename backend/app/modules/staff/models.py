@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:  # resolves the string annotations below without a runtime cycle
     from app.modules.roles.models import Role
     from app.modules.organisation.models import Department, Team, Region
+    from app.modules.all_modules import UserScope
 
 
 class User(Base):
@@ -40,8 +41,11 @@ class User(Base):
     staff_profile: "StaffProfile"  = relationship("StaffProfile", back_populates="user",
                                                    uselist=False, foreign_keys="[StaffProfile.user_id]",
                                                    lazy="joined")
-    scopes:        list            = relationship("UserScope", back_populates="user",
-                                                   foreign_keys="[UserScope.user_id]")
+    # Typed on purpose: SQLAlchemy 2.1 maps a bare `list` annotation as a
+    # scalar (even with uselist=True), so scopes loaded as one UserScope and
+    # the Manager staff list 500'd iterating it.
+    scopes:        Mapped[list["UserScope"]] = relationship(
+        "UserScope", back_populates="user", foreign_keys="[UserScope.user_id]")
 
 
 class StaffProfile(Base):

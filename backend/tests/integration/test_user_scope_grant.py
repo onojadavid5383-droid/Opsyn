@@ -13,8 +13,11 @@ import uuid
 import pytest
 from fastapi import HTTPException
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
-from app.modules.all_modules import AssignScopeRequest, UserScope, grant_scope
+from app.modules.all_modules import AssignScopeRequest, Role, UserScope, grant_scope
+from app.modules.staff.models import User
+from app.modules.staff.service import staff_service
 from tests.integration.test_staff_tenant_scoping import _make_tenant, db  # noqa: F401
 
 
@@ -50,6 +53,27 @@ async def test_cannot_point_scope_at_other_tenants_department(db, tenants):  # n
     with pytest.raises(HTTPException) as exc:
         await grant_scope(_req(a["staff"], b["dept"].id), db, a["admin"])
     assert exc.value.status_code == 404
+
+
+async def test_scoped_manager_lists_own_department(db, tenants):  # noqa: F811
+    # Regression: User.scopes loaded as a single UserScope, so this 500'd
+    # for any Manager who had been granted a scope.
+    a, _ = tenants
+    manager_role = Role(tenant_id=a["tenant"].id, name="Manager", level=4, is_system_role=True)
+    db.add(manager_role)
+    await db.flush()
+    a["staff"].role_id = manager_role.id
+    await grant_scope(_req(a["staff"], a["dept"].id), db, a["admin"])
+    admin_id, manager_id, dept_id = a["admin"].id, a["staff"].id, a["dept"].id
+    db.expire_all()
+    manager = (await db.execute(
+        select(User).where(User.id == manager_id)
+        .options(selectinload(User.role), selectinload(User.staff_profile),
+                 selectinload(User.scopes))
+    )).scalar_one()
+    assert [s.scope_reference_id for s in manager.scopes] == [dept_id]
+    result = await staff_service.list(db, manager, size=100)
+    assert {item["id"] for item in result["items"]} == {str(admin_id), str(manager_id)}
 
 
 async def test_unknown_scope_type_rejected(db, tenants):  # noqa: F811
