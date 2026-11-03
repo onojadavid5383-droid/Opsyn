@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.all_modules import Notification
+from app.core.context import tenant_id_ctx, tenant_scope
 from app.core.database import AsyncSessionLocal
 
 
@@ -62,21 +63,24 @@ class NotificationService:
         related_dept_id:       Optional[str] = None,
     ) -> None:
         """Create an in-app notification using its own session (fire-and-forget)."""
-        async with AsyncSessionLocal() as db:
-            await self.create_notification(
-                db=db,
-                recipient_id=recipient_id,
-                notif_type=notif_type,
-                title=title,
-                body=body,
-                action_url=action_url,
-                tenant_id=tenant_id,
-                notification_category=notification_category or notif_type,
-                related_task_id=related_task_id,
-                related_project_id=related_project_id,
-                related_dept_id=related_dept_id,
-            )
-            await db.commit()
+        # Own session: scope it to the notification's tenant explicitly rather
+        # than whatever context the caller happened to carry.
+        with tenant_scope(uuid.UUID(tenant_id) if tenant_id else tenant_id_ctx.get()):
+            async with AsyncSessionLocal() as db:
+                await self.create_notification(
+                    db=db,
+                    recipient_id=recipient_id,
+                    notif_type=notif_type,
+                    title=title,
+                    body=body,
+                    action_url=action_url,
+                    tenant_id=tenant_id,
+                    notification_category=notification_category or notif_type,
+                    related_task_id=related_task_id,
+                    related_project_id=related_project_id,
+                    related_dept_id=related_dept_id,
+                )
+                await db.commit()
 
     async def notify_department(
         self,

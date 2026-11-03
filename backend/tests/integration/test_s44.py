@@ -12,6 +12,13 @@
 import pytest
 import uuid
 
+# Refresh and logout sit behind the CSRF guard (custom header + allowed
+# Origin); send what the real frontend sends so these tests reach the
+# behaviour they are about. The guard itself is covered in
+# tests/unit/test_auth_session_security.py.
+from app.core.config import settings as _settings
+CSRF = {"X-Opsyn-CSRF": "1", "Origin": _settings.ALLOWED_ORIGINS[0]}
+
 
 # ── Infrastructure ────────────────────────────────────────────
 
@@ -144,6 +151,16 @@ class TestInfrastructure:
 class TestAuthFlows:
     """Login, register-tenant, refresh, and logout."""
 
+    @pytest.fixture(autouse=True)
+    async def platform_registration_access(self, request, client, monkeypatch, admin_token):
+        if request.node.name.startswith("test_register_tenant_"):
+            from app.core.config import settings
+            from app.core.security import decode_token
+            monkeypatch.setattr(settings, "PLATFORM_ADMIN_USER_IDS",
+                                [uuid.UUID(decode_token(admin_token)["sub"])])
+            client.headers["Authorization"] = f"Bearer {admin_token}"
+
+
     async def test_login_invalid_password(self, client):
         resp = await client.post("/api/v1/auth/login", json={
             "email": "admin@opsyn.ng", "password": "wrong-password",
@@ -172,9 +189,16 @@ class TestAuthFlows:
         })
         assert resp.status_code in (200, 201), resp.text
         data = resp.json()["data"]
-        assert "access_token" in data
         assert data["tenant"]["slug"] == slug
         assert data["user"]["email"] == f"{slug}@example.com"
+        # The provisioning admin must not be handed the new admin's session.
+        assert "access_token" not in data
+        assert "opsyn_refresh" not in resp.headers.get("set-cookie", "")
+        # The new admin signs in with their own password instead.
+        login = await client.post("/api/v1/auth/login", json={
+            "email": f"{slug}@example.com", "password": "securepass123"})
+        assert login.status_code == 200, login.text
+        assert login.json()["data"]["user"]["id"] == data["user"]["id"]
 
     async def test_register_tenant_duplicate_slug(self, client):
         slug = f"dup-slug-{uuid.uuid4().hex[:8]}"
@@ -223,7 +247,7 @@ class TestAuthFlows:
         assert resp.status_code == 422
 
     async def test_refresh_without_cookie_401(self, client):
-        resp = await client.post("/api/v1/auth/refresh")
+        resp = await client.post("/api/v1/auth/refresh", headers=CSRF)
         assert resp.status_code == 401
 
     async def test_logout_requires_auth(self, client):
@@ -233,7 +257,7 @@ class TestAuthFlows:
     async def test_logout_success(self, client, admin_token):
         resp = await client.post(
             "/api/v1/auth/logout",
-            headers={"Authorization": f"Bearer {admin_token}"},
+            headers={**CSRF, "Authorization": f"Bearer {admin_token}"},
         )
         assert resp.status_code == 200
         assert resp.json()["success"] is True

@@ -29,7 +29,7 @@ same bound-construction pattern ``boq.py`` already relies on) plus
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Dict, List, Optional
 
 from ..cascade import _project_tag
 from ..config import CORRIDOR_ANGLE_THRESHOLD, TOPOLOGY_SNAP_TOLERANCE, FTTXConfig

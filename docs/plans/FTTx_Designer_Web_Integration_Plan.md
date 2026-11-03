@@ -1,6 +1,7 @@
 # FTTx Designer → OpSyn Web Integration Plan
 
 **Prepared:** 2026-09-21
+**Amended:** 2026-11-02 — (1) no QGIS at runtime: every QGIS library/framework is replaced by its web-stack equivalent, with no exceptions (§4.5, §9 Phase 5); (2) every document OpSyn generates identifies OpSyn as its producer (§6.6).
 **Scope:** Integrating `FTTx Designer — dual PON integrated.py` (standalone QGIS Python script, `c:\Users\David.Onoja\Desktop\FOB\Automation\script\`) into the OpSyn web application (`OpSyn-V1.1`) as a web-triggered, backend-executed automation, following the conventions already established by OpSyn's `infrastructure` module.
 **Method:** Direct source inspection of both codebases — the FTTx script (19,302 lines, read section-by-section, dependency-grepped) and OpSyn's `backend/app/modules/infrastructure/` module, its migrations, routers, Celery tasks, RLS policies, and frontend pages (full research report reproduced in evidence form throughout §1–§2). This is a planning document only — no code has been changed as part of producing it.
 
@@ -10,7 +11,12 @@
 
 The FTTx Designer is a large but **structurally well-behaved** monolith: its QGIS dependency is far shallower than its line count suggests (exactly one call into QGIS's `processing` toolbox in the entire file), its GUI dialog maps almost 1:1 onto a single flat config dataclass, and its heaviest "business logic" — the capacity/wing repair passes — is already isolated by the script's own author into clearly-named functions. OpSyn, on the other hand, already has a proven, RLS-secured, multi-tenant pattern for exactly this shape of problem: **the infrastructure bulk-upload/staging/commit session** (`InfraUploadSession` → `InfraUploadStaging` → committed asset tables → `InfraAuditLog`). That pattern is the template this plan reuses, adapted from a synchronous small-file workflow into an **asynchronous, Celery-driven, long-running design-run workflow**.
 
-The recommended approach, in one sentence: **shim the small QGIS API surface the script actually uses with a Shapely/NetworkX/GeoPandas-backed compatibility layer so the 19k lines of pipeline logic port with minimal rewrite risk, break that file into ~20 focused modules along its own existing internal seams, run it as a dedicated-queue Celery job that writes into new PostGIS-backed tables following the exact RLS/tenant pattern already in place, and expose it through a wizard-style frontend that mirrors the existing upload-wizard UX.**
+The recommended approach, in one sentence: **shim the small QGIS API surface the script actually uses with a Shapely/NetworkX/GeoPandas-backed compatibility layer so the 19k lines of pipeline logic port with minimal rewrite risk, break that file into ~20 focused modules along its own existing internal seams, run it as a dedicated-queue Celery job that writes into new PostGIS-backed tables following the exact RLS/tenant pattern already in place, expose it through a wizard-style frontend that mirrors the existing upload-wizard UX, render report maps with the same Leaflet stack the app already uses, and stamp OpSyn provenance on every file it produces.**
+
+**Amendment (2026-11-02) — two binding requirements added after the original draft:**
+
+1. **No QGIS anywhere in the shipped system.** Every QGIS library, framework and runtime facility used by the script *and* by `ded_report_generator.py` is replaced by its web-stack equivalent — browser-side (React, Leaflet, Turf.js) for anything the user sees or interacts with, web-backend Python (Shapely, NetworkX, pyproj, GeoPandas/pyogrio, Playwright) for server-side computation and rendering. This removes the original draft's one deliberate exception (a headless-QGIS microservice for DED report maps); report maps are now rendered by headless Chromium from a Leaflet print page (§4.5, §9 Phase 5). The full facility-by-facility mapping is in §4.5.
+2. **Every document OpSyn generates references OpSyn.** DED reports, report map images, BOQ/validation/error spreadsheets, warning and log exports, and GIS exports (GeoPackage, Shapefile, GeoJSON, export bundles) all carry a consistent OpSyn provenance block — human-visible *and* machine-readable — tying the file back to the OpSyn version, tenant, user and run that produced it, and registered in a document registry so it can be verified later (§6.6). The rule applies to existing OpSyn exports too, not only FTTx outputs.
 
 One material finding surfaced during research that the user should be aware of before scoping work: **CLAUDE.md (this script's own maintenance guide) documents an "Optical Power Budget & Trace Engine" section and a `config.optical_enabled` field that do not exist anywhere in the current script file** — a case-insensitive search for "optical" across all 19,302 lines returns zero matches, and its dedicated test (`test_optical_engine.py`) will raise a `ValueError` (marker string not found) if run today. This plan does not port a feature that isn't there; see §10.
 
@@ -139,7 +145,7 @@ A `logging`-based wrapper writing to stdout + a timestamped file (Desktop or tem
 
 ### 1.9 Sibling module: `ded_report_generator.py` (1,207 lines)
 
-Guarded imports: `_HAVE_QGIS` / `_HAVE_DOCX` (lines 78–92) — it **already imports cleanly outside QGIS** and degrades gracefully. Critically, its data/narrative logic (`fats_by_fdt`, `street_counts`, `build_fdt_boundary_crossings`, `narrate_*`, `build_project_overview`, `check_report_data_integrity` — lines 153–435) operates on **plain `List[Dict]` rows**, produced by `read_design_layers(project)` → `_layer_to_dicts(layer)` (lines 121–142). Only the map-image generation (`build_report_maps`, `_export_layout_png`, `_apply_categorized_renderer`, `_get_basemap_layer` — lines 436–765) is genuinely QGIS-locked, because it uses QGIS's print-layout/legend/renderer engine, which has no drop-in pure-Python equivalent of comparable quality. This asymmetry drives the recommendation in §9 Phase 5.
+Guarded imports: `_HAVE_QGIS` / `_HAVE_DOCX` (lines 78–92) — it **already imports cleanly outside QGIS** and degrades gracefully. Critically, its data/narrative logic (`fats_by_fdt`, `street_counts`, `build_fdt_boundary_crossings`, `narrate_*`, `build_project_overview`, `check_report_data_integrity` — lines 153–435) operates on **plain `List[Dict]` rows**, produced by `read_design_layers(project)` → `_layer_to_dicts(layer)` (lines 121–142). Only the map-image generation (`build_report_maps`, `_export_layout_png`, `_apply_categorized_renderer`, `_get_basemap_layer` — lines 436–765) is genuinely QGIS-locked, because it uses QGIS's print-layout/legend/renderer engine, which has no drop-in pure-Python equivalent of comparable quality. Per the 2026-11-02 amendment these functions are **not** kept on QGIS: they are replaced by their web equivalents (Leaflet print page + shared style spec + headless Chromium screenshot — §4.5, §9 Phase 5).
 
 ---
 
@@ -232,11 +238,13 @@ flowchart TB
         D3[(fttx_fdts / fttx_fats / fttx_cable_segments / ...)]
         D4[(fttx_duct_occupancy)]
         D5[(fttx_validation_findings)]
+        D6[(opsyn_generated_documents)]
     end
 
-    subgraph Reporting["reporting/ — ported ded_report_generator.py"]
+    subgraph Reporting["reporting/ — ported ded_report_generator.py (QGIS-free)"]
         REP1[Narrative + data logic — pure Python, ported as-is]
-        REP2["Map rendering — quarantined headless-QGIS microservice (see Phase 5)"]
+        REP2["Map rendering — Leaflet print page + headless Chromium (Playwright), queue fttx_report"]
+        REP3["core/provenance.py — OpSyn attribution stamped on every artifact"]
     end
 
     W1 --> R1 --> D2
@@ -252,6 +260,10 @@ flowchart TB
     W4 --> R4 --> D3
     W4 --> R5 --> Reporting
     Reporting -->|reads rows via SQL, not QGIS layers| D3
+    REP1 --> REP3
+    REP2 --> REP3
+    R4 -->|exports| REP3
+    REP3 -->|register document + sha256| D6
 ```
 
 ---
@@ -278,6 +290,11 @@ Given CLAUDE.md's own explicit warning that the repair/rebalance passes are "tig
 | `QgsProject` (global layer registry singleton) | Removed entirely — replaced by a request/task-scoped dict of loaded GeoDataFrames | There is no "QGIS project" on a web server; every run is self-contained. |
 | `qgis.PyQt.*` (QApplication, QDialog, all widgets, `pyqtSignal`, `QThread`, `QObject`) | Removed entirely — replaced by the web frontend + Celery task + DB-backed progress row | Not shimmed — this is genuinely GUI code, not business logic, and porting it 1:1 would just recreate a desktop app in disguise. |
 | `sqlite3` (`DuctOccupancyLedger`) | Native Postgres table (§5.4) | Already SQL-shaped; this is a rewrite of the storage backend only, zero logic change. |
+| `QgsDistanceArea` (ellipsoidal length/area) | `pyproj.Geod` (`geometry_length`, `inv`) on the server; `@turf/length`/`@turf/distance` in the browser for any client-side measurement | Missing from the original table although imported. Keep ellipsoid = WGS84 so server and client figures agree. |
+| `QgsUnitTypes`, `QgsWkbTypes` | Plain constants / Shapely `geom_type` | Enum-lookups only; replace inline. |
+| `QgsGeometryUtils` | `shapely.ops` (`nearest_points`, `substring`, `linemerge`, `split`) | Exposed through the `geometry_compat` adapter under the same method names. |
+| `QgsVectorLayerUtils`, `QgsFeatureSink`, `QgsProcessing`, `QgsProcessingUtils` | Removed | Only used to build/feed in-memory output layers; output now goes to GeoDataFrames → Postgres/exports. |
+| `qgis.PyQt.QtGui.QFont` | CSS (frontend) / python-docx run styles (reports) | Presentation only. |
 
 ### 4.3 What does *not* need shimming
 
@@ -295,9 +312,42 @@ pyproj>=3.6,<4.0
 networkx>=3.2,<4.0
 rtree>=1.2,<2.0          # only if STRtree's built-in query surface proves insufficient
 scikit-learn>=1.4,<2.0   # optional — script already has a deterministic fallback
+pyogrio>=0.7,<1.0        # fast GeoPackage/Shapefile/GeoJSON read+write for GeoPandas (replaces QGIS/OGR layer I/O)
+playwright>=1.45,<2.0    # headless Chromium for report-map rendering (replaces QGIS print layout) — report worker image only
+python-docx>=1.1,<2.0    # DED .docx (already used by ded_report_generator.py; add if not yet in requirements)
+openpyxl>=3.1,<4.0       # .xlsx BOQ/validation exports (add if not yet in requirements)
+Pillow>=10.0             # stamping provenance into PNG metadata (§6.6)
 ```
 
 `geoalchemy2` (already present) continues to serve the Postgres-persistence side of geometry handling, matching the existing `Cabinet`/`OLT`/`SplitterBox` convention.
+
+Frontend (`frontend/package.json`): no new map library — Leaflet 1.9.4 + react-leaflet 4.2.1 stay the single map stack. Optional: `@turf/length` + `@turf/distance` only if a client-side measure tool is built for the Results step.
+
+### 4.5 Web equivalents for every QGIS facility (no exceptions)
+
+The amendment's rule is that nothing in the shipped system depends on QGIS — not the engine, not the UI, not report generation. Every QGIS facility the script and `ded_report_generator.py` rely on maps to a web-stack equivalent:
+
+| QGIS facility (desktop/runtime) | Used for | Web equivalent | Runs in |
+|---|---|---|---|
+| Map canvas + layer panel | Viewing design outputs | Leaflet 1.9.4 + react-leaflet 4.2.1, layer toggles per `InfraMapView.tsx` | Browser |
+| Attribute table | Inspecting FDT/FAT/cable/BOQ rows | Shared `DataTable` component | Browser |
+| `QgsCategorizedSymbolRenderer` (`_apply_categorized_renderer`) | Styling FDT/FAT/cable by category | **One JSON style spec** (`fttx-map-style.json`: category → colour, icon, line weight, label) consumed by both the Results map and the report print page, so on-screen and in-report maps are identical | Browser + report renderer |
+| Basemap layer (`_get_basemap_layer`) | Background tiles | Leaflet `TileLayer` using the tile provider the app already uses, with its attribution shown | Browser + report renderer |
+| Print layout / `QgsLayoutItemMap` / `_export_layout_png` | Report map PNGs | Standalone print-map page (separate Vite entry `frontend/print/fttx-map.html`, Leaflet + style spec, data injected as JSON) screenshotted at fixed size/DPI by Playwright headless Chromium | Report worker |
+| `QgsLayoutItemLegend` | Report legends | HTML/CSS legend generated from the same style spec, part of the print page | Report worker |
+| Scale bar / north arrow | Report maps | `L.control.scale()` + SVG north arrow on the print page | Report worker |
+| `QgsGeometry`/`QgsSpatialIndex`/`qgis.analysis` graph | Engine computation | Shapely / STRtree / NetworkX via `geometry_compat` (§4.2) | Backend worker |
+| `QgsDistanceArea` | Ellipsoidal lengths | `pyproj.Geod` (server), Turf.js (browser) | Both |
+| `QgsCoordinateReferenceSystem`/`Transform`, `native:reprojectlayer` | CRS handling | pyproj / GeoPandas `.to_crs()`; the API always returns EPSG:4326 GeoJSON so the browser never needs proj4js | Backend |
+| `QgsVectorLayer` / `QgsVectorFileWriter` (OGR) | Reading inputs, writing exports | GeoPandas + pyogrio | Backend |
+| `QgsProject` | Layer registry | Removed — task-scoped dict of GeoDataFrames | — |
+| Qt dialog, widgets, `QMessageBox` | Configuration UI, alerts | React wizard (§6.3), shared `Modal`/`Button`/toast components | Browser |
+| `QThread` + `pyqtSignal` | Background run + progress | Celery task + DB progress row + react-query polling (§6.4, §7.3) | Backend + browser |
+| QGIS message log / `GuiLogHandler` | Live log | Structured logging persisted per run, log-tail endpoint + scrolling log panel | Backend + browser |
+
+**Why headless Chromium + Leaflet, not MapLibre-native or matplotlib.** Leaflet is already the app's only map library; rendering report maps with the same library and the same style spec means the map in the DED report is the map the user approved in the Results step. The original draft's objections to a browser-screenshot approach are addressed directly: the print page is a **separate, minimal bundle** shipped inside the report-worker image (not the live SPA, no auth, no app API calls — data is injected), and legends are HTML generated from the style spec rather than screen-scraped. The renderer waits for Leaflet's tile `load` events (with a timeout) before screenshotting; if tiles fail, it renders without basemap and records a WARNING finding rather than failing the report.
+
+**Acceptance rule:** no file under `backend/app/modules/fttx_designer/` or `frontend/src/pages/fttx-designer/` imports or mentions `qgis`, `PyQt` or `processing`; no Dockerfile installs QGIS; no user-facing text refers to QGIS. The only remaining QGIS touchpoint is the **one-off, offline** run of the original script used to capture golden fixtures in Phase 2 — a developer-machine baseline, never part of the deployed system.
 
 ---
 
@@ -360,9 +410,11 @@ Follow §2.3's conventions exactly: every new table gets `tenant_id` (denormaliz
 
 **`fttx_duct_occupancy`** — direct port of `DuctOccupancyLedger`'s SQLite schema (§1.7), now tenant-scoped and shared across runs/projects instead of per-file: `route_id` (business key, unique per tenant), `geom geometry(LineString,4326)`, `duct_ways`, `occupied`, `duct_type`, `duct_diameter`, `installation`, `first_run_id`/`last_run_id` (FK→`fttx_design_runs`, replacing the SQLite version's plain timestamp strings — gives full traceability of *which run* last touched a duct), `metadata JSONB`.
 
+**`opsyn_generated_documents`** — app-wide registry of every file OpSyn generates (§6.6), not FTTx-specific: `id` (UUID — the `document_id` printed on the document itself), `tenant_id`, `module` (`fttx_designer`, `infrastructure`, …), `document_type` (`ded_report`, `ded_warnings`, `report_map`, `boq_xlsx`, `gis_export`, `validation_errors_xlsx`, …), `run_id` nullable (FK→`fttx_design_runs` SET NULL), `filename`, `content_type`, `sha256`, `size_bytes`, `opsyn_version`, `generated_by` (FK→users SET NULL), `generated_at`. Same RLS block as every other table. Lets anyone holding a file confirm it was produced by OpSyn and trace it to its run.
+
 ### 5.3 Migration numbering
 
-Current head is `0084_username_unique_per_tenant.py`. New migrations start at `0085`, one per logical table group, following the existing house style (e.g. `0085_fttx_design_runs.py`, `0086_fttx_input_datasets.py`, `0087_fttx_output_tables.py`, `0088_fttx_duct_occupancy.py`, `0089_fttx_rls.py` mirroring how 0074 applied RLS to the infra tables as its own dedicated migration after 0067–0073 created them).
+Current head is `0084_username_unique_per_tenant.py`. New migrations start at `0085`, one per logical table group, following the existing house style (e.g. `0085_fttx_design_runs.py`, `0086_fttx_input_datasets.py`, `0087_fttx_output_tables.py`, `0088_fttx_duct_occupancy.py`, `0089_opsyn_generated_documents.py`, `0090_fttx_rls.py` (covering the registry table too) mirroring how 0074 applied RLS to the infra tables as its own dedicated migration after 0067–0073 created them).
 
 ### 5.4 Permissions
 
@@ -388,7 +440,17 @@ backend/app/modules/fttx_designer/
     audit.py             # reuses/extends audit_service.py's write_audit_entry() pattern
     tasks.py             # Celery task(s), see §7
     engine/               # the ported, QGIS-free pipeline — see §8 for full module breakdown
-    reporting/            # ported ded_report_generator.py, see §9 Phase 5
+    reporting/            # ported ded_report_generator.py, QGIS-free, see §9 Phase 5
+        ded_report.py      # narrative/data logic + python-docx assembly
+        map_render.py      # Playwright → print-map page → PNG (replaces QGIS print layout)
+        exports.py         # GeoPackage/Shapefile/GeoJSON/xlsx writers, all via core/provenance.py
+
+backend/app/core/provenance.py   # app-wide OpSyn attribution helpers (§6.6) — used by FTTx
+                                  # and retrofitted into every existing OpSyn exporter
+backend/app/static/branding/     # single source for the OpSyn logo (SVG + PNG)
+
+frontend/print/fttx-map.html      # standalone print-map entry (Leaflet + style spec), bundled into
+frontend/src/pages/fttx-designer/fttx-map-style.json   # the report worker; style spec shared with Results map
 ```
 
 This is a direct structural mirror of `infrastructure/` (§2.1) — same file roles, same naming conventions, so a developer already familiar with the infra module can navigate this one without relearning conventions.
@@ -404,7 +466,7 @@ The infra upload endpoints process ≤10,000 rows synchronously inside one HTTP 
 1. **Upload Layers** — road/homepass/pole (required) + building/pickup (optional) file upload, reusing the multipart `FormData` pattern from `InfrastructureUploadPage.tsx`; validation summary shown before proceeding (geometry type check, required-field presence, CRS detection).
 2. **Deployment & Parameters** — form generated from the `FTTXConfig` schema, grouped into the same four categories the PyQt dialog already uses (§1.5): Deployment Type (+ conditional Underground/Drainage/Hybrid sub-sections), Network Layer field mapping (which uploaded column is `homepass_field_name`), Distance/Splitter/Design Parameters, Duct Occupancy toggle.
 3. **Run & Monitor** — launches the run (gated on `fttx_designer.run`), shows `progress_pct`/`current_stage` (polled, §7.3) and a scrolling log tail, plus a pipeline-stage checklist mirroring the PyQt "Execution" tab's step list.
-4. **Results** — Leaflet map preview of generated FDTs/FATs/cables/structures (reusing `InfraMapView.tsx`'s layer-toggle pattern), BOQ table, "Generate DED Report" button, export buttons (GeoPackage/Shapefile/GeoJSON via `.to_file()`, blob-download pattern matching the existing error-report xlsx download), validation findings list.
+4. **Results** — Leaflet map preview of generated FDTs/FATs/cables/structures (reusing `InfraMapView.tsx`'s layer-toggle pattern, styled from the shared `fttx-map-style.json`), BOQ table, "Generate DED Report" button, export buttons (GeoPackage/Shapefile/GeoJSON via GeoPandas/pyogrio, blob-download pattern matching the existing error-report xlsx download, filename taken from the server's `Content-Disposition` so the OpSyn naming in §6.6 is preserved), validation findings list. Every screen in the wizard is labelled as OpSyn FTTx Designer; no screen refers to QGIS.
 
 ### 6.4 Progress reporting: poll, not WebSocket, for v1
 
@@ -423,8 +485,54 @@ OpSyn has no WebSocket infrastructure today (confirmed absent in the research pa
 | `POST /fttx-designer/runs/{run_id}/cancel` | Celery `revoke(terminate=True)` |
 | `GET /fttx-designer/runs/{run_id}/results` | Summary counts + GeoJSON for map preview |
 | `GET /fttx-designer/runs/{run_id}/export` | Streaming GeoPackage/Shapefile/GeoJSON bundle |
-| `POST /fttx-designer/runs/{run_id}/ded-report` | Trigger DED `.docx` + warnings `.txt` generation |
+| `POST /fttx-designer/runs/{run_id}/ded-report` | Trigger DED `.docx` + warnings `.txt` generation (enqueued on `fttx_report`) |
 | `GET /fttx-designer/runs/{run_id}/ded-report` | Download generated report artifacts |
+| `GET /documents/{document_id}` | App-wide: look up a generated document in `opsyn_generated_documents` (type, run, generated by/at, sha256) — verifies a file came from OpSyn (§6.6) |
+
+Every download endpoint above returns a file stamped per §6.6 and named `OpSyn_…` via `Content-Disposition`.
+
+### 6.6 OpSyn attribution on every generated document
+
+**Rule:** every file OpSyn produces — in this module and in every existing module — identifies OpSyn as its producer in **two** places: somewhere a person reading the file will see it, and somewhere software can read it. No exporter writes a file directly; all go through `app/core/provenance.py`.
+
+**Provenance block** (built once per document by `build_provenance(...)`):
+
+| Field | Example |
+|---|---|
+| `product` | `OpSyn` |
+| `opsyn_version` | from app settings (single source, e.g. `APP_VERSION`), e.g. `1.1.0` |
+| `module` | `FTTx Designer` |
+| `document_type` | `ded_report` |
+| `document_id` | UUID, also the `opsyn_generated_documents.id` |
+| `run_id`, `run_name` | the design run the document came from (when applicable) |
+| `tenant_name` | organisation the document belongs to |
+| `generated_by` | user display name (never email) |
+| `generated_at` | UTC ISO-8601 |
+| `config_sha256` | hash of the run's stored config, so two documents can be shown to come from the same configuration |
+
+Human-visible line, identical everywhere: *Generated by OpSyn v1.1.0 · FTTx Designer · Run "Lekki Phase 2" (3f9a1c2e) · 2026-11-02 14:03 UTC · Doc 7b1e…*
+
+**Per artifact:**
+
+| Artifact | Human-visible | Machine-readable |
+|---|---|---|
+| DED report `.docx` | Cover page "Prepared with OpSyn" + OpSyn logo; header/footer on every page with the provenance line and "Page X of Y" | Core properties: `creator`/`last_modified_by` = `OpSyn`, `company` = tenant, `title`, `subject`; custom properties `opsyn_*` for every provenance field |
+| DED warnings `.txt`, run log export | Header block at the top of the file | Same block as `# key: value` lines |
+| Report map PNGs | Footer strip rendered by the print page: OpSyn logo, provenance line, basemap attribution | PNG `tEXt` chunks (`Software`, `Source`, `opsyn_document_id`, …) via Pillow `PngInfo` |
+| BOQ, validation findings, input-error `.xlsx` | Title row "OpSyn — <document title>" above the table; page footer with provenance line | Workbook properties (`creator` = `OpSyn`, `company`, `title`); an `About` sheet with the full block |
+| GeoPackage | Each layer's `gpkg_contents.description` starts with the provenance line | `opsyn_provenance` attribute table + `gpkg_metadata` / `gpkg_metadata_reference` rows holding the block as JSON |
+| Shapefile (zipped) | `README_OpSyn.txt` in the zip | `opsyn_provenance.json` in the zip |
+| GeoJSON | — | Top-level foreign member `"opsyn": { …block… }` (permitted by RFC 7946 §6.1) |
+| Export bundle `.zip` | Zip comment with the provenance line | `opsyn_provenance.json` at the root |
+| CSV | Not offered as a bare download (a comment row would break CSV parsers) — CSV appears only inside a bundle, which carries the provenance file | — |
+
+**Filenames:** `OpSyn_<Module>_<DocType>_<run-name-slug>_<run-id-8>_<YYYYMMDD-HHMM>.<ext>`, e.g. `OpSyn_FTTx_DED-Report_lekki-phase-2_3f9a1c2e_20261102-1403.docx`.
+
+**Registry:** after a file is written, `provenance.register(...)` inserts its `opsyn_generated_documents` row with the file's `sha256` — so the ID printed on the document can be looked up via `GET /documents/{document_id}` and the hash confirms the file was not altered.
+
+**Existing OpSyn exports:** the rule is app-wide. During Phase 3, inventory every current exporter (search the backend for `StreamingResponse`, `FileResponse` and `Content-Disposition`; the infrastructure upload error-report `.xlsx` is one known case) and route each through `provenance.py`.
+
+**Enforcement:** one parametrised test per format asserts both the human-visible line and the machine-readable block are present and the registry row exists; an integration test calls every download endpoint and checks the same. A new exporter that bypasses `provenance.py` fails CI.
 
 ---
 
@@ -437,8 +545,11 @@ OpSyn has no WebSocket infrastructure today (confirmed absent in the research pa
 ```python
 celery_app.conf.task_routes = {
     "fttx_designer.run_design": {"queue": "fttx_design"},
+    "fttx_designer.generate_ded_report": {"queue": "fttx_report"},
 }
 ```
+
+Report generation gets its own queue and worker (`celery-fttx-report`, image built with `playwright install --with-deps chromium`, `--pool=prefork --concurrency=2`), so the Chromium dependency stays out of the engine worker image and a report render never waits behind a long design run.
 
 ### 7.2 Dedicated worker — `--pool=prefork`, not `--pool=solo`
 
@@ -532,7 +643,7 @@ engine/
 
 **Explicitly out of scope for `engine/`**, matching the script's own existing "additive extensions" philosophy of keeping documentation/reporting separate from the design engine:
 
-- `reporting/ded_report.py` — ported from `ded_report_generator.py`, stays a separate concern (§9 Phase 5).
+- `reporting/ded_report.py` — ported from `ded_report_generator.py`, stays a separate concern (§9 Phase 5); its `_HAVE_QGIS` branch and `read_design_layers(project)` are deleted, with rows read from Postgres instead.
 - An optical power-budget module is **not created** in this phase, because it does not exist in the current script to port (§0, §10).
 
 ### 8.1 Testing convention
@@ -546,11 +657,11 @@ engine/
 | Phase | Work | Exit criteria |
 |---|---|---|
 | **0** | Reconcile the optical-engine discrepancy (§10) with the user; confirm this script file is authoritative over CLAUDE.md's description | Written confirmation of scope |
-| **1** | Build `geometry_compat`; port `config.py`/`domain.py` verbatim | `python -m py_compile` / `ast.parse` succeeds on every new module **outside QGIS for the first time ever** |
+| **1** | Build `geometry_compat`; port `config.py`/`domain.py` verbatim | `python -m py_compile` / `ast.parse` succeeds on every new module **outside QGIS for the first time ever**; §4.5 acceptance grep (no `qgis`/`PyQt`/`processing`) passes |
 | **2** | Port pipeline modules in dependency order: topology → homepass → FAT → cascade → FDT → wings → repair → structures → routing → closures → BOQ → validation → strategies → pipeline orchestrator | For each module: a **golden-output regression test** — run the *original* script once inside real QGIS on a fixed sample dataset, capture its FDT/FAT/cable/BOQ output as a fixture, then diff the ported module's output against that fixture after each module lands. Given §1.4's coupling warning, do not consider the repair/ subpackage done until the full pipeline's *final* output (not just that module in isolation) matches the golden fixture. |
-| **3** | Backend integration: migrations (§5), router, Celery task + dedicated queue/worker (§7) | End-to-end run against a small real dataset via the new API, no QGIS involved |
-| **4** | Frontend wizard (§6.3) | Manual walkthrough of all 4 steps against a real backend |
-| **5** | DED report port | Narrative/data logic (§1.9) ports mechanically — no QGIS needed. **Map rendering is the one place this plan recommends *keeping* a QGIS dependency**, quarantined behind a network boundary: a small headless-QGIS microservice (PyQGIS + `xvfb-run`, containerized separately) that accepts a results payload and returns map PNGs, called as one step of report generation. Rationale: QGIS's cartographic/legend/print-layout engine (`build_report_maps`, `_apply_categorized_renderer`) has no pure-Python equivalent of comparable quality, and re-deriving one from scratch is high effort for a feature that isn't the app's core value proposition. This is a deliberate, scoped exception to "convert away from QGIS," not an oversight. |
+| **3** | Backend integration: migrations (§5, incl. `opsyn_generated_documents`), router, Celery task + dedicated queue/worker (§7); build `core/provenance.py` + OpSyn branding assets (§6.6); retrofit every existing OpSyn exporter through it | End-to-end run against a small real dataset via the new API, no QGIS involved; every export downloaded from the API passes the §6.6 provenance tests; inventory of existing exporters complete and each one stamped |
+| **4** | Frontend wizard (§6.3) + shared `fttx-map-style.json` | Manual walkthrough of all 4 steps against a real backend; no user-facing QGIS reference |
+| **5** | DED report port — **fully QGIS-free** | Narrative/data logic (§1.9) ports mechanically. Map rendering uses the web equivalents in §4.5: the standalone Leaflet print page (style spec, HTML legend, scale bar, north arrow, OpSyn footer strip) screenshotted by Playwright on the `fttx_report` worker; `.docx` assembled with python-docx and stamped per §6.6. Exit: report maps visually match the Results map for the same run (side-by-side review on the golden dataset), legends complete for every category in the style spec, every report artifact carries OpSyn provenance and is registered. |
 | **6** | Load test with a synthetic 100k-homepass dataset; tune `--concurrency`/timeouts per §7.2 against real memory/CPU numbers | Confirmed run time and peak memory at target scale, worker sizing finalized |
 
 ---
@@ -558,7 +669,8 @@ engine/
 ## 10. Open Questions for the User
 
 1. **Optical engine discrepancy (§0, §1.9):** CLAUDE.md documents an Optical Power Budget & Trace Engine and `config.optical_enabled` that do not exist in the current script file (`test_optical_engine.py` will fail if run today — its marker string `"# OPTICAL POWER BUDGET CONFIGURATION"` is not present anywhere in the 19,302-line file). Was this feature lost, never merged, or is CLAUDE.md describing a future/parallel version? This plan does not port it; confirm before Phase 0 closes whether it should be scoped as new work.
-2. **Map-rendering approach for DED reports (§9 Phase 5)** is the single biggest architectural fork point in this plan. The recommendation is a quarantined headless-QGIS microservice; alternatives considered and rejected for v1: a from-scratch pure-Python renderer (matplotlib/contextily — high effort, inferior cartographic quality), or a headless-browser screenshot of the Leaflet frontend (couples report generation to the live frontend's rendering, harder to get pixel-perfect legends). Please confirm this trade-off is acceptable before Phase 5 is scheduled.
+2. **Map rendering for DED reports — resolved by the 2026-11-02 amendment:** QGIS is not kept; maps are rendered by headless Chromium from a standalone Leaflet print page (§4.5). Remaining questions: (a) which tile provider the report renderer should use, and may the report worker reach it over the internet — for an air-gapped deployment a self-hosted tile server is needed; (b) where the OpSyn logo and official version string live today, so §6.6 has a single source for both.
 3. **Is a 100,000-homepass single run a real target for this deployment**, or is that figure inherited boilerplate from the original script's docstring? This materially changes §7.2's worker sizing and whether Phase 6's load test target is realistic to skip.
 4. **Live progress via polling (§6.4) vs. WebSocket** — polling is recommended for v1 given no existing WS infrastructure; confirm this is acceptable, or if WebSocket support is wanted sooner (which would be a larger, separate piece of app-wide infrastructure work, not scoped here).
 5. Confirm the exact symbol names for `route_closure_to_fdts`/`route_pickup_to_closure` (referenced by CLAUDE.md, not independently re-verified against the current file in this pass) before Phase 2 begins on the `cable_routing.py` module.
+6. **Scope of the attribution rule (§6.6):** confirm it covers existing OpSyn exports (e.g. the infrastructure upload error-report `.xlsx`) as well as FTTx outputs — this plan assumes it does — and whether tenants may add their own logo next to OpSyn's on the report cover.

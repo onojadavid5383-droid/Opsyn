@@ -50,7 +50,7 @@ from .geometry_compat import (
 )
 from .spatial_utils import DistanceCalculator
 from .perf_logger import PerformanceLogger
-from .config import NODING_AUDIT_GAP_TOL, MASTER_GRAPH_TOPOLOGY_TOLERANCE
+from .config import NODING_AUDIT_GAP_TOL
 
 
 def diagnose_b2b_detour_causes(

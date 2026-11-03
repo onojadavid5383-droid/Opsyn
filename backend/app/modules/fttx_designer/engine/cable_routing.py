@@ -75,7 +75,7 @@ from .config import (
     CapacityProfile,
     PONArchitecture,
 )
-from .domain import FAT, FDT, CableSegment, Homepass
+from .domain import FAT, FDT, CableSegment, Homepass, RoadSegment
 from .errors import ValidationError
 from .hop_limits import _b2b_endpoint, b2b_hop_limit
 from .pole_routing import build_pole_graph, route_between_supports

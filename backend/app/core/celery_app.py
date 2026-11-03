@@ -4,6 +4,7 @@
 # ============================================================
 
 from celery import Celery
+from celery.schedules import crontab
 from app.core.config import settings
 
 celery_app = Celery(
@@ -21,6 +22,7 @@ celery_app = Celery(
         "app.tasks.task_reminders",
         "app.tasks.fttx_design_run",
         "app.tasks.metric_snapshots",
+        "app.tasks.export_monitor",
     ],
 )
 
@@ -62,6 +64,16 @@ celery_app.conf.update(
         "capture-metric-snapshots": {
             "task":     "reports.capture_metric_snapshots",
             "schedule": 3600.0,
+        },
+        "monitor-export-anomalies": {
+            "task":     "security.monitor_exports",
+            "schedule": 3600.0,
+        },
+        # Cron rather than a 7-day interval: an interval restarts whenever beat
+        # does, so the digest would drift away from a fixed weekday.
+        "weekly-export-report": {
+            "task":     "security.weekly_export_report",
+            "schedule": crontab(day_of_week="mon", hour=6, minute=0),
         },
     },
 )

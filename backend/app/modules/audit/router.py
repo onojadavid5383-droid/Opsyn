@@ -13,7 +13,6 @@ from sqlalchemy import select, func, String, Text, ForeignKey, Integer
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from fastapi import APIRouter, Depends, Query, Request, HTTPException
-from fastapi.responses import StreamingResponse
 
 from app.core.database import Base, get_db
 from app.core.config import settings
@@ -152,23 +151,26 @@ class AuditService:
     ) -> None:
         """Fire-and-forget audit log that opens its own DB session.
         Used by pipeline_service and other callers without a shared session."""
+        from app.core.context import tenant_id_ctx, tenant_scope
         from app.core.database import AsyncSessionLocal
-        async with AsyncSessionLocal() as db:
-            try:
-                await self.log(
-                    db=db,
-                    actor_id=actor_id,
-                    action=action,
-                    target_type=target_type,
-                    target_id=uuid.UUID(target_id) if target_id else None,
-                    before_state=before_state,
-                    after_state=after_state,
-                    ip_address=ip_address,
-                    tenant_id=tenant_id,
-                )
-                await db.commit()
-            except Exception:
-                await db.rollback()
+        # Own session: scope it to the entry's tenant, then restore the caller's.
+        with tenant_scope(tenant_id or tenant_id_ctx.get()):
+            async with AsyncSessionLocal() as db:
+                try:
+                    await self.log(
+                        db=db,
+                        actor_id=actor_id,
+                        action=action,
+                        target_type=target_type,
+                        target_id=uuid.UUID(target_id) if target_id else None,
+                        before_state=before_state,
+                        after_state=after_state,
+                        ip_address=ip_address,
+                        tenant_id=tenant_id,
+                    )
+                    await db.commit()
+                except Exception:
+                    await db.rollback()
 
 
 audit_service = AuditService()

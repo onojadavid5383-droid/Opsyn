@@ -49,3 +49,9 @@ desktop.ini
 *.log
 .coverage
 htmlcov/
+
+# ── Tool output and manual backups (were committed by accident) ──
+# Browser-automation session snapshots and exports
+.playwright-mcp/
+# Hand-made file backups -- git history is the backup
+*.bak

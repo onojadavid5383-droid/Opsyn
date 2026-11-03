@@ -32,7 +32,7 @@ from __future__ import annotations
 from typing import Any, Dict, Iterable, Iterator, List, Optional, Sequence
 
 from .crs import QgsCoordinateReferenceSystem
-from .geometry import QgsGeometry, QgsRectangle
+from .geometry import QgsRectangle
 from .spatial_index import QgsFeature
 
 

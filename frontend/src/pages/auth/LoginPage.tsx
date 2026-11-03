@@ -4,7 +4,7 @@
 // ============================================================
 
 import { useState } from 'react';
-import { useNavigate, Link, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store';
 import { authApi } from '../../api/index';
 import OpsynMark from '../../components/brand/OpsynMark';
@@ -164,10 +164,7 @@ export default function LoginPage() {
         </div>
 
         <div style={{ textAlign: 'center', marginTop: 20, fontSize: 11, color: 'var(--chalk3)' }}>
-          New to Opsyn?{' '}
-          <Link to="/register" style={{ color: 'var(--brand)', textDecoration: 'none', fontWeight: 600 }}>
-            Create a workspace
-          </Link>
+          Need access? Ask your organisation's administrator.
         </div>
         <div style={{ textAlign: 'center', marginTop: 8, fontSize: 11, color: 'var(--chalk3)' }}>
           Opsyn v2.0 · Operational Intelligence Platform

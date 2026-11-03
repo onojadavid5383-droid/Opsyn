@@ -29,7 +29,7 @@ from pydantic import BaseModel
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_db
+from app.core.database import SystemSessionLocal, get_db, set_tenant_context
 from app.dependencies.permissions import check_permission
 from app.modules.staff.models import User
 from app.modules.webhooks.models import WebhookApiKey
@@ -220,6 +220,10 @@ async def receive_webhook(
 
     raw_body = await request.body()
 
+    # No JWT here, so the tenant comes from the header. Scoping the session to
+    # it before the key lookup means RLS confines everything below -- including
+    # the signature check -- to that one tenant.
+    await set_tenant_context(db, tenant_id)
     key = await _get_active_key(db, tenant_id, x_webhook_app)
     if not _verify_signature(key.secret_key, raw_body, x_webhook_signature):
         raise HTTPException(401, "Signature verification failed.")
@@ -247,6 +251,43 @@ async def receive_webhook(
 
 # ── HR handler ────────────────────────────────────────────────
 
+NEW_HIRE_ROLE_LEVEL = 1   # Staff
+
+
+async def _base_role(db: AsyncSession, tenant_id: uuid.UUID):
+    """The role a new hire starts with: a Staff-level role ("Staff" preferred).
+    Capped at that level, not "the lowest role there is" -- a tenant whose only
+    remaining role is Admin must get a 422, never an HR-created admin."""
+    from app.modules.all_modules import Role
+    role = (await db.execute(
+        select(Role).where(Role.tenant_id == tenant_id, Role.level <= NEW_HIRE_ROLE_LEVEL)
+        .order_by((Role.name != "Staff"), Role.level, Role.name).limit(1)
+    )).scalar_one_or_none()
+    if role is None:
+        raise HTTPException(422, "This organisation has no Staff-level role to assign new hires to.")
+    return role
+
+
+async def _hire_department(db: AsyncSession, tenant_id: uuid.UUID, data: dict[str, Any]) -> uuid.UUID:
+    """Department from data.department_id or data.department (name), confirmed
+    to belong to this tenant. Every staff profile needs one; none is guessed."""
+    from app.modules.organisation.models import Department
+    q = select(Department.id).where(Department.tenant_id == tenant_id)
+    if data.get("department_id"):
+        try:
+            q = q.where(Department.id == uuid.UUID(str(data["department_id"])))
+        except ValueError:
+            raise HTTPException(422, "data.department_id must be a UUID.")
+    elif data.get("department"):
+        q = q.where(func.lower(Department.name) == str(data["department"]).strip().lower())
+    else:
+        raise HTTPException(422, "data.department_id or data.department is required for staff.hired.")
+    dept_id = (await db.execute(q.limit(1))).scalar_one_or_none()
+    if dept_id is None:
+        raise HTTPException(422, "Unknown department for this organisation.")
+    return dept_id
+
+
 async def _handle_hr(
     db: AsyncSession, tenant_id: uuid.UUID, key: WebhookApiKey,
     event_type: str, data: dict[str, Any],
@@ -264,6 +305,14 @@ async def _handle_hr(
         )).scalar_one_or_none()
         if existing:
             return {"message": "User already exists.", "user_id": str(existing.id)}
+        # users.email is unique across every tenant; the lookup above only sees
+        # this one, so a clash elsewhere must be caught on the system session.
+        async with SystemSessionLocal() as sys_db:
+            if (await sys_db.execute(select(User.id).where(User.email == email))).first():
+                raise HTTPException(409, "A user with this email already exists.")
+
+        role = await _base_role(db, tenant_id)
+        department_id = await _hire_department(db, tenant_id, data)
 
         from app.core.security import hash_password
         username = email.split("@")[0] + "_" + secrets.token_hex(3)
@@ -272,6 +321,7 @@ async def _handle_hr(
             username=username,
             email=email,
             password_hash=hash_password(secrets.token_hex(16)),
+            role_id=role.id,
             is_active=False,
         )
         db.add(user)
@@ -280,6 +330,7 @@ async def _handle_hr(
         profile = StaffProfile(
             tenant_id=tenant_id,
             user_id=user.id,
+            department_id=department_id,
             staff_code=f"WHK-{secrets.token_hex(3).upper()}",
             first_name=data.get("first_name", ""),
             last_name=data.get("last_name", ""),
@@ -297,6 +348,7 @@ async def _handle_hr(
             source_app="hr",
             priority="medium",
             deadline_days=14,
+            department_id=department_id,
         )
         await db.commit()
         return {"message": "User created (pending onboarding).", "user_id": str(user.id), **task_info}

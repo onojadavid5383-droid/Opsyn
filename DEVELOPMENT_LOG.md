@@ -1089,3 +1089,53 @@ This review verified source files, migration filenames, test locations, and conf
 - Kubernetes/Helm deployment manifests.
 - Termii environment-variable fallback.
 - Migration integrity tests currently need to be extended beyond the older `0043`–`0051` range to cover the current head.
+
+---
+
+## Audit Remediation — 2026-11-02 / 2026-11-03
+
+Snapshot before any change: branch `snapshot/pre-audit-fixes-20261102-1158` (commit `a6005f3`).
+Work branch: `fix/audit-s1-tenant-auth`. Migration head is now **0109**.
+
+Unlike the reconciliation above, this was verified by running it: `make test-ci`
+(ruff, `alembic upgrade head`, unit + integration + e2e on Python 3.12 with PostGIS and
+Redis) — 998 passed, 0 failed; frontend 310/310 with typecheck and build; and a production
+rehearsal of `deploy.sh` with headless-browser checks.
+
+**Supersedes in earlier entries of this log:**
+- *SET LOCAL app.tenant_id per session* — the tenant is applied to every transaction, and the API
+  connects as the restricted `opsyn_app` role; RLS is deny-by-default (0107/0108).
+- *POST /auth/register-tenant self-service registration* — platform-admin only
+  (`PLATFORM_ADMIN_USER_IDS`); first admin via `scripts/create_platform_admin.py`; the response
+  never issues a session for the new admin.
+- *`make prod-up` / layered production compose* — standalone `docker-compose.prod.yml`,
+  deployed by `make prod-deploy TAG=…` / `infrastructure/deploy/deploy.sh`.
+- *Seeded `admin@opsyn.ng / opsyn_admin_2026`* — development only; seeds refuse other environments.
+- *Rate limit 5r/m on login|register-tenant* — nginx now limits login, registration, activation and
+  reset at 10r/m (burst 5) and the API at 20r/s (burst 60); the API adds its own per-IP limits.
+
+**By area:**
+- Tenant isolation & auth — FTTx and staff queries tenant-scoped; strict RLS on 93 tables; system vs
+  application DB roles; distinct single-use invite/reset tokens (durable redemption, 0109); mandatory
+  SmartOLT signatures; placeholder secrets rejected.
+- Broken functionality — external webhooks (500 → working), HR `staff.hired`, `/health` (real checks,
+  503), export monitor scheduled, CORS on 401, Celery tasks safe across `asyncio.run()` calls,
+  `/reports/export/csv` and `/tasks/analytics/assignments` (both answered 500).
+- Deployment & CI — PostGIS in CI, lowercase image names, SHA-tagged images, real SSH deploy job,
+  nginx upload size / proxy IP / CSP / caching / `.mjs` MIME fixes.
+- Dependencies — PyJWT, hashed lock files, dev tools out of the image, `npm ci`; frontend 0 shipped
+  vulnerabilities (MapLibre 6, React Router 7, Vite 8, Vitest 5).
+- Tests & checks — 9 stale frontend tests fixed; tests no longer skip silently without a database;
+  ruff clean; `make test-ci`.
+- Repository hygiene — removed committed Playwright session output (test data only) and superseded
+  engine `.bak` files; README rewritten; UTF-16 fragment removed from README.
+
+### Open decisions (not changed)
+- Restore the T-junction road-splitting feature (test is `xfail(strict)`; implementation never committed).
+- `structures.py` discards its best fallback pole; `fdt_generation.py` computes an unused distance —
+  possible lost engine logic, flagged in code.
+- Seven list endpoints (departments, regions, roles and settings variants) rely on RLS alone for tenant
+  scoping; add explicit filters.
+- `staff_code` uniqueness is global but codes are generated per tenant; non-admins without department
+  scope see the whole tenant's staff; form-builder DDL runs as the app role.
+- Keep or remove `snapshots/` (pre-redesign copies not otherwise in git history).

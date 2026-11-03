@@ -5,7 +5,8 @@
 
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Any
-from jose import JWTError, jwt
+import jwt                                  # PyJWT (python-jose is unmaintained)
+from jwt import PyJWTError as JWTError      # base class of every decode failure
 import bcrypt
 
 from app.core.config import settings
@@ -53,6 +54,13 @@ def decode_token(token: str) -> dict[str, Any]:
                       issuer=settings.JWT_ISSUER, audience=settings.JWT_AUDIENCE)
 
 
+def decode_legacy_token(token: str) -> dict[str, Any]:
+    """Signature and expiry only, no issuer/audience: for refresh JWTs minted
+    before those claims were introduced. Callers still require the token's
+    Redis session record. Raises JWTError if invalid or expired."""
+    return jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+
+
 def verify_access_token(token: str) -> Optional[dict[str, Any]]:
     """Return payload if valid access token, else None."""
     if not token:
@@ -73,4 +81,18 @@ def create_invite_token(user_id: str) -> str:
     payload = {"sub": str(user_id), "iat": now, "exp": expires,
                "iss": settings.JWT_ISSUER, "aud": settings.JWT_AUDIENCE,
                "type": "invite"}
+    return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+
+
+RESET_TOKEN_TTL_MINUTES = 60
+
+
+def create_reset_token(user_id: str) -> str:
+    """One-time password-reset token. Deliberately a separate type from invite
+    tokens: /auth/reset-password accepts only this one."""
+    now     = datetime.now(timezone.utc)
+    expires = now + timedelta(minutes=RESET_TOKEN_TTL_MINUTES)
+    payload = {"sub": str(user_id), "iat": now, "exp": expires,
+               "iss": settings.JWT_ISSUER, "aud": settings.JWT_AUDIENCE,
+               "type": "reset", "jti": __import__("uuid").uuid4().hex}
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)

@@ -9,6 +9,7 @@ import uuid
 from datetime import date
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from fastapi import HTTPException, status
 
@@ -16,7 +17,8 @@ from app.modules.staff.models import User, StaffProfile
 from app.modules.staff.policy import StaffPolicy
 from app.modules.staff.schemas import CreateStaffRequest, UpdateStaffRequest
 from app.modules.roles.models import Role
-from app.modules.organisation.models import Department
+from app.modules.organisation.models import Department, Team, Region
+from app.core.database import SystemSessionLocal
 from app.core.security import hash_password, create_invite_token
 from app.modules.audit.service import audit_service
 from app.events.bus import event_bus
@@ -91,18 +93,51 @@ def _serialize_user(user: User) -> dict:
     }
 
 
+_UNIQUE_CONFLICTS = {
+    "users_email_key":               "A user with this email already exists.",
+    "uq_users_tenant_username":      "Username is already taken.",
+    "staff_profiles_staff_code_key": "Staff code is already in use.",
+}
+
+
+async def _flush_or_conflict(db: AsyncSession) -> None:
+    """Flush, turning a unique-constraint violation into 409.
+
+    The _assert_*_unique checks are only a fast path: two concurrent requests
+    can both pass them, and the email/staff-code checks run on a separate
+    (system) connection that cannot see rows this transaction has not yet
+    committed. The database constraint is the real guard; this makes it
+    answer 409 instead of 500. The savepoint keeps the session usable.
+    """
+    try:
+        async with db.begin_nested():
+            await db.flush()
+    except IntegrityError as exc:
+        text_ = str(exc.orig)
+        for constraint, message in _UNIQUE_CONFLICTS.items():
+            if constraint in text_:
+                raise HTTPException(status_code=409, detail=message) from exc
+        raise
+
+
 class StaffService:
 
     async def create(self, db: AsyncSession, payload: CreateStaffRequest, caller: User) -> dict:
-        target_role = await self._load_role(db, payload.role_id)
+        target_role = await self._load_role(db, payload.role_id, caller.tenant_id)
         StaffPolicy.can_create(caller, payload.department_id, target_role.level)
+        await self._assert_refs_in_tenant(
+            db, caller.tenant_id,
+            department_id=payload.department_id, team_id=payload.team_id,
+            region_id=payload.region_id, manager_user_id=payload.manager_user_id,
+        )
 
-        await self._assert_email_unique(db, payload.email)
+        await self._assert_email_unique(payload.email)
         await self._assert_username_unique(db, payload.username, caller.tenant_id)
         if payload.staff_code:
-            await self._assert_staff_code_unique(db, payload.staff_code)
+            await self._assert_staff_code_unique(payload.staff_code)
 
-        staff_code = payload.staff_code or await self._generate_staff_code(db, payload.department_id)
+        staff_code = payload.staff_code or await self._generate_staff_code(
+            db, payload.department_id, caller.tenant_id)
 
         if payload.invite_method == "password" and payload.temporary_password:
             pw_hash = hash_password(payload.temporary_password)
@@ -122,7 +157,7 @@ class StaffService:
             is_active=account_active,
         )
         db.add(user)
-        await db.flush()
+        await _flush_or_conflict(db)
 
         profile = StaffProfile(
             tenant_id=caller.tenant_id,
@@ -151,7 +186,7 @@ class StaffService:
             created_by=caller.id,
         )
         db.add(profile)
-        await db.flush()
+        await _flush_or_conflict(db)
 
         try:
             await audit_service.log(
@@ -175,7 +210,7 @@ class StaffService:
 
         await db.refresh(user)
         # Reload with full relationships
-        user = await self._load_user(db, user.id)
+        user = await self._load_user(db, user.id, caller.tenant_id)
         return _serialize_user(user)
 
     async def list(
@@ -190,7 +225,7 @@ class StaffService:
         q = (
             select(User)
             .join(StaffProfile, StaffProfile.user_id == User.id)
-            .where(User.is_deleted.is_(False))
+            .where(User.tenant_id == caller.tenant_id, User.is_deleted.is_(False))
             .options(
                 selectinload(User.staff_profile).selectinload(StaffProfile.department),
                 selectinload(User.staff_profile).selectinload(StaffProfile.team),
@@ -235,7 +270,7 @@ class StaffService:
 
     async def get(self, db: AsyncSession, user_id: uuid.UUID, caller: User) -> dict:
         StaffPolicy.can_view_sensitive(caller, user_id)
-        user = await self._load_user(db, user_id)
+        user = await self._load_user(db, user_id, caller.tenant_id)
         if not user:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                                 detail="Staff member not found.")
@@ -243,7 +278,7 @@ class StaffService:
 
     async def update(self, db: AsyncSession, user_id: uuid.UUID,
                      payload: UpdateStaffRequest, caller: User) -> dict:
-        user = await self._load_user(db, user_id)
+        user = await self._load_user(db, user_id, caller.tenant_id)
         if not user:
             raise HTTPException(status_code=404, detail="Staff member not found.")
         StaffPolicy.can_deactivate(caller, user)  # reuse same level check (manager+)
@@ -253,9 +288,14 @@ class StaffService:
             raise HTTPException(status_code=404, detail="Staff profile not found.")
 
         changes: dict = {}
+        await self._assert_refs_in_tenant(
+            db, caller.tenant_id,
+            department_id=payload.department_id, team_id=payload.team_id,
+            region_id=payload.region_id, manager_user_id=payload.manager_user_id,
+        )
 
         if payload.role_id is not None and payload.role_id != user.role_id:
-            role = await self._load_role(db, payload.role_id)
+            role = await self._load_role(db, payload.role_id, caller.tenant_id)
             if role.level >= (caller.role.level if caller.role else 0):
                 raise HTTPException(403, "Cannot assign a role at or above your own level.")
             changes["role_id"] = {"from": str(user.role_id), "to": str(payload.role_id)}
@@ -312,13 +352,13 @@ class StaffService:
 
         await db.flush()
         await db.commit()
-        user = await self._load_user(db, user_id)
+        user = await self._load_user(db, user_id, caller.tenant_id)
         return _serialize_user(user)
 
     async def update_status(self, db: AsyncSession, user_id: uuid.UUID,
                              new_status: str, caller: User) -> dict:
         user = (await db.execute(
-            select(User).where(User.id == user_id)
+            select(User).where(User.id == user_id, User.tenant_id == caller.tenant_id)
             .options(selectinload(User.staff_profile), selectinload(User.role))
         )).scalar_one_or_none()
         if not user:
@@ -335,11 +375,11 @@ class StaffService:
             # over one, but never lose it silently either.
             log.exception("audit_log_write_failed")
         await db.flush()
-        user = await self._load_user(db, user_id)
+        user = await self._load_user(db, user_id, caller.tenant_id)
         return _serialize_user(user)
 
     async def delete(self, db: AsyncSession, user_id: uuid.UUID, caller: User) -> dict:
-        user = await self._load_user(db, user_id)
+        user = await self._load_user(db, user_id, caller.tenant_id)
         if not user:
             raise HTTPException(status_code=404, detail="Staff member not found.")
         if user.is_deleted:
@@ -366,9 +406,12 @@ class StaffService:
         await db.flush()
         return {"id": str(user_id), "deleted": True}
 
-    async def _load_user(self, db: AsyncSession, user_id: uuid.UUID) -> User | None:
+    async def _load_user(self, db: AsyncSession, user_id: uuid.UUID,
+                         tenant_id: uuid.UUID) -> User | None:
+        # tenant_id is required, not optional: a by-id lookup that forgets it
+        # would return another tenant's user to whoever knows the id.
         return (await db.execute(
-            select(User).where(User.id == user_id)
+            select(User).where(User.id == user_id, User.tenant_id == tenant_id)
             .options(
                 selectinload(User.staff_profile).selectinload(StaffProfile.department),
                 selectinload(User.staff_profile).selectinload(StaffProfile.team),
@@ -378,15 +421,44 @@ class StaffService:
             )
         )).scalar_one_or_none()
 
-    async def _load_role(self, db: AsyncSession, role_id: uuid.UUID) -> Role:
-        role = (await db.execute(select(Role).where(Role.id == role_id))).scalar_one_or_none()
+    async def _load_role(self, db: AsyncSession, role_id: uuid.UUID, tenant_id: uuid.UUID) -> Role:
+        role = (await db.execute(
+            select(Role).where(Role.id == role_id, Role.tenant_id == tenant_id)
+        )).scalar_one_or_none()
         if not role:
             raise HTTPException(status_code=422, detail="Invalid role_id.")
         return role
 
-    async def _assert_email_unique(self, db: AsyncSession, email: str) -> None:
-        if (await db.execute(select(User.id).where(User.email == email))).first():
-            raise HTTPException(status_code=409, detail="A user with this email already exists.")
+    async def _assert_refs_in_tenant(
+        self, db: AsyncSession, tenant_id: uuid.UUID, *,
+        department_id: uuid.UUID | None = None, team_id: uuid.UUID | None = None,
+        region_id: uuid.UUID | None = None, manager_user_id: uuid.UUID | None = None,
+    ) -> None:
+        """Reject ids that point into another tenant. Foreign keys alone accept
+        them, which would attach a profile to another organisation's records."""
+        for field, model, ref_id in (
+            ("department_id",   Department, department_id),
+            ("team_id",         Team,       team_id),
+            ("region_id",       Region,     region_id),
+            ("manager_user_id", User,       manager_user_id),
+        ):
+            if ref_id is None:
+                continue
+            found = (await db.execute(
+                select(model.id).where(model.id == ref_id, model.tenant_id == tenant_id)
+            )).first()
+            if not found:
+                raise HTTPException(status_code=422, detail=f"Invalid {field}.")
+
+    # users.email and staff_profiles.staff_code are unique across *all* tenants
+    # (login resolves a user by email alone), so these two checks must see every
+    # tenant. The request session cannot -- RLS confines it to the caller's --
+    # so they run on the system session; otherwise a clash elsewhere would
+    # surface as a 500 from the unique constraint instead of a 409.
+    async def _assert_email_unique(self, email: str) -> None:
+        async with SystemSessionLocal() as sys_db:
+            if (await sys_db.execute(select(User.id).where(User.email == email))).first():
+                raise HTTPException(status_code=409, detail="A user with this email already exists.")
 
     async def _assert_username_unique(
         self, db: AsyncSession, username: str, tenant_id: uuid.UUID
@@ -401,19 +473,22 @@ class StaffService:
         )).first():
             raise HTTPException(status_code=409, detail="Username is already taken.")
 
-    async def _assert_staff_code_unique(self, db: AsyncSession, staff_code: str) -> None:
-        if (await db.execute(
-            select(StaffProfile.id).where(StaffProfile.staff_code == staff_code)
-        )).first():
-            raise HTTPException(status_code=409, detail="Staff code is already in use.")
+    async def _assert_staff_code_unique(self, staff_code: str) -> None:
+        async with SystemSessionLocal() as sys_db:
+            if (await sys_db.execute(
+                select(StaffProfile.id).where(StaffProfile.staff_code == staff_code)
+            )).first():
+                raise HTTPException(status_code=409, detail="Staff code is already in use.")
 
-    async def _generate_staff_code(self, db: AsyncSession, dept_id: uuid.UUID) -> str:
+    async def _generate_staff_code(self, db: AsyncSession, dept_id: uuid.UUID,
+                                   tenant_id: uuid.UUID) -> str:
         dept = (await db.execute(
-            select(Department).where(Department.id == dept_id)
+            select(Department).where(Department.id == dept_id, Department.tenant_id == tenant_id)
         )).scalar_one_or_none()
         prefix = dept.name[:3].upper() if dept else "OPS"
         count = (await db.execute(
-            select(func.count()).where(StaffProfile.department_id == dept_id)
+            select(func.count()).where(StaffProfile.department_id == dept_id,
+                                       StaffProfile.tenant_id == tenant_id)
         )).scalar_one()
         return f"{prefix}-{str(count + 1).zfill(4)}"
 

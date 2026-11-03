@@ -22,7 +22,12 @@ metadata:
   namespace: opsyn
 type: Opaque
 stringData:
-  DATABASE_URL:    "postgresql+asyncpg://opsyn:CHANGE_ME@postgres-svc:5432/opsyn"
+  # API role: opsyn_app (migration 0108) -- no superuser, no BYPASSRLS.
+  DATABASE_URL:    "postgresql+asyncpg://opsyn_app:CHANGE_ME@postgres-svc:5432/opsyn"
+  # Owner role with BYPASSRLS: migrations, login lookup, Celery, seeding.
+  SYSTEM_DATABASE_URL: "postgresql+asyncpg://opsyn:CHANGE_ME@postgres-svc:5432/opsyn"
+  # Read by migration 0108 to set opsyn_app's password (must match DATABASE_URL).
+  OPSYN_APP_DB_PASSWORD: "CHANGE_ME"
   REDIS_URL:       "redis://redis-svc:6379/0"
   SECRET_KEY:      "CHANGE_ME_minimum_32_character_secret_key"
   SMTP_PASSWORD:   "CHANGE_ME"
@@ -37,6 +42,8 @@ metadata:
   namespace: opsyn
 data:
   ENVIRONMENT:                  "production"
+  # JSON array of existing Admin user UUIDs; empty denies tenant provisioning.
+  PLATFORM_ADMIN_USER_IDS:       "[]"
   APP_NAME:                     "Opsyn"
   FROM_EMAIL:                   "no-reply@opsyn.ng"
   FROM_NAME:                    "Opsyn Platform"

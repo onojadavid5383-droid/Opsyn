@@ -313,24 +313,23 @@ class TestCreateTable:
 
 
 class TestRlsPolicy:
-    def test_matches_the_0029_semantics(self):
+    def test_matches_the_0107_semantics(self):
         forward, _ = build_rls('t')
         assert 'ALTER TABLE "t" ENABLE ROW LEVEL SECURITY' in forward
         assert 'ALTER TABLE "t" FORCE ROW LEVEL SECURITY' in forward
         assert 'CREATE POLICY tenant_isolation ON "t"' in forward
-        # Fail-open on an unset GUC, exactly like 0029/0081/0095.
-        assert "current_setting('app.tenant_id', TRUE) IS NULL" in forward
-        assert "current_setting('app.tenant_id', TRUE) = ''" in forward
+        # Deny by default, exactly like 0107: no branch admits an unset GUC.
+        assert 'IS NULL' not in forward
+        assert " = ''" not in forward
+        assert ' OR ' not in forward
         # A read filter alone is not enough: writes must be constrained too.
         assert 'WITH CHECK' in forward
 
     def test_empty_guc_casts_to_null_not_an_error(self):
         """
-        The cast is NULLIF-wrapped so the `= ''` branch is actually reachable.
-
-        With the bare cast these migrations use, Postgres evaluates the left
-        operand first and raises "invalid input syntax for type uuid: ''" on an
-        empty GUC, so the empty-string guard is dead code.
+        The cast is NULLIF-wrapped so an empty GUC compares against NULL --
+        matching no row -- instead of raising "invalid input syntax for type
+        uuid: ''" on every query.
         """
         forward, _ = build_rls('t')
         assert "NULLIF(current_setting('app.tenant_id', TRUE), '')::uuid" in forward

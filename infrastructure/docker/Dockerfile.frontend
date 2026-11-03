@@ -9,8 +9,8 @@ FROM node:20-alpine AS dev
 
 WORKDIR /app
 
-COPY package.json package-lock.json* ./
-RUN npm install --legacy-peer-deps --no-audit --no-fund
+COPY package.json package-lock.json ./
+RUN npm ci --legacy-peer-deps --no-audit --no-fund
 
 COPY . .
 
@@ -23,13 +23,20 @@ FROM node:20-alpine AS builder
 WORKDIR /app
 
 # Copy dependency manifests first (layer cache optimisation)
-COPY package.json package-lock.json* ./
+COPY package.json package-lock.json ./
 
-# Use npm install (not npm ci) so lock file skew never breaks builds
+# npm ci installs exactly what package-lock.json records and fails if it
+# disagrees with package.json -- lockfile skew should break the build, not
+# silently ship different versions than were tested.
 # --legacy-peer-deps required for React 18 peer dep compatibility
-RUN npm install --legacy-peer-deps --no-audit --no-fund
+RUN npm ci --legacy-peer-deps --no-audit --no-fund
 
-# Copy source and build
+# Copy source and build.
+# The API is reached same-origin through nginx (/api/ is proxied), so the
+# bundle needs no hostname baked in -- and without this the code's fallback,
+# http://localhost:8000/api/v1, would point every visitor at their own machine.
+ARG VITE_API_BASE_URL=/api/v1
+ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 COPY . .
 RUN npm run build
 
@@ -69,7 +76,9 @@ RUN printf 'server {\n\
 
 EXPOSE 80
 
+# 127.0.0.1, not localhost: in Alpine localhost resolves to ::1 first and
+# nginx listens on IPv4, so the check could never pass.
 HEALTHCHECK --interval=30s --timeout=5s \
-  CMD wget -qO- http://localhost/health || exit 1
+  CMD wget -qO- http://127.0.0.1/health || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]

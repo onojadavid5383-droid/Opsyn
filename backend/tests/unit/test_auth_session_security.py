@@ -1,11 +1,11 @@
 import pytest
 import re
-from jose import JWTError, jwt
+import jwt
 from fastapi import HTTPException
 from starlette.requests import Request
 
 from app.core.config import settings
-from app.core.security import create_access_token, create_refresh_token, decode_token
+from app.core.security import JWTError, create_access_token, create_refresh_token, decode_token
 from app.core.infrastructure import AuthMiddleware
 from main import app
 from app.modules.auth.router import _require_csrf

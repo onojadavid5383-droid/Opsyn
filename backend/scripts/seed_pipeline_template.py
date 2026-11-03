@@ -12,13 +12,15 @@ from sqlalchemy import select
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
-from app.core.database import AsyncSessionLocal
+from app.core.database import SystemSessionLocal
+from scripts._guard import ensure_seed_allowed
 from app.modules.projects.models import PipelineTemplate, PipelineTemplateStage
 from app.modules.organisation.models import Department
 
 
 async def seed_pipeline_template():
-    async with AsyncSessionLocal() as db:
+    ensure_seed_allowed("seed_pipeline_template.py")
+    async with SystemSessionLocal() as db:
         # Check if template already exists
         existing = await db.execute(
             select(PipelineTemplate).where(PipelineTemplate.name == "FTTx Customer Expansion")

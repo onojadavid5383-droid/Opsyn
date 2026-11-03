@@ -1,0 +1,784 @@
+diff --git a/.env.example b/.env.example
+--- a/.env.example
++++ b/.env.example
+@@ -10,6 +10,9 @@
+ # development | staging | production
+ ENVIRONMENT=development
+ DEBUG=false
++# Existing Admin user UUIDs allowed to provision tenants (JSON array).
++# Empty denies tenant registration; ordinary tenant Admins have no platform access.
++PLATFORM_ADMIN_USER_IDS=[]
+ 
+ # ── Database (PostgreSQL + asyncpg) ──────────────────────────
+ # Two roles. Tenant isolation (row-level security) only holds for the first:
+diff --git a/backend/alembic/versions/0109_durable_token_redemption.py b/backend/alembic/versions/0109_durable_token_redemption.py
+new file mode 100644
+--- /dev/null
++++ b/backend/alembic/versions/0109_durable_token_redemption.py
+@@ -0,0 +1,32 @@
++"""Persist one-time token redemption independently of the Redis cache.
++
++Revision: 0109
++
++Only the privileged authentication session needs this global hash registry.
++The marker and password update commit atomically. Keep expired markers until
++an operator-approved retention job removes them; tokens themselves expire.
++"""
++
++from alembic import op
++
++revision = "0109"
++down_revision = "0108"
++
++
++def upgrade() -> None:
++    op.execute("""
++        CREATE TABLE auth_token_redemptions (
++            token_hash varchar(64) PRIMARY KEY,
++            expires_at timestamptz NOT NULL,
++            redeemed_at timestamptz NOT NULL DEFAULT now()
++        )
++    """)
++    # Migration 0108 gives the app role default DML grants. This registry is
++    # deliberately system-only, so ordinary requests cannot erase used markers.
++    op.execute("REVOKE ALL ON auth_token_redemptions FROM PUBLIC, opsyn_app")
++
++
++def downgrade() -> None:
++    # Removing this registry discards replay protection for tokens whose Redis
++    # markers have been lost. Roll back only after outstanding links expire.
++    op.execute("DROP TABLE auth_token_redemptions")
+diff --git a/backend/app/core/config.py b/backend/app/core/config.py
+--- a/backend/app/core/config.py
++++ b/backend/app/core/config.py
+@@ -5,8 +5,9 @@
+ # ============================================================
+ 
+ from pydantic_settings import BaseSettings
+-from pydantic import ConfigDict, Field, field_validator
++from pydantic import ConfigDict, Field, field_validator, model_validator
+ from typing import Literal
++from uuid import UUID
+ 
+ # Fragments of the placeholder secrets shipped in templates (.env.example, the
+ # k8s manifest) and the usual variants of them. Matched after normalisation.
+@@ -15,6 +16,11 @@
+     "your-secret", "placeholder", "example",
+ )
+ 
++_PUBLISHED_TEST_SECRETS = {
++    "test-secret-key-minimum-32-characters-long-for-jwt-signing",
++    "ci-test-secret-key-minimum-32-characters-long",
++}
++
+ 
+ class Settings(BaseSettings):
+     model_config = ConfigDict(
+@@ -22,6 +28,12 @@
+         case_sensitive=True,
+         extra="ignore",
+     )
++
++    @model_validator(mode="after")
++    def reject_published_test_secrets(self):
++        if self.ENVIRONMENT != "testing" and self.SECRET_KEY in _PUBLISHED_TEST_SECRETS:
++            raise ValueError("Published test SECRET_KEY values are only allowed in ENVIRONMENT=testing.")
++        return self
+ 
+     @field_validator("SECRET_KEY")
+     @classmethod
+@@ -43,6 +55,9 @@
+     APP_NAME:    str  = "Opsyn"
+     ENVIRONMENT: str  = "development"
+     DEBUG:       bool = False
++    # Operator-managed authority; tenant roles cannot grant platform access.
++    # Environment value is a JSON array of existing user UUIDs. Empty denies all.
++    PLATFORM_ADMIN_USER_IDS: list[UUID] = Field(default_factory=list)
+ 
+     # ── Database ─────────────────────────────────────────────
+     # DATABASE_URL is the restricted application role: no superuser, no
+diff --git a/backend/app/core/infrastructure.py b/backend/app/core/infrastructure.py
+--- a/backend/app/core/infrastructure.py
++++ b/backend/app/core/infrastructure.py
+@@ -21,8 +21,7 @@
+ class AuthMiddleware(BaseHTTPMiddleware):
+     PUBLIC = {"/health", "/api/docs", "/api/redoc", "/openapi.json",
+               "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/activate",
+-              "/api/v1/auth/reset-password", "/api/v1/auth/register-tenant",
+-              "/api/v1/tenants/register", "/api/v1/external/tasks",
++              "/api/v1/auth/reset-password", "/api/v1/external/tasks",
+               "/api/v1/external/payment-confirm",
+               "/api/v1/webhooks/receive",
+               # Called by SmartOLT, which has no Opsyn login; the handler
+diff --git a/backend/app/dependencies/auth.py b/backend/app/dependencies/auth.py
+--- a/backend/app/dependencies/auth.py
++++ b/backend/app/dependencies/auth.py
+@@ -11,6 +11,7 @@
+ from sqlalchemy.orm import selectinload
+ 
+ from app.core.security import verify_access_token
++from app.core.config import settings
+ from app.core.database import get_db
+ from app.modules.staff.models import User
+ 
+@@ -79,6 +80,13 @@
+     return user
+ 
+ 
++async def require_platform_admin(caller: User = Depends(get_current_user)) -> User:
++    """Platform authority comes from operator configuration, never tenant RBAC."""
++    if caller.id not in settings.PLATFORM_ADMIN_USER_IDS or caller.role.level < 5:
++        raise HTTPException(status_code=403, detail="Platform administrator access required.")
++    return caller
++
++
+ def require_role(min_level: int):
+     """
+     Factory that returns a FastAPI dependency enforcing a minimum role level.
+diff --git a/backend/app/middleware/tenant_middleware.py b/backend/app/middleware/tenant_middleware.py
+--- a/backend/app/middleware/tenant_middleware.py
++++ b/backend/app/middleware/tenant_middleware.py
+@@ -22,8 +22,6 @@
+ PUBLIC_PATHS = {
+     "/api/v1/auth/login",
+     "/api/v1/auth/refresh",
+-    "/api/v1/auth/logout",
+-    "/api/v1/tenants/register",
+     "/health",
+     "/api/docs",
+     "/api/redoc",
+@@ -44,7 +42,11 @@
+     async def dispatch(self, request: Request, call_next) -> Response:
+         # Skip public routes
+         if request.url.path in PUBLIC_PATHS or request.url.path.startswith("/api/docs"):
+-            return await call_next(request)
++            token_ctx = tenant_id_ctx.set(None)
++            try:
++                return await call_next(request)
++            finally:
++                tenant_id_ctx.reset(token_ctx)
+ 
+         tenant_id: uuid.UUID | None = None
+ 
+diff --git a/backend/app/modules/auth/router.py b/backend/app/modules/auth/router.py
+--- a/backend/app/modules/auth/router.py
++++ b/backend/app/modules/auth/router.py
+@@ -17,7 +17,7 @@
+                                decode_token, decode_legacy_token, hash_password, JWTError)
+ from app.core.config import settings
+ from app.core.redis_client import redis_pool
+-from app.dependencies.auth import get_current_user
++from app.dependencies.auth import get_current_user, require_platform_admin
+ from app.modules.staff.models import User, StaffProfile
+ from app.modules.tenants.models import Tenant
+ from app.modules.tenants.setup_service import apply_fttx_template
+@@ -143,22 +143,36 @@
+     is even decoded so guessing costs the same as a real attempt."""
+     ip = request.client.host if request.client else "unknown"
+     key = f"auth-{action}:" + hashlib.sha256(ip.encode()).hexdigest()
+-    attempts = await redis_pool.client.incr(key)
+-    if attempts == 1:
+-        await redis_pool.client.expire(key, settings.TOKEN_REDEEM_RATE_LIMIT_WINDOW)
++    # Increment and expiry must succeed together: a worker interruption between
++    # INCR and EXPIRE would otherwise leave an IP blocked indefinitely.
++    attempts = await redis_pool.client.eval(
++        "local n = redis.call('INCR', KEYS[1]); "
++        "if n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end; return n",
++        1, key, settings.TOKEN_REDEEM_RATE_LIMIT_WINDOW,
++    )
+     if attempts > settings.TOKEN_REDEEM_RATE_LIMIT_ATTEMPTS:
+         log.warning("auth.token_redeem_limited", extra={"action": action, "ip": ip})
+         raise HTTPException(status_code=429, detail="Too many attempts. Try again later.",
+                             headers={"Retry-After": str(settings.TOKEN_REDEEM_RATE_LIMIT_WINDOW)})
+ 
+ 
+-async def _consume_one_time_token(token: str, expires_at: int) -> bool:
++async def _consume_one_time_token(token: str, expires_at: int, db: AsyncSession) -> bool:
+     """Mark an invite/reset token used; False if it already was. Keyed on the
+     token's hash rather than a jti so invites issued before jtis existed are
+     single-use too. SET NX makes two concurrent redemptions race to one winner."""
+     ttl = max(1, int(expires_at) - int(datetime.now(timezone.utc).timestamp()))
+-    key = "one-time-token:" + hashlib.sha256(token.encode()).hexdigest()
+-    return bool(await redis_pool.client.set(key, "used", ex=ttl, nx=True))
++    token_hash = hashlib.sha256(token.encode()).hexdigest()
++    key = "one-time-token:" + token_hash
++    # Keep checking legacy Redis markers so links used before migration 0109
++    # stay consumed. New markers also live in the password-update transaction,
++    # making successful redemption durable even if Redis evicts or loses data.
++    if not await redis_pool.client.set(key, "used", ex=ttl, nx=True):
++        return False
++    result = await db.execute(text(
++        "INSERT INTO auth_token_redemptions (token_hash, expires_at) "
++        "VALUES (:hash, :expires) ON CONFLICT (token_hash) DO NOTHING RETURNING token_hash"
++    ), {"hash": token_hash, "expires": datetime.fromtimestamp(int(expires_at), timezone.utc)})
++    return result.scalar_one_or_none() is not None
+ 
+ 
+ async def _revoke_user_sessions(user_id: str) -> None:
+@@ -380,7 +394,7 @@
+ 
+     # Consumed only once every check has passed, so a rejected password does
+     # not burn the link.
+-    if not await _consume_one_time_token(body.token, payload["exp"]):
++    if not await _consume_one_time_token(body.token, payload["exp"], db):
+         raise HTTPException(status_code=401, detail="This activation link has already been used.")
+ 
+     user.password_hash = hash_password(body.password)
+@@ -454,7 +468,7 @@
+     if len(body.new_password) < 8:
+         raise HTTPException(status_code=422, detail="Password must be at least 8 characters.")
+ 
+-    if not await _consume_one_time_token(body.token, payload["exp"]):
++    if not await _consume_one_time_token(body.token, payload["exp"], db):
+         raise HTTPException(status_code=401, detail="This reset link has already been used.")
+ 
+     user.password_hash = hash_password(body.new_password)
+@@ -487,7 +501,8 @@
+         return v
+ 
+ 
+-@router.post("/register-tenant", status_code=201, response_model=dict)
++@router.post("/register-tenant", status_code=201, response_model=dict,
++             dependencies=[Depends(require_platform_admin)])
+ async def register_tenant(
+     payload:  RegisterTenantRequest,
+     response: Response,
+@@ -495,7 +510,7 @@
+     db:       AsyncSession = Depends(get_system_db),
+ ):
+     """
+-    Self-service tenant registration.
++    Platform administrator tenant provisioning.
+     Creates: Tenant → seeds roles/depts/perms via apply_fttx_template
+     → creates Admin User + StaffProfile → returns access token.
+     """
+diff --git a/backend/app/modules/tenants/router.py b/backend/app/modules/tenants/router.py
+--- a/backend/app/modules/tenants/router.py
++++ b/backend/app/modules/tenants/router.py
+@@ -1,7 +1,7 @@
+ # ============================================================
+ # OPSYN TENANTS ROUTER — app/modules/tenants/router.py
+ # Tenant registration and management endpoints.
+-# POST /tenants/register — public endpoint (no auth required)
++# POST /tenants/register — platform administrator only
+ # GET  /tenants/me       — returns calling tenant's data
+ # PATCH /tenants/me      — update tenant settings (Admin only)
+ # ============================================================
+@@ -13,19 +13,19 @@
+ from app.modules.tenants.schemas import TenantRegisterRequest, TenantSettingsUpdate
+ from app.modules.tenants.service import tenant_service
+ from app.modules.tenants.setup_service import apply_fttx_template
+-from app.dependencies.auth import get_current_user
++from app.dependencies.auth import get_current_user, require_platform_admin
+ from app.modules.staff.models import User
+ 
+ router = APIRouter()
+ 
+ 
+-@router.post("/register", status_code=201)
++@router.post("/register", status_code=201, dependencies=[Depends(require_platform_admin)])
+ async def register_tenant(
+     payload: TenantRegisterRequest,
+     db:      AsyncSession = Depends(get_system_db),
+ ):
+     """
+-    Public endpoint — no auth required.
++    Platform administrator endpoint.
+     Creates a new tenant, provisions admin user, applies FTTx template.
+     """
+     tenant, admin_user_id = await tenant_service.register(db, payload)
+diff --git a/backend/tests/integration/test_app_role_isolation.py b/backend/tests/integration/test_app_role_isolation.py
+--- a/backend/tests/integration/test_app_role_isolation.py
++++ b/backend/tests/integration/test_app_role_isolation.py
+@@ -14,6 +14,7 @@
+ 
+ import pytest
+ from sqlalchemy import func, select, text
++from sqlalchemy.exc import DBAPIError
+ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+ from sqlalchemy.pool import NullPool
+ 
+@@ -74,6 +75,15 @@
+     assert tuple(row) == (False, False)
+ 
+ 
++@pytest.mark.parametrize("statement", ["SELECT * FROM auth_token_redemptions",
++                                       "DELETE FROM auth_token_redemptions"])
++async def test_app_role_cannot_access_token_registry(app_session_factory, statement):
++    async with app_session_factory() as db:
++        with pytest.raises(DBAPIError, match="permission denied"):
++            await db.execute(text(statement))
++        await db.rollback()
++
++
+ async def test_unfiltered_query_sees_only_current_tenant(app_session_factory, two_tenants):
+     (a_tenant, _, a_user), (b_tenant, _, b_user) = two_tenants
+     with tenant_scope(a_tenant):
+@@ -107,6 +117,31 @@
+     assert result.rowcount == 0
+ 
+ 
++@pytest.mark.parametrize("has_context", [True, False])
++async def test_insert_outside_context_is_denied(app_session_factory, two_tenants, has_context):
++    (a_tenant, _, _), (b_tenant, b_role, _) = two_tenants
++    tag = uuid.uuid4().hex
++    with tenant_scope(a_tenant if has_context else None):
++        async with app_session_factory() as db:
++            with pytest.raises(DBAPIError, match="row-level security"):
++                await db.execute(text(
++                    "INSERT INTO users (id, tenant_id, username, email, password_hash, role_id) "
++                    "VALUES (:id, :tenant, :name, :email, 'unusable', :role)"
++                ), {"id": uuid.uuid4(), "tenant": b_tenant, "name": tag,
++                    "email": f"{tag}@rls.test", "role": b_role})
++            await db.rollback()
++
++
++async def test_cannot_move_own_row_to_another_tenant(app_session_factory, two_tenants):
++    (a_tenant, _, a_user), (b_tenant, _, _) = two_tenants
++    with tenant_scope(a_tenant):
++        async with app_session_factory() as db:
++            with pytest.raises(DBAPIError, match="row-level security"):
++                await db.execute(text("UPDATE users SET tenant_id = :tenant WHERE id = :id"),
++                                 {"tenant": b_tenant, "id": a_user})
++            await db.rollback()
++
++
+ async def test_startup_guard_rejects_privileged_app_role(monkeypatch, db_engine):
+     """DATABASE_URL as a superuser must stop the API from starting."""
+     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+diff --git a/backend/tests/integration/test_one_time_tokens.py b/backend/tests/integration/test_one_time_tokens.py
+--- a/backend/tests/integration/test_one_time_tokens.py
++++ b/backend/tests/integration/test_one_time_tokens.py
+@@ -54,6 +54,9 @@
+ 
+     async def expire(self, key, ttl):
+         return True
++
++    async def eval(self, script, numkeys, key, window):
++        return await self.incr(key)
+ 
+     async def smembers(self, key):
+         return set()
+@@ -136,6 +139,26 @@
+     assert verify_password("New-password-1", user.password_hash)
+ 
+ 
++@pytest.mark.parametrize("activate", [False, True])
++async def test_used_token_stays_used_after_redis_loss(db, user, fake_redis, activate):
++    token = create_invite_token(str(user.id)) if activate else create_reset_token(str(user.id))
++    redeem = _activate if activate else _reset
++    assert (await redeem(db, token))["success"] is True
++    await db.commit()
++    # An admin can deactivate an activated account later; the old invitation
++    # must remain unusable even when every cache marker has disappeared.
++    if activate:
++        user.is_active = False
++        await db.flush()
++    fake_redis.store.clear()
++    with pytest.raises(HTTPException) as exc:
++        await redeem(db, token, password="Replacement-password-2")
++    assert exc.value.status_code == 401
++    assert verify_password("New-password-1", user.password_hash)
++    if activate:
++        assert user.is_active is False
++
++
+ async def test_reset_refuses_deleted_user(db, user):
+     user.is_deleted = True
+     await db.flush()
+diff --git a/backend/tests/integration/test_platform_registration.py b/backend/tests/integration/test_platform_registration.py
+new file mode 100644
+--- /dev/null
++++ b/backend/tests/integration/test_platform_registration.py
+@@ -0,0 +1,28 @@
++"""Tenant admins need explicit operator authority on both registration APIs."""
++
++import uuid
++
++import pytest
++
++from app.core.config import settings
++from app.core.security import decode_token
++
++
++@pytest.mark.parametrize("legacy", [False, True])
++@pytest.mark.parametrize("authorized", [False, True])
++async def test_registration_with_real_authenticated_admin(client, admin_token, monkeypatch,
++                                                        legacy, authorized):
++    user_id = uuid.UUID(decode_token(admin_token)["sub"])
++    monkeypatch.setattr(settings, "PLATFORM_ADMIN_USER_IDS", [user_id] if authorized else [])
++    tag = uuid.uuid4().hex[:12]
++    path = "/api/v1/tenants/register" if legacy else "/api/v1/auth/register-tenant"
++    payload = ({"org_name": f"Platform {tag}", "admin_email": f"{tag}@example.com",
++                "admin_password": "Test-password-123"} if legacy else {
++                    "org_name": f"Platform {tag}", "slug": f"platform-{tag}",
++                    "first_name": "Test", "last_name": "Admin",
++                    "email": f"{tag}@example.com", "password": "Test-password-123"})
++    response = await client.post(path, json=payload,
++                                 headers={"Authorization": f"Bearer {admin_token}"})
++    assert response.status_code == (201 if authorized else 403), response.text
++    if authorized:
++        assert response.json()["data"]["tenant"]["name"] == f"Platform {tag}"
+diff --git a/backend/tests/integration/test_s44.py b/backend/tests/integration/test_s44.py
+--- a/backend/tests/integration/test_s44.py
++++ b/backend/tests/integration/test_s44.py
+@@ -151,6 +151,16 @@
+ class TestAuthFlows:
+     """Login, register-tenant, refresh, and logout."""
+ 
++    @pytest.fixture(autouse=True)
++    async def platform_registration_access(self, request, client, monkeypatch, admin_token):
++        if request.node.name.startswith("test_register_tenant_"):
++            from app.core.config import settings
++            from app.core.security import decode_token
++            monkeypatch.setattr(settings, "PLATFORM_ADMIN_USER_IDS",
++                                [uuid.UUID(decode_token(admin_token)["sub"])])
++            client.headers["Authorization"] = f"Bearer {admin_token}"
++
++
+     async def test_login_invalid_password(self, client):
+         resp = await client.post("/api/v1/auth/login", json={
+             "email": "admin@opsyn.ng", "password": "wrong-password",
+diff --git a/backend/tests/integration/test_token_rate_limit_redis.py b/backend/tests/integration/test_token_rate_limit_redis.py
+new file mode 100644
+--- /dev/null
++++ b/backend/tests/integration/test_token_rate_limit_redis.py
+@@ -0,0 +1,37 @@
++"""Redemption budgets have a bounded lifetime in the actual Redis server."""
++
++import hashlib
++import uuid
++
++import pytest
++from fastapi import HTTPException
++from redis.asyncio import Redis
++from starlette.requests import Request
++
++from app.core.config import settings
++from app.core.redis_client import redis_pool
++from app.modules.auth.router import _limit_token_redemption
++
++
++@pytest.mark.parametrize("action", ["reset", "activate"])
++async def test_redemption_budget_expires_without_sliding_on_retries(monkeypatch, action):
++    ip = f"test-{uuid.uuid4().hex}"
++    key = f"auth-{action}:" + hashlib.sha256(ip.encode()).hexdigest()
++    request = Request({"type": "http", "headers": [], "client": (ip, 1)})
++    client = Redis.from_url(settings.REDIS_URL, decode_responses=True)
++    monkeypatch.setattr(redis_pool, "client", client)
++    monkeypatch.setattr(settings, "TOKEN_REDEEM_RATE_LIMIT_ATTEMPTS", 2)
++    try:
++        await _limit_token_redemption(request, action)
++        assert 0 < await client.ttl(key) <= settings.TOKEN_REDEEM_RATE_LIMIT_WINDOW
++        # Simulate a nearly elapsed window without waiting in the test.
++        await client.expire(key, 30)
++        await _limit_token_redemption(request, action)
++        with pytest.raises(HTTPException) as exc:
++            await _limit_token_redemption(request, action)
++        assert exc.value.status_code == 429
++        assert 0 < await client.ttl(key) <= 30
++        assert await client.get(key) == "3"
++    finally:
++        await client.delete(key)
++        await client.aclose()
+diff --git a/backend/tests/unit/test_platform_registration_access.py b/backend/tests/unit/test_platform_registration_access.py
+new file mode 100644
+--- /dev/null
++++ b/backend/tests/unit/test_platform_registration_access.py
+@@ -0,0 +1,47 @@
++"""Both tenant provisioning routes enforce operator-managed authority first."""
++
++import uuid
++from types import SimpleNamespace
++
++import pytest
++from fastapi import HTTPException
++from httpx import ASGITransport, AsyncClient
++
++from app.core.config import settings
++from app.core.database import get_system_db
++from app.core.security import create_access_token
++from app.dependencies.auth import get_current_user
++from main import app
++
++
++@pytest.mark.parametrize("path", ["/api/v1/auth/register-tenant", "/api/v1/tenants/register"])
++@pytest.mark.parametrize("identity", ["anonymous", "tenant_admin", "platform_admin", "demoted_admin"])
++async def test_registration_authorizes_before_opening_system_session(monkeypatch, path, identity):
++    user_id = uuid.uuid4()
++    caller = SimpleNamespace(id=user_id, role=SimpleNamespace(level=1 if identity == "demoted_admin" else 5))
++    monkeypatch.setattr(settings, "PLATFORM_ADMIN_USER_IDS",
++                        [user_id] if identity in {"platform_admin", "demoted_admin"} else [])
++    opened = []
++
++    async def current_user():
++        return caller
++
++    async def system_db():
++        opened.append(True)
++        raise HTTPException(status_code=418, detail="Authorized provisioning reached database dependency")
++
++    overrides = app.dependency_overrides.copy()
++    app.dependency_overrides[get_current_user] = current_user
++    app.dependency_overrides[get_system_db] = system_db
++    headers = {} if identity == "anonymous" else {
++        "Authorization": "Bearer " + create_access_token(str(user_id), {"tenant_id": str(uuid.uuid4())})
++    }
++    try:
++        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
++            response = await client.post(path, json={}, headers=headers)
++        expected = 401 if identity == "anonymous" else 418 if identity == "platform_admin" else 403
++        assert response.status_code == expected, response.text
++        assert bool(opened) == (identity == "platform_admin")
++    finally:
++        app.dependency_overrides.clear()
++        app.dependency_overrides.update(overrides)
+diff --git a/backend/tests/unit/test_secret_key_validation.py b/backend/tests/unit/test_secret_key_validation.py
+--- a/backend/tests/unit/test_secret_key_validation.py
++++ b/backend/tests/unit/test_secret_key_validation.py
+@@ -38,3 +38,20 @@
+ ])
+ def test_real_secret_is_accepted(value):
+     assert _settings(value).SECRET_KEY == value
++
++
++@pytest.mark.parametrize("env", ["development", "staging", "production", "prod", ""])
++@pytest.mark.parametrize("key", [
++    "test-secret-key-minimum-32-characters-long-for-jwt-signing",
++    "ci-test-secret-key-minimum-32-characters-long",
++])
++def test_published_test_secrets_are_rejected_outside_testing(env, key):
++    with pytest.raises(ValidationError, match="only allowed in ENVIRONMENT=testing"):
++        Settings(DATABASE_URL=DB, SECRET_KEY=key, ENVIRONMENT=env, _env_file=None)
++
++
++@pytest.mark.parametrize("env", ["development", "staging", "production", "testing"])
++def test_random_secret_works_in_each_environment(env):
++    secret = secrets.token_hex(32)
++    assert Settings(DATABASE_URL=DB, SECRET_KEY=secret, ENVIRONMENT=env,
++                    _env_file=None).SECRET_KEY == secret
+diff --git a/backend/tests/unit/test_tenant_middleware_context.py b/backend/tests/unit/test_tenant_middleware_context.py
+new file mode 100644
+--- /dev/null
++++ b/backend/tests/unit/test_tenant_middleware_context.py
+@@ -0,0 +1,49 @@
++"""Every request establishes its own tenant scope and restores the caller."""
++
++import uuid
++
++import pytest
++from starlette.requests import Request
++from starlette.responses import Response
++
++from app.core.context import tenant_id_ctx
++from app.core.security import create_access_token
++from app.middleware.tenant_middleware import TenantMiddleware
++
++
++@pytest.mark.parametrize("path", ["/health", "/api/v1/auth/login", "/api/docs", "/api/v1/auth/activate"])
++@pytest.mark.parametrize("fail", [False, True])
++async def test_request_clears_inherited_context_and_restores_it(path, fail):
++    inherited = uuid.uuid4()
++    token = tenant_id_ctx.set(inherited)
++    request = Request({"type": "http", "path": path, "headers": []})
++
++    async def endpoint(request):
++        assert tenant_id_ctx.get() is None
++        if fail:
++            raise RuntimeError("endpoint failed")
++        return Response()
++
++    try:
++        middleware = TenantMiddleware(None)
++        if fail:
++            with pytest.raises(RuntimeError, match="endpoint failed"):
++                await middleware.dispatch(request, endpoint)
++        else:
++            await middleware.dispatch(request, endpoint)
++        assert tenant_id_ctx.get() == inherited
++    finally:
++        tenant_id_ctx.reset(token)
++
++
++async def test_authenticated_logout_keeps_tenant_context():
++    tenant = uuid.uuid4()
++    jwt = create_access_token(str(uuid.uuid4()), {"tenant_id": str(tenant)})
++    request = Request({"type": "http", "path": "/api/v1/auth/logout",
++                       "headers": [(b"authorization", f"Bearer {jwt}".encode())]})
++
++    async def endpoint(request):
++        assert tenant_id_ctx.get() == tenant
++        return Response()
++
++    await TenantMiddleware(None).dispatch(request, endpoint)
+diff --git a/docker-compose.yml b/docker-compose.yml
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -94,6 +94,7 @@
+       CELERY_BROKER_URL:   "redis://redis:6379/1"
+       SECRET_KEY:          "${SECRET_KEY:?Set SECRET_KEY in .env}"
+       ENVIRONMENT:         "development"
++      PLATFORM_ADMIN_USER_IDS: "${PLATFORM_ADMIN_USER_IDS:-[]}"
+       ACCESS_TOKEN_EXPIRE_MINUTES: "15"
+       REFRESH_TOKEN_EXPIRE_DAYS: "${REFRESH_TOKEN_EXPIRE_DAYS:-7}"
+       SESSION_IDLE_TIMEOUT_MINUTES: "${SESSION_IDLE_TIMEOUT_MINUTES:-30}"
+diff --git a/docker-compose.prod.yml b/docker-compose.prod.yml
+--- a/docker-compose.prod.yml
++++ b/docker-compose.prod.yml
+@@ -23,6 +23,7 @@
+ x-backend-env: &backend-env
+   ENVIRONMENT: "production"
+   DEBUG: "false"
++  PLATFORM_ADMIN_USER_IDS: "${PLATFORM_ADMIN_USER_IDS:-[]}"
+   # API runs as the restricted role; the owner role is the system role.
+   DATABASE_URL:        "postgresql+asyncpg://opsyn_app:${OPSYN_APP_DB_PASSWORD:?Set OPSYN_APP_DB_PASSWORD}@postgres:5432/opsyn"
+   SYSTEM_DATABASE_URL: "postgresql+asyncpg://opsyn:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/opsyn"
+diff --git a/infrastructure/k8s/opsyn.yaml b/infrastructure/k8s/opsyn.yaml
+--- a/infrastructure/k8s/opsyn.yaml
++++ b/infrastructure/k8s/opsyn.yaml
+@@ -42,6 +42,8 @@
+   namespace: opsyn
+ data:
+   ENVIRONMENT:                  "production"
++  # JSON array of existing Admin user UUIDs; empty denies tenant provisioning.
++  PLATFORM_ADMIN_USER_IDS:       "[]"
+   APP_NAME:                     "Opsyn"
+   FROM_EMAIL:                   "no-reply@opsyn.ng"
+   FROM_NAME:                    "Opsyn Platform"
+diff --git a/docs/audits/section1-review-2026-11-03.md b/docs/audits/section1-review-2026-11-03.md
+new file mode 100644
+--- /dev/null
++++ b/docs/audits/section1-review-2026-11-03.md
+@@ -0,0 +1,132 @@
++# Section 1 maintainer review — 2026-11-03
++
++Status: ready for Section 1 review. Sections 2–6 were not undertaken.
++
++## Recovery snapshot
++
++- Original branch: `fix/audit-s1-tenant-auth`.
++- Original HEAD: `a6005f3b10d07ba48d129ebb86474d2b1d462a94`.
++- Snapshot branch: `snapshot/pre-section1-20261103-002302`.
++- Snapshot commit: `5750e3475ab4f34aeb8f71ab96d96b329a2b9392`.
++- The worktree was dirty. A temporary Git index captured tracked files and
++  non-ignored untracked files in a separate commit without checking out a
++  branch, stashing, or altering the real index. Worktree-to-snapshot comparison
++  passed before implementation. Ignored local files, including `.env`, stayed
++  untouched and are not included in this Git snapshot.
++- Initial sandbox denial prevented Git object creation; the subsequent
++  elevated snapshot operation succeeded. No code changed before confirmation.
++- Inspect with `git show snapshot/pre-section1-20261103-002302:path/to/file`.
++  Recover individual files to a separate destination for comparison; do not
++  reset this worktree, which still contains the user's original changes.
++
++## Existing implementation audited
++
++- `0107_rls_deny_by_default.py`: public tenant-column tables and `tenants`
++  receive ENABLE/FORCE RLS and matching USING/WITH CHECK predicates. Missing
++  tenant context compares against NULL and admits no rows.
++- `0108_restricted_app_role.py`: restricted `opsyn_app`, DML grants, explicit
++  exclusions for migration metadata, and dynamic-table ownership for form DDL.
++- `core/database.py`: role checks at startup; separate privileged sessions for
++  pre-tenant authentication; transaction-begin hook restores tenant context
++  after commits/rollbacks. Tests run the real restricted role, not only an owner.
++- `fttx_designer/router.py`: list filters and run ownership checks precede
++  by-run operations. Focused lookup regressions passed.
++- `staff/service.py`: tenant-scoped staff/role lookups, lists and reference
++  validation. Global email/staff-code uniqueness uses explicit system sessions.
++- Invite/reset JWT types are separate; reset rejects invite tokens. Redemption
++  rejects deleted accounts and validates password length before consumption.
++- Seed entry points call the environment allowlist guard; placeholder signing
++  secrets are rejected.
++
++## Changes made after the snapshot
++
++1. Clear inherited tenant context on public requests, including handler errors;
++   preserve tenant context on authenticated logout. Added nine regressions.
++2. Increment reset/activation counters and apply the initial expiry atomically
++   in Redis. Added real-Redis checks for bounded, non-sliding windows.
++3. Add restricted-role write tests: no-context/cross-tenant inserts and moving
++   a row to another tenant must fail at the database boundary.
++4. Reject the repository's two published test signing keys outside `testing`.
++   Random secrets remain valid in development, staging, testing and production.
++5. User decision: tenant registration requires a platform administrator.
++   There was no distinct platform identity in the schema, so both routes now
++   require a current authenticated Admin whose UUID is in the operator-managed
++   `PLATFORM_ADMIN_USER_IDS` JSON array. Default `[]` denies all provisioning.
++   Ordinary tenant RBAC cannot grant platform authority. Removed both public
++   middleware exemptions. Added API checks and updated existing auth-flow
++   tests to explicitly authorize their provisioning operator.
++6. Pass that allowlist through development/production Compose and the Kubernetes
++   ConfigMap template. These configuration edits only support Section 1 access
++   control; deployment behavior was not otherwise changed or validated.
++7. Add migration `0109_durable_token_redemption.py`. New redemption hashes are
++   stored in PostgreSQL in the password-change transaction, with conflict-safe
++   insertion. Redis checks remain compatible with previously consumed links.
++   Successful new redemptions stay consumed after Redis loss. Ordinary app-role
++   requests cannot read or delete the system-only registry. No token plaintext
++   is stored. Expired registry entries are retained; no deletion job was added.
++
++## Exact checks
++
++All test commands used the existing `docker-compose.test.yml` harness, Python
++3.12, PostGIS `16-3.4`, Redis 7, and the mounted current backend source.
++Run prefixes: `docker compose -f docker-compose.test.yml run --rm --no-deps tests`.
++Initial migration setup used `run --rm tests` to start the isolated data services.
++
++| Check | Result |
++| --- | --- |
++| Test image build | Passed |
++| Fresh isolated DB: `alembic upgrade head`, through 0108 | Passed |
++| `pytest tests/unit/test_tenant_middleware_context.py -q --tb=short -p no:cacheprovider` | 9 passed, 6 warnings |
++| Initial token tests: `test_one_time_tokens.py` + `test_token_rate_limit_redis.py` | 10 passed, 69 warnings |
++| Isolation/context/staff/dynamic-RLS + FTTx/secret/seed unit checks | 56 passed, 226 warnings |
++| `pytest tests/unit/test_secret_key_validation.py -q --tb=short -p no:cacheprovider` | 27 passed, 6 warnings |
++| `test_platform_registration_access.py` + `test_s44.py::TestAuthFlows` | 19 passed, 44 warnings |
++| `test_platform_registration.py` | 4 passed, 20 warnings |
++| Both Compose files, synthetic allowlist and `.env.example` | Parsed successfully; backend receives the configured allowlist |
++| `alembic upgrade head`, 0108 → 0109 | Passed |
++| Token tests after durable registry change | 12 passed, 46 warnings |
++| `test_app_role_isolation.py -k token_registry` | 2 passed, 10 deselected, 6 warnings |
++| Ruff on touched Python application/test files and migration 0109 | Passed, including final registry permission tests |
++
++The 56-test command selected:
++`tests/integration/test_app_role_isolation.py`, `test_tenant_context.py`,
++`test_staff_tenant_scoping.py`, `test_dynamic_table_rls.py`, and
++`tests/unit/test_tenant_scoping.py`, `test_secret_key_validation.py`,
++`test_seed_guard.py`. Test commands used `-q --tb=short -p no:cacheprovider`.
++Counts overlap between runs; they are not a combined suite total.
++
++Warnings include existing Pydantic/UTC deprecations and two SQLAlchemy
++non-checked-in-connection cleanup warnings in the isolation run. These were
++not hidden and are not claimed fixed. No frontend or unrelated backend suite ran.
++
++## Configuration and remaining limits
++
++- Set `PLATFORM_ADMIN_USER_IDS` to a JSON array of the intended existing Admin
++  UUIDs. No real user was promoted, no allowlist populated, and no `.env` edited.
++  Operator bootstrap of the first production account remains an operational
++  step; production seeding with published passwords stays forbidden.
++- Apply migrations through 0109 before running the new redemption code.
++  The runtime restricted role and separate system/migration role must be
++  configured in production. Actual production roles were not inspected.
++- Preserve existing Redis redemption markers for at least the outstanding
++  legacy token lifetime (invites: 24 hours; reset tokens: 60 minutes) during
++  rollout. Hashes for links consumed before 0109 cannot be reconstructed if
++  their old cache markers were already lost. Downgrading 0109 discards durable
++  replay records, so do not downgrade while affected links remain valid.
++- Kubernetes currently configures Redis with `allkeys-lru`; migration 0109
++  protects newly redeemed links from marker eviction. Rate-limit counters and
++  other Redis security/session state still depend on Redis availability and
++  retention. Production Redis topology/retention belongs in the deployment
++  review; this section makes no deployment-success claim.
++- `create_reset_token` has no production caller in this repository. Decision
++  needed: who may issue reset links, and how are they delivered? No new public
++  issuance endpoint or delivery mechanism was invented during this review.
++- Existing `/auth/register-tenant` response behavior still returns the new
++  tenant's tokens and sets its refresh cookie. The access restriction is fixed;
++  a separate product decision can change whether operators should switch into
++  the newly provisioned account.
++- No unrelated cleanup, credentials reset, production deployment, or removal
++  of potentially meaningful data was performed. Disposable test services were
++  created under the separate `opsyn-test` Compose project.
++
++Stop here for review. Section 2 requires explicit user approval.

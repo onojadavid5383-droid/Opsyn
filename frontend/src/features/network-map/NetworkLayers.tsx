@@ -17,7 +17,7 @@
 // ============================================================
 
 import { useEffect, useState } from 'react';
-import type { ExpressionSpecification, MapGeoJSONFeature, MapMouseEvent, VectorTileSource } from 'maplibre-gl';
+import type { ErrorEvent as MlErrorEvent, ExpressionSpecification, MapGeoJSONFeature, MapMouseEvent, VectorTileSource } from 'maplibre-gl';
 import type { GisLayerRegistry, NetAssetType, NetCableCategory, NetLifecycleStatus } from '@shared';
 import { tileUrlTemplate } from '../../api/network.api';
 import { useMapInstance } from './mapContext';
@@ -219,7 +219,7 @@ export function NetworkLayers({
   useEffect(() => {
     if (!ready) return;
     let tileErrors = 0;
-    const onError = (e: { sourceId?: string }) => {
+    const onError = (e: MlErrorEvent & { sourceId?: string }) => {
       if (e.sourceId === SOURCE_ID && ++tileErrors >= 3) onTileError?.(true);
     };
     const onData = (e: { sourceId?: string; tile?: unknown }) => {

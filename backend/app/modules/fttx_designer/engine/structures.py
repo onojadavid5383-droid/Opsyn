@@ -231,7 +231,10 @@ def _place_pole_for_group(
             if reach <= limit:
                 return pt
             if reach < best_reach:
-                best_pt, best_reach = pt, reach
+                # Tracked but never returned: the function gives None when no point
+                # reaches every customer. Returning best_pt instead would change the
+                # design output -- an engine decision, left as-is (audit, 2026-11-02).
+                best_pt, best_reach = pt, reach  # noqa: F841
         offset += step
 
     return None

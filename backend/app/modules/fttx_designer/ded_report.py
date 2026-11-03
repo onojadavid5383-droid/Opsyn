@@ -92,7 +92,6 @@ try:
     matplotlib.use("Agg")  # headless — no display server on a backend worker
     import matplotlib.pyplot as plt
     from matplotlib.lines import Line2D
-    from matplotlib.patches import Patch
     import geopandas as gpd
     import contextily
     _HAVE_MAPPING = True

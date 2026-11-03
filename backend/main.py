@@ -82,6 +82,8 @@ async def lifespan(app: FastAPI):
     """Startup and shutdown lifecycle."""
     _init_sentry()
     configure_logging()
+    from app.core.database import verify_db_roles
+    await verify_db_roles()
     await redis_pool.connect()
     await setup_rate_limiter()
     from app.events.bus import register_handlers
@@ -101,7 +103,24 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # ── CORS ────────────────────────────────────────────────
+    # ── Middleware ───────────────────────────────────────────
+    # Starlette wraps in reverse: the LAST add_middleware() call is the
+    # OUTERMOST layer. Resulting order for a request, outermost first:
+    #
+    #   CORS → SecurityHeaders → Audit → Tenant → Auth → Timing → RequestID → routes
+    #
+    # CORS and SecurityHeaders are outermost so responses that inner layers
+    # answer themselves -- AuthMiddleware's 401 above all -- still carry CORS
+    # and security headers; otherwise a cross-origin browser sees an opaque
+    # error instead of 401 and never starts the token refresh.
+    # Tenant runs before Auth: it decodes the JWT itself rather than relying
+    # on request.state set by AuthMiddleware.
+    app.add_middleware(RequestIDMiddleware)
+    app.add_middleware(TimingMiddleware)
+    app.add_middleware(AuthMiddleware)
+    app.add_middleware(TenantMiddleware)
+    app.add_middleware(AuditMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.ALLOWED_ORIGINS,
@@ -110,16 +129,6 @@ def create_app() -> FastAPI:
         allow_headers=["Authorization", "Content-Type", "X-Opsyn-CSRF", "X-Request-ID",
                        "X-Webhook-Tenant", "X-Webhook-App", "X-Webhook-Signature", "X-Webhook-Ref"],
     )
-
-    # ── Custom middleware (order matters — outermost first) ──
-    # Stack (innermost to outermost due to LIFO order in Starlette):
-    # AuditMiddleware → TenantMiddleware → AuthMiddleware → Timing → RequestID → Security
-    app.add_middleware(SecurityHeadersMiddleware)
-    app.add_middleware(RequestIDMiddleware)
-    app.add_middleware(TimingMiddleware)
-    app.add_middleware(AuthMiddleware)
-    app.add_middleware(TenantMiddleware)   # After Auth — reads JWT tenant_id
-    app.add_middleware(AuditMiddleware)
 
     # ── Exception handlers ───────────────────────────────────
     register_exception_handlers(app)
@@ -166,28 +175,26 @@ def create_app() -> FastAPI:
     # ── Health check ────────────────────────────────────────
     @app.get("/health", tags=["Health"])
     async def health():
-        from app.core.database import get_db
+        # 503 when a dependency is down, so Docker/k8s healthchecks and the
+        # deploy smoke test (which only look at the status code) notice.
+        from fastapi.responses import JSONResponse
+        from app.core import database
         from app.core.redis_client import redis_pool
-        db_ok    = False
+        db_ok    = await database.ping_db()
         redis_ok = False
-        try:
-            async for session in get_db():
-                await session.execute("SELECT 1")
-                db_ok = True
-        except Exception:
-            pass
         try:
             await redis_pool.client.ping()
             redis_ok = True
         except Exception:
             pass
-        return {
-            "status": "healthy" if (db_ok and redis_ok) else "degraded",
+        healthy = db_ok and redis_ok
+        return JSONResponse(status_code=200 if healthy else 503, content={
+            "status": "healthy" if healthy else "degraded",
             "database": "ok" if db_ok else "error",
             "redis": "ok" if redis_ok else "error",
             "app": "Opsyn v2.0.0",
             "powered_by": "SlimTech",
-        }
+        })
 
     return app
 

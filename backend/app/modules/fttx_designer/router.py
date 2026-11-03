@@ -33,7 +33,6 @@ import tempfile
 import uuid
 from typing import Any, Dict, List, Optional
 
-from celery.result import AsyncResult
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
@@ -212,9 +211,11 @@ class DedReportOut(BaseModel):
 
 # ── Helpers ──────────────────────────────────────────────────────────────
 
-async def _get_run_or_404(db: AsyncSession, run_id: uuid.UUID) -> FttxDesignRun:
+async def _get_run_or_404(db: AsyncSession, run_id: uuid.UUID, tenant_id: uuid.UUID) -> FttxDesignRun:
+    # Another tenant's run is reported exactly like a missing one, so a run id
+    # leaked from elsewhere confirms nothing.
     run = await db.get(FttxDesignRun, run_id)
-    if run is None:
+    if run is None or run.tenant_id != tenant_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="FTTx design run not found")
     return run
 
@@ -282,7 +283,7 @@ async def get_run(
     db: AsyncSession = Depends(get_db),
     caller: User = Depends(check_permission("fttx_designer.view")),
 ) -> RunOut:
-    run = await _get_run_or_404(db, run_id)
+    run = await _get_run_or_404(db, run_id, caller.tenant_id)
     keys = await _uploaded_layer_keys(db, run_id)
     return RunOut.from_orm_obj(run, uploaded_layer_keys=keys)
 
@@ -299,7 +300,7 @@ async def update_run_config(
     layers are already in and the run is sitting at "ready"). Refused
     once queued/running/completed/etc — editing config after execution
     started would desync it from what actually executed."""
-    run = await _get_run_or_404(db, run_id)
+    run = await _get_run_or_404(db, run_id, caller.tenant_id)
     if run.status not in ("draft", "layers_pending", "ready"):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -349,7 +350,7 @@ async def upload_layer(
             detail="geojson must be a GeoJSON FeatureCollection",
         )
 
-    run = await _get_run_or_404(db, run_id)
+    run = await _get_run_or_404(db, run_id, caller.tenant_id)
     if run.status not in ("draft", "layers_pending", "ready"):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -397,7 +398,7 @@ async def list_layers(
     db: AsyncSession = Depends(get_db),
     caller: User = Depends(check_permission("fttx_designer.view")),
 ) -> List[LayerOut]:
-    await _get_run_or_404(db, run_id)
+    await _get_run_or_404(db, run_id, caller.tenant_id)
     rows = (await db.execute(
         select(FttxDesignRunLayer).where(FttxDesignRunLayer.run_id == run_id)
     )).scalars().all()
@@ -418,7 +419,7 @@ async def get_layer_geojson(
     """
     if layer_key not in _VALID_LAYER_KEYS:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Layer not found")
-    await _get_run_or_404(db, run_id)
+    await _get_run_or_404(db, run_id, caller.tenant_id)
     layer = (await db.execute(
         select(FttxDesignRunLayer).where(
             FttxDesignRunLayer.run_id == run_id,
@@ -438,7 +439,7 @@ async def execute_run(
 ) -> RunOut:
     """Trigger the Celery task. Requires status == 'ready' (road, homepass,
     and pole layers all uploaded)."""
-    run = await _get_run_or_404(db, run_id)
+    run = await _get_run_or_404(db, run_id, caller.tenant_id)
     if run.status != "ready":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -474,9 +475,7 @@ async def rerun_failed_run(
     caller: User = Depends(check_permission("fttx_designer.edit")),
 ) -> RunOut:
     """Create and queue a new run from a failed run's saved config and layers."""
-    source = await _get_run_or_404(db, run_id)
-    if source.tenant_id != caller.tenant_id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="FTTx design run not found")
+    source = await _get_run_or_404(db, run_id, caller.tenant_id)
     if source.status != "failed":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Only failed runs can be rerun")
 
@@ -545,7 +544,7 @@ async def get_run_status(
     result_summary; while status == 'queued' or 'running', live progress
     is merged in from the Celery task's own PROGRESS state (a cheap Redis
     read via AsyncResult — see app/tasks/fttx_design_run.py)."""
-    run = await _get_run_or_404(db, run_id)
+    run = await _get_run_or_404(db, run_id, caller.tenant_id)
 
     progress_pct = run.progress_pct
     progress_message = run.progress_message
@@ -599,7 +598,7 @@ async def cancel_run(
     db: AsyncSession = Depends(get_db),
     caller: User = Depends(check_permission("fttx_designer.edit")),
 ) -> RunOut:
-    run = await _get_run_or_404(db, run_id)
+    run = await _get_run_or_404(db, run_id, caller.tenant_id)
     if run.status in ("cancelled", "cancelling"):
         return RunOut.from_orm_obj(run)
     if run.status not in ("queued", "running") or not run.celery_task_id:
@@ -636,7 +635,7 @@ async def get_run_results(
     db: AsyncSession = Depends(get_db),
     caller: User = Depends(check_permission("fttx_designer.view")),
 ) -> ResultsOut:
-    run = await _get_run_or_404(db, run_id)
+    run = await _get_run_or_404(db, run_id, caller.tenant_id)
     if run.status != "completed":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -661,13 +660,13 @@ async def get_run_log(
 ) -> Dict[str, Optional[str]]:
     """Full PerformanceLogger text for a completed run — same content a
     desktop run writes to fttx_run_*.log."""
-    await _get_run_or_404(db, run_id)
+    await _get_run_or_404(db, run_id, caller.tenant_id)
     output = (await db.execute(
         select(FttxDesignRunOutput).where(FttxDesignRunOutput.run_id == run_id)
     )).scalar_one_or_none()
     log_text = output.log_text if output is not None else None
     if not log_text:
-        run = await _get_run_or_404(db, run_id)
+        run = await _get_run_or_404(db, run_id, caller.tenant_id)
         log_text = run.log_text
     if not log_text:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No output for this run yet")
@@ -698,7 +697,7 @@ async def generate_run_ded_report(
     the event loop if awaited directly — run_in_threadpool() offloads the
     whole generate_ded_report() call to a worker thread instead.
     """
-    run = await _get_run_or_404(db, run_id)
+    run = await _get_run_or_404(db, run_id, caller.tenant_id)
     if run.status != "completed":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -751,7 +750,7 @@ async def delete_run(
     db: AsyncSession = Depends(get_db),
     caller: User = Depends(check_permission("fttx_designer.edit")),
 ) -> None:
-    run = await _get_run_or_404(db, run_id)
+    run = await _get_run_or_404(db, run_id, caller.tenant_id)
     if run.status in ("queued", "running", "cancelling"):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

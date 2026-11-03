@@ -95,7 +95,6 @@ def attempt_fdt_capacity_absorption(
         return
 
     profile = profile or CAPACITY_PROFILES[PONArchitecture.SINGLE_PON]
-    fdt_by_name = {f.name: f for f in fdts}
 
     for receiver in fdts:
         shortfall = profile.max_fat_per_fdt - len(receiver.fats)

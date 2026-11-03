@@ -21,10 +21,12 @@ security_log = logging.getLogger("opsyn.security")
 class AuthMiddleware(BaseHTTPMiddleware):
     PUBLIC = {"/health", "/api/docs", "/api/redoc", "/openapi.json",
               "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/activate",
-              "/api/v1/auth/reset-password", "/api/v1/auth/register-tenant",
-              "/api/v1/tenants/register", "/api/v1/external/tasks",
+              "/api/v1/auth/reset-password", "/api/v1/external/tasks",
               "/api/v1/external/payment-confirm",
-              "/api/v1/webhooks/receive"}
+              "/api/v1/webhooks/receive",
+              # Called by SmartOLT, which has no Opsyn login; the handler
+              # requires an HMAC signature against the tenant's secret.
+              "/api/v1/outages/webhook/smartolt"}
 
     async def dispatch(self, request: Request, call_next):
         request.state.user    = None

@@ -54,9 +54,14 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          vendor: ['react', 'react-dom', 'react-router-dom'],
-          query: ['@tanstack/react-query'],
+        // Function form: Vite 8 bundles with Rolldown, which no longer
+        // accepts the object form. Same two chunks as before.
+        manualChunks(id: string) {
+          const pkg = id.match(/node_modules[\\/]((?:@[^\\/]+[\\/])?[^\\/]+)/)?.[1]?.replace('\\', '/');
+          if (!pkg) return undefined;
+          if (['react', 'react-dom', 'scheduler', 'react-router', 'react-router-dom'].includes(pkg)) return 'vendor';
+          if (pkg === '@tanstack/react-query' || pkg === '@tanstack/query-core') return 'query';
+          return undefined;
         },
       },
     },

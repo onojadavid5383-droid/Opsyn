@@ -35,10 +35,6 @@ export const authApi = {
   resetPassword: (token: string, new_password: string) =>
     apiClient.post('/auth/reset-password', { token, new_password }).then(r => r.data),
 
-  registerTenant: (payload: {
-    org_name: string; slug: string; first_name: string;
-    last_name: string; email: string; password: string;
-  }) => apiClient.post('/auth/register-tenant', payload).then(r => r.data),
 };
 
 // ── Organisation ─────────────────────────────────────────────

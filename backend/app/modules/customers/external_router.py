@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_db
+from app.core.database import get_db, set_tenant_context
 from app.modules.customers.models import (
     ExternalTaskLog, PaymentConfirmation,
 )
@@ -53,7 +53,11 @@ async def _resolve_tenant_and_verify(
     """
     Look up the active WebhookApiKey for this tenant + app_name and
     verify the HMAC signature. Raises HTTP 401 on failure.
+
+    Also scopes the session to that tenant first: there is no JWT on this
+    path, so RLS has no other way to confine what follows.
     """
+    await set_tenant_context(db, tenant_id)
     key_row = (await db.execute(
         select(WebhookApiKey).where(
             WebhookApiKey.tenant_id == tenant_id,
@@ -65,7 +69,7 @@ async def _resolve_tenant_and_verify(
     if not key_row:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "No active webhook key for this app.")
 
-    if not _verify_hmac(key_row.key_value, raw_body, signature):
+    if not _verify_hmac(key_row.secret_key, raw_body, signature):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid webhook signature.")
 
 

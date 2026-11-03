@@ -19,7 +19,8 @@ import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from sqlalchemy import text
-from app.core.database import AsyncSessionLocal
+from app.core.database import SystemSessionLocal
+from scripts._guard import ensure_seed_allowed
 
 # Dev tenant UUID — must match migration 0027
 DEV_TENANT_ID = uuid.UUID('00000000-0000-0000-0000-000000000001')
@@ -34,7 +35,8 @@ SPLIT_SL_1_ID  = uuid.UUID('bb000000-0000-0000-0000-000000000003')
 
 
 async def seed() -> None:
-    async with AsyncSessionLocal() as db:
+    ensure_seed_allowed("seed_infrastructure_test_data.py")
+    async with SystemSessionLocal() as db:
         # Set tenant context (bypass RLS for seed)
         await db.execute(
             text(f"SET LOCAL app.tenant_id = '{DEV_TENANT_ID}'")

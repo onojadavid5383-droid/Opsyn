@@ -39,7 +39,6 @@ from .config import (
     CLOSURE_LARGE_CAPACITY,
     CLOSURE_SMALL_CAPACITY,
     CLOSURES_PER_PICKUP,
-    MAX_FDT_PER_8CORE,
     CapacityProfile,
     PONArchitecture,
     _closure_size_for,

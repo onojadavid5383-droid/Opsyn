@@ -323,22 +323,13 @@ def build_alter_column(
     return ';'.join(forward_parts), ';'.join(rollback_parts)
 
 
-# The RLS body follows alembic/versions/0029 and 0081/0095: an unset or empty
-# app.tenant_id means *unfiltered*, not *no rows*, so Celery workers, admin
-# scripts and tests that never set the GUC still work. Tightening this to
-# fail-closed would silently break all of them.
-#
-# One deliberate divergence from those migrations: they cast with a bare
-# `current_setting('app.tenant_id', TRUE)::uuid`, which makes the
-# `= ''` branch below unreachable. Postgres evaluates the left operand of an
-# OR first, so an empty-string GUC raises "invalid input syntax for type uuid:
-# ''" instead of reaching that branch. NULLIF makes the empty case behave the
-# way the guard always intended. `get_db()` only ever sets a real uuid, so the
-# bug is latent rather than live -- but it means the fail-open path cannot be
-# exercised, and a fail-open path you cannot test is not one you should rely on.
-# A follow-up migration should apply the same NULLIF to the static tables.
+# The RLS body matches alembic/versions/0107: deny by default. An unset or
+# empty app.tenant_id compares against NULL (NULLIF turns '' into NULL rather
+# than raising on the uuid cast), so it matches no row for reads or writes.
+# Work that is legitimately cross-tenant -- Celery sweeps, seeding, the login
+# lookup -- runs on SYSTEM_DATABASE_URL, a role with BYPASSRLS, instead of
+# relying on an unset GUC to see everything.
 _TENANT_GUC = "NULLIF(current_setting('app.tenant_id', TRUE), '')::uuid"
-_TENANT_GUC_RAW = "current_setting('app.tenant_id', TRUE)"
 _RLS_POLICY_NAME = 'tenant_isolation'
 
 
@@ -370,8 +361,6 @@ def build_rls(table: str) -> tuple[str, str]:
         f"""CREATE POLICY {_RLS_POLICY_NAME} ON {tbl}
 USING (
     tenant_id = {_TENANT_GUC}
-    OR {_TENANT_GUC_RAW} IS NULL
-    OR {_TENANT_GUC_RAW} = ''
 )
 WITH CHECK (
     tenant_id = {_TENANT_GUC}

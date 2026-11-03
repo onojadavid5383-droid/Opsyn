@@ -1,0 +1,12 @@
+# ============================================================
+# OPSYN BACKEND — requirements-dev.in  (tests, lint, typecheck)
+# Not installed in the production image. Pinned to the same versions
+# as the runtime lock via the constraint below. Regenerate with `make lock`.
+# ============================================================
+-c requirements.txt
+-r requirements.in
+
+pytest>=8.3,<9.0
+pytest-asyncio>=0.23,<0.25
+ruff>=0.6,<1.0
+mypy>=1.11,<2.0

@@ -6,14 +6,13 @@
 # ============================================================
 
 from __future__ import annotations
-import uuid, datetime, csv, io
+import uuid, datetime
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, text, String, Text, Boolean, Integer, ForeignKey, DateTime, cast
 from sqlalchemy.dialects.postgresql import JSONB as PgJSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from fastapi import APIRouter, Depends, Query, Path, HTTPException, Request
-from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, field_validator
 
 from app.core.database import Base, get_db
@@ -338,7 +337,7 @@ async def smartolt_webhook(
     """Receive signed events from SmartOLT (HMAC-SHA256 via X-SmartOLT-Signature header)."""
     from app.modules.smartolt.models import SmartOLTConfig
     from app.modules.smartolt.handler import handle_smartolt_event, verify_smartolt_signature
-    from app.core.context import tenant_id_ctx
+    from app.core.database import set_tenant_context
 
     x_tenant    = request.headers.get("X-Webhook-Tenant") or request.headers.get("X-SmartOLT-Tenant")
     x_signature = request.headers.get("X-SmartOLT-Signature") or request.headers.get("X-Webhook-Signature")
@@ -352,6 +351,9 @@ async def smartolt_webhook(
         raise HTTPException(400, "Invalid tenant ID.")
 
     raw_body = await request.body()
+    # The tenant comes from a header, so scope the session to it before the
+    # first query; the signature below is what proves the caller may act for it.
+    await set_tenant_context(db, tenant_id)
     config   = (await db.execute(
         select(SmartOLTConfig).where(SmartOLTConfig.tenant_id == tenant_id)
     )).scalar_one_or_none()
@@ -359,9 +361,12 @@ async def smartolt_webhook(
     if not config:
         raise HTTPException(401, "SmartOLT not configured for this tenant.")
 
-    if config.webhook_secret and x_signature:
-        if not verify_smartolt_signature(config.webhook_secret, raw_body, x_signature):
-            raise HTTPException(401, "Signature verification failed.")
+    # Signature is mandatory. It used to be checked only when both a secret and
+    # a signature were present, so omitting the header skipped verification.
+    if not config.webhook_secret:
+        raise HTTPException(401, "SmartOLT webhook secret is not configured for this tenant.")
+    if not x_signature or not verify_smartolt_signature(config.webhook_secret, raw_body, x_signature):
+        raise HTTPException(401, "Signature verification failed.")
 
     import json as _json
     try:
@@ -369,7 +374,6 @@ async def smartolt_webhook(
     except Exception:
         raise HTTPException(400, "Invalid JSON body.")
 
-    tenant_id_ctx.set(tenant_id)
     result = await handle_smartolt_event(db, tenant_id, payload, config)
     await db.commit()
 
@@ -987,7 +991,7 @@ async def export_csv(
         q = q.where(SP.created_at >= datetime.datetime.combine(date_from, datetime.time.min))
     if date_to:
         q = q.where(SP.created_at < datetime.datetime.combine(date_to + datetime.timedelta(days=1), datetime.time.min))
-    q = q.where(SP.id.in_(rows)).order_by(SP.created_at.desc(), SP.id.desc())
+    q = q.order_by(SP.created_at.desc(), SP.id.desc())
     try:
         await set_export_statement_timeout(db)
         rows = (await db.execute(q.with_only_columns(SP.id).limit(settings.EXPORT_MAX_ROWS + 1))).scalars().all()
@@ -996,6 +1000,9 @@ async def export_csv(
     except Exception:
         await lease.release()
         raise
+    # Stream exactly the rows counted above. This filter used to sit before the
+    # count, reading `rows` before it existed -- every export answered 500.
+    q = q.where(SP.id.in_(rows))
     await db.commit()  # release the preflight connection before the streamed response
     filename = datetime.datetime.now(datetime.timezone.utc).strftime("opsyn_report_%Y%m%d_%H%M%S.csv")
     return leased_response(stream_csv(q, ["staff_code", "first_name", "last_name", "status",

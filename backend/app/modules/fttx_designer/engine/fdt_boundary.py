@@ -12,7 +12,7 @@ from typing import Dict, Optional
 
 from .config import CAPACITY_PROFILES, MAX_FAT_PER_FDT, PONArchitecture, CapacityProfile
 from .distance_oracle import _network_distance
-from .domain import FDT, RoadSegment
+from .domain import RoadSegment
 from .fdt_anchor import _distance_to_fdt_anchor, _network_distance_is_reliable
 from .homepass_assignment import _parse_homepass_value
 from .cascade import _project_tag

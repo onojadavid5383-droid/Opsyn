@@ -83,7 +83,6 @@ def _classify_road_zones(
             aerial_roads[rid] = road
             continue
 
-        mid_pt = mid_geom.asPoint()
         candidates = b_index.intersects(mid_geom.boundingBox())
 
         is_aerial = True  # default

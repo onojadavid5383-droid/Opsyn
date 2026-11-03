@@ -33,7 +33,7 @@ from typing import Dict, List, Tuple
 
 from . import runtime_config as rc
 from .config import MAX_FAT_TO_FAT_DISTANCE
-from .domain import FAT, RoadSegment, SupportStructure
+from .domain import FAT, FDT, RoadSegment, SupportStructure
 from .geometry_compat import QgsGeometry
 from .perf_logger import PerformanceLogger
 from .spatial_utils import DistanceCalculator

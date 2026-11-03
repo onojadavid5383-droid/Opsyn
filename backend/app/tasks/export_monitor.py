@@ -45,7 +45,7 @@ def _record(tenant_id, actor_id, signal, count, row_count, latest, ip=None, role
 
 
 async def _monitor_exports() -> None:
-    from app.core.database import AsyncSessionLocal
+    from app.tasks._db import task_session
     from app.modules.audit.router import AuditLog
     from app.modules.notifications.service import notification_service
     from app.modules.staff.models import User
@@ -56,7 +56,7 @@ async def _monitor_exports() -> None:
     day_ago = now - dt.timedelta(hours=24)
     signals: dict[tuple[uuid.UUID, uuid.UUID, str], dict] = {}
 
-    async with AsyncSessionLocal() as db:
+    async with task_session() as db:
         base = select(
             AuditLog.tenant_id, AuditLog.actor_id, func.count().label("events"),
             func.max(AuditLog.row_count).label("max_rows"),
@@ -115,7 +115,7 @@ async def _monitor_exports() -> None:
 
 
 async def _weekly_export_report() -> None:
-    from app.core.database import AsyncSessionLocal
+    from app.tasks._db import task_session
     from app.modules.audit.router import AuditLog
     from app.modules.notifications.service import notification_service
     from app.modules.staff.models import User
@@ -123,7 +123,7 @@ async def _weekly_export_report() -> None:
 
     now = dt.datetime.utcnow()
     week_ago = now - dt.timedelta(days=7)
-    async with AsyncSessionLocal() as db:
+    async with task_session() as db:
         digest_rows = (await db.execute(select(
             AuditLog.tenant_id, AuditLog.actor_id, AuditLog.target_type,
             func.count().label("exports"), func.coalesce(func.sum(AuditLog.row_count), 0).label("rows"),

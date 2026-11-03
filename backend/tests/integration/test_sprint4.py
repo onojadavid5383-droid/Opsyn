@@ -224,13 +224,9 @@ class TestOutageStatusUpdate:
 
 # ── Reports export ────────────────────────────────────────────
 
+# Only the PDF tests are skipped. The whole class used to be, which also hid
+# the CSV export -- and /reports/export/csv answered 500 on every call.
 @pytest.mark.asyncio
-@pytest.mark.skip(
-    reason="/api/v1/reports/export/pdf does not exist -- the API exposes only "
-           "/reports/export/csv. frontend/src/api/index.ts still declares an "
-           "exportPDF() helper, but no component calls it. Unskip if PDF "
-           "export is implemented."
-)
 class TestReportsExport:
     """Reports PDF and CSV export endpoints."""
 
@@ -238,6 +234,8 @@ class TestReportsExport:
         resp = await client.get("/api/v1/reports/export/csv")
         assert resp.status_code == 401
 
+    @pytest.mark.skip(reason="/api/v1/reports/export/pdf does not exist -- the API exposes "
+                             "only /reports/export/csv. Unskip if PDF export is implemented.")
     async def test_pdf_export_requires_auth(self, client):
         resp = await client.get("/api/v1/reports/export/pdf")
         assert resp.status_code == 401
@@ -250,7 +248,12 @@ class TestReportsExport:
         assert resp.status_code == 200
         ct = resp.headers.get("content-type", "")
         assert "text/csv" in ct or "application/octet-stream" in ct or "application/csv" in ct
+        lines = resp.text.splitlines()
+        assert "staff_code" in lines[0]
+        assert any("ADM-0001" in line for line in lines[1:]), "seeded admin missing from export"
 
+    @pytest.mark.skip(reason="/api/v1/reports/export/pdf does not exist -- the API exposes "
+                             "only /reports/export/csv. Unskip if PDF export is implemented.")
     async def test_pdf_export_returns_blob(self, client, admin_token):
         resp = await client.get(
             "/api/v1/reports/export/pdf",

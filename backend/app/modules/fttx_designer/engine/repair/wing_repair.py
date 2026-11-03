@@ -656,7 +656,6 @@ def _cascade_relay_repair(
             f"SOURCE_AFTER={len(source.fats)} REASON=CHAIN_REPAIR_CASCADE_RELAY"
         )
 
-        carry = bad_fat
         step_names = [f"{source.name}:{bad_fat.name}"]
         for i, (fdt_step, incoming_fat, wa, wb, step_pon) in enumerate(plan):
             # If this step displaces, the displaced FAT becomes next carry
@@ -669,7 +668,6 @@ def _cascade_relay_repair(
             _apply_pon_scoped_full(fdt_step, step_pon, wa, wb)
             incoming_fat.allocation_type = "chain-cascade-relay"
             step_names.append(f"→ {fdt_step.name}:{incoming_fat.name}")
-            carry = incoming_fat
 
         logger.log("CHAIN-REPAIR cascade (depth %d): %s" % (len(plan), " ".join(step_names)))
         return True

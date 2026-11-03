@@ -165,8 +165,10 @@ describe('AppShell', { timeout: 20_000 }, () => {
     const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
     expect(within(crumbs).getByText('Department inbox')).toHaveAttribute('aria-current', 'page');
 
-    const tabs = screen.getByRole('navigation', { name: 'Tasks pages' });
-    expect(within(tabs).getByRole('link', { name: 'Department inbox' })).toHaveAttribute('aria-current', 'page');
+    // Tasks has no section tabs or side menu (AppShell excludes it); its pages
+    // are switched with a dropdown that shows the current one.
+    expect(screen.queryByRole('navigation', { name: 'Tasks pages' })).toBeNull();
+    expect(screen.getByLabelText('Task section')).toHaveTextContent('Department inbox');
 
     const quick = screen.getByRole('navigation', { name: 'Quick navigation' });
     expect(within(quick).getByRole('link', { name: /Tasks/ })).toHaveAttribute('aria-current', 'page');

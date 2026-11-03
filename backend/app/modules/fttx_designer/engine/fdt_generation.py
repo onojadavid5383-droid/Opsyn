@@ -36,7 +36,7 @@ from .config import CAPACITY_PROFILES, FDT_MAX_RADIUS, MAX_FAT_PER_WING, Capacit
 from .distance_oracle import _network_distance
 from .domain import FAT, FDT, RoadSegment
 from .errors import ValidationError
-from .geometry_compat import QgsGeometry, QgsPointXY, QgsSpatialIndex
+from .geometry_compat import QgsGeometry, QgsPointXY
 from .hop_limits import _b2b_endpoint, b2b_hop_limit
 from .perf_logger import PerformanceLogger
 from .spatial_utils import DistanceCalculator
@@ -139,9 +139,11 @@ def _find_borrow_candidate(
 
     # Distance from last_fat to junction — used in direction rule (step 4)
     if dist_calc is not None:
-        last_to_junc = dist_calc.distance_points(last_pt, junction_pt)
+        # Computed but not used below -- possibly a lost check; behaviour left
+        # as-is pending an engine review (audit, 2026-11-02).
+        last_to_junc = dist_calc.distance_points(last_pt, junction_pt)  # noqa: F841
     else:
-        last_to_junc = math.sqrt(
+        last_to_junc = math.sqrt(  # noqa: F841
             (last_pt.x() - junction_pt.x()) ** 2 +
             (last_pt.y() - junction_pt.y()) ** 2
         )

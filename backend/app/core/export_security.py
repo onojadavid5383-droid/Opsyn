@@ -15,7 +15,6 @@ from starlette.background import BackgroundTask
 
 from app.core.config import settings
 from app.core.redis_client import redis_pool
-from app.core.database import get_db
 from app.dependencies.auth import get_current_user
 from fastapi import Depends
 

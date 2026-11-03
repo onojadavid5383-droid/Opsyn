@@ -60,7 +60,11 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      DATABASE_URL: "postgresql+asyncpg://opsyn:${POSTGRES_PASSWORD}@postgres:5432/opsyn"
+      # Alembic runs as the owner (SYSTEM_DATABASE_URL); migration 0108 creates
+      # the restricted opsyn_app role and sets its password from this variable.
+      DATABASE_URL:          "postgresql+asyncpg://opsyn_app:${OPSYN_APP_DB_PASSWORD:?Set OPSYN_APP_DB_PASSWORD in .env}@postgres:5432/opsyn"
+      SYSTEM_DATABASE_URL:   "postgresql+asyncpg://opsyn:${POSTGRES_PASSWORD}@postgres:5432/opsyn"
+      OPSYN_APP_DB_PASSWORD: "${OPSYN_APP_DB_PASSWORD:?Set OPSYN_APP_DB_PASSWORD in .env}"
       SECRET_KEY:   "${SECRET_KEY:?Set SECRET_KEY in .env}"
     volumes:
       - ./backend:/app
@@ -71,6 +75,9 @@ services:
     build:
       context: ./backend
       dockerfile: ../infrastructure/docker/Dockerfile.backend
+      args:
+        # Dev only: pytest/ruff/mypy for `make test`, `make lint`, `make typecheck`.
+        REQUIREMENTS: requirements-dev.txt
     restart: unless-stopped
     depends_on:
       postgres:
@@ -80,11 +87,14 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
-      DATABASE_URL:        "postgresql+asyncpg://opsyn:${POSTGRES_PASSWORD}@postgres:5432/opsyn"
+      # API connects as opsyn_app so row-level security applies to every query.
+      DATABASE_URL:        "postgresql+asyncpg://opsyn_app:${OPSYN_APP_DB_PASSWORD:?Set OPSYN_APP_DB_PASSWORD in .env}@postgres:5432/opsyn"
+      SYSTEM_DATABASE_URL: "postgresql+asyncpg://opsyn:${POSTGRES_PASSWORD}@postgres:5432/opsyn"
       REDIS_URL:           "redis://redis:6379/0"
       CELERY_BROKER_URL:   "redis://redis:6379/1"
       SECRET_KEY:          "${SECRET_KEY:?Set SECRET_KEY in .env}"
       ENVIRONMENT:         "development"
+      PLATFORM_ADMIN_USER_IDS: "${PLATFORM_ADMIN_USER_IDS:-[]}"
       ACCESS_TOKEN_EXPIRE_MINUTES: "15"
       REFRESH_TOKEN_EXPIRE_DAYS: "${REFRESH_TOKEN_EXPIRE_DAYS:-7}"
       SESSION_IDLE_TIMEOUT_MINUTES: "${SESSION_IDLE_TIMEOUT_MINUTES:-30}"
@@ -113,13 +123,21 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
-      DATABASE_URL:      "postgresql+asyncpg://opsyn:${POSTGRES_PASSWORD}@postgres:5432/opsyn"
+      DATABASE_URL:        "postgresql+asyncpg://opsyn_app:${OPSYN_APP_DB_PASSWORD:?Set OPSYN_APP_DB_PASSWORD in .env}@postgres:5432/opsyn"
+      SYSTEM_DATABASE_URL: "postgresql+asyncpg://opsyn:${POSTGRES_PASSWORD}@postgres:5432/opsyn"
       REDIS_URL:         "redis://redis:6379/0"
       CELERY_BROKER_URL: "redis://redis:6379/1"
       SECRET_KEY:        "${SECRET_KEY:?Set SECRET_KEY in .env}"
     volumes:
       - ./backend:/app
     command: celery -A app.core.celery_app worker --pool=solo --loglevel=info
+    # The image's HEALTHCHECK curls :8000, which only the API serves.
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d celery@$$HOSTNAME --timeout 10"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 60s
 
   # ── Celery Beat (periodic task scheduler) ──────────────────
   celery-beat:
@@ -135,13 +153,17 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
-      DATABASE_URL:      "postgresql+asyncpg://opsyn:${POSTGRES_PASSWORD}@postgres:5432/opsyn"
+      DATABASE_URL:        "postgresql+asyncpg://opsyn_app:${OPSYN_APP_DB_PASSWORD:?Set OPSYN_APP_DB_PASSWORD in .env}@postgres:5432/opsyn"
+      SYSTEM_DATABASE_URL: "postgresql+asyncpg://opsyn:${POSTGRES_PASSWORD}@postgres:5432/opsyn"
       REDIS_URL:         "redis://redis:6379/0"
       CELERY_BROKER_URL: "redis://redis:6379/1"
       SECRET_KEY:        "${SECRET_KEY:?Set SECRET_KEY in .env}"
     volumes:
       - ./backend:/app
     command: celery -A app.core.celery_app beat --loglevel=info --schedule=/tmp/celerybeat-schedule
+    # Beat serves nothing to probe; the image's :8000 check would always fail.
+    healthcheck:
+      disable: true
 
   # ── React Frontend ─────────────────────────────────────────
   frontend:

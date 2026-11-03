@@ -41,7 +41,7 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.pool import NullPool
 
-from app.core.database import Base, get_db
+from app.core.database import Base, get_db, get_system_db
 from app.core.redis_client import redis_pool
 from main import app, setup_rate_limiter
 
@@ -85,10 +85,13 @@ def _db_schema():
     # create_all is idempotent -- it only adds missing tables, so it is
     # safe on a database Alembic already owns (which is what CI does:
     # `alembic upgrade head` then pytest).
+    # Fail, never skip. A skip here used to turn "no database" -- or a schema
+    # create_all could not build -- into an all-skipped, apparently green run.
+    # Unit tests do not come through here (tests/unit/conftest.py).
     try:
         asyncio.run(_run(Base.metadata.create_all))
     except Exception as e:
-        pytest.skip(f"Test database unavailable: {e}")
+        pytest.fail(f"Test database unusable at DATABASE_URL: {e}", pytrace=False)
 
     yield
 
@@ -134,6 +137,13 @@ async def client(db_session):
     Connecting inside this (function-scoped) fixture also keeps the
     Redis client on the same event loop as the test using it.
     """
+    # Routes reached through this client can use the app's module-level
+    # engines (/health, the system session). Drop any pooled connection an
+    # earlier test left bound to its own, now closed, event loop.
+    from app.core import database
+    await database.engine.dispose()
+    if database.system_engine is not database.engine:
+        await database.system_engine.dispose()
     await redis_pool.connect()
     try:
         await setup_rate_limiter()
@@ -143,7 +153,10 @@ async def client(db_session):
     async def override_db():
         yield db_session
 
+    # Login, refresh, activation and registration use the system session;
+    # left un-overridden they would bypass the test database session.
     app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_system_db] = override_db
     try:
         async with AsyncClient(
             transport=ASGITransport(app=app),
@@ -182,16 +195,20 @@ def _seeded_database():
             # Point the application's session factory at the test database for
             # the duration of the seed, so seed() cannot touch a dev database
             # if DATABASE_URL is ever set differently in the environment.
+            # Seed scripts open SystemSessionLocal, imported by name, so the
+            # name in scripts.seed is the one that must be swapped.
             from app.core import database as database_module
-            previous = database_module.AsyncSessionLocal
-            database_module.AsyncSessionLocal = async_sessionmaker(
+            import scripts.seed as seed_module
+            test_sessions = async_sessionmaker(
                 engine, class_=AsyncSession, expire_on_commit=False,
             )
+            previous = database_module.AsyncSessionLocal, seed_module.SystemSessionLocal
+            database_module.AsyncSessionLocal = test_sessions
+            seed_module.SystemSessionLocal = test_sessions
             try:
-                from scripts.seed import seed
-                await seed()
+                await seed_module.seed()
             finally:
-                database_module.AsyncSessionLocal = previous
+                database_module.AsyncSessionLocal, seed_module.SystemSessionLocal = previous
         finally:
             await engine.dispose()
 

@@ -72,7 +72,9 @@ def _street_boq(ctx: EngineContext, hydrated: Any) -> tuple[list[dict[str, Any]]
     from app.modules.fttx_designer.geojson_io import layer_to_rows
 
     cfg = ctx.config
-    empty = lambda name, fields: QgsVectorLayer.from_records([], field_names=fields, crs=ctx.crs, layer_id=name)
+    def empty(name, fields):
+        return QgsVectorLayer.from_records([], field_names=fields, crs=ctx.crs, layer_id=name)
+
     homepass_layer = ctx.layers.get("homepass") or empty("homepass", [HOMEPASS_COUNT_FIELD])
     pole_layer = ctx.layers.get("pole") or empty("pole", [])
     boq_layer = QgsVectorLayer.from_records([], field_names=_OUTPUT_LAYER_SCHEMAS["boq"], layer_id="boq")

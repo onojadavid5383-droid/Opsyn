@@ -1214,7 +1214,7 @@ def _rebalance_fats_for_capacity(
             )
 
     underfilled_after = len(still_low)
-    logger.log(f"[FAT-REBALANCE] Empty FATs remaining: 0")
+    logger.log("[FAT-REBALANCE] Empty FATs remaining: 0")
     logger.log(f"[FAT-REBALANCE] FATs below minimum: {underfilled_after}")
     logger.log(
         f"[FAT-REBALANCE] After: FATs={len(fats)}, underfilled={underfilled_after}, "

@@ -44,7 +44,6 @@ const InfrastructureAuditPage     = lazy(() => import('./pages/infrastructure/In
 const FttxDesignerListPage        = lazy(() => import('./pages/fttx-designer/FttxDesignerListPage'));
 const FttxDesignerWizardPage      = lazy(() => import('./pages/fttx-designer/FttxDesignerWizardPage'));
 const NetworkMapPage              = lazy(() => import('./features/network-map/NetworkMapPage'));
-const RegisterPage                = lazy(() => import('./pages/auth/RegisterPage'));
 const FirstRunWizard              = lazy(() => import('./pages/onboarding/FirstRunWizard'));
 const CustomersPage               = lazy(() => import('./pages/customers/CustomersPage'));
 const CustomerDetailPage          = lazy(() => import('./pages/customers/CustomerDetailPage'));
@@ -160,7 +159,9 @@ export default function App() {
             <Route element={<AuthLayout />}>
               <Route path="/login"    element={<LoginPage />} />
               <Route path="/activate" element={<ActivatePage />} />
-              <Route path="/register" element={<RegisterPage />} />
+              {/* Workspaces are provisioned by a platform administrator; self-service
+                  sign-up no longer exists. Old links land on sign-in. */}
+              <Route path="/register" element={<Navigate to="/login" replace />} />
             </Route>
 
             {/* ── Post-registration setup (auth required, no AppShell chrome) ── */}

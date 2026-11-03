@@ -75,7 +75,9 @@ from app.modules.form_builder.models import (
 
 # ── Alembic config ────────────────────────────────────────────
 config = context.config
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+# Migrations run as the owner/system role: the application role in
+# DATABASE_URL deliberately has no DDL rights.
+config.set_main_option("sqlalchemy.url", settings.SYSTEM_DB_URL)
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)

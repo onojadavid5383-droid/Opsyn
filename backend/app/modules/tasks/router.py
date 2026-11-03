@@ -1989,10 +1989,15 @@ async def get_assignment_analytics(
     to_dt   = datetime.datetime.fromisoformat(to_date)   if to_date   else None
 
     # Staff roster
+    # full_name is a Python property on StaffProfile, not a column, so it
+    # cannot be selected; build it in SQL (selecting the property made every
+    # call to this endpoint fail with a 500).
     staff_q = (
-        select(User.id, StaffProfile.full_name, StaffProfile.department_id)
+        select(User.id,
+               (StaffProfile.first_name + " " + StaffProfile.last_name).label("full_name"),
+               StaffProfile.department_id)
         .join(StaffProfile, StaffProfile.user_id == User.id)
-        .where(User.is_active == True)  # noqa: E712
+        .where(User.tenant_id == caller.tenant_id, User.is_active == True)  # noqa: E712
     )
     if department_id:
         staff_q = staff_q.where(StaffProfile.department_id == department_id)

@@ -8,6 +8,10 @@
 import pytest
 import uuid
 
+# The seeded admin's tenant. Staff creation rejects another tenant's department
+# or role (422), so fixtures must pick from this one, not "any" row.
+DEV_TENANT = uuid.UUID("00000000-0000-0000-0000-000000000001")
+
 
 @pytest.mark.asyncio
 class TestStaffCreationFlow:
@@ -29,11 +33,11 @@ class TestStaffCreationFlow:
 
         # Get or create dept
         dept = (await db_session.execute(
-            select(Department).limit(1)
+            select(Department).where(Department.tenant_id == DEV_TENANT).limit(1)
         )).scalars().first()
 
         role = (await db_session.execute(
-            select(Role).where(Role.name == "Staff").limit(1)
+            select(Role).where(Role.name == "Staff", Role.tenant_id == DEV_TENANT).limit(1)
         )).scalars().first()
 
         if not dept or not role:
@@ -73,8 +77,8 @@ class TestStaffCreationFlow:
         from app.modules.roles.models import Role
         from sqlalchemy import select
 
-        dept = (await db_session.execute(select(Department).limit(1))).scalars().first()
-        role = (await db_session.execute(select(Role).where(Role.name == "Staff").limit(1))).scalars().first()
+        dept = (await db_session.execute(select(Department).where(Department.tenant_id == DEV_TENANT).limit(1))).scalars().first()
+        role = (await db_session.execute(select(Role).where(Role.name == "Staff", Role.tenant_id == DEV_TENANT).limit(1))).scalars().first()
 
         if not dept or not role:
             pytest.skip("Seed data required")
@@ -292,8 +296,8 @@ class TestOnboardingWorkflow:
         from app.modules.roles.models import Role
         from sqlalchemy import select
 
-        dept = (await db_session.execute(select(Department).limit(1))).scalars().first()
-        role = (await db_session.execute(select(Role).where(Role.name == "Staff").limit(1))).scalars().first()
+        dept = (await db_session.execute(select(Department).where(Department.tenant_id == DEV_TENANT).limit(1))).scalars().first()
+        role = (await db_session.execute(select(Role).where(Role.name == "Staff", Role.tenant_id == DEV_TENANT).limit(1))).scalars().first()
 
         if not dept or not role:
             pytest.skip("Seed data required")

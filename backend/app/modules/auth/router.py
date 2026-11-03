@@ -12,16 +12,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, text
 from pydantic import BaseModel, EmailStr, field_validator
 
-from app.core.database import get_db
-from app.core.security import verify_password, create_access_token, create_refresh_token, decode_token, hash_password
+from app.core.database import get_db, get_system_db
+from app.core.security import (verify_password, create_access_token, create_refresh_token,
+                               decode_token, decode_legacy_token, hash_password, JWTError)
 from app.core.config import settings
 from app.core.redis_client import redis_pool
-from app.dependencies.auth import get_current_user
-from app.modules.staff.models import User, StaffProfile
-from app.modules.tenants.models import Tenant
-from app.modules.tenants.setup_service import apply_fttx_template
+from app.dependencies.auth import get_current_user, require_platform_admin
+from app.modules.staff.models import User
+from app.modules.tenants.provisioning import provision_tenant
 from app.modules.audit.service import audit_service
-from jose import JWTError, jwt
 
 import logging
 log = logging.getLogger("opsyn.auth")
@@ -138,6 +137,48 @@ def _set_refresh_cookie(response: Response, token: str) -> None:
     response.set_cookie(REFRESH_COOKIE, token, httponly=True, secure=True,
                         samesite="lax", max_age=REFRESH_TTL, path="/api/v1/auth")
 
+async def _limit_token_redemption(request: Request, action: str) -> None:
+    """Per-IP budget for redeeming invite/reset tokens, counted before the token
+    is even decoded so guessing costs the same as a real attempt."""
+    ip = request.client.host if request.client else "unknown"
+    key = f"auth-{action}:" + hashlib.sha256(ip.encode()).hexdigest()
+    # Increment and expiry must succeed together: a worker interruption between
+    # INCR and EXPIRE would otherwise leave an IP blocked indefinitely.
+    attempts = await redis_pool.client.eval(
+        "local n = redis.call('INCR', KEYS[1]); "
+        "if n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end; return n",
+        1, key, settings.TOKEN_REDEEM_RATE_LIMIT_WINDOW,
+    )
+    if attempts > settings.TOKEN_REDEEM_RATE_LIMIT_ATTEMPTS:
+        log.warning("auth.token_redeem_limited", extra={"action": action, "ip": ip})
+        raise HTTPException(status_code=429, detail="Too many attempts. Try again later.",
+                            headers={"Retry-After": str(settings.TOKEN_REDEEM_RATE_LIMIT_WINDOW)})
+
+
+async def _consume_one_time_token(token: str, expires_at: int, db: AsyncSession) -> bool:
+    """Mark an invite/reset token used; False if it already was.
+
+    Keyed on the token's hash rather than a jti so invites issued before jtis
+    existed are single-use too. The marker is a row in auth_token_redemptions,
+    written in the same transaction as the password change: if anything later
+    in the request fails, the rollback leaves the link usable. Concurrent
+    redemptions serialise on the primary key -- one inserts, the other gets the
+    conflict once the first commits.
+
+    Redis is only read: markers written there before migration 0109 still count
+    as used. Writing a new Redis marker here would burn the link even when the
+    request then rolls back.
+    """
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    if await redis_pool.client.exists("one-time-token:" + token_hash):
+        return False
+    result = await db.execute(text(
+        "INSERT INTO auth_token_redemptions (token_hash, expires_at) "
+        "VALUES (:hash, :expires) ON CONFLICT (token_hash) DO NOTHING RETURNING token_hash"
+    ), {"hash": token_hash, "expires": datetime.fromtimestamp(int(expires_at), timezone.utc)})
+    return result.scalar_one_or_none() is not None
+
+
 async def _revoke_user_sessions(user_id: str) -> None:
     client = redis_pool.client
     families = await client.smembers(f"user-families:{user_id}")
@@ -165,7 +206,7 @@ async def login(
     payload:  LoginRequest,
     response: Response,
     request:  Request,
-    db:       AsyncSession = Depends(get_db),
+    db:       AsyncSession = Depends(get_system_db),
 ):
     import hashlib
     ip = request.client.host if request.client else "unknown"
@@ -251,7 +292,7 @@ async def login(
 
 
 @router.post("/refresh", response_model=dict)
-async def refresh_token(request: Request, response: Response, db: AsyncSession = Depends(get_db)):
+async def refresh_token(request: Request, response: Response, db: AsyncSession = Depends(get_system_db)):
     _require_csrf(request)
     token = request.cookies.get(REFRESH_COOKIE)
     if not token:
@@ -264,7 +305,7 @@ async def refresh_token(request: Request, response: Response, db: AsyncSession =
         except JWTError:
             # Transitional decode for refresh JWTs minted before issuer/audience
             # claims were introduced. Redis membership is still required below.
-            payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+            payload = decode_legacy_token(token)
         if payload.get("type") != "refresh":
             raise ValueError("Not a refresh token")
         user_id = payload["sub"]
@@ -325,12 +366,13 @@ async def activate_account(
     body:     ActivateRequest,
     request:  Request,
     response: Response,
-    db:       AsyncSession = Depends(get_db),
+    db:       AsyncSession = Depends(get_system_db),
 ):
     """
     Redeem a one-time invite token and set the account password.
     On success the account is activated and a session token is returned.
     """
+    await _limit_token_redemption(request, "activate")
 
     # Validate invite token
     try:
@@ -344,11 +386,20 @@ async def activate_account(
     user = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
     if not user:
         raise HTTPException(status_code=404, detail="User not found.")
+    if getattr(user, "is_deleted", False):
+        # A deleted account is inactive too; without this an outstanding invite
+        # would bring it back.
+        raise HTTPException(status_code=401, detail="Invalid or expired activation token.")
     if user.is_active:
         raise HTTPException(status_code=409, detail="Account is already activated.")
 
     if len(body.password) < 8:
         raise HTTPException(status_code=422, detail="Password must be at least 8 characters.")
+
+    # Consumed only once every check has passed, so a rejected password does
+    # not burn the link.
+    if not await _consume_one_time_token(body.token, payload["exp"], db):
+        raise HTTPException(status_code=401, detail="This activation link has already been used.")
 
     user.password_hash = hash_password(body.password)
     user.is_active     = True
@@ -396,23 +447,33 @@ async def activate_account(
 async def reset_password_with_token(
     body:    ResetRequest,
     request: Request,
-    db:      AsyncSession = Depends(get_db),
+    db:      AsyncSession = Depends(get_system_db),
 ):
-    """Reset password using a token (same invite-token mechanism)."""
+    """
+    Reset a password with a one-time reset token (create_reset_token).
+
+    Invite tokens are refused: they used to be accepted here, which let anyone
+    holding an invite link reset that account's password -- repeatedly, and
+    even after it was activated.
+    """
+    await _limit_token_redemption(request, "reset")
 
     try:
         payload = decode_token(body.token)
-        if payload.get("type") not in ("invite", "reset"):
+        if payload.get("type") != "reset":
             raise ValueError
         user_id = payload["sub"]
     except Exception:
         raise HTTPException(status_code=401, detail="Invalid or expired reset token.")
 
     user = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found.")
+    if not user or getattr(user, "is_deleted", False):
+        raise HTTPException(status_code=401, detail="Invalid or expired reset token.")
     if len(body.new_password) < 8:
         raise HTTPException(status_code=422, detail="Password must be at least 8 characters.")
+
+    if not await _consume_one_time_token(body.token, payload["exp"], db):
+        raise HTTPException(status_code=401, detail="This reset link has already been used.")
 
     user.password_hash = hash_password(body.new_password)
     await _revoke_user_sessions(str(user.id))
@@ -444,120 +505,35 @@ class RegisterTenantRequest(BaseModel):
         return v
 
 
-@router.post("/register-tenant", status_code=201, response_model=dict)
+@router.post("/register-tenant", status_code=201, response_model=dict,
+             dependencies=[Depends(require_platform_admin)])
 async def register_tenant(
-    payload:  RegisterTenantRequest,
-    response: Response,
-    request:  Request,
-    db:       AsyncSession = Depends(get_db),
+    payload: RegisterTenantRequest,
+    db:      AsyncSession = Depends(get_system_db),
 ):
     """
-    Self-service tenant registration.
-    Creates: Tenant → seeds roles/depts/perms via apply_fttx_template
-    → creates Admin User + StaffProfile → returns access token.
+    Platform administrator tenant provisioning: organisation, roles/departments
+    template, and its first Admin.
+
+    Returns the new tenant and admin only -- no tokens and no refresh cookie.
+    It used to sign the caller in as the new admin, so a platform admin
+    provisioning from a browser silently lost their own session and held
+    another organisation's. The new admin signs in with their own password.
     """
-    # Validate slug uniqueness
-    existing = (await db.execute(
-        select(Tenant).where(Tenant.slug == payload.slug)
-    )).scalar_one_or_none()
-    if existing:
-        raise HTTPException(status_code=409, detail="Organisation slug already taken.")
-
-    # Validate email uniqueness
-    email_taken = (await db.execute(
-        select(User).where(User.email == payload.email)
-    )).scalar_one_or_none()
-    if email_taken:
-        raise HTTPException(status_code=409, detail="Email address already registered.")
-
-    # Create tenant
-    tenant = Tenant(
-        id=uuid.uuid4(),
-        name=payload.org_name,
-        slug=payload.slug,
-        plan="starter",
-        is_active=True,
-        settings={},
+    created = await provision_tenant(
+        db, org_name=payload.org_name, slug=payload.slug,
+        first_name=payload.first_name, last_name=payload.last_name,
+        email=payload.email, password=payload.password,
     )
-    db.add(tenant)
-    await db.flush()  # get tenant.id
-
-    # Seed template with a placeholder admin id (we'll create the user next)
-    admin_placeholder_id = uuid.uuid4()
-    await apply_fttx_template(db, tenant.id, admin_placeholder_id)
-
-    # Resolve the Admin role id that was just created
-    admin_role_row = (await db.execute(text(
-        "SELECT id FROM roles WHERE tenant_id = :tid AND name = 'Admin' LIMIT 1"
-    ), {"tid": tenant.id})).first()
-    if not admin_role_row:
-        raise HTTPException(status_code=500, detail="Role seeding failed.")
-    admin_role_id = admin_role_row[0]
-
-    # Resolve Management department for the admin's profile
-    mgmt_dept_row = (await db.execute(text(
-        "SELECT id FROM departments WHERE tenant_id = :tid AND name = 'Management' LIMIT 1"
-    ), {"tid": tenant.id})).first()
-    mgmt_dept_id = mgmt_dept_row[0] if mgmt_dept_row else None
-
-    # Create admin User
-    admin_id = admin_placeholder_id
-    username = f"{payload.first_name.lower()}.{payload.last_name.lower()}"
-    user = User(
-        id=admin_id,
-        tenant_id=tenant.id,
-        username=username,
-        email=payload.email,
-        password_hash=hash_password(payload.password),
-        role_id=admin_role_id,
-        is_active=True,
-    )
-    db.add(user)
-    await db.flush()
-
-    # Create StaffProfile for the admin
-    staff_code = f"ADM-{str(tenant.id)[:8].upper()}"
-    if mgmt_dept_id:
-        profile = StaffProfile(
-            id=uuid.uuid4(),
-            user_id=admin_id,
-            tenant_id=tenant.id,
-            staff_code=staff_code,
-            first_name=payload.first_name,
-            last_name=payload.last_name,
-            department_id=mgmt_dept_id,
-            created_by=admin_id,
-        )
-        db.add(profile)
-
     await db.commit()
-
-    # Issue tokens
-    extra = {
-        "role":       "Admin",
-        "role_level": 5,
-        "username":   username,
-        "tenant_id":  str(tenant.id),
-    }
-    access_token  = create_access_token(str(admin_id), extra)
-    refresh_token = await _issue_refresh(str(admin_id), request)
-
-    _set_refresh_cookie(response, refresh_token)
-
+    tenant, admin = created.tenant, created.admin
     return {
         "success": True,
         "data": {
-            "access_token": access_token,
-            "token_type":   "bearer",
-            "expires_in":   settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
             "tenant": {"id": str(tenant.id), "name": tenant.name, "slug": tenant.slug},
-            "user": {
-                "id":       str(admin_id),
-                "username": username,
-                "email":    payload.email,
-                "role":     "Admin",
-            },
-        }
+            "user": {"id": str(admin.id), "username": admin.username,
+                     "email": admin.email, "role": "Admin"},
+        },
     }
 
 
@@ -571,7 +547,7 @@ async def logout(response: Response, request: Request, caller: User = Depends(ge
             payload = decode_token(token)
         except JWTError:
             try:
-                payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+                payload = decode_legacy_token(token)
             except JWTError:
                 payload = {}
         if payload.get("family_id"):

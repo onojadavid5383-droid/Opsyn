@@ -20,7 +20,8 @@ import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from sqlalchemy import select, text
-from app.core.database import AsyncSessionLocal
+from app.core.database import SystemSessionLocal
+from scripts._guard import ensure_seed_allowed
 
 # Dev tenant UUID — must match migration 0027
 DEV_TENANT_ID = uuid.UUID('00000000-0000-0000-0000-000000000001')
@@ -43,7 +44,8 @@ VIS_RULE_IDS = {k: uuid.UUID(f'11000000-0000-0000-0002-{i+1:012d}')
 
 
 async def seed() -> None:
-    async with AsyncSessionLocal() as db:
+    ensure_seed_allowed("seed_customer_module.py")
+    async with SystemSessionLocal() as db:
         # Set tenant context so RLS allows writes
         await db.execute(
             text("SET LOCAL app.tenant_id = :tid"),

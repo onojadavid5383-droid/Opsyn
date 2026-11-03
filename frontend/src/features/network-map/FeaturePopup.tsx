@@ -8,7 +8,7 @@
 
 import { useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import maplibregl from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
 import { X } from 'lucide-react';
 import type { NetAssetType, NetCableCategory } from '@shared';
 import { useMapInstance } from './mapContext';

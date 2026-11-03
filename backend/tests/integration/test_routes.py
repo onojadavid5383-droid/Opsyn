@@ -7,6 +7,13 @@
 import pytest
 import uuid
 
+# Refresh and logout sit behind the CSRF guard (custom header + allowed
+# Origin); send what the real frontend sends so these tests reach the
+# behaviour they are about. The guard itself is covered in
+# tests/unit/test_auth_session_security.py.
+from app.core.config import settings as _settings
+CSRF = {"X-Opsyn-CSRF": "1", "Origin": _settings.ALLOWED_ORIGINS[0]}
+
 
 @pytest.mark.asyncio
 class TestAuthIntegration:
@@ -42,7 +49,7 @@ class TestAuthIntegration:
         assert resp.status_code == 401
 
     async def test_refresh_without_cookie_returns_401(self, client):
-        resp = await client.post("/api/v1/auth/refresh")
+        resp = await client.post("/api/v1/auth/refresh", headers=CSRF)
         assert resp.status_code == 401
 
     async def test_protected_route_no_token_returns_401(self, client):
@@ -55,7 +62,7 @@ class TestAuthIntegration:
 
     async def test_logout_with_valid_token(self, client, admin_token):
         resp = await client.post("/api/v1/auth/logout",
-                                 headers={"Authorization": f"Bearer {admin_token}"})
+                                 headers={**CSRF, "Authorization": f"Bearer {admin_token}"})
         assert resp.status_code == 200
 
     async def test_health_endpoint_public(self, client):

@@ -20,9 +20,13 @@ module has no forward reference to ``cable_routing.py`` to worry about.
 from __future__ import annotations
 
 import math
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from .geometry_compat import QgsPointXY
+
+if TYPE_CHECKING:     # annotations only; avoids an import cycle with topology
+    from .spatial_utils import DistanceCalculator
+    from .topology import RoadTopologyEngine
 
 # Module-level singleton. _network_distance() and friends are called from
 # every layer of the pipeline (FAT/FDT capacity repair, wing chain repair,

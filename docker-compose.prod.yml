@@ -1,75 +1,147 @@
 # ============================================================
-# OPSYN DOCKER COMPOSE — Production Overrides
-# Usage:
-#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# OPSYN DOCKER COMPOSE — Production (standalone)
 #
-# Prerequisites:
-#   1. Set env vars in .env (copy from .env.example)
-#   2. Mount TLS certs at ./ssl/opsyn.crt and ./ssl/opsyn.key
-#      (or use Let's Encrypt — see infrastructure/nginx/nginx.conf)
-#   3. Set DATABASE_URL and REDIS_URL to your managed services
+#   docker compose -f docker-compose.prod.yml up -d
+#
+# Standalone on purpose: it used to be layered over the dev file, but
+# Compose merges ports/volumes lists rather than replacing them, so the
+# dev source mounts, the published 8000/5173 ports and the frontend's
+# `npm run dev` command all leaked into production -- and the project
+# did not even validate (backend depended on a profile-disabled redis).
+#
+# Normally run by infrastructure/deploy/deploy.sh (what CI executes).
+# Required in .env next to this file (see .env.example):
+#   POSTGRES_PASSWORD, OPSYN_APP_DB_PASSWORD, SECRET_KEY,
+#   ALLOWED_ORIGINS_STR, FRONTEND_URL
+# plus OPSYN_IMAGE_PREFIX and OPSYN_TAG (deploy.sh sets these).
+# TLS: ./ssl/opsyn.crt and ./ssl/opsyn.key.
 # ============================================================
 
-services:
-  # ── Alembic migrations ──────────────────────────────────────
-  migrate:
-    image: ghcr.io/slimtech/opsyn/opsyn-backend:latest
-    volumes: []
-    environment:
-      ENVIRONMENT: "production"
+x-backend-image: &backend-image
+  image: "${OPSYN_IMAGE_PREFIX:?Set OPSYN_IMAGE_PREFIX, e.g. ghcr.io/owner/repo}/opsyn-backend:${OPSYN_TAG:?Set OPSYN_TAG to the image tag to deploy}"
 
-  # ── Nginx reverse proxy (HTTPS + rate limiting) ────────────
-  nginx:
-    image: nginx:alpine
-    restart: always
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./infrastructure/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./ssl:/etc/nginx/ssl:ro
-      - frontend_dist:/usr/share/nginx/html:ro
-    depends_on:
-      - backend
-      - frontend
+x-backend-env: &backend-env
+  ENVIRONMENT: "production"
+  DEBUG: "false"
+  PLATFORM_ADMIN_USER_IDS: "${PLATFORM_ADMIN_USER_IDS:-[]}"
+  # API runs as the restricted role; the owner role is the system role.
+  DATABASE_URL:        "postgresql+asyncpg://opsyn_app:${OPSYN_APP_DB_PASSWORD:?Set OPSYN_APP_DB_PASSWORD}@postgres:5432/opsyn"
+  SYSTEM_DATABASE_URL: "postgresql+asyncpg://opsyn:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/opsyn"
+  REDIS_URL:           "redis://redis:6379/0"
+  CELERY_BROKER_URL:   "redis://redis:6379/1"
+  SECRET_KEY:          "${SECRET_KEY:?Set SECRET_KEY}"
+  ALLOWED_ORIGINS_STR: "${ALLOWED_ORIGINS_STR:?Set ALLOWED_ORIGINS_STR to the public origin, e.g. https://opsyn.example.com}"
+  FRONTEND_URL:        "${FRONTEND_URL:?Set FRONTEND_URL to the public URL}"
+  SMTP_HOST:           "${SMTP_HOST:-smtp.sendgrid.net}"
+  SMTP_PORT:           "${SMTP_PORT:-587}"
+  SMTP_USER:           "${SMTP_USER:-apikey}"
+  SMTP_PASSWORD:       "${SMTP_PASSWORD:-}"
+  FROM_EMAIL:          "${FROM_EMAIL:-no-reply@opsyn.ng}"
+  SENTRY_DSN:          "${SENTRY_DSN:-}"
 
-  backend:
-    image: ghcr.io/slimtech/opsyn/opsyn-backend:latest
-    command: uvicorn main:app --host 0.0.0.0 --port 8000 --workers 4
-    environment:
-      ENVIRONMENT: "production"
-      DEBUG: "false"
-    restart: always
-    volumes: []
-    # Do NOT expose port 8000 externally — Nginx proxies it
-    ports: []
-
-  celery:
-    image: ghcr.io/slimtech/opsyn/opsyn-backend:latest
-    command: celery -A app.core.celery_app worker --pool=prefork --loglevel=warning --concurrency=4
-    restart: always
-    volumes: []
-
-  celery-beat:
-    image: ghcr.io/slimtech/opsyn/opsyn-backend:latest
-    command: celery -A app.core.celery_app beat --loglevel=warning --schedule=/tmp/celerybeat-schedule
-    restart: always
-    volumes: []
-
-  frontend:
-    image: ghcr.io/slimtech/opsyn/opsyn-frontend:latest
-    restart: always
-    volumes:
-      - frontend_dist:/usr/share/nginx/html
-
-  # Disable dev-only services in production
+x-depends-on-data: &depends-on-data
   postgres:
-    profiles:
-      - dev-only
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+
+services:
+
+  postgres:
+    image: postgis/postgis:16-3.4
+    restart: always
+    environment:
+      POSTGRES_DB:       opsyn
+      POSTGRES_USER:     opsyn
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+    volumes:
+      - opsyn_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U opsyn"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
   redis:
-    profiles:
-      - dev-only
+    image: redis:7-alpine
+    restart: always
+    command: redis-server --appendonly yes --appendfsync everysec
+    volumes:
+      - opsyn_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # One-shot: deploy.sh runs it before starting the new version.
+  migrate:
+    <<: *backend-image
+    environment:
+      <<: *backend-env
+      # Migration 0108 sets opsyn_app's password from this.
+      OPSYN_APP_DB_PASSWORD: "${OPSYN_APP_DB_PASSWORD:?Set OPSYN_APP_DB_PASSWORD}"
+    depends_on: *depends-on-data
+    command: alembic upgrade head
+    restart: "no"
+    healthcheck:
+      disable: true
+
+  backend:
+    <<: *backend-image
+    restart: always
+    environment: *backend-env
+    depends_on: *depends-on-data
+    # No published port: only nginx reaches it. --proxy-headers with a
+    # wildcard trust is safe for that reason, and makes request.client the
+    # real visitor (nginx overwrites X-Forwarded-For), so per-IP login and
+    # token limits stop being shared by everyone behind the proxy.
+    command: >
+      uvicorn main:app --host 0.0.0.0 --port 8000 --workers 4
+      --proxy-headers --forwarded-allow-ips=*
+
+  celery:
+    <<: *backend-image
+    restart: always
+    environment: *backend-env
+    depends_on: *depends-on-data
+    command: celery -A app.core.celery_app worker --pool=prefork --concurrency=4 --loglevel=warning
+    # The image's HEALTHCHECK curls :8000, which only the API serves; left in
+    # place it marks every worker permanently unhealthy.
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d celery@$$HOSTNAME --timeout 10"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 60s
+
+  celery-beat:
+    <<: *backend-image
+    restart: always
+    environment: *backend-env
+    depends_on: *depends-on-data
+    command: celery -A app.core.celery_app beat --loglevel=warning --schedule=/tmp/celerybeat-schedule
+    # Beat serves nothing to probe; the image's :8000 check would always fail.
+    healthcheck:
+      disable: true
+
+  # The frontend image already contains the built SPA for this exact tag;
+  # only the reverse-proxy config and certificates are mounted. There is no
+  # shared dist volume to go stale between deploys.
+  web:
+    image: "${OPSYN_IMAGE_PREFIX:?Set OPSYN_IMAGE_PREFIX}/opsyn-frontend:${OPSYN_TAG:?Set OPSYN_TAG}"
+    restart: always
+    ports:
+      - "${OPSYN_HTTP_PORT:-80}:80"
+      - "${OPSYN_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./infrastructure/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./infrastructure/nginx/security-headers.conf:/etc/nginx/snippets/security-headers.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - backend
 
 volumes:
-  frontend_dist:
+  opsyn_pg_data:
+  opsyn_redis_data:

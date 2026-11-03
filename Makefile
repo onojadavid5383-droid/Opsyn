@@ -8,7 +8,7 @@
 #   make dev
 # ============================================================
 
-.PHONY: dev stop restart build prod-up prod-down prod-migrate test test-unit test-int test-e2e \
+.PHONY: dev stop restart build prod-deploy lock test-ci prod-down prod-migrate test test-unit test-int test-e2e \
         migrate migration seed lint typecheck logs logs-beat shell clean \
         wsl-setup help
 
@@ -64,16 +64,18 @@ dev: check-docker
 	@echo "🚀 Starting Opsyn development stack..."
 	$(DOCKER_COMPOSE) up --build
 
-prod-up: check-docker
-	@echo "🚀 Starting Opsyn production stack..."
-	$(DOCKER_COMPOSE) -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Production compose is standalone (not layered on the dev file).
+# prod-deploy is exactly what CI runs on the server: TAG=<image tag>.
+prod-deploy: check-docker
+	@test -n "$(TAG)" || (echo "Usage: make prod-deploy TAG=<image tag>"; exit 1)
+	bash infrastructure/deploy/deploy.sh $(TAG)
 
 prod-down: check-docker
-	$(DOCKER_COMPOSE) -f docker-compose.yml -f docker-compose.prod.yml down
+	$(DOCKER_COMPOSE) -f docker-compose.prod.yml down
 
 prod-migrate: check-docker
 	@echo "⬆️  Running production migrations..."
-	$(DOCKER_COMPOSE) -f docker-compose.yml -f docker-compose.prod.yml exec backend alembic upgrade head
+	$(DOCKER_COMPOSE) -f docker-compose.prod.yml run --rm migrate
 
 stop: check-docker
 	$(DOCKER_COMPOSE) down
@@ -127,6 +129,19 @@ typecheck: check-docker
 	$(DOCKER_COMPOSE) exec backend mypy app/ --ignore-missing-imports
 	cd frontend && npm run typecheck
 
+# ── CI-equivalent backend checks ──────────────────────────────
+# Lint, migrate and run every backend suite on Python 3.12 with PostGIS and
+# Redis, exactly as the CI job does. Needs only Docker.
+test-ci: check-docker
+	docker compose -f docker-compose.test.yml run --rm --build tests; \
+	status=$$?; docker compose -f docker-compose.test.yml down -v --remove-orphans; exit $$status
+
+# ── Dependencies ──────────────────────────────────────────────
+# Re-lock backend dependencies after editing requirements*.in. Runs in the
+# target environment (Python 3.12, linux/amd64) so pins and hashes match it.
+lock: check-docker
+	docker run --rm --platform linux/amd64 -v "$(CURDIR)/backend:/src" -w /src python:3.12-slim sh scripts/lock-deps.sh
+
 # ── Build ─────────────────────────────────────────────────────
 build: check-docker
 	@echo "🏗️  Building production images..."
@@ -168,7 +183,7 @@ help:
 	@echo "    make test-int     Integration tests"
 	@echo ""
 	@echo "  PRODUCTION:"
-	@echo "    make prod-up          Start production stack (with Nginx)"
+	@echo "    make prod-deploy TAG=x Deploy image tag x (same script CI runs)"
 	@echo "    make prod-down        Stop production stack"
 	@echo "    make prod-migrate     Run migrations in production"
 	@echo ""

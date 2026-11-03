@@ -24,7 +24,7 @@ from typing import Dict, Optional, Tuple
 from . import runtime_config as rc
 from .cascade import _legacy_alpha_code, _project_tag
 from .config import MAX_FAT_PER_WING, CapacityProfile, CascadeArchitecture, PONArchitecture, CAPACITY_PROFILES
-from .domain import FDT, RoadSegment
+from .domain import FAT, FDT, RoadSegment
 from .errors import ValidationError
 from .fdt_anchor import _compute_fdt_anchor_from_fats
 from .fdt_boundary import _enforce_fdt_boundaries, _resolve_legacy_fat_boundaries

@@ -1,0 +1,60 @@
+# ============================================================
+# OPSYN — docker-compose.test.yml
+# The CI backend job, runnable on any machine with Docker:
+#
+#   make test-ci          (or: docker compose -f docker-compose.test.yml run --rm tests)
+#
+# Python 3.12 + the hash-locked requirements-dev.txt, PostGIS and Redis --
+# the same images and environment as .github/workflows/ci.yml, so a local
+# run and CI agree. Throwaway: no volumes, no published ports.
+# ============================================================
+
+name: opsyn-test
+
+services:
+  test-db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB:       opsyn_test
+      POSTGRES_USER:     opsyn
+      POSTGRES_PASSWORD: opsyn_test
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U opsyn -d opsyn_test"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    tmpfs: /var/lib/postgresql/data
+
+  test-redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  tests:
+    build:
+      context: ./backend
+      dockerfile: ../infrastructure/docker/Dockerfile.backend
+      args:
+        REQUIREMENTS: requirements-dev.txt
+    depends_on:
+      test-db:
+        condition: service_healthy
+      test-redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL:                postgresql+asyncpg://opsyn:opsyn_test@test-db:5432/opsyn_test
+      OPSYN_APP_DB_PASSWORD:       ci-app-role-password
+      OPSYN_TEST_APP_DATABASE_URL: postgresql+asyncpg://opsyn_app:ci-app-role-password@test-db:5432/opsyn_test
+      REDIS_URL:                   redis://test-redis:6379/0
+      SECRET_KEY:                  ci-test-secret-key-minimum-32-characters-long
+      ENVIRONMENT:                 testing
+    # Current source, not the copy baked into the image at build time.
+    volumes:
+      - ./backend:/app
+    command: >
+      sh -c "ruff check app/ &&
+             alembic upgrade head &&
+             pytest tests/unit tests/integration tests/e2e -q --tb=short -p no:cacheprovider"

@@ -58,7 +58,6 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional
 
-from . import distance_oracle as _distance_oracle_mod
 from . import runtime_config as rc
 from .boq import (
     _write_accessories_to_boq,
@@ -80,7 +79,6 @@ from .config import (
     B2BRoutingMode,
     MAX_MOVES_PER_FAT,
     SCRIPT_VERSION,
-    CapacityProfile,
     CascadeArchitecture,
     DeploymentType,
     FTTXConfig,

@@ -160,6 +160,10 @@ class TestMimeSpoofRejected:
 class TestMaxRowsGuard:
     """Gate 3: upload with more than MAX_ROWS_PER_SHEET data rows is rejected."""
 
+    # No tenant-defined upload schema: these tests exercise the built-in
+    # file checks, and a bare AsyncMock cannot answer the schema lookup.
+    @patch("app.modules.infrastructure.upload_service.get_upload_schema_snapshot",
+           AsyncMock(return_value=None))
     @pytest.mark.asyncio
     async def test_oversized_sheet_returns_failed(self):
         from app.modules.infrastructure.upload_service import (

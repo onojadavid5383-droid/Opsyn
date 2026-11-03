@@ -92,7 +92,8 @@ vi.mock('../api/index', () => {
     dashboardApi: { getSummary: vi.fn().mockResolvedValue({ tasks: { open: 57, overdue: 7, today: 5 }, infrastructure: { total_nodes: 0, active_nodes: 0 } }) },
     infrastructureApi: {
       getUtilisation: vi.fn().mockResolvedValue([{ site_id: 's', name: 'Lekki POP', used: 482, total: 512, utilisation_pct: 94 }]),
-      getMap: vi.fn().mockResolvedValue({ sites: [], olts: [{ id: 'l1', name: 'OLT-A', latitude: 6.4, longitude: 3.4 }], nodes: [], routes: [], cabinets: [], splitters: [] }),
+      // The Command Center map uses the lightweight dashboard endpoint (sites + OLTs only).
+      getDashboardMap: vi.fn().mockResolvedValue({ sites: [], olts: [{ id: 'l1', name: 'OLT-A', latitude: 6.4, longitude: 3.4 }] }),
     },
     reportsApi: {
       getTrends: vi.fn().mockImplementation(({ metric }: { metric: string }) => Promise.resolve(trend(metric === 'outages_opened'))),

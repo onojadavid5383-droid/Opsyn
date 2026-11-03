@@ -20,11 +20,11 @@ def send_deadline_reminders(self):
 
 async def _send_reminders():
     from sqlalchemy import select
-    from app.core.database import AsyncSessionLocal
+    from app.tasks._db import task_session
     from app.modules.tasks.models import Task
     from app.modules.notifications.service import notification_service
 
-    async with AsyncSessionLocal() as db:
+    async with task_session() as db:
         tomorrow = datetime.datetime.utcnow() + datetime.timedelta(days=1)
         now      = datetime.datetime.utcnow()
 
@@ -39,7 +39,8 @@ async def _send_reminders():
 
         for task in tasks:
             if task.assignee_user_id:
-                await notification_service.create_system_notification(
+                await notification_service.create_notification(
+                    db=db,
                     recipient_id=str(task.assignee_user_id),
                     notif_type="deadline_reminder",
                     title=f"Task due tomorrow: {task.title}",
@@ -48,7 +49,8 @@ async def _send_reminders():
                     tenant_id=str(task.tenant_id),
                 )
             if task.created_by and task.created_by != task.assignee_user_id:
-                await notification_service.create_system_notification(
+                await notification_service.create_notification(
+                    db=db,
                     recipient_id=str(task.created_by),
                     notif_type="deadline_reminder",
                     title=f"Task you created is due tomorrow: {task.title}",
@@ -56,3 +58,7 @@ async def _send_reminders():
                     action_url=f"/tasks/{task.id}",
                     tenant_id=str(task.tenant_id),
                 )
+
+        # Notifications ride the task's own session: the fire-and-forget helper
+        # opens the app's global pool, which breaks on the next asyncio.run().
+        await db.commit()

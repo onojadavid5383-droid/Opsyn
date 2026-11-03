@@ -1,7 +1,7 @@
 # ============================================================
 # OPSYN TENANTS ROUTER — app/modules/tenants/router.py
 # Tenant registration and management endpoints.
-# POST /tenants/register — public endpoint (no auth required)
+# POST /tenants/register — platform administrator only
 # GET  /tenants/me       — returns calling tenant's data
 # PATCH /tenants/me      — update tenant settings (Admin only)
 # ============================================================
@@ -9,23 +9,23 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_db
+from app.core.database import get_db, get_system_db
 from app.modules.tenants.schemas import TenantRegisterRequest, TenantSettingsUpdate
 from app.modules.tenants.service import tenant_service
 from app.modules.tenants.setup_service import apply_fttx_template
-from app.dependencies.auth import get_current_user
+from app.dependencies.auth import get_current_user, require_platform_admin
 from app.modules.staff.models import User
 
 router = APIRouter()
 
 
-@router.post("/register", status_code=201)
+@router.post("/register", status_code=201, dependencies=[Depends(require_platform_admin)])
 async def register_tenant(
     payload: TenantRegisterRequest,
-    db:      AsyncSession = Depends(get_db),
+    db:      AsyncSession = Depends(get_system_db),
 ):
     """
-    Public endpoint — no auth required.
+    Platform administrator endpoint.
     Creates a new tenant, provisions admin user, applies FTTx template.
     """
     tenant, admin_user_id = await tenant_service.register(db, payload)

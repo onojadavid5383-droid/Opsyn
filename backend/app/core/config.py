@@ -5,8 +5,21 @@
 # ============================================================
 
 from pydantic_settings import BaseSettings
-from pydantic import ConfigDict, Field, field_validator
+from pydantic import ConfigDict, Field, field_validator, model_validator
 from typing import Literal
+from uuid import UUID
+
+# Fragments of the placeholder secrets shipped in templates (.env.example, the
+# k8s manifest) and the usual variants of them. Matched after normalisation.
+_SECRET_PLACEHOLDER_MARKERS = (
+    "change-me", "changeme", "replace-this", "replace-with", "replace-me",
+    "your-secret", "placeholder", "example",
+)
+
+_PUBLISHED_TEST_SECRETS = {
+    "test-secret-key-minimum-32-characters-long-for-jwt-signing",
+    "ci-test-secret-key-minimum-32-characters-long",
+}
 
 
 class Settings(BaseSettings):
@@ -16,20 +29,46 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    @model_validator(mode="after")
+    def reject_published_test_secrets(self):
+        if self.ENVIRONMENT != "testing" and self.SECRET_KEY in _PUBLISHED_TEST_SECRETS:
+            raise ValueError("Published test SECRET_KEY values are only allowed in ENVIRONMENT=testing.")
+        return self
+
     @field_validator("SECRET_KEY")
     @classmethod
     def validate_secret_key(cls, value: str) -> str:
-        if len(value) < 32 or value.lower().startswith(("replace-", "change-me")):
-            raise ValueError("SECRET_KEY must be a unique secret of at least 32 characters.")
+        # Normalise separators so CHANGE_ME_..., change-me-..., Change Me ... and
+        # changeme all match; the k8s template's "CHANGE_ME_minimum_..." used to
+        # slip past a check for a literal "change-me" prefix.
+        normalised = value.lower().replace("_", "-").replace(" ", "-")
+        placeholder = any(marker in normalised for marker in _SECRET_PLACEHOLDER_MARKERS)
+        if len(value) < 32 or placeholder or len(set(value)) < 8:
+            raise ValueError(
+                "SECRET_KEY must be a unique random secret of at least 32 characters "
+                "(not a template placeholder). Generate one with: "
+                "python -c \"import secrets; print(secrets.token_hex(32))\""
+            )
         return value
 
     # ── App ──────────────────────────────────────────────────
     APP_NAME:    str  = "Opsyn"
     ENVIRONMENT: str  = "development"
     DEBUG:       bool = False
+    # Operator-managed authority; tenant roles cannot grant platform access.
+    # Environment value is a JSON array of existing user UUIDs. Empty denies all.
+    PLATFORM_ADMIN_USER_IDS: list[UUID] = Field(default_factory=list)
 
     # ── Database ─────────────────────────────────────────────
+    # DATABASE_URL is the restricted application role: no superuser, no
+    # BYPASSRLS, so row-level security holds for every API query.
     DATABASE_URL: str
+    # SYSTEM_DATABASE_URL is the privileged role (owner, BYPASSRLS) for work
+    # that must cross tenants on purpose: migrations, login/registration
+    # lookups, Celery sweeps and seeding. Unset means "same as DATABASE_URL",
+    # which keeps a single-role setup booting only where verify_db_roles()
+    # allows it (ENVIRONMENT=testing).
+    SYSTEM_DATABASE_URL: str = ""
 
     # ── Redis ────────────────────────────────────────────────
     REDIS_URL:         str = "redis://localhost:6379/0"
@@ -66,6 +105,9 @@ class Settings(BaseSettings):
     # ── Rate limiting ────────────────────────────────────────
     LOGIN_RATE_LIMIT_ATTEMPTS: int = 5
     LOGIN_RATE_LIMIT_WINDOW:   int = 900
+    # Invite activation and password reset, per client IP.
+    TOKEN_REDEEM_RATE_LIMIT_ATTEMPTS: int = 10
+    TOKEN_REDEEM_RATE_LIMIT_WINDOW:   int = 900
 
     # Export budgets (shared across API workers through Redis)
     EXPORT_MAX_ROWS: int = Field(default=5000, ge=1, le=40000)
@@ -94,6 +136,10 @@ class Settings(BaseSettings):
     # Feature flags for gradual rollout
     ENABLE_MOBILE_FORM_EXPORT: bool = True     # XForm export for KoboCollect
     ENABLE_MIGRATION_ROLLBACK: bool = True     # Allow rollback of migrations
+
+    @property
+    def SYSTEM_DB_URL(self) -> str:
+        return self.SYSTEM_DATABASE_URL or self.DATABASE_URL
 
     @property
     def ALLOWED_ORIGINS(self) -> list[str]:

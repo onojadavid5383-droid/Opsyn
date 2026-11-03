@@ -41,7 +41,6 @@ from .config import (
     CAPACITY_PROFILES,
     POLE_PATH_TOLERANCE_M,
     POLE_TENSION_INTERVAL_M,
-    TOPOLOGY_SNAP_TOLERANCE,
     CapacityProfile,
     CascadeArchitecture,
     PONArchitecture,
@@ -313,7 +312,6 @@ def populate_boq_layer(boq_layer: QgsVectorLayer,
             all_streets.append(street)
 
     # ── Build spatial index for poles so we can assign them to streets ─────────
-    pole_road_index = QgsSpatialIndex()
     pole_id_to_road: Dict[int, int] = {}  # pole fid -> nearest road fid
     if pole_layer and pole_layer.featureCount() > 0:
         road_si = QgsSpatialIndex()
@@ -737,8 +735,6 @@ def compute_aerial_accessories(
     # snapped geometry.  Two structures within TOPOLOGY_SNAP_TOLERANCE
     # of each other are treated as the same pole.
     # ------------------------------------------------------------------
-    SNAP = TOPOLOGY_SNAP_TOLERANCE * 2
-
     def _pt_key(pt: Optional[QgsPointXY]) -> Optional[str]:
         if pt is None:
             return None

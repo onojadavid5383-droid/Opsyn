@@ -6,7 +6,7 @@ from __future__ import annotations
 import uuid
 import datetime
 from typing import List
-from sqlalchemy import String, Text, Boolean, Integer, ForeignKey, DateTime
+from sqlalchemy import String, Text, Boolean, Integer, ForeignKey, DateTime, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -58,7 +58,7 @@ class DeptWorkflow(Base):
     __allow_unmapped__ = True
 
     id:              Mapped[uuid.UUID]               = mapped_column(
-        primary_key=True, server_default="gen_random_uuid()", default=uuid.uuid4
+        primary_key=True, server_default=text("gen_random_uuid()"), default=uuid.uuid4
     )
     tenant_id:       Mapped[uuid.UUID]               = mapped_column(ForeignKey("tenants.id"), nullable=False)
     name:            Mapped[str]                     = mapped_column(String(200), nullable=False)
@@ -95,7 +95,7 @@ class DeptWorkflowEdge(Base):
     __allow_unmapped__ = True
 
     id:                  Mapped[uuid.UUID]        = mapped_column(
-        primary_key=True, server_default="gen_random_uuid()", default=uuid.uuid4
+        primary_key=True, server_default=text("gen_random_uuid()"), default=uuid.uuid4
     )
     workflow_id:         Mapped[uuid.UUID]        = mapped_column(
         ForeignKey("dept_workflows.id", ondelete="CASCADE"), nullable=False

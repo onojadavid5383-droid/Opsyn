@@ -306,14 +306,7 @@ class _QuietLogger:
 import heapq
 import math
 from collections import defaultdict
-from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple
-
-from .geometry_compat import QgsGeometry, QgsPointXY, QgsVectorLayer
-from .spatial_utils import DistanceCalculator
-
-if TYPE_CHECKING:
-    from .domain import RoadSegment
+from typing import Any
 
 
 # ── Low-level geometry helpers ──────────────────────────────────────────────

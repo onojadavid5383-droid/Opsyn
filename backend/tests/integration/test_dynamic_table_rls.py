@@ -12,10 +12,10 @@ Two details make this harder than it looks, and both are load-bearing:
    non-superuser, non-BYPASSRLS role. Without that this whole file would pass
    vacuously. test_probe_role_is_itself_unprivileged() guards that.
 
-2. The policy's USING clause fails open (unset GUC sees everything, matching
-   0029/0081/0095) but its WITH CHECK clause does not -- it has no NULL-safe
-   branch, so a write with no GUC is rejected. Reads and writes therefore
-   behave differently on purpose, and both are asserted below.
+2. Since 0107 the policy is deny-by-default for reads and writes alike: an
+   unset GUC matches no row. Cross-tenant work uses a BYPASSRLS role instead
+   (SYSTEM_DATABASE_URL), so nothing may rely on an unset GUC seeing rows.
+   Both directions are asserted below, for static and dynamic tables.
 """
 
 from __future__ import annotations
@@ -133,21 +133,19 @@ class TestStaticTableNullif:
             'cast; 0097 should have rewritten all of them'
         )
 
-    async def test_static_policy_admits_empty_guc(self, db_session, probe_role):
+    async def test_static_policy_denies_empty_guc(self, db_session, tenants, probe_role):
         """
-        The behaviour the rewrite exists to enable.
-
-        Same shape as the dynamic-table case: an empty GUC must return rows
-        (fail open) rather than raise. Run as the non-superuser probe, because
-        a superuser skips the policy entirely and would pass regardless.
+        An empty GUC returns no rows (deny by default) rather than every row or
+        an `invalid input syntax for uuid` error. Rows are known to exist (the
+        fixture adds two tenants), so an empty result is the policy, not an
+        empty table. Run as the non-superuser probe, because a superuser skips
+        the policy entirely and would pass regardless.
         """
         await db_session.execute(
-            text(f'GRANT SELECT ON users TO "{probe_role}"')
+            text(f'GRANT SELECT ON tenants TO "{probe_role}"')
         )
-        seen = await _rows(db_session, 'SELECT id FROM users', probe_role, None)
-        # Whether the table has rows is irrelevant; the assertion is that the
-        # query completed instead of raising `invalid input syntax for uuid`.
-        assert isinstance(seen, list)
+        seen = await _rows(db_session, 'SELECT id FROM tenants', probe_role, None)
+        assert seen == []
 
     async def test_static_policy_still_scopes_a_real_tenant(
         self, db_session, tenants, probe_role,
@@ -267,13 +265,12 @@ class TestDynamicTableRls:
         finally:
             await savepoint.rollback()
 
-    async def test_unset_guc_reads_are_unfiltered_by_design(
+    async def test_unset_guc_reads_see_nothing(
         self, db_session, table, tenants, probe_role,
     ):
         """
-        Documents the deliberate fail-open read path: a worker or admin script
-        that never sets the GUC still sees rows. Celery depends on this, so it
-        is pinned here rather than left to a comment.
+        Deny by default: a session that never sets the GUC sees no rows, even
+        though one exists. Workers that need every tenant use a BYPASSRLS role.
         """
         alpha, _beta = tenants
         tbl = quote_ident(table, 'table_name')
@@ -287,12 +284,12 @@ class TestDynamicTableRls:
         )
 
         seen = await _rows(db_session, f'SELECT tenant_id FROM {tbl}', probe_role, None)
-        assert seen == [str(alpha.id)]
+        assert seen == []
 
     async def test_unset_guc_writes_are_refused(
         self, db_session, table, tenants, probe_role,
     ):
-        """The asymmetry with the read path, asserted so it cannot drift."""
+        """Writes with no GUC are refused, same as reads."""
         alpha, _beta = tenants
         tbl = quote_ident(table, 'table_name')
         await db_session.execute(
@@ -312,6 +309,65 @@ class TestDynamicTableRls:
                         f"VALUES (:t, 'No Guc')"
                     ),
                     {'t': str(alpha.id)},
+                )
+            assert 'row-level security' in str(exc.value).lower()
+        finally:
+            await savepoint.rollback()
+
+
+STRICT_QUAL = "({col} = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
+
+
+class TestEveryTenantTableIsDenyByDefault:
+    """
+    Catalog-wide guard for 0107. Any migration that adds a tenant table without
+    RLS, without FORCE, with a second policy, or with a fail-open expression
+    fails here -- that is how the 0029-era policies drifted unnoticed.
+    """
+
+    async def test_every_tenant_table_has_one_strict_forced_policy(self, db_session):
+        rows = (await db_session.execute(text("""
+            SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity,
+                   count(p.oid) AS n_policies,
+                   min(pg_get_expr(p.polqual, p.polrelid))      AS qual,
+                   min(pg_get_expr(p.polwithcheck, p.polrelid)) AS with_check
+            FROM pg_class c
+            JOIN pg_namespace ns ON ns.oid = c.relnamespace
+            LEFT JOIN pg_policy p ON p.polrelid = c.oid
+            WHERE ns.nspname = 'public' AND c.relkind IN ('r', 'p')
+              AND (c.relname = 'tenants' OR EXISTS (
+                    SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid
+                      AND a.attname = 'tenant_id' AND NOT a.attisdropped))
+            GROUP BY c.relname, c.relrowsecurity, c.relforcerowsecurity
+        """))).all()
+        assert len(rows) > 50, 'catalog query found suspiciously few tenant tables'
+
+        problems = []
+        for name, enabled, forced, n, qual, check in rows:
+            expected = STRICT_QUAL.format(col='id' if name == 'tenants' else 'tenant_id')
+            if not (enabled and forced):
+                problems.append(f'{name}: RLS enabled={enabled} forced={forced}')
+            elif n != 1:
+                problems.append(f'{name}: {n} policies')
+            elif qual != expected or check != expected:
+                problems.append(f'{name}: USING={qual!r} WITH CHECK={check!r}')
+        assert not problems, '\n'.join(problems)
+
+    async def test_static_cross_tenant_write_is_rejected(self, db_session, tenants, probe_role):
+        """Before 0107 most static policies had no WITH CHECK, so this succeeded."""
+        alpha, beta = tenants
+        await db_session.execute(text(f'GRANT INSERT ON departments TO "{probe_role}"'))
+        await db_session.execute(text(f'SET LOCAL ROLE "{probe_role}"'))
+        await db_session.execute(
+            text("SELECT set_config('app.tenant_id', :t, true)"), {'t': str(alpha.id)},
+        )
+        savepoint = await db_session.begin_nested()
+        try:
+            with pytest.raises(DBAPIError) as exc:
+                await db_session.execute(
+                    text("INSERT INTO departments (id, tenant_id, name) "
+                         "VALUES (gen_random_uuid(), :t, 'Smuggled')"),
+                    {'t': str(beta.id)},
                 )
             assert 'row-level security' in str(exc.value).lower()
         finally:

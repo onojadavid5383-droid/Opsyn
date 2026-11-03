@@ -19,7 +19,8 @@ from sqlalchemy import select, text
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
-from app.core.database import AsyncSessionLocal
+from app.core.database import SystemSessionLocal
+from scripts._guard import ensure_seed_allowed
 from app.core.security import hash_password
 from app.modules.organisation.models import Department, Team, Region
 from app.modules.all_modules import Role
@@ -124,14 +125,14 @@ async def _create_user(
     )).scalars().first()
 
     if existing:
-        # Update password hash so dev credentials always work after re-seed
-        existing.password_hash = hash_password(user_def["password"])
+        # The password is left alone: re-seeding must never reset an existing
+        # account's credentials back to the published default.
         existing.is_active = True
         if existing.staff_profile:
             existing.staff_profile.first_name = user_def["first_name"]
             existing.staff_profile.last_name  = user_def["last_name"]
             existing.staff_profile.status     = "active"
-        print(f"  · User updated: {user_def['email']}")
+        print(f"  · User updated: {user_def['email']} (password unchanged)")
         return existing
 
     user = User(
@@ -165,7 +166,8 @@ async def _create_user(
 
 
 async def seed():
-    async with AsyncSessionLocal() as db:
+    ensure_seed_allowed("seed.py")
+    async with SystemSessionLocal() as db:
         print("\n🌱 Opsyn full database seed — Powered by SlimTech")
         print("─" * 55)
 
@@ -254,7 +256,7 @@ async def seed():
         if existing_admin:
             # Use whichever id the existing user has (avoid inserting duplicate username)
             admin_id = existing_admin.id
-            existing_admin.password_hash = hash_password(ADMIN_USER["password"])
+            # Password deliberately not reset -- see _create_user.
             existing_admin.is_active = True
             # Ensure staff profile exists/updated
             if existing_admin.staff_profile:
@@ -271,7 +273,7 @@ async def seed():
                     joined_at=date.today(), created_by=admin_id,
                 ))
             await db.flush()
-            print(f"  · Admin exists/updated: {ADMIN_USER['email']}")
+            print(f"  · Admin exists/updated: {ADMIN_USER['email']} (password unchanged)")
         else:
             # Insert a new admin with the fixed UUID so FK references in seed can use it
             admin_id = FIXED_ADMIN_ID
@@ -396,7 +398,7 @@ async def seed():
         await db.commit()
 
         print("\n✅ Seed complete — Opsyn is ready.")
-        print("\n   Credentials:")
+        print("\n   Default credentials (accounts created by this run; existing accounts keep their password):")
         print(f"   Admin:   {ADMIN_USER['email']}   / {ADMIN_USER['password']}")
         print(f"   Manager: {MANAGER_USER['email']} / {MANAGER_USER['password']}")
         print(f"\n   Frontend: http://localhost:5173")

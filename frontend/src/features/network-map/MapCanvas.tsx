@@ -16,7 +16,9 @@
 // ============================================================
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import maplibregl, { type Map as MlMap, type RasterLayerSpecification } from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
+import type { Map as MlMap, RasterLayerSpecification } from 'maplibre-gl';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { OSM_ATTRIBUTION, OSM_TILE_SOURCES } from '../../lib/basemap';
 import { tokenStore } from '../../api/client';
@@ -24,6 +26,11 @@ import { isApiUrl } from '../../api/network.api';
 import { MapInstanceProvider, type MapCtx, type TileHealth } from './mapContext';
 import { webglAvailable } from './mapMath';
 import type { NetworkBasemap } from './store';
+
+// MapLibre 6 runs tile parsing in a separate module worker and must be told
+// where the bundler put it; otherwise it requests a path that was never
+// emitted and the map draws no data layers.
+maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
 const BASEMAP_SOURCE = 'basemap';
 const BASEMAP_LAYER = 'basemap';
@@ -80,7 +87,7 @@ export function MapCanvas({ basemap, className, children, label, onMapChange }: 
       attributionControl: false,
       dragRotate: false,
       pitchWithRotate: false,
-      transformRequest: url => (isApiUrl(url)
+      transformRequest: (url: string) => (isApiUrl(url)
         ? { url, headers: { Authorization: `Bearer ${tokenStore.get() ?? ''}` } }
         : { url }),
       style: {
@@ -176,7 +183,7 @@ export function MapCanvas({ basemap, className, children, label, onMapChange }: 
     map.setLayoutProperty(BASEMAP_LAYER, 'visibility', basemap === 'none' ? 'none' : 'visible');
     if (basemap !== 'none') {
       for (const [k, v] of Object.entries(RASTER_PAINT[basemap] ?? {})) {
-        map.setPaintProperty(BASEMAP_LAYER, k, v);
+        map.setPaintProperty(BASEMAP_LAYER, k as keyof NonNullable<RasterLayerSpecification['paint']>, v);
       }
     }
   }, [map, basemap]);

@@ -11,7 +11,10 @@ const user = {
 
 describe('session state', () => {
   beforeEach(() => {
-    useAuthStore.getState().clearAuth();
+    // Back to the store's real initial state. clearAuth() would leave it
+    // 'unauthenticated', so the bootstrap assertion below could never hold.
+    useAuthStore.setState(useAuthStore.getInitialState(), true);
+    tokenStore.clear();
     localStorage.clear();
   });
 

@@ -319,6 +319,10 @@ class TestRunFullValidation:
         assert summary.duplicate_rows == 0
         assert summary.status        == "validated"
 
+    # No tenant-defined upload schema: these tests exercise the built-in
+    # file checks, and a bare AsyncMock cannot answer the schema lookup.
+    @patch("app.modules.infrastructure.upload_service.get_upload_schema_snapshot",
+           AsyncMock(return_value=None))
     @pytest.mark.asyncio
     async def test_invalid_file_extension_returns_failed(self):
         db = AsyncMock()
@@ -333,6 +337,10 @@ class TestRunFullValidation:
         )
         assert summary.status == "failed"
 
+    # No tenant-defined upload schema: these tests exercise the built-in
+    # file checks, and a bare AsyncMock cannot answer the schema lookup.
+    @patch("app.modules.infrastructure.upload_service.get_upload_schema_snapshot",
+           AsyncMock(return_value=None))
     @pytest.mark.asyncio
     async def test_missing_header_returns_failed(self):
         """File with missing required column → status=failed."""

@@ -71,20 +71,22 @@ function renderModal(props: Partial<{ open: boolean; onClose: () => void; initia
 describe('NewTaskModal — rendering', () => {
   beforeEach(() => { vi.clearAllMocks(); });
 
+  // "Create new task" is the dialog's accessible name (aria-label), not visible
+  // text, so these query by role rather than by text.
   it('renders nothing when open=false', () => {
     renderModal({ open: false });
-    expect(screen.queryByText(/create new task/i)).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('renders scope selection screen by default', () => {
     renderModal();
-    expect(screen.getByText(/internal task/i)).toBeTruthy();
-    expect(screen.getByText(/external task/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /within my department/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /with another department/i })).toBeTruthy();
   });
 
-  it('renders header title', () => {
+  it('labels the dialog "Create new task"', () => {
     renderModal();
-    expect(screen.getByText(/create new task/i)).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: /create new task/i })).toBeTruthy();
   });
 });
 
@@ -95,18 +97,18 @@ describe('NewTaskModal — rendering', () => {
 describe('NewTaskModal — scope selection', () => {
   beforeEach(() => { vi.clearAllMocks(); });
 
-  it('clicking Internal Task advances to internal form', async () => {
+  it('choosing "Within my department" advances to the internal form', async () => {
     renderModal();
-    await userEvent.click(screen.getByText('Internal Task'));
+    await userEvent.click(screen.getByRole('button', { name: /within my department/i }));
     await waitFor(() => {
       // Internal form has the task name input
       expect(screen.getByPlaceholderText(/enter task name/i)).toBeTruthy();
     });
   });
 
-  it('clicking External Task advances to external form', async () => {
+  it('choosing "With another department" advances to the external form', async () => {
     renderModal();
-    await userEvent.click(screen.getByText('External Task'));
+    await userEvent.click(screen.getByRole('button', { name: /with another department/i }));
     await waitFor(() => {
       // External form mentions routing to department
       expect(screen.getByText(/routes to another department/i)).toBeTruthy();
@@ -151,19 +153,18 @@ describe('NewTaskModal — internal form', () => {
 describe('NewTaskModal — close behaviour', () => {
   beforeEach(() => { vi.clearAllMocks(); });
 
-  it('renders a close button (✕)', () => {
-    renderModal();
-    // Close is usually rendered as ✕ or via the backdrop
-    const closeEl = screen.queryByText('✕') ?? screen.queryByLabelText(/close/i);
-    // Either exists or the modal traps via backdrop — just ensure modal rendered
-    expect(screen.getByText(/create new task/i)).toBeTruthy();
+  it('the Close button calls onClose', async () => {
+    const onClose = vi.fn();
+    renderModal({ onClose });
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(onClose).toHaveBeenCalled();
   });
 
   it('initialScope=external skips scope selector', async () => {
     renderModal({ initialScope: 'external' });
     await waitFor(() => {
-      // Should show external form elements
-      expect(screen.queryByText('Internal Task')).toBeNull();
+      expect(screen.getByText(/routes to another department/i)).toBeTruthy();
     });
+    expect(screen.queryByRole('button', { name: /within my department/i })).toBeNull();
   });
 });
