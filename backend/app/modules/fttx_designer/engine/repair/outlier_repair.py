@@ -14,11 +14,13 @@ repair passes are tightly coupled to earlier pipeline invariants.
 
 from __future__ import annotations
 
+from collections import Counter
 from typing import Dict, List, Optional, Tuple
 
 from .. import runtime_config as rc
 from ..config import CAPACITY_PROFILES, PONArchitecture, CapacityProfile
 from ..domain import FAT, FDT, RoadSegment
+from ..fdt_boundary import _blocked_summary
 from ..fdt_anchor import _distance_to_fdt_anchor, _recompute_fdt_anchor, _renumber_fdt_wings
 from ..geometry_compat import QgsFeature, QgsGeometry, QgsPointXY, QgsSpatialIndex
 from ..homepass_assignment import _parse_homepass_value
@@ -218,6 +220,7 @@ def _repair_fdt_outliers_by_relay(
     moved = 0
     swapped = 0
     blocked_logged = set()
+    blocked = Counter()
 
     # v12 speed: memoize road-graph distances across the whole repair (safe:
     # anchors only shift when we mutate an FDT, and we invalidate that FDT's
@@ -332,11 +335,8 @@ def _repair_fdt_outliers_by_relay(
             blocked_key = (id(fat_x), source.name, target.name, kind)
             if blocked_key not in blocked_logged:
                 blocked_logged.add(blocked_key)
-                logger.log(
-                    f"[FDT-MOVE-BLOCKED] FAT={getattr(fat_x, 'name', '<unnamed>')} "
-                    f"FROM={source.name} TO={target.name} "
-                    f"REASON=WOULD_BREAK_B2B_HOP_RULES (relay {kind})"
-                )
+                blocked[(f"WOULD_BREAK_B2B_HOP_RULES (relay {kind})", source.name,
+                         getattr(fat_x, 'name', '<unnamed>'))] += 1
 
         if best_action is None:
             break
@@ -375,6 +375,8 @@ def _repair_fdt_outliers_by_relay(
         _refresh_fdt(target)
         anchor_idx, fid_map = _build_fdt_anchor_index(fdts)
 
+    if blocked:
+        logger.log("[FDT-MOVE-BLOCKED] relay outlier repair: " + _blocked_summary(blocked))
     if moved or swapped:
         logger.log(
             f"Relay outlier repair complete — {moved} direct move(s), "

@@ -23,6 +23,7 @@ from . import runtime_config as rc
 from .config import CAPACITY_PROFILES, CascadeArchitecture, PONArchitecture
 from .domain import FAT, FDT, CableSegment
 from .hop_limits import _b2b_endpoint, b2b_hop_limit, is_b2b_detour
+from .repair.repair_context import RepairContext, default_context
 from .repair.wing_repair import _repair_wing_chain_continuity, _repair_wing_membership_by_swap
 from .structures import _point_side_of_road, calculate_offset_point
 from .wing_assignment import create_fdt_wing_cascades
@@ -87,6 +88,7 @@ def settle_wings_on_final_endpoints(
     profile=None,
     cascade_architecture: Optional[CascadeArchitecture] = None,
     max_rounds: int = MAX_POST_SNAP_SETTLE_ROUNDS,
+    ctx: Optional[RepairContext] = None,
 ) -> Dict[str, int]:
     """Re-order and repair every wing against the final cable endpoints.
 
@@ -104,6 +106,7 @@ def settle_wings_on_final_endpoints(
         return summary
 
     profile = profile or CAPACITY_PROFILES[PONArchitecture.SINGLE_PON]
+    ctx = default_context(ctx)
     logger.start_module("Post-Snap Wing Settle")
     rebuild_graph()
     for _round in range(max_rounds):
@@ -117,10 +120,11 @@ def settle_wings_on_final_endpoints(
         create_fdt_wing_cascades(fdts, logger, cascade_architecture=cascade_architecture,
                                  dist_calc=dist_calc, topo=topo, profile=profile)
         swaps = _repair_wing_membership_by_swap(
-            fdts, logger, roads=roads, dist_calc=dist_calc, topo=topo, profile=profile)
+            fdts, logger, roads=roads, dist_calc=dist_calc, topo=topo, profile=profile,
+            ctx=ctx)
         owners_mid = _ownership_signature(fdts)
         _repair_wing_chain_continuity(fdts, logger, roads=roads, dist_calc=dist_calc,
-                                      topo=topo, profile=profile)
+                                      topo=topo, profile=profile, ctx=ctx)
         if swaps or _ownership_signature(fdts) != owners_mid:
             create_fdt_wing_cascades(fdts, logger, cascade_architecture=cascade_architecture,
                                      dist_calc=dist_calc, topo=topo, profile=profile)
@@ -212,6 +216,7 @@ def repair_routed_violations(
     profile=None,
     cascade_architecture: Optional[CascadeArchitecture] = None,
     max_attempts: int = MAX_POST_ROUTE_REPAIR_ATTEMPTS,
+    ctx: Optional[RepairContext] = None,
 ) -> Tuple[List[CableSegment], Dict[str, object]]:
     """Repair, re-route and re-check hops that only failed once routed.
 
@@ -228,6 +233,7 @@ def repair_routed_violations(
     rule: whatever still violates is left for the authoritative gates.
     """
     profile = profile or CAPACITY_PROFILES[PONArchitecture.SINGLE_PON]
+    ctx = default_context(ctx)
     summary: Dict[str, object] = {'attempts': 0, 'rerouted_fdts': 0, 'initial': 0,
                                   'final': 0, 'stopped': 'clean'}
     bad = routed_hop_violations(cables, dist_calc)
@@ -259,9 +265,9 @@ def repair_routed_violations(
         endpoints_before = {id(f): _endpoint_key(f) for f in all_fats}
 
         _repair_wing_membership_by_swap(affected, logger, roads=roads, dist_calc=dist_calc,
-                                        topo=topo, profile=profile)
+                                        topo=topo, profile=profile, ctx=ctx)
         _repair_wing_chain_continuity(fdts, logger, roads=roads, dist_calc=dist_calc,
-                                      topo=topo, profile=profile)
+                                      topo=topo, profile=profile, ctx=ctx)
         changed = [fdt for fdt in fdts
                    if _fdt_signature(fdt, profile.wings) != before[fdt.name]]
         if not changed:

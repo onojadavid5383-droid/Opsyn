@@ -25,6 +25,7 @@ from typing import Dict, List, Optional, Tuple
 
 from . import runtime_config as rc
 from .config import MAX_MOVES_PER_FAT, PON_WINGS, CapacityProfile, PONArchitecture, CAPACITY_PROFILES
+from . import distance_oracle as _distance_oracle_mod
 from .distance_oracle import _network_distance
 from .domain import FAT, FDT, RoadSegment
 from .errors import ValidationError
@@ -47,7 +48,11 @@ from .topology import RoadTopologyEngine
 # FAT-21A-02 appeared in 28 separate repair actions. Every pass reported
 # stable=False and the loop exhausted its budget. A shared budget makes the
 # churn terminate.
-_REPAIR_MOVE_LEDGER: Dict[str, int] = {}
+#
+# Keyed by object identity, not name: every ownership change renames the FAT
+# (_apply_explicit_wing_order rewrites fat.name from its new FDT and wing), so
+# a name-keyed ledger handed every moved FAT a fresh budget.
+_REPAIR_MOVE_LEDGER: Dict[int, int] = {}
 
 
 def reset_repair_move_ledger() -> None:
@@ -55,14 +60,13 @@ def reset_repair_move_ledger() -> None:
 
 
 def _repair_budget_left(fat: 'FAT') -> bool:
-    return _REPAIR_MOVE_LEDGER.get(getattr(fat, 'name', ''), 0) < MAX_MOVES_PER_FAT
+    return _REPAIR_MOVE_LEDGER.get(id(fat), 0) < MAX_MOVES_PER_FAT
 
 
 def _record_repair_move(*fats) -> None:
     for fat in fats:
-        name = getattr(fat, 'name', '')
-        if name:
-            _REPAIR_MOVE_LEDGER[name] = _REPAIR_MOVE_LEDGER.get(name, 0) + 1
+        if fat is not None:
+            _REPAIR_MOVE_LEDGER[id(fat)] = _REPAIR_MOVE_LEDGER.get(id(fat), 0) + 1
 
 
 def _fat_sequence_number(fat: FAT) -> int:
@@ -268,6 +272,18 @@ def _optimal_wing_order(
     return order
 
 
+def _wing_chain_excess(
+    fdt: FDT,
+    wing_fats: List[FAT],
+    dist_calc: Optional['DistanceCalculator'] = None,
+    topo: Optional['RoadTopologyEngine'] = None,
+) -> float:
+    """Total metres by which the wing's hops break the hard hop rules (length
+    limit or detour); 0.0 for a compliant wing."""
+    return sum(dist - limit for _i, _f, dist, limit, _p in
+               _wing_chain_violations(fdt, wing_fats, dist_calc=dist_calc, topo=topo))
+
+
 def _wing_chain_is_valid(
     fdt: FDT,
     wing_fats: List[FAT],
@@ -378,6 +394,53 @@ def _apply_explicit_wing_order(
     _apply_fat_traceability(fdt, dist_calc=dist_calc, topo=topo, roads=roads)
 
 
+def _within_hop_reach(
+    fdt: FDT,
+    candidate: FAT,
+    members: List[FAT],
+    dist_calc: Optional['DistanceCalculator'] = None,
+) -> bool:
+    """False only when no insertion of ``candidate`` into ``fdt`` can be valid.
+
+    Every insertion position makes the FDT anchor or a wing member the hop
+    into ``candidate``. With the oracle live, _network_distance never returns
+    less than the straight line between the same endpoints, so a candidate
+    farther than the longest hop limit from all of them fails every position.
+    Repair passes call _best_valid_wing_insertion for every FDT in the area,
+    almost all of them kilometres away; this skips those without changing any
+    result. The legacy topology fallback carries no such bound, so no pruning
+    happens without the oracle.
+    """
+    if not hop_reach_prune_active():
+        return True
+    cand_pt = _b2b_endpoint(candidate)
+    fdt_pt = _b2b_endpoint(fdt)
+    if cand_pt is None or fdt_pt is None:
+        return True
+    reach = _hop_reach()
+    for pt in [fdt_pt] + [_b2b_endpoint(f) for f in members]:
+        if pt is None or _straight_distance(pt, cand_pt, dist_calc) <= reach:
+            return True
+    return False
+
+
+def hop_reach_prune_active() -> bool:
+    """The straight-line lower bound holds only on the oracle path."""
+    return _distance_oracle_mod._DISTANCE_ORACLE is not None
+
+
+def _hop_reach() -> float:
+    return max(b2b_hop_limit(0), b2b_hop_limit(1)) + rc.DROP_LENGTH_TOLERANCE
+
+
+def _fdt_within_reach_of(fdt: FDT, points, dist_calc=None) -> bool:
+    """True when the FDT's anchor or any member is within hop reach of any of
+    ``points`` — i.e. the FDT could take part in a hop touching them."""
+    reach = _hop_reach()
+    own = [p for p in [_b2b_endpoint(fdt)] + [_b2b_endpoint(f) for f in fdt.fats] if p is not None]
+    return any(_straight_distance(a, b, dist_calc) <= reach for a in own for b in points)
+
+
 def _best_valid_wing_insertion(
     fdt: FDT,
     candidate: FAT,
@@ -386,12 +449,17 @@ def _best_valid_wing_insertion(
     remove_fat: Optional[FAT] = None,
     pon: int = 1,
     profile: Optional['CapacityProfile'] = None,
+    ctx=None,
 ) -> Optional[Tuple[float, List[FAT], List[FAT]]]:
     """Find the lowest-cost valid wing order after inserting ``candidate``.
 
     Scoped to ``pon``'s two wings only (PON_WINGS[pon]) — a Dual-PON repair
     never considers wings outside the candidate's already-resolved PON (spec
     §A.6). Default ``pon=1`` reproduces the original A/B-only search exactly.
+
+    ``ctx`` (a repair.repair_context.RepairContext) is charged one evaluation
+    for every search that survives the reach prune, and raises
+    RepairBudgetExhausted when the stage budget is spent.
     """
     profile = profile or CAPACITY_PROFILES[PONArchitecture.SINGLE_PON]
     wing_lo, wing_hi = PON_WINGS[pon]
@@ -399,6 +467,10 @@ def _best_valid_wing_insertion(
                if fat is not candidate and fat is not remove_fat]
     base_hi = [fat for fat in _ordered_wing_fats(fdt, wing_hi)
                if fat is not candidate and fat is not remove_fat]
+    if not _within_hop_reach(fdt, candidate, base_lo + base_hi, dist_calc):
+        return None
+    if ctx is not None:
+        ctx.spend()
     best: Optional[Tuple[float, List[FAT], List[FAT]]] = None
 
     for wing_label, base in [(wing_lo, base_lo), (wing_hi, base_hi)]:

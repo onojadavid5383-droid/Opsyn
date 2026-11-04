@@ -88,7 +88,7 @@ STRICT_FAT_TO_FAT_HOP = True
 # "abort" to "complete, but register every surviving violation as a costed
 # engineering exception". Cables are flagged in core_info and listed in the log
 # either way; this only decides whether the run finishes.
-ALLOW_DOCUMENTED_B2B_EXCEPTIONS = False
+ALLOW_DOCUMENTED_B2B_EXCEPTIONS = True  # source script default
 B2B_EXCESS_COST_PER_M = 65.0  # $/m, 8-core cable; used only for reporting
 
 # [Fix 7] Convergence control. Repair passes were oscillating: the same FAT was
@@ -97,6 +97,18 @@ B2B_EXCESS_COST_PER_M = 65.0  # $/m, 8-core cable; used only for reporting
 # real margin, and no single FAT may be shuffled indefinitely.
 MIN_REPAIR_GAIN_M = 5.0  # metres of true improvement required to accept a move
 MAX_MOVES_PER_FAT = 6  # per run, across relay + chain + wing-swap repair
+
+# Work budget for one wing-repair stage (the pre-routing convergence loop, the
+# post-snap settle, the post-route repair). One evaluation is one insertion or
+# cluster-placement search that survived the geometric reach prune. When either
+# limit runs out the stage stops searching, reports the hops it could not fix,
+# and leaves the decision to the final validation gates — no rule is relaxed.
+WING_REPAIR_MAX_EVALUATIONS = 200000
+WING_REPAIR_DEADLINE_S = 300.0
+# The post-snap settle and the post-route repair only re-check a layout the
+# pre-routing stage already settled, so each gets a smaller budget.
+WING_REPAIR_SETTLE_MAX_EVALUATIONS = 60000
+WING_REPAIR_SETTLE_DEADLINE_S = 90.0
 
 SCRIPT_VERSION = "2026-09-04-v11-routing-graph-noding"
 
@@ -533,7 +545,7 @@ class FTTXConfig:
     b2b_routing_mode: B2BRoutingMode = B2BRoutingMode.ROAD
     # Explicit per-run opt-in: over-limit B2B hops remain listed and costed
     # as engineering exceptions instead of failing the design.
-    allow_documented_b2b_exceptions: bool = False
+    allow_documented_b2b_exceptions: bool = True
     # Underground options (used by UndergroundStrategy — Phase 3)
     ug_infrastructure_type: str = "handhole"  # "handhole" | "manhole"
     ug_spacing_m: float = 80.0  # structure spacing along road

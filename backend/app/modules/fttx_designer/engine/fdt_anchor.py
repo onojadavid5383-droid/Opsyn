@@ -10,6 +10,7 @@ cross-module imports.
 from __future__ import annotations
 
 import math
+from collections import Counter
 from typing import Dict, List, Optional
 
 from . import distance_oracle as _distance_oracle_mod
@@ -129,6 +130,24 @@ def _compute_fdt_anchor_from_fats(
     return centroid
 
 
+def _refresh_primary_road(fdt: FDT) -> Optional[int]:
+    """Keep ``fdt.primary_road_id`` on a road the FDT actually serves.
+
+    The anchor is snapped onto the primary road, so a primary road that
+    carries none of the FDT's FATs (every one of them moved away, or a
+    stale label from generation) drags the FDT onto a street it does not
+    serve — in one run six FDTs snapped to the same point 500-750 m from
+    their own FATs. In that case the road most of its FATs sit on takes
+    over; otherwise the primary road is left alone.
+    """
+    rids = [f.road_id for f in fdt.fats if f.road_id is not None]
+    if rids and fdt.primary_road_id not in rids:
+        counts = Counter(rids)
+        top = max(counts.values())
+        fdt.primary_road_id = min(rid for rid, n in counts.items() if n == top)
+    return fdt.primary_road_id
+
+
 def _recompute_fdt_anchor(
     fdt: FDT,
     roads: Optional[Dict[int, 'RoadSegment']] = None,
@@ -148,7 +167,7 @@ def _recompute_fdt_anchor(
     if not fdt.fats:
         return
 
-    primary_road_id = fdt.primary_road_id
+    primary_road_id = _refresh_primary_road(fdt)
     primary_road = roads.get(primary_road_id) if roads and primary_road_id is not None else None
 
     anchor = _compute_fdt_anchor_from_fats(fdt.fats, primary_road)
@@ -186,6 +205,7 @@ def _renumber_fdt_wings(
     # A centroid is always computable from FAT geometries alone, so the only
     # genuine failure case is an FDT with no FAT geometries at all, which
     # fails loudly instead of producing a geographically-wrong wing split.
+    _refresh_primary_road(fdt)
     primary_road = roads.get(fdt.primary_road_id) if roads and fdt.primary_road_id is not None else None
     anchor = _compute_fdt_anchor_from_fats(fdt.fats, primary_road) or fdt.snapped_geometry
     if anchor is None:

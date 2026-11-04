@@ -78,6 +78,9 @@ from .closures import (
 from .config import (
     B2BRoutingMode,
     MAX_MOVES_PER_FAT,
+    MIN_REPAIR_GAIN_M,
+    WING_REPAIR_SETTLE_DEADLINE_S,
+    WING_REPAIR_SETTLE_MAX_EVALUATIONS,
     SCRIPT_VERSION,
     CascadeArchitecture,
     DeploymentType,
@@ -102,6 +105,7 @@ from .output_layers import populate_output_layers
 from .perf_logger import PerformanceLogger
 from .repair.capacity_repair import _rebalance_fdts_for_capacity, attempt_fdt_capacity_absorption
 from .repair.outlier_repair import _repair_fdt_outliers_by_relay
+from .repair.repair_context import RepairContext, restore_design, snapshot_design
 from .repair.wing_repair import _repair_wing_chain_continuity, _repair_wing_membership_by_swap
 from .spatial_utils import DistanceCalculator, SpatialIndexManager
 from .strategies.aerial import AerialStrategy
@@ -122,7 +126,7 @@ from .validation import (
     log_final_capacity_audit,
     validate_all_wing_chain_graphs,
     validate_box_to_box_cable_constraints,
-    validate_b2b_detours,
+    report_b2b_detours,
     validate_capacity_and_absorption_model,
     validate_drop_cable_constraints,
     validate_fat_fdt_ownership,
@@ -564,8 +568,10 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
             )
 
         def _fdt_ownership_signature() -> tuple:
+            # Object identities, not names: names are rewritten whenever a FAT
+            # is renumbered, which made unchanged ownership look unstable.
             return tuple(sorted(
-                (fdt.name, tuple(sorted(f.name for f in fdt.fats)))
+                (id(fdt), tuple(sorted(id(f) for f in fdt.fats)))
                 for fdt in fdts
             ))
 
@@ -578,7 +584,18 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
         MAX_FINAL_FDT_CONVERGENCE_PASSES = 5
         previous_signature: Optional[tuple] = None
         reset_repair_move_ledger()
+        # One work budget for the whole pre-routing repair stage (every pass
+        # plus the final settle). Its checkpoint is _update_progress, so the
+        # inner repair loops report progress and honour cancellation.
+        _repair_ctx = RepairContext(
+            checkpoint=lambda _msg: _update_progress(75, _msg), stage="Wing repair")
+        # Best pass so far: (key, snapshot, pass number). Each pass re-runs
+        # rebalancing and wing assignment from scratch, so a later pass can be
+        # worse than an earlier one; the best one is what continues.
+        _best_pass: Optional[tuple] = None
+        _last_pass = 0
         for _pass_no in range(MAX_FINAL_FDT_CONVERGENCE_PASSES):
+            _last_pass = _pass_no + 1
             _update_progress(70, f"FDT Capacity Convergence (pass {_pass_no + 1})")
             fdts = _rebalance_fdts_for_capacity(
                 fdts, dist_calc, logger, topo=topo, profile=profile, roads=roads,
@@ -602,13 +619,30 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
                                          dist_calc=dist_calc, topo=topo,
                                          profile=profile)
 
+                _repair_ctx.stage = (f"Wing repair pass {_pass_no + 1}/"
+                                     f"{MAX_FINAL_FDT_CONVERGENCE_PASSES}")
+                _repair_ctx.tick(force=True)
                 _repair_wing_membership_by_swap(
                     fdts, logger, roads=roads, dist_calc=dist_calc,
-                    topo=topo, profile=profile)
+                    topo=topo, profile=profile, ctx=_repair_ctx)
 
-                _repair_wing_chain_continuity(fdts, logger, roads=roads, dist_calc=dist_calc, topo=topo, profile=profile)
+                _repair_wing_chain_continuity(fdts, logger, roads=roads, dist_calc=dist_calc,
+                                              topo=topo, profile=profile, ctx=_repair_ctx)
             _fdt_diagnostic("AFTER_CHAIN_REPAIR")
 
+            current_signature = _fdt_ownership_signature()
+            bad_now = [
+                f for f in fdts
+                if not (profile.min_fat_per_fdt <= len(f.fats) <= profile.max_fat_per_fdt)
+            ]
+            stable = (current_signature == previous_signature)
+            capacity_ok = not bad_now
+            logger.log(
+                f"[FDT-DIAGNOSTIC] convergence pass {_pass_no + 1}: "
+                f"stable={stable} capacity_ok={capacity_ok} violations={len(bad_now)}"
+            )
+
+            _improved = True
             if _arch != CascadeArchitecture.LEGACY:
                 _obj_excess = 0.0
                 _obj_worst = 0.0
@@ -630,18 +664,20 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
                     f"{sum(1 for _c in _REPAIR_MOVE_LEDGER.values() if _c >= MAX_MOVES_PER_FAT)} "
                     f"FAT(s) at move budget"
                 )
+                # Capacity first (it is a hard gate), then hops over limit
+                # (what the length and detour gates count), then excess. The
+                # same order the repair passes accept moves by. An excess-only
+                # improvement must be real: MIN_REPAIR_GAIN_M.
+                _key = (len(bad_now), _obj_bad, _obj_excess)
+                if _best_pass is not None:
+                    _bk = _best_pass[0]
+                    _improved = (_key[0] < _bk[0] or (
+                        _key[0] == _bk[0] and (
+                            _key[1] < _bk[1]
+                            or (_key[1] == _bk[1] and _key[2] < _bk[2] - MIN_REPAIR_GAIN_M))))
+                if _improved:
+                    _best_pass = (_key, snapshot_design(fdts), _pass_no + 1)
 
-            current_signature = _fdt_ownership_signature()
-            bad_now = [
-                f for f in fdts
-                if not (profile.min_fat_per_fdt <= len(f.fats) <= profile.max_fat_per_fdt)
-            ]
-            stable = (current_signature == previous_signature)
-            capacity_ok = not bad_now
-            logger.log(
-                f"[FDT-DIAGNOSTIC] convergence pass {_pass_no + 1}: "
-                f"stable={stable} capacity_ok={capacity_ok} violations={len(bad_now)}"
-            )
             if stable:
                 if capacity_ok:
                     logger.log(f"[FDT-DIAGNOSTIC] Convergence reached after {_pass_no + 1} pass(es).")
@@ -652,12 +688,34 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
                         f"final validation will report the remaining violation(s)."
                     )
                 break
+            if not _improved:
+                logger.log(
+                    f"[FDT-DIAGNOSTIC] convergence pass {_pass_no + 1} did not improve "
+                    f"on pass {_best_pass[2]} (capacity violations, hops over limit, "
+                    f"hop excess: {_key[0]}, {_key[1]}, {_key[2]:.1f}m vs "
+                    f"{_best_pass[0][0]}, {_best_pass[0][1]}, {_best_pass[0][2]:.1f}m); "
+                    f"stopping."
+                )
+                break
+            if _repair_ctx.exhausted:
+                logger.log(
+                    f"[FDT-DIAGNOSTIC] wing repair budget spent after pass "
+                    f"{_pass_no + 1} ({_repair_ctx.stop_reason}); stopping."
+                )
+                break
             previous_signature = current_signature
         else:
             logger.log(
                 f"[FDT-DIAGNOSTIC] Reached MAX_FINAL_FDT_CONVERGENCE_PASSES "
                 f"({MAX_FINAL_FDT_CONVERGENCE_PASSES}) without the ownership "
                 f"signature stabilising."
+            )
+        if _best_pass is not None and _best_pass[2] != _last_pass:
+            fdts = restore_design(_best_pass[1])
+            logger.log(
+                f"[FDT-DIAGNOSTIC] keeping pass {_best_pass[2]}, the best of "
+                f"{_last_pass} pass(es) ({_best_pass[0][1]} hop(s) over limit, "
+                f"hop excess {_best_pass[0][2]:.1f}m)."
             )
 
         _fdt_diagnostic("FINAL")
@@ -668,15 +726,16 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
                                  cascade_architecture=_arch,
                                  dist_calc=dist_calc, topo=topo, profile=profile)
 
-        # [Fix 3] Final settle.
+        # [Fix 3] Final settle — same stage budget as the passes above.
         if _arch != CascadeArchitecture.LEGACY:
+            _repair_ctx.stage = "Wing repair final settle"
             _settle_swaps = _repair_wing_membership_by_swap(
                 fdts, logger, roads=roads, dist_calc=dist_calc,
-                topo=topo, profile=profile)
+                topo=topo, profile=profile, ctx=_repair_ctx)
             _settle_before = _fdt_ownership_signature()
             _repair_wing_chain_continuity(
                 fdts, logger, roads=roads, dist_calc=dist_calc,
-                topo=topo, profile=profile)
+                topo=topo, profile=profile, ctx=_repair_ctx)
             if _settle_swaps or _fdt_ownership_signature() != _settle_before:
                 create_fdt_wing_cascades(fdts, logger,
                                          cascade_architecture=_arch,
@@ -788,6 +847,11 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
                 fdts, logger, _rebuild_graph_for_current_endpoints,
                 roads=roads, dist_calc=dist_calc, topo=topo, profile=profile,
                 cascade_architecture=_arch,
+                ctx=RepairContext(
+                    max_evaluations=WING_REPAIR_SETTLE_MAX_EVALUATIONS,
+                    deadline_s=WING_REPAIR_SETTLE_DEADLINE_S,
+                    checkpoint=lambda _msg: _update_progress(85, _msg),
+                    stage="Post-snap wing settle"),
             )
             validate_capacity_and_absorption_model(fdts, logger, profile=profile)
             validate_fdt_wing_structure(fdts, profile)
@@ -914,6 +978,11 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
                 rebuild_graph=_rebuild_graph_for_current_endpoints,
                 oracle=_distance_oracle, roads=roads, dist_calc=dist_calc,
                 topo=topo, profile=profile, cascade_architecture=_arch,
+                ctx=RepairContext(
+                    max_evaluations=WING_REPAIR_SETTLE_MAX_EVALUATIONS,
+                    deadline_s=WING_REPAIR_SETTLE_DEADLINE_S,
+                    checkpoint=lambda _msg: _update_progress(95, _msg),
+                    stage="Post-route wing repair"),
             )
             if len(cable_router.route_failures) > _failures_before:
                 _failed_hops = cable_router.route_failures[_failures_before:]
@@ -944,9 +1013,10 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
 
         _device_roads = {_fdt.name: _fdt.primary_road_id for _fdt in fdts}
         _device_roads.update({_f.name: _f.road_id for _fdt in fdts for _f in _fdt.fats})
-        validate_b2b_detours(
+        # Advisory, as in the source script: detours are logged and tagged on
+        # their cables, and the length gate below decides pass or fail.
+        report_b2b_detours(
             _detour_suspects, diagnosis=_diagnosis, device_roads=_device_roads,
-            allow_documented_exceptions=config.allow_documented_b2b_exceptions,
             b2b_cables=b2b_cables, logger=logger,
         )
 

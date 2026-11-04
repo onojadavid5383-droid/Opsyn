@@ -26,7 +26,7 @@ from .cascade import _legacy_alpha_code, _project_tag
 from .config import MAX_FAT_PER_WING, CapacityProfile, CascadeArchitecture, PONArchitecture, CAPACITY_PROFILES
 from .domain import FAT, FDT, RoadSegment
 from .errors import ValidationError
-from .fdt_anchor import _compute_fdt_anchor_from_fats
+from .fdt_anchor import _compute_fdt_anchor_from_fats, _refresh_primary_road
 from .fdt_boundary import _enforce_fdt_boundaries, _resolve_legacy_fat_boundaries
 from .fdt_generation import _apply_fat_traceability
 from .geometry_compat import QgsGeometry, QgsPointXY
@@ -191,7 +191,9 @@ def assign_wings_per_fdt(fdts: list,
         # Step 1: resolve primary road.
         # Use fdt.primary_road_id set by the walk-forward grouper (exact),
         # falling back to majority vote only when the field is absent.
+        # A primary road none of the FATs sit on is replaced first.
         # ----------------------------------------------------------------
+        _refresh_primary_road(fdt)
         primary_road_id = (
             fdt.primary_road_id
             if fdt.primary_road_id is not None

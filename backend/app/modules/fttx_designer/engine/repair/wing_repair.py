@@ -1,27 +1,21 @@
-"""Verbatim port of the wing-chain repair passes from
+"""Wing-chain repair passes, originally ported from
 ``FTTx Designer — dual PON integrated.py``: ``_repair_wing_membership_by_swap``
 (Fix 6 — cheapest repair, same-FDT wing swap/move), ``_repair_wing_chain_continuity``
 (final safety net — reorder/move/swap/cascade to fix a broken cascade hop),
 ``_cascade_relay_repair`` (multi-hop DFS relay used by the continuity repair
 when nothing simpler works).
 
-No logic changes from the source script — only the QGIS types and
-cross-module imports.
+Bounded repair (see repair_context.py): every expensive candidate check is
+charged to a shared RepairContext, every repair plans its complete result
+before committing anything, and a committed repair may not add a hop over
+limit to the FDTs it touches (_improves) — so the passes cannot leave a
+half-applied relay behind, cannot grow the violation count, and stop cleanly
+on a repeated layout, an exhausted budget or a cancellation.
 
-PRESERVED BUG, not fixed: ``_cascade_relay_repair``'s local ``anchor_dist()``
-helper calls ``_fdt_to_fdt_distance(...)`` inside a ``try/except Exception``
-— that name is referenced exactly once and **never defined anywhere in the
-21,001-line source file** (confirmed by grep; the source's own
-``# type: ignore[name-defined]`` comment on that line acknowledges it). At
-runtime this always raises ``NameError``, which the surrounding
-``except Exception`` silently swallows, so ``anchor_dist()`` always falls
-through to the plain straight-line fallback
-(``dist_calc.distance(fdt_a.geometry, fdt_b.geometry)``) rather than the
-network-distance-ranked neighbour ordering the code appears to intend. A
-verbatim port preserves this exactly — silently "fixing" it here would
-change which neighbour FDTs this repair pass tries first, a real behavior
-change outside this port's scope. Flagged for the user's separate decision
-on whether to fix it upstream (with its own golden-output re-verification).
+Neighbour FDTs for the cascade relay are ranked by straight-line distance
+between FDT anchors. (The source script called an ``_fdt_to_fdt_distance``
+that was never defined and silently fell back to exactly this; the ranking is
+now explicit rather than an accident of a swallowed NameError.)
 """
 
 from __future__ import annotations
@@ -40,16 +34,22 @@ from ..topology import RoadTopologyEngine
 from ..wing_chain import (
     _apply_explicit_wing_order,
     _best_valid_wing_insertion,
-    _current_wings_without,
     _optimal_wing_order,
     _ordered_wing_fats,
     _record_repair_move,
     _repair_budget_left,
+    _fdt_within_reach_of,
+    _straight_distance,
+    _within_hop_reach,
     _wing_chain_cost,
+    _wing_chain_excess,
     _wing_chain_is_valid,
     _wing_chain_objective,
     _wing_chain_violations,
+    hop_reach_prune_active,
 )
+from ..hop_limits import _b2b_endpoint
+from .repair_context import RepairBudgetExhausted, RepairContext, default_context
 
 
 def _repair_wing_membership_by_swap(
@@ -60,6 +60,7 @@ def _repair_wing_membership_by_swap(
     topo: Optional['RoadTopologyEngine'] = None,
     profile: Optional['CapacityProfile'] = None,
     max_passes: int = 6,
+    ctx: Optional[RepairContext] = None,
 ) -> int:
     """[Fix 6] Move or swap a FAT between the two wings of ONE PON of ONE FDT.
 
@@ -91,6 +92,8 @@ def _repair_wing_membership_by_swap(
         applied_this_pass = 0
 
         for fdt in fdts:
+            if ctx is not None:
+                ctx.tick()
             for pon, (label_a, label_b) in PON_WINGS.items():
                 if label_a not in profile.wings or label_b not in profile.wings:
                     continue
@@ -206,6 +209,176 @@ def _repair_wing_membership_by_swap(
     return total_applied
 
 
+# ── Plan / commit helpers ────────────────────────────────────────────────────
+# Every ownership repair below computes the complete new wing lists of every
+# FDT it touches before changing anything, then commits them in one go through
+# _apply_explicit_wing_order. A search that fails, runs out of budget or is
+# cancelled has therefore changed nothing: no membership, order, name,
+# traceability, allocation tag or move-ledger entry.
+
+def _pon_of(fat: FAT) -> int:
+    return WING_TO_PON.get(getattr(fat, 'wing', None), 1)
+
+
+def _current_wings(fdt: FDT, profile: 'CapacityProfile') -> Dict[str, List[FAT]]:
+    return {label: _ordered_wing_fats(fdt, label) for label in profile.wings}
+
+
+def _planned_wings(
+    fdt: FDT,
+    profile: 'CapacityProfile',
+    overrides: Optional[Dict[str, List[FAT]]] = None,
+    removed: Tuple[FAT, ...] = (),
+) -> Dict[str, List[FAT]]:
+    """Every wing of ``fdt`` after a planned change: ``overrides`` replace
+    whole wings, ``removed`` FATs leave the wings that are not overridden, and
+    every other wing is carried through unchanged (never dropped)."""
+    out = {id(f) for f in removed}
+    overrides = overrides or {}
+    return {
+        label: list(overrides[label]) if label in overrides
+        else [f for f in _ordered_wing_fats(fdt, label) if id(f) not in out]
+        for label in profile.wings
+    }
+
+
+def _pon_override(pon: int, lo: List[FAT], hi: List[FAT]) -> Dict[str, List[FAT]]:
+    wing_lo, wing_hi = PON_WINGS[pon]
+    return {wing_lo: lo, wing_hi: hi}
+
+
+def _pon_excess(fdt: FDT, pon: int, wings: Dict[str, List[FAT]],
+                dist_calc=None, topo=None) -> float:
+    return sum(_wing_chain_excess(fdt, wings.get(label, []), dist_calc=dist_calc, topo=topo)
+               for label in PON_WINGS[pon])
+
+
+def _removal_keeps_pon(fdt: FDT, fat: FAT, profile: 'CapacityProfile', ctx: RepairContext,
+                       dist_calc=None, topo=None) -> bool:
+    """Does taking ``fat`` out of ``fdt`` (no reorder) leave its PON's wings
+    no worse? Used to prefer floor-backfill donors that lose nothing."""
+    ctx.spend()
+    pon = _pon_of(fat)
+    before = _pon_excess(fdt, pon, _current_wings(fdt, profile), dist_calc, topo)
+    after = _pon_excess(fdt, pon, _planned_wings(fdt, profile, removed=(fat,)), dist_calc, topo)
+    return after <= before + 1e-6
+
+
+def _potential(planned: List[Tuple[FDT, Dict[str, List[FAT]]]], dist_calc=None, topo=None) -> Tuple[int, float]:
+    """(hops over a hard rule, total excess metres) over the given wings."""
+    count, excess = 0, 0.0
+    for fdt, wings in planned:
+        for wing in wings.values():
+            for _i, _f, dist, limit, _p in _wing_chain_violations(fdt, wing, dist_calc=dist_calc, topo=topo):
+                count += 1
+                excess += dist - limit
+    return count, excess
+
+
+def _improves(plan: List[Tuple[FDT, Dict[str, List[FAT]]]], profile: 'CapacityProfile',
+              ctx: RepairContext, dist_calc=None, topo=None) -> bool:
+    """The acceptance rule every ownership repair shares.
+
+    Over the FDTs the plan touches, the number of hops over a hard rule must
+    not rise. Untouched FDTs are unchanged, so no commit can add a violating
+    hop to the design. Individual FDTs may get worse on the way — a source
+    left with a gap hop, a donor giving up a FAT — and a plan may trade one
+    violating hop for another with more excess: that is the allowance
+    intermediate redistribution needs. Replaying the reference Dual-PON run,
+    requiring total excess to fall as well (ALLOW_COUNT_NEUTRAL_REDISTRIBUTION
+    = False) rejected ~110 such swaps and finished with 34 routed hops over
+    limit instead of 31.
+
+    The allowance is bounded three ways: every FAT that changes owner is
+    charged to the move ledger (MAX_MOVES_PER_FAT, keyed by identity), a
+    repeated layout stops the loop, and the stage's RepairContext caps the
+    work.
+    """
+    ctx.spend()
+    before = _potential([(fdt, _current_wings(fdt, profile)) for fdt, _w in plan], dist_calc, topo)
+    after = _potential(plan, dist_calc, topo)
+    if ALLOW_COUNT_NEUTRAL_REDISTRIBUTION:
+        return after[0] <= before[0]
+    return after[0] < before[0] or (after[0] == before[0] and after[1] < before[1] - 1e-6)
+
+
+# See _improves. False restores the strictly falling (count, excess) rule.
+ALLOW_COUNT_NEUTRAL_REDISTRIBUTION = True
+
+
+def _commit_wings(fdt: FDT, wings: Dict[str, List[FAT]], profile: 'CapacityProfile',
+                  roads=None, dist_calc=None, topo=None) -> None:
+    _apply_explicit_wing_order(fdt, [], [], dist_calc=dist_calc, topo=topo, roads=roads,
+                               wings=wings, profile=profile)
+
+
+def _layout_signature(fdts: List[FDT], profile: 'CapacityProfile') -> tuple:
+    """Membership and wing order by object identity — names change on every
+    commit, identities do not."""
+    return tuple(
+        (id(fdt), tuple(tuple(id(f) for f in _ordered_wing_fats(fdt, label))
+                        for label in profile.wings))
+        for fdt in fdts
+    )
+
+
+def _detect_violations(fdts: List[FDT], profile: 'CapacityProfile', dist_calc=None, topo=None):
+    found = []
+    for fdt in fdts:
+        for wing_label in profile.wings:
+            for idx, fat, dist, limit, prev_name in _wing_chain_violations(
+                fdt, _ordered_wing_fats(fdt, wing_label), dist_calc=dist_calc, topo=topo
+            ):
+                found.append((dist - limit, fdt, wing_label, idx, fat, dist, limit, prev_name))
+    # Stable sort: equal excesses keep detection order, so the run is deterministic.
+    found.sort(key=lambda item: item[0], reverse=True)
+    return found
+
+
+class _FailureMemo:
+    """Violations a strategy has already failed to repair, and what could
+    change that.
+
+    A search for one violation only ever reaches FDTs within hop reach of the
+    points involved (the stray FAT, its cluster, its source FDT) — every
+    other FDT is pruned by _within_hop_reach before any check — plus the
+    cascade's fixed set of nearest neighbours. Within one repair call the
+    routing graph and FDT anchors do not change and move budgets only shrink,
+    so the failure stands until a commit touches one of those FDTs or moves a
+    FAT into reach of those points. Disabled when the reach prune is (no
+    oracle), because then every FDT is a dependency.
+    """
+
+    def __init__(self, enabled: bool):
+        self.enabled = enabled
+        self.entries: Dict[tuple, Tuple[set, list]] = {}
+
+    def failed(self, key: tuple) -> bool:
+        return self.enabled and key in self.entries
+
+    def record(self, key: tuple, source: FDT, points: list, fdts: List[FDT], dist_calc=None) -> None:
+        if not self.enabled:
+            return
+        deps = {id(source)} | {id(f) for f in fdts if _fdt_within_reach_of(f, points, dist_calc)}
+        deps |= {id(f) for f in sorted((f for f in fdts if f is not source),
+                                       key=lambda f: _anchor_distance(source, f, dist_calc))
+                 [:MAX_CASCADE_RELAY_NEIGHBOURS]}
+        self.entries[key] = (deps, points)
+
+    def invalidate(self, touched: Optional[List[FDT]], dist_calc=None) -> None:
+        if touched is None:
+            self.entries.clear()
+            return
+        for key, (deps, points) in list(self.entries.items()):
+            if any(id(f) in deps or _fdt_within_reach_of(f, points, dist_calc) for f in touched):
+                del self.entries[key]
+
+
+def _violation_points(source: FDT, cluster: List[FAT]) -> list:
+    return [p for p in [_b2b_endpoint(source)] + [_b2b_endpoint(f) for f in source.fats + cluster]
+            if p is not None]
+
+
 def _repair_wing_chain_continuity(
     fdts: List[FDT],
     logger: PerformanceLogger,
@@ -214,266 +387,289 @@ def _repair_wing_chain_continuity(
     topo: Optional['RoadTopologyEngine'] = None,
     max_passes: int = 20,
     profile: Optional['CapacityProfile'] = None,
+    ctx: Optional[RepairContext] = None,
 ) -> None:
     """Final safety net: no FAT may remain after a broken wing-chain hop.
 
-    Earlier grouping/absorption logic can still move a FAT because it is closer
-    to an FDT anchor, while the actual cascade jump from the previous FAT is too
-    long.  This pass repairs that by inserting each bad FAT into the closest FDT
-    wing where every consecutive hop is legal.  If all nearby FDTs are full it
-    tries a 1-for-1 relay swap.  If no legal placement exists, it raises instead
-    of exporting a visibly wrong outlier.
+    Each pass detects the violations afresh and commits at most ONE repair,
+    trying in order: same-FDT reorder, direct move, 1-for-1 relay swap,
+    cluster relay, cascade relay. Every repair is planned in full and
+    committed only when it does not raise the number of hops over limit in
+    the FDTs it touches (_improves). Termination: a repeated layout stops the
+    loop, every ownership change is charged to the per-FAT move ledger, and
+    ``max_passes`` and the stage budget cap the rest. A violation every
+    strategy failed on is not searched again until something that could
+    change the answer changes (_FailureMemo).
 
-    Dual-PON: violation detection loops every wing in profile.wings (so a
-    broken C/D hop is no longer silently ignored). Repair actions resolve the
-    candidate's PON from its current wing label and scope insertion search to
-    that PON's two wings only (spec §A.6) — a repair never moves a FAT across
-    the PON1/PON2 boundary. The other PON's wings are always carried through
-    unchanged when persisting a new order, never dropped.
+    Dual-PON: violation detection covers every wing in profile.wings; repairs
+    stay inside the candidate's own PON (spec §A.6) and always carry the other
+    PON's wings through unchanged.
+
+    ``ctx`` bounds the work (see repair_context.py). When it is spent, or no
+    legal repair exists, the remaining hops are reported as unresolved and
+    left for the final validation gates.
     """
     if not fdts:
         return
 
     profile = profile or CAPACITY_PROFILES[PONArchitecture.SINGLE_PON]
+    ctx = default_context(ctx)
+    evaluations_before, blocked_before = ctx.evaluations, sum(ctx.blocked.values())
+    started = ctx.elapsed
+    memos = {name: _FailureMemo(hop_reach_prune_active()) for name in ("single", "cluster", "cascade")}
 
-    def _other_pon_wings(fdt: FDT, pon: int) -> Dict[str, List[FAT]]:
-        """Wings belonging to the PON *not* being repaired, unchanged."""
-        other = {1: 2, 2: 1}.get(pon)
-        if other is None or other not in PON_WINGS:
-            return {}
-        wlo, whi = PON_WINGS[other]
-        return {wlo: _ordered_wing_fats(fdt, wlo), whi: _ordered_wing_fats(fdt, whi)}
-
-    def _apply_pon_scoped(fdt: FDT, pon: int, wing_lo_fats: List[FAT], wing_hi_fats: List[FAT]) -> None:
-        wlo, whi = PON_WINGS[pon]
-        wings = _other_pon_wings(fdt, pon)
-        wings[wlo] = wing_lo_fats
-        wings[whi] = wing_hi_fats
-        _apply_explicit_wing_order(fdt, [], [], dist_calc=dist_calc, topo=topo, roads=roads,
-                                    wings=wings, profile=profile)
-
+    violations = _detect_violations(fdts, profile, dist_calc, topo)
+    count_before = len(violations)
+    excess_before = sum(v[0] for v in violations)
     repairs = 0
+    seen = set()
+    stop = f"pass limit ({max_passes})"
+
     for _pass in range(max_passes):
-        violations = []
-        for fdt in fdts:
-            for wing_label in profile.wings:
-                wing_fats = _ordered_wing_fats(fdt, wing_label)
-                for idx, fat, dist, limit, prev_name in _wing_chain_violations(
-                    fdt, wing_fats, dist_calc=dist_calc, topo=topo
-                ):
-                    violations.append((dist - limit, fdt, wing_label, idx, fat, dist, limit, prev_name))
-
         if not violations:
-            logger.log(f"Wing-chain continuity repair complete — {repairs} repair(s).")
-            return
+            stop = "clean"
+            break
+        if ctx.exhausted:
+            stop = ctx.stop_reason
+            break
+        state = _layout_signature(fdts, profile)
+        if state in seen:
+            stop = "repeated-state"
+            break
+        seen.add(state)
 
-        violations.sort(key=lambda item: item[0], reverse=True)
-        applied = False
-
-        for _, source, wing_label, _, bad_fat, bad_dist, limit, prev_name in violations:
-            if bad_fat not in source.fats:
-                continue
-
-            # [Fix 7] Budget applies to ownership changes only. A same-FDT
-            # reorder (branch 1 below) costs nothing and cannot oscillate
-            # ownership, so it is always allowed; moves and swaps are what
-            # need rationing.
-            _budget_ok = _repair_budget_left(bad_fat)
-
-            source_pon = WING_TO_PON.get(wing_label, 1)
-            source_a, source_b = _current_wings_without(source, bad_fat, pon=source_pon)
-
-            # 1) Same-FDT reordering / opposite-wing placement, if it fixes the chain.
-            #    PON-scoped: never considers the other PON's wings (spec §A.6).
-            same_fdt = _best_valid_wing_insertion(
-                source, bad_fat, dist_calc=dist_calc, topo=topo, remove_fat=bad_fat,
-                pon=source_pon, profile=profile,
+        try:
+            touched = (
+                _try_single_fat_repair(violations, fdts, logger, profile, ctx, roads, dist_calc, topo,
+                                       memos["single"])
+                or _try_cluster_relay(violations, fdts, logger, profile, ctx, roads, dist_calc, topo,
+                                      memos["cluster"])
+                or _try_cascade_relay(violations, fdts, logger, profile, ctx, roads, dist_calc, topo,
+                                      memos["cascade"])
             )
-            if same_fdt is not None:
-                _, new_a, new_b = same_fdt
-                _apply_pon_scoped(source, source_pon, new_a, new_b)
-                logger.log(
-                    f"CHAIN-REPAIR reorder: {bad_fat.name} stayed in {source.name}; "
-                    f"previous hop {prev_name}→{bad_fat.name} was {bad_dist:.0f}m > {limit:.0f}m."
-                )
-                repairs += 1
-                applied = True
-                break
+        except RepairBudgetExhausted:
+            stop = ctx.stop_reason
+            break
+        if not touched:
+            stop = "no legal repair"
+            break
+        repairs += 1
+        ctx.committed += 1
+        for memo in memos.values():
+            memo.invalidate(touched if isinstance(touched, list) else None, dist_calc)
+        violations = _detect_violations(fdts, profile, dist_calc, topo)
+    else:
+        if not violations:
+            stop = "clean"
 
-            # 2) Direct move to another FDT with a valid insertion point.
-            #    Target PON is resolved the same way as the source's (the
-            #    candidate's own already-assigned PON) — a direct move never
-            #    reassigns a FAT to a different PON, only a different FDT.
-            #    [Corrective fix] this branch previously removed bad_fat from
-            #    source unconditionally — with no capacity guard at all. As
-            #    the last ownership-mutating stage before final validation,
-            #    that could silently push an already-valid (or already-just-
-            #    repaired) source FDT below minimum with nothing left to
-            #    catch it. Only attempt a direct move when source can afford
-            #    to lose one FAT and stay at or above MIN; otherwise skip
-            #    straight to the capacity-neutral relay swap (3) below.
-            best_direct = None
-            if len(source.fats) > profile.min_fat_per_fdt:
-                for target in fdts:
-                    if target is source or len(target.fats) >= profile.max_fat_per_fdt:
-                        continue
-                    insertion = _best_valid_wing_insertion(
-                        target, bad_fat, dist_calc=dist_calc, topo=topo,
-                        pon=source_pon, profile=profile,
-                    )
-                    if insertion is None:
-                        continue
-                    target_cost, target_a, target_b = insertion
-                    target_dist = _distance_to_fdt_anchor(bad_fat, target, dist_calc=dist_calc, topo=topo, roads=roads)
-                    source_dist = _distance_to_fdt_anchor(bad_fat, source, dist_calc=dist_calc, topo=topo, roads=roads)
-                    score = target_cost + max(0.0, target_dist - source_dist)
-                    if best_direct is None or score < best_direct[0]:
-                        best_direct = (score, target, target_a, target_b)
-            else:
-                logger.log(
-                    f"[FDT-MOVE-BLOCKED] FAT={bad_fat.name} FROM={source.name} "
-                    f"TO=<direct-move> SOURCE_COUNT={len(source.fats)} "
-                    f"REASON=SOURCE_AT_OR_BELOW_MINIMUM_CAPACITY"
-                )
-
-            if best_direct is not None and _budget_ok:
-                _, target, target_a, target_b = best_direct
-                src_before, dst_before = len(source.fats), len(target.fats)
-                source.fats.remove(bad_fat)
-                _apply_pon_scoped(source, source_pon, source_a, source_b)
-                _apply_pon_scoped(target, source_pon, target_a, target_b)
-                bad_fat.allocation_type = "chain-repaired"
-                _record_repair_move(bad_fat)
-                logger.log(
-                    f"[FDT-MOVE] FAT={bad_fat.name} FROM={source.name} TO={target.name} "
-                    f"SOURCE_BEFORE={src_before} TARGET_BEFORE={dst_before} "
-                    f"SOURCE_AFTER={len(source.fats)} TARGET_AFTER={len(target.fats)} "
-                    f"REASON=CHAIN_REPAIR_DIRECT_MOVE"
-                )
-                logger.log(
-                    f"CHAIN-REPAIR move: {bad_fat.name} {source.name} → {target.name}; "
-                    f"broken hop {prev_name}→{bad_fat.name} was {bad_dist:.0f}m > {limit:.0f}m."
-                )
-                repairs += 1
-                applied = True
-                break
-
-            # 3) Relay swap with a full neighbour. The return FAT's own PON is
-            #    resolved independently, so a swap can legally exchange an A/B
-            #    FAT for a C/D FAT across two FDTs — each side still only
-            #    reorders within its own PON's two wings.
-            best_swap = None
-            for target in (fdts if _budget_ok else []):
-                if target is source:
-                    continue
-                for return_fat in list(target.fats):
-                    if not _repair_budget_left(return_fat):
-                        continue
-                    return_pon = WING_TO_PON.get(getattr(return_fat, 'wing', ''), 1)
-                    target_insert = _best_valid_wing_insertion(
-                        target, bad_fat, dist_calc=dist_calc, topo=topo, remove_fat=return_fat,
-                        pon=source_pon, profile=profile,
-                    )
-                    if target_insert is None:
-                        continue
-                    source_insert = _best_valid_wing_insertion(
-                        source, return_fat, dist_calc=dist_calc, topo=topo, remove_fat=bad_fat,
-                        pon=return_pon, profile=profile,
-                    )
-                    if source_insert is None:
-                        continue
-                    target_cost, target_a, target_b = target_insert
-                    source_cost, swap_source_a, swap_source_b = source_insert
-                    score = target_cost + source_cost
-                    if best_swap is None or score < best_swap[0]:
-                        best_swap = (score, target, return_fat, return_pon,
-                                     target_a, target_b, swap_source_a, swap_source_b)
-
-            if best_swap is not None:
-                _, target, return_fat, return_pon, target_a, target_b, swap_source_a, swap_source_b = best_swap
-                src_before, dst_before = len(source.fats), len(target.fats)
-                if bad_fat in source.fats:
-                    source.fats.remove(bad_fat)
-                if return_fat in target.fats:
-                    target.fats.remove(return_fat)
-                _apply_pon_scoped(source, return_pon, swap_source_a, swap_source_b)
-                _apply_pon_scoped(target, source_pon, target_a, target_b)
-                bad_fat.allocation_type = "chain-relay-swap-out"
-                return_fat.allocation_type = "chain-relay-swap-in"
-                _record_repair_move(bad_fat, return_fat)
-                logger.log(
-                    f"[FDT-MOVE] FAT={bad_fat.name} FROM={source.name} TO={target.name} "
-                    f"SOURCE_BEFORE={src_before} TARGET_BEFORE={dst_before} "
-                    f"SOURCE_AFTER={len(source.fats)} TARGET_AFTER={len(target.fats)} "
-                    f"REASON=CHAIN_REPAIR_RELAY_SWAP (paired with {return_fat.name} "
-                    f"{target.name}→{source.name}, capacity-neutral)"
-                )
-                logger.log(
-                    f"CHAIN-REPAIR swap: {bad_fat.name} {source.name} → {target.name}; "
-                    f"{return_fat.name} {target.name} → {source.name}."
-                )
-                repairs += 1
-                applied = True
-                break
-
-        if not applied:
-            # ---- Cluster relay: the stranded tail moves as one unit -----------
-            # No single-FAT move, swap or reorder fixed any violation. When the
-            # broken hop leads into a small cluster, move the whole tail.
-            for _, source, wing_label, idx, bad_fat, _bd, _lim, _prev in violations:
-                if bad_fat not in source.fats:
-                    continue
-                if _cluster_relay_repair(
-                    source, wing_label, idx, fdts, logger,
-                    roads=roads, dist_calc=dist_calc, topo=topo, profile=profile,
-                ):
-                    repairs += 1
-                    applied = True
-                    break
-            if applied:
-                continue
-
-            # ---- Cascade / multi-hop relay recalibration ----------------------
-            # Instead of stopping at the first unresolvable violation, try a
-            # chain of moves: bad_fat -> FDT_A, FDT_A's farthest FAT -> FDT_B,
-            # ... until a receiver with legal capacity is reached. If nothing
-            # works for a given FAT we log it as an unresolved outlier and keep
-            # going so the caller can still export the design.
-            unresolved: List[Tuple[FDT, str, FAT, float, float, str]] = []
-            for _, source, wing_label, _, bad_fat, bad_dist, limit, prev_name in violations:
-                if bad_fat not in source.fats:
-                    continue
-                if _cascade_relay_repair(
-                    bad_fat, source, fdts, logger,
-                    roads=roads, dist_calc=dist_calc, topo=topo,
-                    max_depth=4, profile=profile,
-                ):
-                    repairs += 1
-                    applied = True
-                else:
-                    unresolved.append((source, wing_label, bad_fat, bad_dist, limit, prev_name))
-
-            if not applied:
-                # Nothing at all moved this pass — mark remaining as tolerated
-                # outliers so the run can proceed instead of aborting.
-                for source, wing_label, bad_fat, bad_dist, limit, prev_name in unresolved:
-                    bad_fat.allocation_type = "chain-unresolved-outlier"
-                    logger.log(
-                        f"WARNING CHAIN-REPAIR unresolved: {source.name} Wing {wing_label}: "
-                        f"{prev_name} → {bad_fat.name} = {bad_dist:.0f}m > {limit:.0f}m. "
-                        f"No direct move, swap, or cascade relay could reposition it; "
-                        f"leaving in place and continuing export."
-                    )
-                logger.log(
-                    f"Wing-chain continuity repair finished with {len(unresolved)} "
-                    f"unresolved outlier(s) after {repairs} successful repair(s)."
-                )
-                return
-
+    excess_after = sum(v[0] for v in violations)
     logger.log(
-        f"WARNING: Wing-chain continuity repair did not converge after {max_passes} "
-        f"passes; continuing with best-effort layout ({repairs} repair(s) applied)."
+        f"[CHAIN-REPAIR-SUMMARY] {ctx.stage}: {repairs} repair(s) committed; "
+        f"violating hops {count_before} -> {len(violations)}, total excess "
+        f"{excess_before:.1f}m -> {excess_after:.1f}m; "
+        f"{ctx.evaluations - evaluations_before:,} candidate checks "
+        f"({ctx.evaluations:,}/{ctx.max_evaluations:,} for the stage), "
+        f"{ctx.elapsed - started:.1f}s; stopped: {stop}; "
+        f"{sum(ctx.blocked.values()) - blocked_before} blocked move(s)."
     )
+    blocked = ctx.blocked_summary()
+    if blocked:
+        logger.log("[FDT-MOVE-BLOCKED] stage totals: " + "; ".join(blocked))
+
+    if not violations:
+        logger.log(f"Wing-chain continuity repair complete — {repairs} repair(s).")
+        return
+    for _, source, wing_label, _, bad_fat, bad_dist, limit, prev_name in violations:
+        bad_fat.allocation_type = "chain-unresolved-outlier"
+        logger.log(
+            f"WARNING CHAIN-REPAIR unresolved: {source.name} Wing {wing_label}: "
+            f"{prev_name} → {bad_fat.name} = {bad_dist:.0f}m > {limit:.0f}m. "
+            f"No direct move, swap, or cascade relay could reposition it "
+            f"(stopped: {stop}); leaving in place and continuing export."
+        )
+    logger.log(
+        f"Wing-chain continuity repair finished with {len(violations)} "
+        f"unresolved outlier(s) after {repairs} successful repair(s)."
+    )
+
+
+def _try_single_fat_repair(violations, fdts, logger, profile, ctx, roads, dist_calc, topo,
+                           memo: Optional[_FailureMemo] = None):
+    """Reorder within the FDT, else move to another FDT, else swap 1-for-1.
+    Commits the first accepted repair, worst violation first, and returns the
+    FDTs it changed; returns None when no violation has one."""
+    memo = memo or _FailureMemo(False)
+    for _, source, wing_label, _, bad_fat, bad_dist, limit, prev_name in violations:
+        if bad_fat not in source.fats:
+            continue
+        key = (id(bad_fat), id(source))
+        if memo.failed(key):
+            continue
+        ctx.attempted += 1
+        source_pon = WING_TO_PON.get(wing_label, 1)
+
+        # 1) Same-FDT reordering / opposite-wing placement. PON-scoped (spec
+        #    §A.6). The result is fully valid, so it always lowers the count.
+        same_fdt = _best_valid_wing_insertion(
+            source, bad_fat, dist_calc=dist_calc, topo=topo, remove_fat=bad_fat,
+            pon=source_pon, profile=profile, ctx=ctx,
+        )
+        if same_fdt is not None:
+            _, new_a, new_b = same_fdt
+            _commit_wings(source, _planned_wings(source, profile, _pon_override(source_pon, new_a, new_b)),
+                          profile, roads, dist_calc, topo)
+            logger.log(
+                f"CHAIN-REPAIR reorder: {bad_fat.name} stayed in {source.name}; "
+                f"previous hop {prev_name}→{bad_fat.name} was {bad_dist:.0f}m > {limit:.0f}m."
+            )
+            return [source]
+
+        # [Fix 7] Budget applies to ownership changes only; the reorder above
+        # cannot oscillate ownership and is always allowed.
+        if not _repair_budget_left(bad_fat):
+            ctx.block("ownership-move", "MOVE_BUDGET_EXHAUSTED", source.name)
+            memo.record(key, source, _violation_points(source, [bad_fat]), fdts, dist_calc)
+            continue
+
+        # 2) Direct move to another FDT with a valid insertion point. Only when
+        #    source can afford to lose one FAT and stay at or above MIN.
+        directs = []
+        if len(source.fats) > profile.min_fat_per_fdt:
+            source_dist = _distance_to_fdt_anchor(bad_fat, source, dist_calc=dist_calc, topo=topo, roads=roads)
+            for target in fdts:
+                if target is source or len(target.fats) >= profile.max_fat_per_fdt:
+                    continue
+                insertion = _best_valid_wing_insertion(
+                    target, bad_fat, dist_calc=dist_calc, topo=topo,
+                    pon=source_pon, profile=profile, ctx=ctx,
+                )
+                if insertion is None:
+                    continue
+                target_cost, target_a, target_b = insertion
+                target_dist = _distance_to_fdt_anchor(bad_fat, target, dist_calc=dist_calc, topo=topo, roads=roads)
+                directs.append((target_cost + max(0.0, target_dist - source_dist), len(directs),
+                                target, target_a, target_b))
+        else:
+            ctx.block("direct-move", "SOURCE_AT_OR_BELOW_MINIMUM_CAPACITY", source.name)
+
+        for _score, _n, target, target_a, target_b in sorted(directs, key=lambda d: d[:2]):
+            plan = [(source, _planned_wings(source, profile, removed=(bad_fat,))),
+                    (target, _planned_wings(target, profile, _pon_override(source_pon, target_a, target_b)))]
+            if not _improves(plan, profile, ctx, dist_calc, topo):
+                ctx.block("direct-move", "NO_NET_IMPROVEMENT", source.name)
+                continue
+            src_before, dst_before = len(source.fats), len(target.fats)
+            for fdt, wings in plan:
+                _commit_wings(fdt, wings, profile, roads, dist_calc, topo)
+            bad_fat.allocation_type = "chain-repaired"
+            _record_repair_move(bad_fat)
+            logger.log(
+                f"[FDT-MOVE] FAT={bad_fat.name} FROM={source.name} TO={target.name} "
+                f"SOURCE_BEFORE={src_before} TARGET_BEFORE={dst_before} "
+                f"SOURCE_AFTER={len(source.fats)} TARGET_AFTER={len(target.fats)} "
+                f"REASON=CHAIN_REPAIR_DIRECT_MOVE"
+            )
+            logger.log(
+                f"CHAIN-REPAIR move: {bad_fat.name} {source.name} → {target.name}; "
+                f"broken hop {prev_name}→{bad_fat.name} was {bad_dist:.0f}m > {limit:.0f}m."
+            )
+            return [source, target]
+
+        # 3) Relay swap with a full neighbour, capacity-neutral. The return
+        #    FAT keeps its own PON.
+        swaps = []
+        for target in fdts:
+            if target is source:
+                continue
+            for return_fat in list(target.fats):
+                if not _repair_budget_left(return_fat):
+                    continue
+                return_pon = _pon_of(return_fat)
+                target_insert = _best_valid_wing_insertion(
+                    target, bad_fat, dist_calc=dist_calc, topo=topo, remove_fat=return_fat,
+                    pon=source_pon, profile=profile, ctx=ctx,
+                )
+                if target_insert is None:
+                    continue
+                source_insert = _best_valid_wing_insertion(
+                    source, return_fat, dist_calc=dist_calc, topo=topo, remove_fat=bad_fat,
+                    pon=return_pon, profile=profile, ctx=ctx,
+                )
+                if source_insert is None:
+                    continue
+                swaps.append((target_insert[0] + source_insert[0], len(swaps), target, return_fat,
+                              return_pon, target_insert, source_insert))
+
+        for _score, _n, target, return_fat, return_pon, (_tc, t_a, t_b), (_sc, s_a, s_b) in sorted(
+                swaps, key=lambda s: s[:2]):
+            plan = [(source, _planned_wings(source, profile, _pon_override(return_pon, s_a, s_b),
+                                            removed=(bad_fat,))),
+                    (target, _planned_wings(target, profile, _pon_override(source_pon, t_a, t_b),
+                                            removed=(return_fat,)))]
+            if not _improves(plan, profile, ctx, dist_calc, topo):
+                ctx.block("relay-swap", "NO_NET_IMPROVEMENT", source.name)
+                continue
+            src_before, dst_before = len(source.fats), len(target.fats)
+            for fdt, wings in plan:
+                _commit_wings(fdt, wings, profile, roads, dist_calc, topo)
+            bad_fat.allocation_type = "chain-relay-swap-out"
+            return_fat.allocation_type = "chain-relay-swap-in"
+            _record_repair_move(bad_fat, return_fat)
+            logger.log(
+                f"[FDT-MOVE] FAT={bad_fat.name} FROM={source.name} TO={target.name} "
+                f"SOURCE_BEFORE={src_before} TARGET_BEFORE={dst_before} "
+                f"SOURCE_AFTER={len(source.fats)} TARGET_AFTER={len(target.fats)} "
+                f"REASON=CHAIN_REPAIR_RELAY_SWAP (paired with {return_fat.name} "
+                f"{target.name}→{source.name}, capacity-neutral)"
+            )
+            logger.log(
+                f"CHAIN-REPAIR swap: {bad_fat.name} {source.name} → {target.name}; "
+                f"{return_fat.name} {target.name} → {source.name}."
+            )
+            return [source, target]
+        memo.record(key, source, _violation_points(source, [bad_fat]), fdts, dist_calc)
+    return None
+
+
+def _try_cluster_relay(violations, fdts, logger, profile, ctx, roads, dist_calc, topo,
+                       memo: Optional[_FailureMemo] = None):
+    # No single-FAT move, swap or reorder fixed any violation. When the
+    # broken hop leads into a small cluster, move the whole tail.
+    memo = memo or _FailureMemo(False)
+    for _, source, wing_label, idx, bad_fat, _bd, _lim, _prev in violations:
+        key = (id(bad_fat), id(source))
+        if bad_fat not in source.fats or memo.failed(key):
+            continue
+        touched: List[FDT] = []
+        if _cluster_relay_repair(
+            source, wing_label, idx, fdts, logger,
+            roads=roads, dist_calc=dist_calc, topo=topo, profile=profile, ctx=ctx,
+            touched=touched,
+        ):
+            return touched
+        cluster = _ordered_wing_fats(source, wing_label)[idx:]
+        memo.record(key, source, _violation_points(source, cluster), fdts, dist_calc)
+    return None
+
+
+def _try_cascade_relay(violations, fdts, logger, profile, ctx, roads, dist_calc, topo,
+                       memo: Optional[_FailureMemo] = None):
+    # A committed cascade changes several FDTs, so the violation list is stale
+    # after it: return, and let the caller detect afresh.
+    memo = memo or _FailureMemo(False)
+    for _, source, _wing_label, _, bad_fat, _bd, _lim, _prev in violations:
+        key = (id(bad_fat), id(source))
+        if bad_fat not in source.fats or memo.failed(key):
+            continue
+        touched: List[FDT] = []
+        if _cascade_relay_repair(
+            bad_fat, source, fdts, logger,
+            roads=roads, dist_calc=dist_calc, topo=topo,
+            max_depth=4, profile=profile, ctx=ctx, touched=touched,
+        ):
+            return touched
+        memo.record(key, source, _violation_points(source, [bad_fat]), fdts, dist_calc)
+    return None
 
 
 MAX_CASCADE_RELAY_NEIGHBOURS = 8
@@ -482,6 +678,13 @@ MAX_CASCADE_RELAY_EVALUATIONS = 1500
 
 class _CascadeBudgetExhausted(Exception):
     """The cascade DFS used up MAX_CASCADE_RELAY_EVALUATIONS insertion checks."""
+
+
+def _anchor_distance(fdt_a: FDT, fdt_b: FDT, dist_calc=None) -> float:
+    """Straight-line distance between two FDT anchors — the supported ranking
+    for the cascade's neighbour order (it only orders the search; every
+    candidate placement is still judged on the routing graph)."""
+    return _straight_distance(fdt_a.geometry, fdt_b.geometry, dist_calc)
 
 
 def _cascade_relay_repair(
@@ -494,228 +697,191 @@ def _cascade_relay_repair(
     topo: Optional['RoadTopologyEngine'] = None,
     max_depth: int = 4,
     profile: Optional['CapacityProfile'] = None,
+    ctx: Optional[RepairContext] = None,
+    touched: Optional[List[FDT]] = None,
 ) -> bool:
     """Multi-hop relay: push a chain of donations toward a receiver with slack.
 
     Chain shape (depth k):
         bad_fat -> FDT_1 (displaces f_1) -> FDT_2 (displaces f_2) -> ... -> FDT_k
-    where FDT_k has spare capacity OR accepts f_{k-1} via legal insertion, and
-    every intermediate hop is a legal wing insertion. FDT ordering is by
-    proximity to `source` so the cascade physically walks toward the receiver.
+    where FDT_k has spare capacity and every step is a legal, fully valid wing
+    insertion. Each FDT appears at most once; intermediates are
+    capacity-neutral.
 
-    Dual-PON: the DFS is PON-scoped per FAT — each carried FAT resolves its
-    own PON from its current wing (WING_TO_PON) and the insertion search is
-    scoped to that PON's two wings only (spec §A.6), never crossing the
-    PON1/PON2 boundary. When a step is applied, the *other* PON's wings are
-    always re-read from the FDT and carried through unchanged in the same
-    ``_apply_explicit_wing_order`` call — this was a real bug (not just an
-    unrepaired outlier): applying only the touched PON's two wings without
-    the other PON's caused ``fdt.fats`` to be silently rebuilt *without* the
-    untouched C/D (or A/B) members, deleting them from the FDT entirely.
+    Floor backfill: when ``source`` sits exactly at MIN, a FAT from another
+    FDT above MIN that legally fits into ``source`` (with bad_fat already out)
+    is planned first, so source ends at MIN rather than below it. A source
+    already below MIN is refused: one FAT in for one out would leave it there.
+
+    Planned against the current state and committed only when the whole plan —
+    backfill, every relay step and the final receiver — is valid and passes
+    _improves: every receiver's PON is fully valid, capacities stay within
+    [MIN, MAX], every FAT keeps its PON and appears exactly once, and every
+    FAT that changes owner has move budget left. On False, nothing has
+    changed. RepairBudgetExhausted and DesignCancelledError propagate, also
+    with nothing changed. ``touched`` (optional) receives the changed FDTs.
     """
     profile = profile or CAPACITY_PROFILES[PONArchitecture.SINGLE_PON]
+    ctx = default_context(ctx)
     if bad_fat not in source.fats:
         return False
+    if not _repair_budget_left(bad_fat):
+        ctx.block("cascade-relay", "MOVE_BUDGET_EXHAUSTED", source.name)
+        return False
+    floor = profile.min_fat_per_fdt
+    if len(source.fats) < floor:
+        ctx.block("cascade-relay", "SOURCE_BELOW_MINIMUM_CAPACITY", source.name)
+        return False
 
-    def _pon_of(fat: FAT) -> int:
-        return WING_TO_PON.get(getattr(fat, 'wing', None), 1)
-
-    def _apply_pon_scoped_full(fdt: FDT, pon: int, wing_lo_fats: List[FAT], wing_hi_fats: List[FAT]) -> None:
-        """Commit a repaired PON's two wings while re-reading and carrying
-        through the *other* PON's wings unchanged — never drops them."""
-        wlo, whi = PON_WINGS[pon]
-        wings: Dict[str, List[FAT]] = {wlo: wing_lo_fats, whi: wing_hi_fats}
-        other = {1: 2, 2: 1}.get(pon)
-        if other in PON_WINGS:
-            olo, ohi = PON_WINGS[other]
-            wings[olo] = _ordered_wing_fats(fdt, olo)
-            wings[ohi] = _ordered_wing_fats(fdt, ohi)
-        _apply_explicit_wing_order(
-            fdt, [], [], dist_calc=dist_calc, topo=topo, roads=roads,
-            wings=wings, profile=profile,
-        )
-
-    def anchor_dist(fdt_a: FDT, fdt_b: FDT) -> float:
-        # PRESERVED BUG (see module docstring): `_fdt_to_fdt_distance` does
-        # not exist anywhere in the source file, so this always raises
-        # NameError and falls through to the straight-line distance below —
-        # network-distance neighbour ranking here is dead code in practice.
-        try:
-            return _fdt_to_fdt_distance(fdt_a, fdt_b, dist_calc=dist_calc, topo=topo, roads=roads)  # type: ignore[name-defined]  # noqa: F821
-        except Exception:
-            try:
-                return dist_calc.distance(fdt_a.geometry, fdt_b.geometry) if dist_calc else 0.0
-            except Exception:
-                return 0.0
-
-    # [Corrective fix] every intermediate hop in this cascade is naturally
-    # capacity-neutral (each middle FDT gains one carried FAT and gives away
-    # one displaced FAT), and the final receiver only accepts with genuine
-    # spare capacity (checked below via len(cand.fats) < max) — but `source`
-    # itself loses bad_fat with nothing coming back. That was never guarded.
-    # As the last-resort ownership-mutating stage before final validation,
-    # letting it drain an already-at-or-below-minimum source would silently
-    # create (or worsen) exactly the kind of violation
-    # validate_capacity_and_absorption_model exists to catch.
-    #
-    # [Floor-backfill fix] Refusing outright here throws away every case
-    # where some OTHER FDT genuinely has spare-above-minimum capacity and a
-    # FAT that legally reaches into `source`'s wings (same hop-limit
-    # validity check as everywhere else — _best_valid_wing_insertion, the
-    # exact function used to validate every other insertion in this file).
-    # Backfill `source` with that FAT FIRST: a plain, capacity-safe trade
-    # (donor stays >= min, source goes from min to min+1) that costs nobody
-    # anything. With `source` now above the floor, the donation below can
-    # proceed exactly as if the guard had never fired — `source` ends the
-    # whole operation back at exactly `min`, never below it. This is what
-    # turns a one-way "donate and shrink" cascade into a genuine
-    # redistribution loop: nobody's FDT count ever leaves [min, max], and no
-    # additional FDT is ever created. Only when NO such donor exists anywhere
-    # does this fall back to the original refusal — leaving bad_fat in place
-    # (still logged as an unresolved chain violation by the caller) is
-    # strictly better than making capacity worse to fix a distance violation.
-    if len(source.fats) <= profile.min_fat_per_fdt:
-        backfill_best: Optional[Tuple[float, FDT, FAT, int, List[FAT], List[FAT]]] = None
-        for donor in sorted([f for f in fdts if f is not source], key=lambda f: anchor_dist(source, f)):
-            if len(donor.fats) <= profile.min_fat_per_fdt:
-                continue  # donor would itself breach the floor — never eligible
-            for cand_fat in list(donor.fats):
-                if cand_fat is bad_fat:
-                    continue
-                cand_pon = _pon_of(cand_fat)
-                insertion = _best_valid_wing_insertion(
-                    source, cand_fat, dist_calc=dist_calc, topo=topo,
-                    pon=cand_pon, profile=profile,
-                )
-                if insertion is None:
-                    continue
-                cost, wa, wb = insertion
-                if backfill_best is None or cost < backfill_best[0]:
-                    backfill_best = (cost, donor, cand_fat, cand_pon, wa, wb)
-            if backfill_best is not None:
-                break  # nearest donor already yielded a legal candidate — good enough
-
-        if backfill_best is None:
-            logger.log(
-                f"[FDT-MOVE-BLOCKED] FAT={bad_fat.name} FROM={source.name} "
-                f"TO=<cascade-relay> SOURCE_COUNT={len(source.fats)} "
-                f"REASON=SOURCE_AT_OR_BELOW_MINIMUM_CAPACITY"
-            )
+    source_wings = _planned_wings(source, profile, removed=(bad_fat,))
+    backfill = None
+    if len(source.fats) == floor:
+        backfill = _plan_floor_backfill(bad_fat, source, fdts, profile, ctx, dist_calc, topo)
+        if backfill is None:
+            ctx.block("cascade-relay", "SOURCE_AT_OR_BELOW_MINIMUM_CAPACITY", source.name)
             return False
+        source_wings = backfill[3]
 
-        _, backfill_donor, backfill_fat, backfill_pon, backfill_wa, backfill_wb = backfill_best
-        donor_a, donor_b = _current_wings_without(backfill_donor, backfill_fat, pon=backfill_pon)
-        donor_before = len(backfill_donor.fats)
-        source_before = len(source.fats)
-        backfill_donor.fats.remove(backfill_fat)
-        _apply_pon_scoped_full(backfill_donor, backfill_pon, donor_a, donor_b)
-        _apply_pon_scoped_full(source, backfill_pon, backfill_wa, backfill_wb)
+    excluded = {id(source)} | ({id(backfill[0])} if backfill else set())
+    neighbours = sorted(
+        [f for f in fdts if id(f) not in excluded],
+        key=lambda f: _anchor_distance(source, f, dist_calc),
+    )[:MAX_CASCADE_RELAY_NEIGHBOURS]
+
+    local = [0]
+
+    def _insertion(fdt: FDT, fat: FAT, **kwargs):
+        if local[0] >= MAX_CASCADE_RELAY_EVALUATIONS:
+            raise _CascadeBudgetExhausted
+        local[0] += 1
+        return _best_valid_wing_insertion(fdt, fat, dist_calc=dist_calc, topo=topo,
+                                          profile=profile, ctx=ctx, **kwargs)
+
+    def dfs(carry_fat: FAT, chain: list, remaining: int):
+        """Yield every complete relay chain of at most ``remaining`` steps."""
+        carry_pon = _pon_of(carry_fat)
+        for cand in neighbours:
+            if any(cand is step[0] for step in chain):
+                continue
+            # Case A: cand has spare capacity — absorb carry_fat, done.
+            if len(cand.fats) < profile.max_fat_per_fdt:
+                insert = _insertion(cand, carry_fat, pon=carry_pon)
+                if insert is not None:
+                    yield chain + [(cand, carry_fat, insert[1], insert[2], carry_pon)]
+            if remaining <= 1:
+                continue
+            # Case B: cand displaces one of its own FATs of the same PON onward
+            # (farthest first, fan-out capped), which must have budget left.
+            cand_fats_sorted = sorted(
+                [f for f in cand.fats if _pon_of(f) == carry_pon and _repair_budget_left(f)],
+                key=lambda ff: _distance_to_fdt_anchor(ff, cand, dist_calc=dist_calc, topo=topo, roads=roads),
+                reverse=True,
+            )
+            for displaced in cand_fats_sorted[:6]:
+                insert = _insertion(cand, carry_fat, remove_fat=displaced, pon=carry_pon)
+                if insert is None:
+                    continue
+                yield from dfs(displaced, chain + [(cand, carry_fat, insert[1], insert[2], carry_pon)],
+                               remaining - 1)
+
+    def _as_plan(chain: list) -> List[Tuple[FDT, Dict[str, List[FAT]]]]:
+        plan = [(source, source_wings)]
+        if backfill is not None:
+            plan.append((backfill[0], backfill[2]))
+        for i, (fdt_step, _carry, wa, wb, step_pon) in enumerate(chain):
+            removed = (chain[i + 1][1],) if i + 1 < len(chain) else ()
+            plan.append((fdt_step, _planned_wings(fdt_step, profile, _pon_override(step_pon, wa, wb), removed)))
+        return plan
+
+    chain = plan = None
+    seen_chains = set()
+    try:
+        for depth in range(1, max_depth + 1):
+            for candidate in dfs(bad_fat, [], depth):
+                signature = tuple((id(step[0]), id(step[1])) for step in candidate)
+                if signature in seen_chains:      # shorter chains reappear at each depth
+                    continue
+                seen_chains.add(signature)
+                candidate_plan = _as_plan(candidate)
+                if _improves(candidate_plan, profile, ctx, dist_calc, topo):
+                    chain, plan = candidate, candidate_plan
+                    break
+            if chain is not None:
+                break
+    except _CascadeBudgetExhausted:
+        ctx.block("cascade-relay", "LOCAL_SEARCH_CAP", source.name)
+        return False
+    if chain is None:
+        ctx.block("cascade-relay", "NO_RELAY_CHAIN", source.name)
+        return False
+
+    # ── Commit the whole plan ────────────────────────────────────────────────
+    src_before = len(source.fats)
+    donor_before = len(backfill[0].fats) if backfill is not None else 0
+    for fdt, wings in plan:
+        _commit_wings(fdt, wings, profile, roads, dist_calc, topo)
+    moved = [bad_fat] + [step[1] for step in chain[1:]]
+    if backfill is not None:
+        donor, backfill_fat = backfill[0], backfill[1]
+        moved.append(backfill_fat)
         backfill_fat.allocation_type = "cascade-floor-backfill"
         logger.log(
-            f"[FDT-MOVE] FAT={backfill_fat.name} FROM={backfill_donor.name} "
-            f"TO={source.name} SOURCE_BEFORE={donor_before} TARGET_BEFORE={source_before} "
-            f"SOURCE_AFTER={len(backfill_donor.fats)} TARGET_AFTER={len(source.fats)} "
+            f"[FDT-MOVE] FAT={backfill_fat.name} FROM={donor.name} "
+            f"TO={source.name} SOURCE_BEFORE={donor_before} TARGET_BEFORE={src_before} "
+            f"SOURCE_AFTER={len(donor.fats)} TARGET_AFTER={len(source.fats)} "
             f"REASON=CASCADE_FLOOR_BACKFILL (frees {source.name} to donate "
             f"{bad_fat.name} without breaching the floor)"
         )
+    logger.log(
+        f"[FDT-MOVE] FAT={bad_fat.name} FROM={source.name} "
+        f"TO=<cascade depth {len(chain)}> SOURCE_BEFORE={src_before} "
+        f"SOURCE_AFTER={len(source.fats)} REASON=CHAIN_REPAIR_CASCADE_RELAY"
+    )
+    step_names = [f"{source.name}:{bad_fat.name}"]
+    for fdt_step, incoming_fat, _wa, _wb, _pon in chain:
+        incoming_fat.allocation_type = "chain-cascade-relay"
+        step_names.append(f"→ {fdt_step.name}:{incoming_fat.name}")
+    _record_repair_move(*moved)
+    if touched is not None:
+        touched.extend(fdt for fdt, _w in plan)
+    logger.log("CHAIN-REPAIR cascade (depth %d): %s" % (len(chain), " ".join(step_names)))
+    return True
 
-    # Unbounded, this DFS is (neighbours x 6)^(depth-1) x neighbours insertion
-    # searches per bad FAT — hundreds of millions on a ~45-FDT area, i.e. a run
-    # that never finishes. Only nearby FDTs can legally take the carried FATs
-    # under the hop limits, and the evaluation budget bounds the rest; running
-    # out leaves bad_fat as an unresolved outlier, exactly as a failed search.
-    neighbours = sorted(
-        [f for f in fdts if f is not source],
-        key=lambda f: anchor_dist(source, f),
-    )[:MAX_CASCADE_RELAY_NEIGHBOURS]
-    evaluations = [0]
 
-    def _insertion(fdt: FDT, fat: FAT, **kwargs):
-        if evaluations[0] >= MAX_CASCADE_RELAY_EVALUATIONS:
-            raise _CascadeBudgetExhausted
-        evaluations[0] += 1
-        return _best_valid_wing_insertion(fdt, fat, dist_calc=dist_calc, topo=topo, **kwargs)
+def _plan_floor_backfill(bad_fat: FAT, source: FDT, fdts: List[FDT], profile: 'CapacityProfile',
+                         ctx: RepairContext, dist_calc=None, topo=None):
+    """Pick the FAT that refills ``source`` after bad_fat leaves, or None.
 
-    # Try increasing chain depths — shortest cascade first.
-    for depth in range(1, max_depth + 1):
-        # DFS over neighbour chains of exactly `depth` FDTs. Each plan step
-        # carries its own resolved `pon` alongside (cand, carry_fat, a, b) so
-        # apply-time never has to re-derive it from a FAT whose .wing may
-        # already have been overwritten by an earlier step in the same plan.
-        def dfs(carry_fat: FAT, giver: FDT, chain: List[Tuple[FDT, FAT, Tuple, Tuple, int]], remaining: int) -> Optional[List[Tuple[FDT, FAT, Tuple, Tuple, int]]]:
-            carry_pon = _pon_of(carry_fat)
-            for cand in neighbours:
-                if cand is giver or any(cand is step[0] for step in chain):
-                    continue
-                # Case A: cand has spare capacity — absorb carry_fat, done.
-                if len(cand.fats) < profile.max_fat_per_fdt:
-                    insert = _insertion(cand, carry_fat, pon=carry_pon)
-                    if insert is not None:
-                        _, a, b = insert
-                        return chain + [(cand, carry_fat, a, b, carry_pon)]
-                if remaining <= 1:
-                    continue
-                # Case B: cand is full — try displacing one of its FATs onward.
-                # Prefer displacing its farthest FAT (most likely a fringe one).
-                # Only consider displacing FATs from carry_fat's own PON — a
-                # displaced FAT keeps searching within its own PON's wings at
-                # the next DFS level, same as every other step.
-                cand_fats_sorted = sorted(
-                    [f for f in cand.fats if _pon_of(f) == carry_pon],
-                    key=lambda ff: _distance_to_fdt_anchor(ff, cand, dist_calc=dist_calc, topo=topo, roads=roads),
-                    reverse=True,
-                )
-                for displaced in cand_fats_sorted[:6]:  # cap fan-out
-                    insert = _insertion(cand, carry_fat, remove_fat=displaced, pon=carry_pon)
-                    if insert is None:
-                        continue
-                    _, a, b = insert
-                    tail = dfs(displaced, cand, chain + [(cand, carry_fat, a, b, carry_pon)], remaining - 1)
-                    if tail is not None:
-                        return tail
-            return None
-
-        try:
-            plan = dfs(bad_fat, source, [], depth)
-        except _CascadeBudgetExhausted:
-            logger.log(
-                f"[CASCADE-RELAY-BUDGET] FAT={bad_fat.name} FROM={source.name}: "
-                f"no relay chain within {MAX_CASCADE_RELAY_EVALUATIONS} insertion "
-                f"checks (depth {depth}/{max_depth}); left for the outlier report."
+    Donors are FDTs above MIN, nearest first; the first donor with any legal
+    candidate wins (cheapest insertion within it). The candidate must fit
+    source's wings with bad_fat already removed, must have move budget left,
+    and its removal must not worsen the donor's PON. Pure: returns
+    ``(donor, fat, donor_wings, source_wings)`` and changes nothing.
+    """
+    floor = profile.min_fat_per_fdt
+    donors = sorted([f for f in fdts if f is not source and len(f.fats) > floor],
+                    key=lambda f: _anchor_distance(source, f, dist_calc))
+    for donor in donors:
+        best = None
+        for cand in list(donor.fats):
+            if cand is bad_fat or not _repair_budget_left(cand):
+                continue
+            cand_pon = _pon_of(cand)
+            insertion = _best_valid_wing_insertion(
+                source, cand, dist_calc=dist_calc, topo=topo, remove_fat=bad_fat,
+                pon=cand_pon, profile=profile, ctx=ctx,
             )
-            return False
-        if plan is None:
-            continue
-
-        # Apply the cascade atomically.
-        source_pon = _pon_of(bad_fat)
-        source_a, source_b = _current_wings_without(source, bad_fat, pon=source_pon)
-        src_before = len(source.fats)
-        source.fats.remove(bad_fat)
-        _apply_pon_scoped_full(source, source_pon, source_a, source_b)
-        logger.log(
-            f"[FDT-MOVE] FAT={bad_fat.name} FROM={source.name} "
-            f"TO=<cascade depth {len(plan)}> SOURCE_BEFORE={src_before} "
-            f"SOURCE_AFTER={len(source.fats)} REASON=CHAIN_REPAIR_CASCADE_RELAY"
-        )
-
-        step_names = [f"{source.name}:{bad_fat.name}"]
-        for i, (fdt_step, incoming_fat, wa, wb, step_pon) in enumerate(plan):
-            # If this step displaces, the displaced FAT becomes next carry
-            # (already encoded because incoming_fat == prior carry). Remove it
-            # from fdt_step BEFORE applying the new order that includes it.
-            if i + 1 < len(plan):
-                next_incoming = plan[i + 1][1]
-                if next_incoming in fdt_step.fats:
-                    fdt_step.fats.remove(next_incoming)
-            _apply_pon_scoped_full(fdt_step, step_pon, wa, wb)
-            incoming_fat.allocation_type = "chain-cascade-relay"
-            step_names.append(f"→ {fdt_step.name}:{incoming_fat.name}")
-
-        logger.log("CHAIN-REPAIR cascade (depth %d): %s" % (len(plan), " ".join(step_names)))
-        return True
-
-    return False
+            if insertion is None or (best is not None and insertion[0] >= best[0]):
+                continue
+            if not _removal_keeps_pon(donor, cand, profile, ctx, dist_calc=dist_calc, topo=topo):
+                continue
+            best = (insertion[0], cand, insertion[1], insertion[2], cand_pon)
+        if best is not None:
+            _cost, cand, wa, wb, cand_pon = best
+            return (donor, cand,
+                    _planned_wings(donor, profile, removed=(cand,)),
+                    _planned_wings(source, profile, _pon_override(cand_pon, wa, wb), removed=(bad_fat,)))
+    return None
 
 
 # ── Cluster relay [B2B corrective plan, chunk 3] ─────────────────────────────
@@ -738,6 +904,7 @@ def _place_fats_in_pon(
     profile: 'CapacityProfile',
     dist_calc: Optional['DistanceCalculator'] = None,
     topo: Optional['RoadTopologyEngine'] = None,
+    ctx: Optional[RepairContext] = None,
 ) -> Optional[Tuple[float, List[FAT], List[FAT]]]:
     """Place ``incoming`` into one PON's two wings of ``fdt`` so that BOTH
     wings satisfy every hard hop rule; return the cheapest ``(cost, lo, hi)``
@@ -745,8 +912,16 @@ def _place_fats_in_pon(
 
     Each FAT is inserted at the cheapest valid position, trying every arrival
     order of ``incoming`` (at most 3! = 6 orders), and each resulting wing is
-    then re-sequenced hop-optimally.
+    then re-sequenced hop-optimally. An incoming FAT out of hop reach of the
+    anchor, the wing members and the other incoming FATs cannot be placed at
+    all (_within_hop_reach), so that case returns None before any search.
     """
+    for fat in incoming:
+        others = base_lo + base_hi + [f for f in incoming if f is not fat]
+        if not _within_hop_reach(fdt, fat, others, dist_calc):
+            return None
+    if ctx is not None:
+        ctx.spend()
     best: Optional[Tuple[float, List[FAT], List[FAT]]] = None
     for arrival in itertools.permutations(incoming):
         lo, hi = list(base_lo), list(base_hi)
@@ -794,6 +969,8 @@ def _cluster_relay_repair(
     dist_calc: Optional['DistanceCalculator'] = None,
     topo: Optional['RoadTopologyEngine'] = None,
     profile: Optional['CapacityProfile'] = None,
+    ctx: Optional[RepairContext] = None,
+    touched: Optional[List[FDT]] = None,
 ) -> bool:
     """Move the stranded tail of a wing (the FAT at ``break_idx`` and every FAT
     after it) to another FDT as one unit, taking back as many FATs as both
@@ -815,6 +992,8 @@ def _cluster_relay_repair(
     if not cluster or len(cluster) > MAX_CLUSTER_RELAY_SIZE:
         return False
     if not all(_repair_budget_left(f) for f in cluster):
+        if ctx is not None:
+            ctx.block("cluster-relay", "MOVE_BUDGET_EXHAUSTED", source.name)
         return False
     k = len(cluster)
     in_cluster = {id(f) for f in cluster}
@@ -839,12 +1018,12 @@ def _cluster_relay_repair(
                 placed_t = _place_fats_in_pon(
                     target, [f for f in tgt_lo if id(f) not in out],
                     [f for f in tgt_hi if id(f) not in out], cluster, profile,
-                    dist_calc=dist_calc, topo=topo)
+                    dist_calc=dist_calc, topo=topo, ctx=ctx)
                 if placed_t is None:
                     continue
                 placed_s = _place_fats_in_pon(
                     source, src_lo, src_hi, list(returning), profile,
-                    dist_calc=dist_calc, topo=topo)
+                    dist_calc=dist_calc, topo=topo, ctx=ctx)
                 if placed_s is None:
                     continue
                 key = (placed_t[0] + placed_s[0], target.name,
@@ -871,6 +1050,8 @@ def _cluster_relay_repair(
     for fat in returning:
         fat.allocation_type = "chain-cluster-relay-in"
     _record_repair_move(*cluster, *returning)
+    if touched is not None:
+        touched.extend([source, target])
     logger.log(
         f"[FDT-MOVE] FATS={cluster_names} FROM={source.name} TO={target.name} "
         f"SOURCE_BEFORE={src_before} TARGET_BEFORE={dst_before} "

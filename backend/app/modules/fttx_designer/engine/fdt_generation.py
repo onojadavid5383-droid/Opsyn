@@ -468,6 +468,62 @@ def _borrow_candidate_with_relay(
 # ── END RELAY-BORROW EXTENSION ───────────────────────────────────────────────
 
 
+def _dominant_road_id(fats: List[FAT], preferred: Optional[int] = None) -> Optional[int]:
+    """The road most of these FATs sit on — the road an FDT serving them
+    is anchored to. ``preferred`` wins ties (and only ties), so a group
+    keeps its existing road when that road is genuinely shared.
+
+    A merged pool must never inherit the first fragment's road wholesale:
+    that labelled chunks with a road none of their FATs were on, every
+    later re-anchor then snapped those FDTs onto that one distant road, and
+    the stale label also faked junction adjacency for Dual-PON pairing.
+    """
+    counts = Counter(f.road_id for f in fats if f.road_id is not None)
+    if not counts:
+        return preferred
+    top = max(counts.values())
+    if preferred is not None and counts.get(preferred) == top:
+        return preferred
+    return min(rid for rid, n in counts.items() if n == top)
+
+
+def _pool_fragments_geographically(fragments: List[List[FAT]]) -> List[FAT]:
+    """Concatenate fragment FAT lists so consecutive fragments are neighbours.
+
+    The merge passes slice their pool into consecutive FDT-sized chunks, so
+    the pool order IS the partition. Sorting by (road_id, cascade_order)
+    made chunks out of numerically adjacent road ids, which say nothing
+    about geography. Each fragment stays contiguous in its own (road,
+    cascade) order; fragments are chained nearest-centroid-first, starting
+    from the fragment farthest from the pool's centre (an end of the area).
+    """
+    frags = [sorted(fr, key=lambda f: (f.road_id, f.cascade_order)) for fr in fragments if fr]
+    if len(frags) <= 1:
+        return [f for fr in frags for f in fr]
+
+    def _centre(fr: List[FAT]) -> Tuple[float, float]:
+        return (sum(f.geometry.x() for f in fr) / len(fr),
+                sum(f.geometry.y() for f in fr) / len(fr))
+
+    centres = [_centre(fr) for fr in frags]
+    n_all = sum(len(fr) for fr in frags)
+    mx = sum(c[0] * len(fr) for c, fr in zip(centres, frags)) / n_all
+    my = sum(c[1] * len(fr) for c, fr in zip(centres, frags)) / n_all
+
+    def _d2(a: Tuple[float, float], b: Tuple[float, float]) -> float:
+        return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
+
+    remaining = set(range(len(frags)))
+    cur = max(remaining, key=lambda i: (_d2(centres[i], (mx, my)), -i))
+    ordered: List[FAT] = []
+    while True:
+        remaining.discard(cur)
+        ordered.extend(frags[cur])
+        if not remaining:
+            return ordered
+        cur = min(remaining, key=lambda i: (_d2(centres[cur], centres[i]), i))
+
+
 def generate_fdts(fats: List[FAT],
                   logger: PerformanceLogger,
                   roads: Optional[Dict[int, 'RoadSegment']] = None,
@@ -1641,17 +1697,14 @@ def generate_fdts(fats: List[FAT],
                             stack.append(adj_gi)
         if not component:
             continue
-        pool: List[FAT] = []
         p_rid = result_groups[component[0]][1]
         for gi in component:
-            pool.extend(result_groups[gi][0])
             consumed_gis.add(gi)
-        # ENHANCEMENT: sort by (road_id, cascade_order) so FATs from the same
-        # road stay together.  The original _fat_sort_key sorts by cascade_order
-        # first — since cascade_order is road-local (not global), FATs from two
-        # different roads with numerically similar cascade_orders would interleave,
-        # creating groups that span geographically separate locations.
-        pool.sort(key=lambda f: (f.road_id, f.cascade_order))
+        # Each fragment stays together in (road_id, cascade_order) order —
+        # cascade_order is road-local, so sorting by it first would interleave
+        # roads — and fragments are chained by proximity, so the consecutive
+        # chunks sliced below are geographically contiguous.
+        pool = _pool_fragments_geographically([result_groups[gi][0] for gi in component])
         # Same authoritative sizing as _walk_fat_seq (spec §2/§9) — no
         # duplicated MAX-1==MIN assumption. [Cost-reduction fix] footprint-
         # aware K selection here too — this pass merges fragments across
@@ -1665,7 +1718,7 @@ def generate_fdts(fats: List[FAT],
             chunk = pool[pidx: pidx + p_size]
             pidx += p_size
             if chunk:
-                new_groups.append((chunk, p_rid))
+                new_groups.append((chunk, _dominant_road_id(chunk, p_rid)))
 
     result_groups = (
         [(g, p) for gi, (g, p) in enumerate(result_groups)
@@ -1725,13 +1778,13 @@ def generate_fdts(fats: List[FAT],
             if len(_geo_comp) <= 1:
                 continue  # single isolated group — nothing to combine with
 
-            _geo_pool: List[FAT] = []
             _geo_p_rid = result_groups[_geo_comp[0]][1]
             for _gi2 in _geo_comp:
-                _geo_pool.extend(result_groups[_gi2][0])
                 _geo_consumed.add(_gi2)
-
-            _geo_pool.sort(key=lambda f: (f.road_id, f.cascade_order))
+            # The DFS chains groups transitively, so one component can span
+            # the whole area; pool it in proximity order so each chunk is local.
+            _geo_pool = _pool_fragments_geographically(
+                [result_groups[_gi2][0] for _gi2 in _geo_comp])
 
             # Same authoritative sizing as _walk_fat_seq (spec §2/§9) — no
             # duplicated MAX-1==MIN assumption. [Cost-reduction fix]
@@ -1751,7 +1804,7 @@ def generate_fdts(fats: List[FAT],
                 _chunk = _geo_pool[_gidx: _gidx + _g_size]
                 _gidx += _g_size
                 if _chunk:
-                    _geo_new_groups.append((_chunk, _geo_p_rid))
+                    _geo_new_groups.append((_chunk, _dominant_road_id(_chunk, _geo_p_rid)))
 
             logger.log(
                 f"Geographic recalibration: merged {len(_geo_comp)} underfilled groups "
@@ -1864,7 +1917,7 @@ def generate_fdts(fats: List[FAT],
                 fats_i, rid_i = groups[i]
                 fats_j, rid_j = groups[best_j]
                 combined = fats_i + fats_j
-                result.append((combined, rid_i))
+                result.append((combined, _dominant_road_id(combined, rid_i)))
                 logger.log(
                     f"Dual-PON pairing: road {rid_i} group ({len(fats_i)} FATs) "
                     f"+ road {rid_j} group ({len(fats_j)} FATs) -> "

@@ -6,17 +6,22 @@
 > a cut in the road graph (this guide), or real street geometry — two boxes
 > back-to-back across a block, 87 m apart but 230 m by road. Wing planning
 > now enforces the same rule, so the second kind is normally designed out
-> before routing. When one still reaches the final gate, the error code says
-> which kind it is:
+> before routing. When one still survives routing, a log WARNING names which
+> kind it is. As in the source QGIS script, detours are **advisory**: they
+> never stop a run on their own. The cable is tagged in `core_info`
+> (`detour_suspect`, `detour_cause`, `detour_ratio`, `detour_straight_m`) and
+> the box-to-box length gate decides — a detour longer than its hop limit is a
+> `[CABLE_LENGTH_EXCEEDED]` failure, or a documented exception when
+> `allow_documented_b2b_exceptions` is on (the default, as in the source).
 >
-> | Code | Meaning | What to do |
+> | Warning | Meaning | What to do |
 > |---|---|---|
-> | `[B2B_GRAPH_DETOUR]` | Noding defects were found near the hop | Follow this guide |
-> | `[B2B_GEOGRAPHIC_DETOUR]` | Road graph is clean near the hop | Re-partition the area (add/move an FDT) or check the boxes' road assignment — noding repair will not help |
+> | `[B2B_GRAPH_DETOUR]` | Noding defects were found near the hop | Follow this guide, then re-run for shorter cables |
+> | `[B2B_GEOGRAPHIC_DETOUR]` | Road graph is clean near the hop | Real street layout. To shorten it, re-partition the area (add/move an FDT) — noding repair will not help |
 > | `[B2B_DETOUR]` | The road-graph diagnosis did not run | Cause undetermined; check the log |
 >
 > QGIS noding instructions are only logged when defects were actually found
-> near a failing hop.
+> near a suspect hop.
 
 ## Problem Summary
 

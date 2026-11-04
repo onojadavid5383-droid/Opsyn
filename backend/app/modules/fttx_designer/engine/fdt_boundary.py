@@ -8,6 +8,7 @@ cross-module imports.
 
 from __future__ import annotations
 
+from collections import Counter
 from typing import Dict, Optional
 
 from .config import CAPACITY_PROFILES, MAX_FAT_PER_FDT, PONArchitecture, CapacityProfile
@@ -250,6 +251,9 @@ def _enforce_fdt_boundaries(fdts: list,
     profile = profile or CAPACITY_PROFILES[PONArchitecture.SINGLE_PON]
     _MIN_GAIN_M = 5.0   # target must be at least this many metres closer
     total_moved = 0
+    # Refused moves are tallied and logged once at the end: the same FAT is
+    # refused on every pass, which used to be one log line per attempt.
+    blocked = Counter()
 
     for _pass in range(max_passes):
         anchors = {
@@ -326,11 +330,7 @@ def _enforce_fdt_boundaries(fdts: list,
             # and donate anyway. The only safe rule is strictly-greater.
             donor_live = live_count[from_name]
             if donor_live <= profile.min_fat_per_fdt:
-                logger.log(
-                    f"[FDT-MOVE-BLOCKED] FAT={getattr(fat, 'name', '<unnamed>')} "
-                    f"FROM={from_name} TO={to_name} SOURCE_COUNT={donor_live} "
-                    f"REASON=SOURCE_AT_OR_BELOW_MINIMUM_CAPACITY"
-                )
+                blocked[("SOURCE_AT_OR_BELOW_MINIMUM_CAPACITY", from_name, getattr(fat, 'name', '<unnamed>'))] += 1
                 continue
             if live_count[to_name] >= profile.max_fat_per_fdt:
                 continue
@@ -344,11 +344,7 @@ def _enforce_fdt_boundaries(fdts: list,
             # the hop length and detour rules.
             if not _ownership_change_keeps_reachability(
                     [(fat, src_fdt, dst_fdt)], dist_calc=dist_calc, topo=topo):
-                logger.log(
-                    f"[FDT-MOVE-BLOCKED] FAT={getattr(fat, 'name', '<unnamed>')} "
-                    f"FROM={from_name} TO={to_name} "
-                    f"REASON=WOULD_BREAK_B2B_HOP_RULES"
-                )
+                blocked[("WOULD_BREAK_B2B_HOP_RULES", from_name, getattr(fat, 'name', '<unnamed>'))] += 1
                 continue
 
             src_before, dst_before = live_count[from_name], live_count[to_name]
@@ -371,6 +367,9 @@ def _enforce_fdt_boundaries(fdts: list,
         if moved_this_pass == 0:
             break
 
+    if blocked:
+        logger.log("[FDT-MOVE-BLOCKED] boundary enforcement: " + _blocked_summary(blocked))
+
     if total_moved:
         for fdt in fdts:
             fdt.total_fat = len(fdt.fats)
@@ -388,3 +387,21 @@ def _enforce_fdt_boundaries(fdts: list,
         )
     else:
         logger.log("FDT-boundary enforcement: no reassignment needed")
+
+
+def _blocked_summary(blocked: Counter, top: int = 5) -> str:
+    """One line for a stage's refused moves, keyed (reason, fdt, fat): per
+    reason, the total, the FDTs refused most often and example FATs."""
+    by_reason: Dict[str, Counter] = {}
+    fats_by_reason: Dict[str, Counter] = {}
+    for (reason, fdt_name, fat_name), n in blocked.items():
+        by_reason.setdefault(reason, Counter())[fdt_name] += n
+        fats_by_reason.setdefault(reason, Counter())[fat_name] += n
+    parts = []
+    for reason, per_fdt in sorted(by_reason.items(), key=lambda kv: -sum(kv[1].values())):
+        def _top(counter):
+            return sorted(counter.items(), key=lambda kv: (-kv[1], kv[0]))[:top]
+        most = ", ".join(f"{name} x{n}" for name, n in _top(per_fdt))
+        fats = ", ".join(f"FAT={name}" for name, _n in _top(fats_by_reason[reason]))
+        parts.append(f"{reason}: {sum(per_fdt.values())} (most: {most}; e.g. {fats})")
+    return "; ".join(parts)

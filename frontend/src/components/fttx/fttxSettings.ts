@@ -11,7 +11,7 @@ export const DEFAULT_FTTX_SETTINGS: FttxSettings = {
   max_box_to_customer_distance:'150', drop_length_tolerance:'1', snap_offset_distance:'1', fat_offset_radius:'0.5',
   splitter_pattern:'1x9,1x9,1x9,1x8', enable_closure_generation:true, fast_mode:false, marker_interval_m:'50',
   allow_proposed_poles:true, pole_max_spacing_m:'60', pole_proposal_search_radius_m:'80',
-  allow_documented_b2b_exceptions:false,
+  allow_documented_b2b_exceptions:true,
   ug_infrastructure_type:'handhole', ug_spacing_m:'80', ug_routing_mode:'assisted', ug_duct_type:'HDPE',
   ug_duct_diameter_mm:'50', ug_duct_ways:'4', ug_installation_method:'direct_buried', ug_spare_capacity_pct:'20',
   ug_existing_handholes_layer:'', ug_existing_manholes_layer:'', dr_channel_layer:'', dr_spacing_m:'60',
