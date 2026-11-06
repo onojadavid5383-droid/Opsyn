@@ -55,8 +55,18 @@ export interface DeptStaffMember {
   full_name: string;
   staff_code: string;
   job_title: string | null;
+  team_id?: string | null;
+  team_name?: string | null;
+  skill_category?: string | null;
+  specialization?: string | null;
   active_task_count: number;
   overdue_task_count: number;
+}
+
+/** Optional narrowing for the assignment picker (G-03). */
+export interface DeptStaffFilters {
+  team_id?: string;
+  skill?: string;
 }
 
 export interface ArchiveRef {
@@ -248,9 +258,11 @@ export const tasksApi = {
       .then(r => r.data.data),
 
   // Phase 3.2: Department staff for task assignment
-  getDeptStaff: (search?: string, size?: number) =>
+  getDeptStaff: (search?: string, size?: number, filters?: DeptStaffFilters) =>
     apiClient
-      .get<APIResponse<DeptStaffMember[]>>('/tasks/staff/department', { params: { search, size } })
+      .get<APIResponse<DeptStaffMember[]>>('/tasks/staff/department', {
+        params: { search, size, team_id: filters?.team_id || undefined, skill: filters?.skill || undefined },
+      })
       .then(r => r.data.data),
 
   // Phase 5.5: Department inbox
