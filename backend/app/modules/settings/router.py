@@ -445,7 +445,7 @@ async def update_org_brand(
     if brand:
         import json
         await db.execute(
-            text("UPDATE tenants SET settings = settings || jsonb_build_object('brand', (COALESCE(settings->'brand','{}')::jsonb || :brand::jsonb)) WHERE id = :id"),
+            text("UPDATE tenants SET settings = settings || jsonb_build_object('brand', (COALESCE(settings->'brand','{}')::jsonb || CAST(:brand AS jsonb))) WHERE id = :id"),
             {"brand": json.dumps(brand), "id": str(tenant_id)},
         )
     return {"success": True, "message": "Brand settings updated."}
@@ -794,7 +794,8 @@ _CONFIGURABLE = {
     "pagerduty":  ["api_key", "service_id"],
     "email_smtp": ["host", "port", "username", "password", "from_email"],
 }
-_SENSITIVE = {"api_key", "password"}
+# webhook_url is a bearer secret for Slack/Teams: anyone holding it can post.
+_SENSITIVE = {"api_key", "password", "webhook_url"}
 
 
 class IntegrationConfigSave(BaseModel):
@@ -838,11 +839,18 @@ async def save_integration_config(
     for k, v in payload.config.items():
         if k in _SENSITIVE and v in ("", "••••••"):
             continue
+        if k == "webhook_url" and key in ("slack", "teams"):
+            from app.core.url_safety import UnsafeURLError
+            from app.modules.notifications.channels import validate_channel_webhook
+            try:
+                v = validate_channel_webhook(key, v)
+            except UnsafeURLError as exc:
+                raise HTTPException(422, f"Invalid {key} webhook_url: {exc}")
         existing[k] = v
     integrations[key]             = existing
     tenant_settings["integrations"] = integrations
     await db.execute(
-        text("UPDATE tenants SET settings = :s::jsonb WHERE id = :id"),
+        text("UPDATE tenants SET settings = CAST(:s AS jsonb) WHERE id = :id"),
         {"s": json.dumps(tenant_settings), "id": str(tenant_id)},
     )
     await db.commit()
@@ -866,7 +874,7 @@ async def remove_integration_config(
     integrations.pop(key, None)
     tenant_settings["integrations"] = integrations
     await db.execute(
-        text("UPDATE tenants SET settings = :s::jsonb WHERE id = :id"),
+        text("UPDATE tenants SET settings = CAST(:s AS jsonb) WHERE id = :id"),
         {"s": json.dumps(tenant_settings), "id": str(tenant_id)},
     )
     await db.commit()

@@ -215,6 +215,11 @@ async def _notify_department(
     related_project_id: Optional[uuid.UUID] = None,
     exclude_user_ids: Optional[list[uuid.UUID]] = None,
 ) -> None:
+    # One team-channel post per department-wide event (Slack/Teams, if the
+    # tenant configured them) -- not one per recipient below.
+    from app.modules.notifications.channels import queue_channel_announcement
+    queue_channel_announcement(db, tenant_id, title, body, action_url)
+
     members = await _get_dept_members(db, dept_id)
     exclude = set(str(uid) for uid in (exclude_user_ids or []))
     for user in members:
@@ -859,6 +864,14 @@ class TaskWorkflowService:
         task = await self._get_task_or_404(db, task_id)
         self._assert_not_deleted(task)
         self._assert_can_escalate(caller, task)
+
+        from app.modules.notifications.channels import queue_channel_announcement
+        queue_channel_announcement(
+            db, caller.tenant_id,
+            f"Task escalated: {task.ticket_number} {task.title}",
+            f"Escalated by {caller.username}. Note: {note}",
+            f"/tasks/{task.id}",
+        )
 
         mgr = await _get_dept_manager(db, task.department_id) if task.department_id else None
         if mgr:
