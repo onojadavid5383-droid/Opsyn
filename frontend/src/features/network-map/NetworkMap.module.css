@@ -379,6 +379,8 @@
 .resultNote { padding: var(--space-3); font-size: var(--text-sm); color: var(--text-secondary); }
 
 /* ── Popup ─────────────────────────────────────────────────── */
+/* Above the floating map overlays (design summary strip: 3), so a tall popup is never hidden under them */
+.popup { z-index: 4; }
 .popup :global(.maplibregl-popup-content) {
   padding: 0;
   border-radius: var(--radius-lg);
@@ -707,3 +709,8 @@
   .attributeTable { left: 8px; right: auto; bottom: 8px; width: calc(100% - 16px); max-width: calc(100% - 16px); height: 48vh; min-height: 210px; padding: 8px; }
   .attributeHead > div { align-items: flex-start; flex-direction: column; gap: 2px; }
 }
+
+/* Popup: what the open design does with a live asset (LiveAssetChange, chunks 1.5b/1.5c) */
+.popupSection { margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--border); }
+.changeList { margin: var(--space-1) 0 0; padding-left: var(--space-4); font-size: var(--text-sm); color: var(--text-primary); }
+.changeList li { overflow-wrap: anywhere; }

@@ -51,10 +51,14 @@ services:
       REDIS_URL:                   redis://test-redis:6379/0
       SECRET_KEY:                  ci-test-secret-key-minimum-32-characters-long
       ENVIRONMENT:                 testing
+      # The network-GIS *_db.py suites: their own database, built from
+      # migrations + seeds by scripts/prepare_network_gis_test_db.py
+      NETWORK_GIS_DB_URL:          postgresql+asyncpg://opsyn:opsyn_test@test-db:5432/opsyn_gis_test
     # Current source, not the copy baked into the image at build time.
     volumes:
       - ./backend:/app
     command: >
       sh -c "ruff check app/ &&
              alembic upgrade head &&
+             python -m scripts.prepare_network_gis_test_db &&
              pytest tests/unit tests/integration tests/e2e -q --tb=short -p no:cacheprovider"

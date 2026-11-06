@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { Input, Select } from '../ui';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, SlidersHorizontal, Radio, Cable, Play } from 'lucide-react';
 import { CASCADE_OPTIONS, DEPLOYMENT_OPTIONS, PON_OPTIONS, type FttxSettings } from './fttxSettings';
 import styles from './FttxConfigFields.module.css';
 
@@ -10,6 +10,8 @@ interface Props {
 }
 
 const LABELS: Record<string, string> = {
+  optical_splitter_library:'Optical splitter library',
+  optical_fiber_atten_db_per_km:'Fiber attenuation (dB/km)',
   b2b_routing_mode:'Aerial box-to-box path',
   allow_documented_b2b_exceptions:'Allow documented cable-length exceptions',
   coverage_pct:'Coverage (%)', growth_reserve_pct:'Growth reserve (%)', max_box_to_box_distance:'Maximum box-to-box distance (m)',
@@ -33,9 +35,9 @@ const GROUPS: [string, string[]][] = [
   ['Drainage network',['dr_channel_layer','dr_spacing_m','dr_duct_type','dr_duct_diameter_mm','dr_duct_ways']],
   ['Hybrid deployment',['hy_boundary_layer','hy_aerial_field','hy_aerial_value']],
   ['Duct occupancy',['occupancy_enabled','occupancy_gpkg_path']],
-  ['Optical budget',['optical_enabled','olt_launch_power_dbm','optical_budget_class','optical_splice_loss_db','optical_connector_loss_db','optical_engineering_margin_db','optical_margin_pass_db','optical_margin_marginal_db','optical_splitter_library','optical_fiber_atten_db_per_km','optical_trace_table_enabled']],
+  ['Optical budget',['optical_enabled','olt_launch_power_dbm','optical_budget_class','optical_splice_loss_db','optical_connector_loss_db','optical_engineering_margin_db','optical_margin_pass_db','optical_margin_marginal_db','optical_trace_table_enabled']],
 ];
-const CONFIG_TABS = ['Deployment', 'Network Layers', 'Parameters', 'Optical', 'Execution'] as const;
+const CONFIG_TABS = ['Parameters', 'Optical', 'Deployment', 'Execution'] as const;
 const NUMERIC = new Set(['coverage_pct','growth_reserve_pct','max_box_to_box_distance','max_box_to_customer_distance','drop_length_tolerance','snap_offset_distance','fat_offset_radius','marker_interval_m','pole_max_spacing_m','pole_proposal_search_radius_m','ug_spacing_m','ug_duct_diameter_mm','ug_duct_ways','ug_spare_capacity_pct','dr_spacing_m','dr_duct_diameter_mm','dr_duct_ways','olt_launch_power_dbm','optical_splice_loss_db','optical_connector_loss_db','optical_engineering_margin_db','optical_margin_pass_db','optical_margin_marginal_db']);
 const NOT_APPLIED = new Set(['growth_reserve_pct','fast_mode','optical_trace_table_enabled']);
 const OPTIONS: Record<string, {label:string;value:string}[]> = {
@@ -49,7 +51,7 @@ const OPTIONS: Record<string, {label:string;value:string}[]> = {
 
 export function FttxConfigFields({ value, onChange, showProject = true, unavailableDeployments = [], deploymentNote }: Props) {
   const idPrefix = useId();
-  const [activeTab, setActiveTab] = useState<(typeof CONFIG_TABS)[number]>('Deployment');
+  const [activeTab, setActiveTab] = useState<string | null>('Parameters');
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
   const routeModeUnavailable = value.deployment_type !== 'aerial' || value.cascade_architecture === 'legacy';
   const toggleGroup = (title: string) => setCollapsedGroups(current => {
@@ -90,9 +92,8 @@ export function FttxConfigFields({ value, onChange, showProject = true, unavaila
     if (typeof value[key] === 'boolean') return <label key={key} title={NOT_APPLIED.has(key) ? 'Saved for compatibility; not applied by the web design engine.' : undefined} style={{display:'flex',alignItems:'center',gap:9,minHeight:38,color:'var(--chalk2)',fontSize:13,opacity:NOT_APPLIED.has(key) ? 0.62 : 1}}><input type="checkbox" checked={Boolean(value[key])} disabled={NOT_APPLIED.has(key)} onChange={e=>set(key,e.target.checked)}/>{label}{NOT_APPLIED.has(key)&&<small>(not active in web engine)</small>}</label>;
     const options = OPTIONS[key];
     if (options) return <Select key={key} label={label} value={String(value[key] ?? '')} onChange={v=>set(key,v)} options={options}/>;
-    const isJson = key.startsWith('optical_') && (key.includes('library') || key.includes('atten'));
     if(key==='occupancy_gpkg_path') return <Input key={key} label={label} value="Managed by the server deployment" onChange={()=>{}} disabled hint="Browser runs cannot select or send a local GeoPackage path."/>;
-    return <Input key={key} label={label} type={isJson||!NUMERIC.has(key) ? 'text' : 'number'} value={String(value[key] ?? '')} onChange={v=>set(key,v)} disabled={NOT_APPLIED.has(key)} placeholder={isJson ? 'Valid JSON object' : key==='splitter_pattern' ? '1x9,1x9,1x8' : undefined} hint={isJson ? 'Edit as JSON. Invalid JSON is not sent.' : NOT_APPLIED.has(key) ? 'This option is accepted and saved but currently has no effect in the web engine.' : undefined}/>;
+    return <Input key={key} label={label} type={!NUMERIC.has(key) ? 'text' : 'number'} value={String(value[key] ?? '')} onChange={v=>set(key,v)} disabled={NOT_APPLIED.has(key)} placeholder={key==='splitter_pattern' ? '1x9,1x9,1x8' : undefined} hint={NOT_APPLIED.has(key) ? 'This option is accepted and saved but currently has no effect in the web engine.' : undefined}/>;
   };
   const renderGroup = (title: string, content: React.ReactNode) => {
     const expanded = !collapsedGroups.has(title);
@@ -123,13 +124,10 @@ export function FttxConfigFields({ value, onChange, showProject = true, unavaila
       {renderGroupByTitle('Duct occupancy')}
       {unavailable && <p className="fttx-config-note">This web engine currently runs aerial designs only. Other deployment settings can be saved for a compatible engine but cannot be run here yet.</p>}
     </>,
-    'Network Layers': <>
-      {renderGroup('Network Input Layers', <div className="fttx-config-grid">{['homepass_field_name','ug_existing_handholes_layer','ug_existing_manholes_layer','dr_channel_layer','hy_boundary_layer'].map(renderField)}</div>)}
-      {renderGroup('Hybrid Zone', <div className="fttx-config-grid">{['hy_aerial_field','hy_aerial_value'].map(renderField)}</div>)}
-    </>,
     Parameters: <>
       {showProject && renderGroup('Project identity', <div className="fttx-config-grid">
       <Input label="Project Name" value={String(value.project_name ?? '')} onChange={v=>set('project_name',v)} placeholder="DED report title"/>
+      {(['project_code', 'region', 'state', 'country'] as const).map(key => <Input key={key} label={key === 'project_code' ? 'Project / Design Code' : key[0].toUpperCase() + key.slice(1)} value={String(value[key] ?? '')} onChange={v=>set(key,v)} />)}
       <Input label="Project Abbreviation" value={String(value.project_abbreviation ?? '')} onChange={v=>set('project_abbreviation',v)} placeholder="e.g. KKO" maxLength={10}/>
       </div>)}
       {renderGroup('Architecture', <>
@@ -153,8 +151,23 @@ export function FttxConfigFields({ value, onChange, showProject = true, unavaila
     </>,
   };
   return <div className="fttx-config">
-    <div className="fttx-config-tabs" role="tablist" aria-label="Configuration categories">{CONFIG_TABS.map(tab => <button key={tab} type="button" role="tab" id={`${idPrefix}-tab-${tab.toLowerCase().replaceAll(' ','-')}`} aria-selected={activeTab===tab} aria-controls={`${idPrefix}-panel`} className={activeTab===tab?'fttx-config-tab fttx-config-tab-active':'fttx-config-tab'} onClick={()=>setActiveTab(tab)}>{tab}</button>)}</div>
-    <div role="tabpanel" id={`${idPrefix}-panel`} aria-labelledby={`${idPrefix}-tab-${activeTab.toLowerCase().replaceAll(' ','-')}`} className="fttx-config-panel">{tabContent[activeTab]}</div>
-    <style>{`.fttx-config{display:grid;gap:18px}.fttx-config-tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--border);scrollbar-width:thin}.fttx-config-tab{flex:0 0 auto;padding:10px 14px;border:1px solid transparent;border-bottom:0;border-radius:7px 7px 0 0;background:transparent;color:var(--text-secondary);font:inherit;font-size:13px;cursor:pointer}.fttx-config-tab:hover{color:var(--text-primary);background:var(--surface2)}.fttx-config-tab-active{color:var(--text-primary);background:var(--surface);border-color:var(--border);font-weight:600;position:relative;margin-bottom:-1px}.fttx-config-tab:focus-visible{outline:2px solid var(--accent-text);outline-offset:-2px}.fttx-config-panel{min-width:0}.fttx-config-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}.fttx-config-note{font-size:12px;color:var(--text-secondary);margin:8px 0 0}@media(max-width:700px){.fttx-config-grid{grid-template-columns:1fr}}`}</style>
+    <div className={styles.categories}>{CONFIG_TABS.map(tab => {
+      const Icon = { Parameters: SlidersHorizontal, Optical: Radio, Deployment: Cable, Execution: Play }[tab];
+      const summary = {
+        Parameters: `${value.cascade_architecture === 'legacy' ? 'Legacy' : 'PCC cascade'} / ${value.coverage_pct}% coverage`,
+        Optical: value.optical_enabled ? `Class ${value.optical_budget_class} / ${value.olt_launch_power_dbm} dBm launch power` : 'Optical analysis disabled',
+        Deployment: `${DEPLOYMENT_OPTIONS.find(option => option.value === value.deployment_type)?.label ?? value.deployment_type} network`,
+        Execution: value.allow_documented_b2b_exceptions ? 'Documented engineering exceptions enabled' : 'Standard engineering limits',
+      }[tab];
+      const expanded = activeTab === tab;
+      const panelId = `${idPrefix}-category-${tab.toLowerCase()}`;
+      return <section key={tab} className={styles.category} data-expanded={expanded}>
+        <button type="button" className={styles.categoryToggle} aria-expanded={expanded} aria-controls={panelId} onClick={() => setActiveTab(expanded ? null : tab)}>
+          <span className={styles.categoryIcon}><Icon size={18} strokeWidth={1.6} /></span><span className={styles.categoryLabel}><strong>{tab}</strong><small>{summary}</small></span><ChevronDown size={18} className={expanded ? styles.groupChevronExpanded : styles.groupChevron} aria-hidden="true" />
+        </button>
+        <div id={panelId} className={styles.categoryContent} hidden={!expanded}>{tabContent[tab]}</div>
+      </section>;
+    })}</div>
+    <style>{`.fttx-config{display:grid;gap:18px}.fttx-config-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px}.fttx-config-note{font-size:12px;color:var(--text-secondary);margin:8px 0 0}@media(max-width:700px){.fttx-config-grid{grid-template-columns:1fr}}`}</style>
   </div>;
 }

@@ -73,7 +73,7 @@ interface DesignMapState {
 
 const FRESH = {
   hiddenInputs: [] as DesignInputLayerKey[], drawer: null as DesignDrawer, drawing: false, focusIssue: null,
-  manual: false, edit: INITIAL, note: null, change: null, view: null as DesignView,
+  manual: true, edit: INITIAL, note: null, change: null, view: null as DesignView,
   historyOf: null as DesignMapState['historyOf'],
   commentPick: false, commentTarget: null as CommentTarget | null,
   mode: 'design' as DesignMode, asbuilt: null as AsBuiltCapture | null,

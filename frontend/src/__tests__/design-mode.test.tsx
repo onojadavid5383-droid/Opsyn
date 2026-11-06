@@ -120,7 +120,7 @@ describe('design store', () => {
     useDesignMapStore.getState().open('d1');
     expect(useDesignMapStore.getState().hiddenInputs).toEqual(['road']);        // same design: kept
     useDesignMapStore.getState().open('d2');
-    expect(useDesignMapStore.getState()).toMatchObject({ designId: 'd2', hiddenInputs: [], drawer: null });
+    expect(useDesignMapStore.getState()).toMatchObject({ designId: 'd2', hiddenInputs: [], drawer: null, manual: true, edit: { tool: 'select' } });
   });
 });
 
@@ -213,7 +213,7 @@ describe('DesignPanel', () => {
     wrap(<DesignPanel design={{ ...DESIGN, status: 'UNDER_REVIEW' }} onHide={() => {}} onFit={() => {}} />);
     expect(screen.queryByRole('button', { name: /Upload/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Draw$/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/under review; its inputs can't be changed/)).toBeInTheDocument();
+    expect(screen.getByText('Read only')).toBeInTheDocument();
   });
 });
 

@@ -84,7 +84,7 @@ function InputRow({ designId, layer, editable }: { designId: string; layer: Desi
 
   return (
     <li className={d.inputItem}>
-      <div className={s.row} data-empty={count === 0}>
+      <div className={`${s.row} ${d.inputRow}`} data-empty={count === 0}>
         <InputSwatch meta={meta} />
         <label className={s.rowLabel} htmlFor={id}>
           {meta.label}
@@ -93,7 +93,6 @@ function InputRow({ designId, layer, editable }: { designId: string; layer: Desi
         <span className={s.rowCount} aria-label={`${count} features`}>{count.toLocaleString('en-GB')}</span>
         <input id={id} type="checkbox" checked={!hiddenInputs.includes(key)} onChange={() => toggleInput(key)}
           aria-label={`Show ${meta.label.toLowerCase()} on the map`} />
-      </div>
 
       {editable && (
         <div className={d.inputTools}>
@@ -107,17 +106,18 @@ function InputRow({ designId, layer, editable }: { designId: string; layer: Desi
             onChange={e => onFile(e.target.files?.[0])}
           />
           <button type="button" className={d.miniBtn} onClick={() => fileRef.current?.click()} disabled={upload.isPending}
-            aria-label={`Upload ${meta.label.toLowerCase()}`}>
-            <Upload size={13} aria-hidden />{upload.isPending ? 'Uploading…' : 'Upload'}
+            aria-label={`Upload ${meta.label.toLowerCase()}`} title={`Upload ${meta.label.toLowerCase()}: ${meta.accepts}`}>
+            <Upload size={14} aria-hidden /><span className={s.srOnly}>{upload.isPending ? 'Uploading' : 'Upload'}</span>
           </button>
           {count > 0 && !confirmRemove && (
             <button type="button" className={d.miniBtn} onClick={() => setConfirmRemove(true)} aria-label={`Remove ${meta.label.toLowerCase()}`}>
-              <Trash2 size={13} aria-hidden />Remove
+              <Trash2 size={14} aria-hidden />
             </button>
           )}
-          <span className={d.accepts}>{meta.accepts}</span>
         </div>
       )}
+
+      </div>
 
       {pending && (
         <div className={d.choice} role="group" aria-label={`What to do with ${pending.name}`}>
@@ -167,7 +167,7 @@ export function DesignPanel({ design, onHide, onFit }: Props) {
   const byKey = new Map(inputs.data?.map(l => [l.layer_key, l]));
 
   return (
-    <aside className={s.panel} aria-label="Design">
+    <aside className={`${s.panel} ${d.designPanel}`} aria-label="Design">
       <div className={s.panelHead}>
         <div style={{ minWidth: 0 }}>
           <Link className={d.crumb} to={`/projects/${design.project_id}`}>
@@ -191,13 +191,9 @@ export function DesignPanel({ design, onHide, onFit }: Props) {
         <button type="button" className={s.mode} aria-pressed="false" onClick={() => navigate('/network')}>Network</button>
         <button type="button" className={s.mode} aria-pressed={mode === 'design'} onClick={() => setMode('design')}>Design</button>
         <button type="button" className={s.mode} aria-pressed={mode === 'deployment'} disabled={!deployable}
-          aria-describedby="dp-mode-note" onClick={() => setMode('deployment')}>Deployment</button>
+          title={deployable ? 'Open deployment' : 'Requires design and BOQ approval'} onClick={() => setMode('deployment')}>Deployment</button>
       </div>
-      <p id="dp-mode-note" className={s.modeNote}>
-        {mode === 'deployment' ? 'Each device and cable is ringed in the colour of its install state.'
-          : deployable ? 'The network in service is shown faded for context. Deployment tracks the build.'
-          : 'The network in service is shown faded for context. Deployment opens once the design and its BOQ are approved.'}
-      </p>
+
 
       <div className={s.groups}>
         <section className={d.block} aria-labelledby="dp-boundary">
@@ -205,11 +201,7 @@ export function DesignPanel({ design, onHide, onFit }: Props) {
             <h2 id="dp-boundary">Boundary</h2>
             <span className={d.blockState} data-set={!!design.boundary}>{design.boundary ? 'Set' : 'Not set'}</span>
           </div>
-          <p className={d.blockNote}>
-            {design.boundary
-              ? 'The design covers the area inside the dashed line. Inputs outside it are flagged.'
-              : 'Draw the area this design covers, or take it from the inputs once they are uploaded.'}
-          </p>
+
           {editable && (
             <div className={d.blockBtns}>
               <button type="button" className={d.miniBtn} data-strong={!design.boundary || undefined}
@@ -235,13 +227,10 @@ export function DesignPanel({ design, onHide, onFit }: Props) {
 
         <section className={d.block} aria-labelledby="dp-inputs">
           <div className={d.blockHead}>
-            <h2 id="dp-inputs">Inputs</h2>
-            {design.bbox && <button type="button" className={s.textBtn} onClick={onFit}>Zoom to design</button>}
+            <h2 id="dp-inputs">Input layers <span className={d.inputTotal}>{totalInputs.toLocaleString('en-GB')}</span></h2>
+            {design.bbox && <button type="button" className={s.textBtn} onClick={onFit} title="Fit design on map">Zoom to design</button>}
           </div>
-          <p className={d.blockNote}>
-            Roads are the routing graph: every cable in this design follows them. GeoJSON or Excel; a file with any bad
-            feature is rejected whole.
-          </p>
+
           {inputs.isError && <p className={d.err} role="alert">{designError(inputs.error, "Couldn't load the inputs.")}</p>}
           <ul className={d.inputList}>
             {INPUT_LAYERS.map(meta => (
@@ -254,7 +243,7 @@ export function DesignPanel({ design, onHide, onFit }: Props) {
             ))}
           </ul>
           {!editable && (
-            <p className={d.blockNote}>This design is {DESIGN_STATUS_LABEL[design.status].toLowerCase()}; its inputs can't be changed.</p>
+            <span className={d.readOnly}>Read only</span>
           )}
         </section>
       </div>

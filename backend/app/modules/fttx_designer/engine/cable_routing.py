@@ -471,6 +471,7 @@ class CableRouter:
             structures, roads, self.dist_calc,
             topology=self.topology_engine,
             max_junction_span_m=max_junction_span_m,
+            max_road_match_m=self.max_device_road_anchor_distance,
             edge_paths=self._support_edge_paths,
         )
         self.support_component_ids = {}
@@ -1548,7 +1549,7 @@ def route_fdt_to_fats(fdts: List[FDT],
                 original_order = list(wing_fats)
                 length_cache: Dict[Tuple[int, int], Optional[float]] = {}
                 fdt_endpoint = fdt_point
-                fdt_support = fdt.snapped_geometry or fdt.geometry
+                fdt_support = fdt.support_geometry or fdt.snapped_geometry or fdt.geometry
 
                 def _support_hop_length(left_index: int, right_index: int) -> Optional[float]:
                     key = (left_index, right_index)
@@ -1557,13 +1558,13 @@ def route_fdt_to_fats(fdts: List[FDT],
                     left_fat = original_order[left_index - 1] if left_index else None
                     right_fat = original_order[right_index - 1]
                     left_point = _b2b_endpoint(left_fat) if left_fat else fdt_endpoint
-                    left_anchor = (left_fat.snapped_geometry or left_fat.geometry) if left_fat else fdt_support
+                    left_anchor = (left_fat.support_geometry or left_fat.snapped_geometry or left_fat.geometry) if left_fat else fdt_support
                     left_name = left_fat.structure_name if left_fat else fdt.structure_name
                     geometry, length = cable_router.find_support_path_points(
                         left_point,
                         _b2b_endpoint(right_fat),
                         left_anchor,
-                        right_fat.snapped_geometry or right_fat.geometry,
+                        right_fat.support_geometry or right_fat.snapped_geometry or right_fat.geometry,
                         left_name,
                         right_fat.structure_name,
                     )
@@ -1616,7 +1617,7 @@ def route_fdt_to_fats(fdts: List[FDT],
             # and can be filtered/grouped together in the attribute table.
             wing_name  = f"{fdt.name}{wing}"
             prev_point = fdt_point
-            prev_support_anchor = fdt.snapped_geometry or fdt.geometry
+            prev_support_anchor = fdt.support_geometry or fdt.snapped_geometry or fdt.geometry
             prev_support_name = fdt.structure_name
             prev_name  = fdt.name
             wing_ok    = True
@@ -1647,7 +1648,7 @@ def route_fdt_to_fats(fdts: List[FDT],
                 start_road_id = fdt_road_id if i == 0 else wing_fats[i-1].road_id
                 end_road_id = fat.road_id
                 if cable_router.b2b_routing_mode == "pole_to_pole":
-                    end_support_anchor = fat.snapped_geometry or fat.geometry
+                    end_support_anchor = fat.support_geometry or fat.snapped_geometry or fat.geometry
                     geom, hop_len = cable_router.find_support_path_points(
                         prev_point,
                         end_point,
@@ -1789,7 +1790,7 @@ def route_fdt_to_fats(fdts: List[FDT],
                 )
 
                 prev_point = end_point
-                prev_support_anchor = fat.snapped_geometry or fat.geometry
+                prev_support_anchor = fat.support_geometry or fat.snapped_geometry or fat.geometry
                 prev_support_name = fat.structure_name
                 prev_name  = fat.name
 

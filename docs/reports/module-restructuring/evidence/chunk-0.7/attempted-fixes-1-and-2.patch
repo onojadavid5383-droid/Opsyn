@@ -1,0 +1,125 @@
+diff --git a/backend/app/modules/fttx_designer/engine/fat_generation.py b/backend/app/modules/fttx_designer/engine/fat_generation.py
+index 1058b93..3c5cf8a 100644
+--- a/backend/app/modules/fttx_designer/engine/fat_generation.py
++++ b/backend/app/modules/fttx_designer/engine/fat_generation.py
+@@ -23,6 +23,7 @@ reproduced here the same way.
+ 
+ from __future__ import annotations
+ 
++import copy
+ import math
+ from collections import defaultdict
+ from typing import Dict, List, Optional, Set, Tuple
+@@ -30,6 +31,7 @@ from typing import Dict, List, Optional, Set, Tuple
+ from . import runtime_config as rc
+ from .config import (
+     FAT_TAIL_BORROW_THRESHOLD,
++    MAX_DEVICE_ROAD_ANCHOR_DISTANCE,
+     MAX_FAT_CAPACITY,
+     MAX_FAT_TO_FAT_DISTANCE,
+     MIN_FAT_CAPACITY,
+@@ -630,8 +632,18 @@ def create_fat_from_homepasses(homepasses: List[Homepass], road_id: int,
+                                roads: Optional[Dict[int, RoadSegment]] = None,
+                                road_index: Optional[QgsSpatialIndex] = None,
+                                building_index: Optional[QgsSpatialIndex] = None,
+-                               building_geoms: Optional[Dict[int, QgsGeometry]] = None) -> FAT:
+-    """Create a FAT from a list of homepasses"""
++                               building_geoms: Optional[Dict[int, QgsGeometry]] = None,
++                               anchor_limit: float = MAX_DEVICE_ROAD_ANCHOR_DISTANCE) -> FAT:
++    """Create a FAT from a list of homepasses.
++
++    The FAT is never placed farther than `anchor_limit` from its own road:
++    routing refuses a device beyond MAX_DEVICE_ROAD_ANCHOR_DISTANCE from its
++    assigned road (cable_routing._device_road_anchor_error). The homepass
++    centroid is only a candidate while it is within that limit -- a
++    rebalanced pool spanning both sides of a block has its centroid in the
++    block interior, which used to be chosen and then failed the whole run
++    with B2B_ROUTING_FAILED (baseline PF-2).
++    """
+     # Calculate centroid of homepasses
+     points = [hp.geometry for hp in homepasses]
+     centroid_x = sum(p.x() for p in points) / len(points)
+@@ -670,11 +682,15 @@ def create_fat_from_homepasses(homepasses: List[Homepass], road_id: int,
+                     return False
+         return True
+ 
++    def _anchored(cand: QgsPointXY) -> bool:
++        return road_geom.distance(QgsGeometry.fromPointXY(cand)) <= anchor_limit
++
+     fat_point = side_point
+     if dist_calc:
+         # Prefer side-point, then projected, then centroid.
+-        # Must satisfy both drop limit AND crossing constraints (no road/building crossing).
+-        candidates = [side_point, proj_point, centroid]
++        # Must satisfy both drop limit AND crossing constraints (no road/building crossing),
++        # and stay anchored to the FAT's road.
++        candidates = [c for c in (side_point, proj_point, centroid) if _anchored(c)]
+         best_pt = side_point
+         best_max = float('inf')
+         for cand in candidates:
+@@ -692,9 +708,10 @@ def create_fat_from_homepasses(homepasses: List[Homepass], road_id: int,
+                 best_pt = cand
+                 break
+         else:
+-            # No candidate passed both constraints; use projected (matches _cluster_fat_point)
++            # No candidate passed both constraints; use projected (matches _cluster_fat_point).
++            # The centroid is a last resort only while it is still anchored to the road.
+             best_pt = proj_point
+-            if not _candidate_passes_crossing(best_pt):
++            if not _candidate_passes_crossing(best_pt) and _anchored(centroid):
+                 best_pt = centroid
+         fat_point = best_pt
+ 
+@@ -929,6 +946,19 @@ def _rebalance_fats_for_capacity(
+         # code after FDT/wing assignment, spec §15), so there is nothing
+         # meaningful to rename yet.
+ 
++    def _servable(fat: 'FAT') -> bool:
++        """Anchored to its road and every allocated customer within drop reach (straight, as cable_routing checks)."""
++        road = roads.get(fat.road_id)
++        if road is None or road.geometry is None or road.geometry.isEmpty():
++            return True                                  # nothing to anchor to: routing decides, as before
++        point = QgsGeometry.fromPointXY(fat.geometry)
++        if road.geometry.distance(point) > MAX_DEVICE_ROAD_ANCHOR_DISTANCE:
++            return False
++        if dist_calc is None:
++            return True
++        return all(dist_calc.distance_points(fat.geometry, fid_to_homepass[fid].geometry) <= rc.MAX_BOX_TO_CUSTOMER_DISTANCE
++                   for fid in fat.customer_allocations if fid in fid_to_homepass)
++
+     def _net_dist(a: 'FAT', b: 'FAT') -> float:
+         return _network_distance(
+             a.snapped_geometry or a.geometry, b.snapped_geometry or b.geometry,
+@@ -1111,6 +1141,13 @@ def _rebalance_fats_for_capacity(
+         pool_homepasses.sort(key=lambda hp: dist_calc.distance_points(hp.geometry, victim.geometry)
+                               if dist_calc is not None else 0.0)
+ 
++        # spec §9: a repartition is only kept if every rebuilt FAT can still
++        # serve its customers -- anchored to its road and every drop within
++        # reach. A pool spanning both sides of a block has no such position;
++        # committing it anyway is what failed whole runs downstream (PF-2).
++        _fields = ("geometry", "road_id", "cascade_order", "total_customers", "customers", "customer_allocations")
++        _before = {id(f): {k: copy.copy(getattr(f, k)) for k in _fields} for f in target_fats}
++
+         idx = 0
+         for i, size in enumerate(sizes):
+             chunk_hps: List['Homepass'] = []
+@@ -1152,6 +1189,18 @@ def _rebalance_fats_for_capacity(
+                 f"{target.total_customers} customers ({len(chunk_hps)} homepass-parts)"
+             )
+ 
++        unservable = [t for t in target_fats if not _servable(t)]
++        if unservable:
++            for f in target_fats:
++                for k, v in _before[id(f)].items():
++                    setattr(f, k, v)
++            blocked_victims.add(victim.name)
++            logger.log(
++                f"[FAT-REBALANCE-BLOCKED] {victim.name}: repartition rejected, "
++                f"{[t.name for t in unservable]} could not serve their customers from a road-anchored point"
++            )
++            continue
++
+         for f in dissolved:
+             logger.log(f"[FAT-REBALANCE] {f.name} ({f.total_customers} customers) dissolved")
+         dissolved_names = {f.name for f in dissolved}

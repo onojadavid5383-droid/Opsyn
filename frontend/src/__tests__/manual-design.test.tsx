@@ -9,6 +9,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
+import { ShellSlotsContext } from '../layouts/ShellSlots';
 
 vi.mock('../api/design.api', () => ({
   designApi: { operations: vi.fn(), undo: vi.fn(), redo: vi.fn(), operate: vi.fn(), snap: vi.fn() },
@@ -41,6 +43,15 @@ function run(state: EditState, ...clicks: EditTarget[]) {
 const tool = (t: EditState['tool'], subtype?: string | null) => reduce(INITIAL, { type: 'TOOL', tool: t, subtype }).state;
 
 describe('edit state machine', () => {
+  it('keeps splitter variants and cable core counts in drawing operations', () => {
+    const splitter = reduce(INITIAL, { type: 'TOOL', tool: 'add', subtype: 'FDT',
+      preset: { capacity: 8, attributes: { splitter_ratio: '1:4', dual: true, equipment_variant: '1x4 dual FDT' } } }).state;
+    expect(run(splitter, SPOT).op).toMatchObject({ op: 'ADD_ASSET', asset_type: 'FDT', capacity: 8,
+      attributes: { splitter_ratio: '1:4', dual: true, equipment_variant: '1x4 dual FDT' } });
+    const cable = reduce(INITIAL, { type: 'TOOL', tool: 'cable', subtype: 'BOX_TO_BOX', preset: { fiber_count: 96 } }).state;
+    expect(run(cable, FDT, FAT).op).toMatchObject({ op: 'DRAW_CABLE', cable_category: 'BOX_TO_BOX', fiber_count: 96 });
+    expect(reduce(splitter, { type: 'TOOL', tool: 'add', subtype: 'POLE' }).state.preset).toBeUndefined();
+  });
   it('adds a device where clicked, not on top of another', () => {
     expect(run(tool('add', 'FDT'), SPOT).op).toEqual({ op: 'ADD_ASSET', asset_type: 'FDT', lng: 3.392, lat: 6.632 });
     expect(run(tool('add'), FAT).error).toMatch(/already there/);
@@ -151,12 +162,43 @@ describe('ManualToolbar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Draw a cable' }));
     expect(screen.getByRole('radio', { name: 'Box to box' })).toHaveAttribute('aria-checked', 'true');
     await userEvent.click(screen.getByRole('radio', { name: 'Drop' }));
-    expect(screen.getByLabelText('Follow the roads')).not.toBeChecked();
+    expect(useDesignMapStore.getState().edit).toMatchObject({ tool: 'cable', subtype: 'DROP', route: 'straight' });
+    expect(screen.queryByRole('radiogroup', { name: 'Cable' })).not.toBeInTheDocument();
     await userEvent.keyboard('m');
     expect(screen.getByRole('button', { name: 'Move' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('Click the device to move.')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Draw a cable' })).toHaveAttribute('aria-expanded', 'false');
     await userEvent.keyboard('{Escape}');
     expect(useDesignMapStore.getState().edit.tool).toBe('select');
+  });
+
+  it('keeps device choices in the toolbar dropdown instead of an always-visible card', async () => {
+    api.operations.mockResolvedValue({ can_undo: false, can_redo: false, undo_label: null, redo_label: null, applied: 0, operations: [] });
+    wrap(<ManualToolbar designId="d1" busy={false} />);
+    expect(screen.queryByRole('radiogroup', { name: 'Device' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add a device' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Pole' }));
+    expect(useDesignMapStore.getState().edit).toMatchObject({ tool: 'add', subtype: 'POLE' });
+    expect(screen.queryByRole('radiogroup', { name: 'Device' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add a device' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('moves the tools into the sidebar when its mounting point becomes available', async () => {
+    api.operations.mockResolvedValue({ can_undo: false, can_redo: false, undo_label: null, redo_label: null, applied: 0, operations: [] });
+    function Workspace() {
+      const [manualTools, setManualTools] = useState<HTMLDivElement | null>(null);
+      return <ShellSlotsContext.Provider value={{ manualTools, designToolbar: null }}>
+        <aside aria-label="Design sidebar"><div ref={setManualTools} /></aside>
+        <main><ManualToolbar designId="d1" busy={false} /></main>
+      </ShellSlotsContext.Provider>;
+    }
+    wrap(<Workspace />);
+    await waitFor(() => expect(screen.getByLabelText('Design sidebar')).toContainElement(screen.getByRole('navigation', { name: 'Manual design tools' })));
+    expect(screen.getByRole('main')).not.toContainElement(screen.getByRole('navigation', { name: 'Manual design tools' }));
+    expect(screen.queryByRole('button', { name: 'Add a device' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Draw a cable' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Move' }));
+    expect(useDesignMapStore.getState().edit.tool).toBe('move');
   });
 
   it('undoes and redoes on the server, labelled with what they undo', async () => {

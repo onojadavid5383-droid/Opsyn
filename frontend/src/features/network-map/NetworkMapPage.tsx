@@ -16,7 +16,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import type { NetAssetSummary, NetAssetType, NetCableCategory, NetTraceDirection } from '@shared';
+import type { DesignAssetFields, NetAssetSummary, NetAssetType, NetCableCategory, NetTraceDirection } from '@shared';
 import { networkApi } from '../../api/network.api';
 import { MapCanvas } from './MapCanvas';
 import { MapInstanceProvider, type MapCtx } from './mapContext';
@@ -34,14 +34,16 @@ import { TracePanel } from './TracePanel';
 import { MapContextMenu } from './MapContextMenu';
 import { useNetworkMapStore } from './store';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
-import { useDesign } from './design/designQueries';
+import { useDesign, useDesignAssetChanges, useOperate } from './design/designQueries';
 import { useDesignMapStore } from './design/designStore';
 import { DesignPanel } from './design/DesignPanel';
+import { BoqFocus } from './design/BoqFocus';
 import { DesignMapContent, DesignOverlays } from './design/DesignWorkspace';
-import { designError } from './design/designFormat';
+import { designError, isEditable } from './design/designFormat';
 import { fttxDesignerApi } from '../../api/fttx-designer.api';
 import { FttxAttributeTable, FttxRelationshipPanel, FttxRunPreviewLayers, FttxRunPreviewPanel } from './FttxRunPreview';
 import s from './NetworkMap.module.css';
+import { EquipmentTools } from './EquipmentTools';
 
 export default function NetworkMapPage() {
   const navigate = useNavigate();
@@ -112,7 +114,11 @@ export default function NetworkMapPage() {
     st.setDrawer('versions');
   }, []);
   const designFramed = useRef<string | null>(null);
-  useEffect(() => { if (designId) openDesign(designId); }, [designId, openDesign]);
+  useEffect(() => {
+    if (!designId) return;
+    openDesign(designId);
+    useDesignMapStore.getState().setManual(true);
+  }, [designId, openDesign]);
   const deepLink = useRef<{ kind: 'asset' | 'cable'; id: string } | null>(
     params.get('asset') ? { kind: 'asset', id: params.get('asset')! }
     : params.get('cable') ? { kind: 'cable', id: params.get('cable')! }
@@ -167,9 +173,36 @@ export default function NetworkMapPage() {
     setPicked({
       kind: 'asset', id: a.id, asset_code: a.asset_code, asset_type: a.asset_type,
       name: a.name ?? '', lifecycle_status: a.lifecycle_status, lngLat: [a.lng, a.lat],
+      source: 'live',                    // search only finds the live network
     });
     select(a.id, 'asset');
   }, [mapCtx, select]);
+
+  // Design mode: a live asset found on the map can be reused (poles), or proposed for a change or for
+  // retirement, by the open design (chunks 1.5b, 1.5c). Nothing touches the live asset before handover.
+  const changesQ = useDesignAssetChanges(designId);
+  const operate = useOperate(designId ?? '');
+  const resetOperate = operate.reset;
+  useEffect(() => { resetOperate(); }, [picked?.id, resetOperate]);
+  const liveAsset = designId && design && isEditable(design.status) && picked?.kind === 'asset' && picked.source === 'live'
+    ? picked : null;
+  const liveRecord = useQuery({
+    queryKey: networkKeys.asset(liveAsset?.id ?? ''), queryFn: () => networkApi.get(liveAsset!.id), enabled: !!liveAsset,
+  });
+  const liveChange = liveAsset
+    ? {
+        canReuse: liveAsset.asset_type === 'POLE',
+        current: changesQ.data?.find(r => r.asset_id === liveAsset.id) ?? null,
+        live: { name: liveRecord.data?.name ?? liveAsset.name ?? null, capacity: liveRecord.data?.capacity ?? null },
+        pending: operate.isPending,
+        error: operate.isError ? designError(operate.error) : null,
+        onReuse: () => operate.mutate({ op: 'REUSE_ASSET', asset_id: liveAsset.id }),
+        onRelease: () => operate.mutate({ op: 'RELEASE_ASSET', asset_id: liveAsset.id }),
+        onModify: (changes: DesignAssetFields, reason: string | null) =>
+          operate.mutateAsync({ op: 'MODIFY_ASSET', asset_id: liveAsset.id, changes, reason }),
+        onRetire: (reason: string) => operate.mutateAsync({ op: 'RETIRE_ASSET', asset_id: liveAsset.id, reason }),
+      }
+    : undefined;
 
   const goTo = useCallback(async (ref: AssetRefTarget) => {
     try {
@@ -233,7 +266,8 @@ export default function NetworkMapPage() {
   const fitDesign = () => { if (design?.bbox) fitBox(design.bbox); };
 
   return (
-    <div ref={setWorkspace} className={s.workspace} data-panel={panelShown ? 'open' : 'closed'}>
+    <div ref={setWorkspace} className={s.workspace} data-panel={(designId || fttxRunId) && panelShown ? 'open' : 'closed'}>
+      <EquipmentTools zoom={zoom} />
       {fttxRunId ? (
         <FttxRunPreviewPanel
           runId={fttxRunId}
@@ -263,7 +297,7 @@ export default function NetworkMapPage() {
             </div>
           </aside>
         )
-      ) : (
+      ) : narrow ? (
         <LayerPanel
           registry={registry.data}
           loading={registry.isLoading}
@@ -271,7 +305,7 @@ export default function NetworkMapPage() {
           zoom={zoom}
           onHide={hidePanel}
         />
-      )}
+      ) : null}
 
       <div className={s.mapCell}>
         <MapCanvas className={s.canvas} basemap={basemap} label="Network map" onMapChange={setMapCtx}>
@@ -299,6 +333,7 @@ export default function NetworkMapPage() {
               cableLabel={cableLabel}
               onDetails={designId ? undefined : (id, kind) => { setPicked(null); openInspector(id, kind); }}
               onHistory={designId ? (id, code) => { setPicked(null); openHistory(id, code); } : undefined}
+              liveChange={liveChange}
               onClose={clearSelection}
             />
           )}
@@ -319,6 +354,9 @@ export default function NetworkMapPage() {
         {fttxRunId && <FttxRelationshipPanel selected={fttxSelected} results={fttxResults.data} onClose={()=>setFttxSelected(null)} />}
 
         {design && <DesignOverlays design={design} onFit={fitBox} />}
+        {design && designId && params.get('focus') && (
+          <BoqFocus designId={designId} ids={(params.get('focus') ?? '').split(',').filter(Boolean)} />   // from the BOQ Manager (2.5)
+        )}
 
         {inspectorOpen && selectedId && (
           <AssetInspector

@@ -65,6 +65,9 @@ class Design(Base):
     status:             Mapped[str]                    = mapped_column(String(20), nullable=False, default="DRAFT")
     current_version_id: Mapped[uuid.UUID | None]       = mapped_column(UUID(as_uuid=True))
     engine_config:      Mapped[dict[str, Any]]         = mapped_column(JSONB, nullable=False, default=dict)
+    # BOQ allowance rules (0116, chunk 2.2; boq_lines.parse_allowances): {} = none
+    boq_allowances:     Mapped[dict[str, Any]]         = mapped_column(JSONB, nullable=False, default=dict,
+                                                                       server_default="{}")
     created_by:         Mapped[uuid.UUID | None]       = _user()
     updated_by:         Mapped[uuid.UUID | None]       = _user()
     created_at:         Mapped[datetime.datetime]      = _now()

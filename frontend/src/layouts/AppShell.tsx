@@ -28,11 +28,16 @@ import NavDrawer from './NavDrawer';
 import { resolveNav } from './navigation';
 import PageBoundary from './PageBoundary';
 import PrimarySidebar from './PrimarySidebar';
+import { NavTree } from './PrimarySidebar';
+import OpsynMark from '../components/brand/OpsynMark';
+import { Menu } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { SectionMenu, SectionTabs, TaskPageDropdown } from './SectionMenu';
 import { buildShellCommands } from './shellCommands';
 import TopBar from './Topbar';
 import { useShellData } from './useShellData';
 import styles from './Shell.module.css';
+import { ShellSlotsContext } from './ShellSlots';
 
 export default function AppShell() {
   const { pathname, search } = useLocation();
@@ -40,6 +45,8 @@ export default function AppShell() {
   const layout = useShellLayout();
   const active = useMemo(() => resolveNav(pathname, search), [pathname, search]);
   const data = useShellData();
+  const designWorkspace = pathname === '/network' && !!new URLSearchParams(search).get('design');
+  const networkWorkspace = pathname === '/network';
 
   const { sidebar, setSidebar, sectionMenu, setSectionMenu } = useShellStore();
   const setTheme = useThemeStore(s => s.setPreference);
@@ -47,6 +54,19 @@ export default function AppShell() {
 
   const [navOpen, setNavOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [manualTools, setManualTools] = useState<HTMLDivElement | null>(null);
+  const [designToolbar, setDesignToolbar] = useState<HTMLDivElement | null>(null);
+  const slots = useMemo(() => ({ manualTools, designToolbar }), [manualTools, designToolbar]);
+  const designMenuRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (!networkWorkspace) return;
+    const dismiss = (event: PointerEvent) => {
+      const menu = designMenuRef.current;
+      if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+    };
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, [networkWorkspace]);
 
   // No saved choice: expanded on desktop, collapsed on laptop
   const collapsed = sidebar ? sidebar === 'collapsed' : layout === 'laptop';
@@ -105,20 +125,41 @@ export default function AppShell() {
   }, [pathname]);
 
   return (
+    <ShellSlotsContext.Provider value={slots}>
     <div
       className={`${styles.shell} liquid-glass-backdrop`}
       data-layout={layout}
       data-sidebar={collapsed ? 'collapsed' : 'expanded'}
+      data-design-workspace={networkWorkspace || undefined}
     >
       <a href="#main" className={styles.skip}>Skip to content</a>
 
-      <PrimarySidebar
+      {networkWorkspace && !compact ? (
+        <aside className={styles.designSidebar} aria-label="Primary">
+          <Link to="/dashboard" className={styles.brand} aria-label="OpSyn — Command Center">
+            <OpsynMark size={28} glow={false} />
+          </Link>
+          <details ref={designMenuRef} className={styles.designNavigation} onKeyDown={event => {
+            if (event.key === 'Escape') {
+              event.currentTarget.open = false;
+              event.currentTarget.querySelector('summary')?.focus();
+            }
+          }}>
+            <summary aria-label="Toggle app navigation" title="App navigation"><Menu size={20} aria-hidden /></summary>
+            <div className={styles.designNavigationPanel}>
+              <NavTree active={active} badges={data.badges} criticalOpen={criticalOpen}
+                onNavigate={() => { if (designMenuRef.current) designMenuRef.current.open = false; }} />
+            </div>
+          </details>
+          <div ref={setManualTools} id="manual-tools-slot" className={styles.manualToolsSlot} />
+        </aside>
+      ) : <PrimarySidebar
         active={active}
         badges={data.badges}
         collapsed={collapsed}
         criticalOpen={criticalOpen}
         onToggle={toggleSidebar}
-      />
+      />}
 
       <TopBar
         active={active}
@@ -129,13 +170,13 @@ export default function AppShell() {
         sectionMenu={area && area.id !== 'tasks' && !compact ? { open: sectionMenu, onToggle: () => setSectionMenu(!sectionMenu) } : undefined}
       />
 
-      <HealthBar
+      {designWorkspace ? <div ref={setDesignToolbar} id="design-toolbar-slot" className={styles.designToolbarSlot} /> : <HealthBar
         health={data.health}
         onCall={data.onCall}
         updatedAt={data.updatedAt}
         stale={data.stale}
         loading={data.loading}
-      />
+      />}
 
       {area && area.id !== 'tasks' && compact && <SectionTabs area={area} active={active} />}
 
@@ -177,5 +218,6 @@ export default function AppShell() {
       {/* Toast overlay — fixed, outside grid flow */}
       <ToastContainer />
     </div>
+    </ShellSlotsContext.Provider>
   );
 }

@@ -1,0 +1,24 @@
+/* The priced BOQ in the design's BOQ drawer (chunk 2.5) */
+.amount { margin: 0 0 var(--space-1); font-size: var(--text-sm); }
+.amount strong { font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
+.muted { color: var(--text-muted); font-size: var(--text-xs); }
+.warnings { margin: var(--space-2) 0; padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5); border-left: 3px solid var(--status-warning-fg, #B54708); font-size: var(--text-sm); }
+.group { margin-top: var(--space-3); }
+.group h4 { margin: 0 0 var(--space-1); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.tag { margin-left: 6px; padding: 0 6px; border-radius: 10px; background: var(--surface-hover); font-size: var(--text-2xs); color: var(--text-secondary); }
+.note { display: block; font-size: var(--text-xs); color: var(--text-secondary); }
+.actions { white-space: nowrap; text-align: right; }
+.iconBtn { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-secondary); cursor: pointer; }
+.iconBtn:hover { background: var(--surface-hover); color: var(--text-primary); }
+.iconBtn:focus-visible { outline: 2px solid var(--focus-ring); }
+.plain { margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); display: flex; flex-direction: column; gap: 4px; }
+.linkish { margin-left: var(--space-2); border: 0; background: none; padding: 0; color: var(--accent-text, var(--brand)); font: inherit; font-size: var(--text-xs); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.linkish:disabled { opacity: 0.6; cursor: progress; }
+.inline { display: flex; gap: var(--space-2); align-items: center; margin-top: var(--space-2); }
+.select, .form input, .form textarea { min-height: 30px; padding: 2px var(--space-2); border: 1px solid var(--border-input); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-primary); font: inherit; font-size: var(--text-sm); }
+.select { flex: 1; min-width: 0; }
+.form { display: flex; flex-direction: column; gap: 4px; margin-top: var(--space-3); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.form label { font-size: var(--text-xs); font-weight: var(--weight-medium); color: var(--text-secondary); }
+.formTitle { margin: 0 0 var(--space-1); font-weight: var(--weight-semibold); font-size: var(--text-sm); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.focusNote { position: absolute; left: 50%; top: var(--space-3); transform: translateX(-50%); z-index: 4; margin: 0; padding: 6px 12px; border-radius: 16px; background: var(--surface); box-shadow: 0 4px 14px rgba(11, 21, 32, 0.2); font-size: var(--text-sm); }

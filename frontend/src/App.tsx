@@ -44,6 +44,9 @@ const InfrastructureAuditPage     = lazy(() => import('./pages/infrastructure/In
 const FttxDesignerListPage        = lazy(() => import('./pages/fttx-designer/FttxDesignerListPage'));
 const FttxDesignerWizardPage      = lazy(() => import('./pages/fttx-designer/FttxDesignerWizardPage'));
 const NetworkMapPage              = lazy(() => import('./features/network-map/NetworkMapPage'));
+const CataloguePage               = lazy(() => import('./pages/catalogue/CataloguePage'));
+const BoqListPage                 = lazy(() => import('./pages/boq/BoqListPage'));
+const BoqDetailPage               = lazy(() => import('./pages/boq/BoqDetailPage'));
 const FirstRunWizard              = lazy(() => import('./pages/onboarding/FirstRunWizard'));
 const CustomersPage               = lazy(() => import('./pages/customers/CustomersPage'));
 const CustomerDetailPage          = lazy(() => import('./pages/customers/CustomerDetailPage'));
@@ -190,6 +193,9 @@ export default function App() {
               <Route path="audit"             element={<AuditPage />} />
               <Route path="org/workflows"    element={<WorkflowBuilderPage />} />
               <Route path="infrastructure"          element={<InfrastructurePage />} />
+              <Route path="catalogue"               element={<CataloguePage />} />
+              <Route path="boqs"                    element={<BoqListPage />} />
+              <Route path="boqs/:requestId"         element={<BoqDetailPage />} />
               <Route path="infrastructure/upload"    element={<InfrastructureUploadPage />} />
               <Route path="infrastructure/deletion"  element={<InfrastructureDeletionPage />} />
               <Route path="infrastructure/settings"  element={<InfrastructureSettingsPage />} />

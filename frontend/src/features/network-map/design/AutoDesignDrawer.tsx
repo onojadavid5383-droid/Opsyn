@@ -144,11 +144,10 @@ export function AutoDesignDrawer({ design, summary, status, onClose, onIssues }:
   };
 
   return (
-    <aside className={d.drawer} aria-label="Auto design">
+    <aside className={`${d.drawer} ${d.autoDrawer}`} aria-label="Auto design">
       <header className={d.drawerHead}>
         <div>
           <h2 className={d.drawerTitle}>Auto design</h2>
-          <p className={d.drawerSub}>The FTTx engine places FDTs, FATs and closures and routes every cable along the roads.</p>
         </div>
         <button type="button" className={d.closeBtn} onClick={onClose} aria-label="Close auto design"><X size={18} aria-hidden /></button>
       </header>
@@ -170,14 +169,14 @@ export function AutoDesignDrawer({ design, summary, status, onClose, onIssues }:
         ) : null}
 
         <section className={d.boqGroup} aria-labelledby="ad-input">
-          <h3 id="ad-input">What the engine gets</h3>
+          <h3 id="ad-input">Input summary</h3>
           <ul className={d.checkList}>
             <li data-ok={roads > 0}>{roads.toLocaleString('en-GB')} road segments</li>
             <li data-ok={homepasses > 0}>{homepasses.toLocaleString('en-GB')} homepasses{summary ? `, ${summary.customers.toLocaleString('en-GB')} customers` : ''}</li>
             <li data-ok={!!design.boundary}>
-              {design.boundary ? 'Inside the boundary only' : 'No boundary: every homepass is designed for'}
+              {design.boundary ? 'Design boundary' : 'All homepasses'}
             </li>
-            <li data-ok>{(design.input_counts.pole ?? 0) + (design.input_counts.existing_structure ?? 0)} poles and structures, plus poles already in the network nearby</li>
+            <li data-ok>{(design.input_counts.pole ?? 0) + (design.input_counts.existing_structure ?? 0)} poles and structures</li>
           </ul>
         </section>
 

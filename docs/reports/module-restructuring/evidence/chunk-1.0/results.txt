@@ -1,0 +1,35 @@
+# chunk 1.0 — tenant-safe references (migration 0110); isolated compose project opsyn-mr-ci
+
+## Preconditions (read-only, dev catalogue)
+Postgres 16.4 in dev; postgis/postgis:16-3.4 in dev, test and prod compose -> ON DELETE SET NULL (column) available
+alembic: 92 revisions, single head 0109, 0110 free
+62 single-column FKs between tenant-scoped lifecycle tables = 38 domain + 24 actor (-> users, out of scope)
+the 38: none deferrable, all ON UPDATE NO ACTION, MATCH SIMPLE; referencing and referenced tenant_id all NOT NULL
+
+## Rehearsal on the GIS test DB (seeded + backfilled data)
+prepare (upgrade 0109 -> 0110 on real data)   OK
+GREEN at 0110: tenant_safe_references + reference_fixture suites   25 passed, 1 failed
+  (the catalogue test: test-side import bug -- importing the migration hit /app/alembic shadowing the library;
+   fixed by reading REFERENCES with ast.literal_eval) -> 26 passed
+downgrade 0110 -> 0109                         OK
+RED at 0109:                                   17 failed, 9 passed (14 cross-tenant cases x roles, BOQ product, T1, catalogue)
+upgrade 0109 -> 0110                           OK, green again
+
+## Pre-check on bad data
+downgrade to 0109; plant 1 cross-tenant net_connection; upgrade ->
+  RuntimeError: 0110: cross-tenant references exist; resolve them before migrating:
+    net_connections_dest_asset_id_fkey: 1 row(s) of net_connections reference another tenant's net_assets
+  revision stays 0109; planted row untouched (1); after removing it: upgrade -> 0110 (head)
+
+## Full CI job (unmodified compose command)
+run 1: 1160 passed, 1 failed (test_design_db::test_boq_and_validation_on_a_working_set), 3 skipped, 5 xfailed
+run 2: 1161 passed, 3 skipped, 5 xfailed, exit 0
+
+## PF-4: pre-existing intermittent failure (independent of 0110 and of the 0.7 engine change)
+test_design_db.py alone, repeated:
+  at 0110:                          2 failed / 6
+  at 0109 (0110 downgraded):        1 failed / 6
+  at 0109 + fat_generation at HEAD: 1 failed / 8
+hypothesis (not yet proven causally): engine_bridge.py:108 loads inputs ORDER BY layer_key, created_at, id; inputs saved in one
+transaction share created_at (now()), so road order = random uuid order -> road ids vary per run (seen: 2, 5, 7, 8) -> engine
+tie-breaks attribute FATs to avenues instead of "Street 0".

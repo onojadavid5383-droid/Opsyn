@@ -92,7 +92,9 @@ class TestOutputAdapter:
         assert fat.attributes["parent_fdt_code"] == "FDT-01" and fat.attributes["wing"] == "A"
         assert fat.attributes["sequence"] == 1 and fat.attributes["engine_splitter_type"] == "1x9"
         assert "splitter_ratio" not in fat.attributes                  # 1:9 isn't a catalogue ratio
-        assert fat.attributes["mount"] == "POLE" and fat.attributes["structure_name"] == "NP-TS-004"
+        # mounted on a reused live pole: the FAT names the live pole, not the engine's copy of it (chunk 1.4)
+        assert fat.attributes["mount"] == "POLE" and fat.attributes["structure_name"] == "POLE-0017"
+        assert fat.attributes["structure_ref"] == "LIVE"
         assert by[("FAT", "FAT-01A-02")].attributes["splitter_ratio"] == "1:8"
         assert by[("CLOSURE", "CLOSURE-0001")].capacity == 24
 
@@ -107,7 +109,11 @@ class TestOutputAdapter:
 
     def test_poles_existing_by_position(self, adapted):
         poles = {a.asset_code: a.attributes for a in adapted.assets if a.asset_type == "POLE"}
-        assert poles["NP-TS-004"] == {"existing": True, "live_asset_code": "POLE-0017", "original_name": "P-17"}
+        # a pole on a LIVE pole is reused, never copied into the design (D6, chunk 1.4)
+        assert "NP-TS-004" not in poles
+        [reuse] = adapted.reuses
+        assert (reuse.live_asset_code, reuse.engine_code, reuse.distance_m) == ("POLE-0017", "NP-TS-004", 0.0)
+        assert reuse.attributes == {"engine_code": "NP-TS-004", "original_name": "P-17"}
         assert poles["NP-TS-005"] == {"existing": False}
 
     def test_feed_connections(self, adapted):
@@ -135,7 +141,7 @@ class TestOutputAdapter:
         assert any("PICKUP_1-CLOSURE-0001-24C has no length" in w for w in adapted.warnings)
 
     def test_counts(self, adapted):
-        assert adapted.counts() == {"FDT": 1, "FAT": 3, "SPLITTER": 2, "CLOSURE": 1, "POLE": 2,
+        assert adapted.counts() == {"FDT": 1, "FAT": 3, "SPLITTER": 2, "CLOSURE": 1, "POLE": 1, "REUSE": 1,
                                     "BOX_TO_BOX": 2, "DROP": 2, "CLOSURE_FDT": 1}
 
     def test_duplicate_devices_keep_the_first(self):

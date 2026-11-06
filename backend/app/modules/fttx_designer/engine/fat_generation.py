@@ -30,6 +30,7 @@ from typing import Dict, List, Optional, Set, Tuple
 from . import runtime_config as rc
 from .config import (
     FAT_TAIL_BORROW_THRESHOLD,
+    MAX_DEVICE_ROAD_ANCHOR_DISTANCE,
     MAX_FAT_CAPACITY,
     MAX_FAT_TO_FAT_DISTANCE,
     MIN_FAT_CAPACITY,
@@ -630,35 +631,59 @@ def create_fat_from_homepasses(homepasses: List[Homepass], road_id: int,
                                roads: Optional[Dict[int, RoadSegment]] = None,
                                road_index: Optional[QgsSpatialIndex] = None,
                                building_index: Optional[QgsSpatialIndex] = None,
-                               building_geoms: Optional[Dict[int, QgsGeometry]] = None) -> FAT:
-    """Create a FAT from a list of homepasses"""
+                               building_geoms: Optional[Dict[int, QgsGeometry]] = None,
+                               allow_other_roads: bool = False) -> FAT:
+    """Create a FAT from a list of homepasses.
+
+    Placement is tried on the FAT's own road first, exactly as before:
+    side-offset point, road-projected point, then the homepass centroid --
+    the centroid only while it stays within MAX_DEVICE_ROAD_ANCHOR_DISTANCE
+    of that road, because routing refuses a device farther than that from
+    its road (cable_routing._device_road_anchor_error).
+
+    With `allow_other_roads` (capacity rebalancing only, whose pools span
+    neighbouring roads by design), when no own-road position can serve every
+    customer (drop limit and no road/building crossing), the nearest other
+    roads are tried the same way
+    and the FAT takes the first road that serves them all, with THAT road's
+    id: a FAT on the avenue pole between two streets serving both street
+    faces (decision DC-1a, docs/reports/module-restructuring/chunk-0.7.md).
+    Without this, a capacity-rebalanced pool spanning both sides of a block
+    fell back to its centroid in the block interior and failed the whole run
+    with B2B_ROUTING_FAILED (baseline PF-2).
+
+    If no road serves them all, the FAT stays on its own road (projected
+    point) and the callers' drop-reach checks decide. generate_fats() keeps
+    the default (own road only): its clusters are single-road by
+    construction and it treats a cross-street assignment as an error.
+    """
     # Calculate centroid of homepasses
     points = [hp.geometry for hp in homepasses]
     centroid_x = sum(p.x() for p in points) / len(points)
     centroid_y = sum(p.y() for p in points) / len(points)
     centroid = QgsPointXY(centroid_x, centroid_y)
+    centroid_geom = QgsGeometry.fromPointXY(centroid)
 
-    # Default placement is road-projected centroid.
-    projected = road_geom.nearestPoint(QgsGeometry.fromPointXY(centroid))
-    proj_point = projected.asPoint()
+    def _on_road(rgeom: QgsGeometry) -> Tuple[QgsPointXY, QgsPointXY]:
+        """(side-offset point, road-projected point) of the centroid on `rgeom`."""
+        proj = rgeom.nearestPoint(centroid_geom).asPoint()
+        # Dominant frontage side of the customers relative to this road.
+        side_votes: List[int] = []
+        for hp in homepasses:
+            s = _point_side_of_road(hp.geometry, rgeom)
+            if s != 0:
+                side_votes.append(1 if s > 0 else -1)
+        side_sign = 1 if not side_votes or sum(side_votes) >= 0 else -1
+        return _offset_point_by_side(proj, rgeom, side_sign, rc.SNAP_OFFSET_DISTANCE), proj
 
-    # Determine dominant frontage side and place FAT on that side.
-    side_votes: List[int] = []
-    for hp in homepasses:
-        s = _point_side_of_road(hp.geometry, road_geom)
-        if s != 0:
-            side_votes.append(1 if s > 0 else -1)
-    side_sign = 1 if not side_votes or sum(side_votes) >= 0 else -1
-    side_point = _offset_point_by_side(proj_point, road_geom, side_sign, rc.SNAP_OFFSET_DISTANCE)
-
-    def _candidate_passes_crossing(cand: QgsPointXY) -> bool:
+    def _candidate_passes_crossing(cand: QgsPointXY, rid: int, rgeom: QgsGeometry) -> bool:
         """Check that links from candidate to all customers avoid road/building crossing (with corner exception)."""
         if roads is None or road_index is None:
             return True
         for hp in homepasses:
-            is_corner = _is_near_road_junction(hp.geometry, road_geom, dist_calc, 10.0)
+            is_corner = _is_near_road_junction(hp.geometry, rgeom, dist_calc, 10.0)
             link = QgsGeometry.fromPolylineXY([cand, hp.geometry])
-            crosses_road = _line_intersects_other_roads(link, road_id, roads, road_index)
+            crosses_road = _line_intersects_other_roads(link, rid, roads, road_index)
             crosses_building = _line_intersects_buildings(
                 link, building_index or None, building_geoms or {}
             )
@@ -670,33 +695,55 @@ def create_fat_from_homepasses(homepasses: List[Homepass], road_id: int,
                     return False
         return True
 
-    fat_point = side_point
+    def _serves(cand: QgsPointXY, rid: int, rgeom: QgsGeometry) -> bool:
+        """Every customer within drop reach and no link crossing a road or building."""
+        if any(dist_calc.distance_points(hp.geometry, cand) > rc.MAX_BOX_TO_CUSTOMER_DISTANCE for hp in homepasses):
+            return False
+        return _candidate_passes_crossing(cand, rid, rgeom)
+
+    def _anchored(cand: QgsPointXY, rgeom: QgsGeometry) -> bool:
+        return rgeom.distance(QgsGeometry.fromPointXY(cand)) <= MAX_DEVICE_ROAD_ANCHOR_DISTANCE
+
+    def _nearby_roads() -> List[int]:
+        """Other roads that could serve the customers, nearest to the centroid first."""
+        if not roads:
+            return []
+        ids = (road_index.nearestNeighbor(centroid, 8) if road_index is not None
+               else sorted(roads, key=lambda rid: roads[rid].geometry.distance(centroid_geom)
+                           if roads[rid].geometry is not None else float('inf')))
+        out = []
+        for rid in ids:
+            rgeom = roads[rid].geometry if rid in roads else None
+            if rid == road_id or rgeom is None or rgeom.isEmpty():
+                continue
+            if rgeom.distance(centroid_geom) > rc.MAX_BOX_TO_CUSTOMER_DISTANCE:
+                continue
+            out.append(rid)
+        return out
+
+    side_point, proj_point = _on_road(road_geom)
+    fat_point, fat_road_id, fat_road_geom = side_point, road_id, road_geom
     if dist_calc:
-        # Prefer side-point, then projected, then centroid.
-        # Must satisfy both drop limit AND crossing constraints (no road/building crossing).
-        candidates = [side_point, proj_point, centroid]
-        best_pt = side_point
-        best_max = float('inf')
-        for cand in candidates:
-            max_drop = 0.0
-            for hp in homepasses:
-                d = dist_calc.distance_points(hp.geometry, cand)
-                if d > max_drop:
-                    max_drop = d
-            if max_drop > rc.MAX_BOX_TO_CUSTOMER_DISTANCE:
-                continue
-            if not _candidate_passes_crossing(cand):
-                continue
-            if max_drop < best_max:
-                best_max = max_drop
-                best_pt = cand
-                break
-        else:
-            # No candidate passed both constraints; use projected (matches _cluster_fat_point)
-            best_pt = proj_point
-            if not _candidate_passes_crossing(best_pt):
-                best_pt = centroid
-        fat_point = best_pt
+        # Own road first: side-point, then projected, then (anchored) centroid.
+        own = [side_point, proj_point] + ([centroid] if _anchored(centroid, road_geom) else [])
+        chosen = next(((c, road_id, road_geom) for c in own if _serves(c, road_id, road_geom)), None)
+        if chosen is None and allow_other_roads:
+            # Then the nearest other roads: a FAT on the avenue between two
+            # streets serving both street faces.
+            for rid in _nearby_roads():
+                rgeom = roads[rid].geometry
+                chosen = next(((c, rid, rgeom) for c in _on_road(rgeom) if _serves(c, rid, rgeom)), None)
+                if chosen is not None:
+                    break
+        if chosen is None:
+            # No road serves every customer; stay on the own road (matches
+            # _cluster_fat_point). The centroid remains a last resort only
+            # while it is still anchored to the road.
+            fallback = proj_point
+            if not _candidate_passes_crossing(fallback, road_id, road_geom) and _anchored(centroid, road_geom):
+                fallback = centroid
+            chosen = (fallback, road_id, road_geom)
+        fat_point, fat_road_id, fat_road_geom = chosen
 
     # Get cascade order (based on position along road).
     # FIXED [Phase-1a]: use fat_point (the actual chosen FAT location — side-offset,
@@ -707,7 +754,7 @@ def create_fat_from_homepasses(homepasses: List[Homepass], road_id: int,
     # curved / L-shaped roads, causing the two boundary FATs resolved later in
     # assign_wings_per_fdt to land at inconsistent positions and pulling the FDT
     # toward the wrong end of the road.
-    cascade_order = int(road_geom.lineLocatePoint(
+    cascade_order = int(fat_road_geom.lineLocatePoint(
         QgsGeometry.fromPointXY(fat_point)) * 1000)
 
     # SUM of homepass values (not count of points)
@@ -721,7 +768,7 @@ def create_fat_from_homepasses(homepasses: List[Homepass], road_id: int,
         # hierarchical FAT code after FDT/wing assignment.
         name=f"TEMP-FAT-{counter:06d}",
         geometry=fat_point,
-        road_id=road_id,
+        road_id=fat_road_id,
         total_customers=total_customers,
         cascade_order=cascade_order,
         from_device="",
@@ -899,7 +946,9 @@ def _rebalance_fats_for_capacity(
         shortcut (spec §14)."""
         homepasses = _coalesce_by_fid(homepasses)
         _rebuild_counter[0] += 1
-        new_road_id = _majority_road_id(homepasses) or target.road_id
+        majority = _majority_road_id(homepasses)
+        # road ids are 0-based: "or" would discard a majority on road 0 (same defect as PF-4; inherited from the original script)
+        new_road_id = majority if majority is not None else target.road_id
         road = roads.get(new_road_id)
         road_geom = road.geometry if road is not None else None
         if road_geom is None or road_geom.isEmpty():
@@ -915,10 +964,10 @@ def _rebalance_fats_for_capacity(
             homepasses, new_road_id, _rebuild_counter[0], road_geom,
             dist_calc=dist_calc, roads=roads,
             road_index=road_index, building_index=building_index,
-            building_geoms=building_geoms,
+            building_geoms=building_geoms, allow_other_roads=True,
         )
         target.geometry = rebuilt.geometry
-        target.road_id = new_road_id
+        target.road_id = rebuilt.road_id          # the road placement chose (DC-1a), not only the majority road
         target.cascade_order = rebuilt.cascade_order
         target.total_customers = rebuilt.total_customers
         target.customers = rebuilt.customers
@@ -928,6 +977,69 @@ def _rebalance_fats_for_capacity(
         # pipeline stage (rebuilt downstream into the final hierarchical
         # code after FDT/wing assignment, spec §15), so there is nothing
         # meaningful to rename yet.
+
+    def _dist(a: 'QgsPointXY', b: 'QgsPointXY') -> float:
+        return dist_calc.distance_points(a, b) if dist_calc is not None else a.distance(b)
+
+    def _part(hp: 'Homepass', count: int) -> 'Homepass':
+        return Homepass(
+            fid=hp.fid, geometry=hp.geometry, customer_count=count,
+            road_id=hp.road_id, distance_to_road=hp.distance_to_road,
+            fat_id=hp.fat_id, borrowed_from_road=hp.borrowed_from_road,
+        )
+
+    def _deal_in_order(ordered: List['Homepass'], sizes: List[int]) -> List[List['Homepass']]:
+        """Fill each chunk in turn from `ordered`, splitting a homepass across
+        chunks when a chunk fills mid-way (the established dealing)."""
+        queue = [_part(hp, hp.customer_count) for hp in ordered]
+        chunks: List[List['Homepass']] = []
+        idx = 0
+        for size in sizes:
+            chunk: List['Homepass'] = []
+            got = 0
+            while got < size and idx < len(queue):
+                hp = queue[idx]
+                idx += 1
+                take = min(hp.customer_count, size - got)
+                if take <= 0:
+                    continue
+                chunk.append(_part(hp, take))
+                if hp.customer_count - take > 0:
+                    queue.insert(idx, _part(hp, hp.customer_count - take))
+                got += take
+            chunks.append(chunk)
+        return chunks
+
+    def _deal_compact(homepasses: List['Homepass'], sizes: List[int]) -> List[List['Homepass']]:
+        """Spatially compact chunks: each chunk is seeded at the remaining
+        customer farthest from the remaining customers' centre (so outliers
+        are absorbed first, not left to a stretched last chunk) and filled
+        with that seed's nearest neighbours. Same splitting as _deal_in_order."""
+        remaining = [_part(hp, hp.customer_count) for hp in homepasses if hp.customer_count > 0]
+        chunks: List[List['Homepass']] = []
+        for size in sizes:
+            if not remaining:
+                chunks.append([])
+                continue
+            cx = sum(hp.geometry.x() for hp in remaining) / len(remaining)
+            cy = sum(hp.geometry.y() for hp in remaining) / len(remaining)
+            centre = QgsPointXY(cx, cy)
+            seed = max(remaining, key=lambda hp: (_dist(hp.geometry, centre), hp.fid))
+            remaining.sort(key=lambda hp: (_dist(hp.geometry, seed.geometry), hp.fid))
+            chunk: List['Homepass'] = []
+            rest: List['Homepass'] = []
+            got = 0
+            for hp in remaining:
+                take = min(hp.customer_count, size - got)
+                if take > 0:
+                    chunk.append(_part(hp, take))
+                    got += take
+                left = hp.customer_count - max(take, 0)
+                if left > 0:
+                    rest.append(_part(hp, left))
+            chunks.append(chunk)
+            remaining = rest
+        return chunks
 
     def _net_dist(a: 'FAT', b: 'FAT') -> float:
         return _network_distance(
@@ -1108,49 +1220,86 @@ def _rebalance_fats_for_capacity(
         pool_homepasses: List['Homepass'] = []
         for f in pool:
             pool_homepasses.extend(_fat_homepasses(f))
-        pool_homepasses.sort(key=lambda hp: dist_calc.distance_points(hp.geometry, victim.geometry)
-                              if dist_calc is not None else 0.0)
 
-        idx = 0
-        for i, size in enumerate(sizes):
-            chunk_hps: List['Homepass'] = []
-            chunk_customers = 0
-            while chunk_customers < size and idx < len(pool_homepasses):
-                hp = pool_homepasses[idx]
-                idx += 1
-                take = min(hp.customer_count, size - chunk_customers)
-                if take <= 0:
-                    continue
-                chunk_hps.append(Homepass(
-                    fid=hp.fid, geometry=hp.geometry, customer_count=take,
-                    road_id=hp.road_id, distance_to_road=hp.distance_to_road,
-                    fat_id=hp.fat_id, borrowed_from_road=hp.borrowed_from_road,
-                ))
-                leftover = hp.customer_count - take
-                if leftover > 0:
-                    pool_homepasses.insert(idx, Homepass(
-                        fid=hp.fid, geometry=hp.geometry, customer_count=leftover,
-                        road_id=hp.road_id, distance_to_road=hp.distance_to_road,
-                        fat_id=hp.fat_id, borrowed_from_road=hp.borrowed_from_road,
-                    ))
-                chunk_customers += take
-            target = target_fats[i]
-            before = target.total_customers
-            _rebuild(target, chunk_hps)
-            # spec §8: a repartition operation must never itself create a
-            # new empty FAT — every size in `sizes` is > 0 by construction
-            # of _balanced_partition_sizes, so this is a defensive assert,
-            # not an expected path.
-            if target.total_customers <= 0:
-                raise ValidationError(
-                    f"[FAT-REBALANCE] Repartition produced an empty FAT "
-                    f"({target.name}) from a non-empty pool — internal "
-                    f"invariant violated."
+        # Snapshot every pool member so a repartition that breaks drop reach
+        # can be reverted (ported from the original script's rebalancer, which
+        # has this verify-then-revert guard; the port lacked it). Pool members
+        # can be up to 4x drop reach apart, so a rebuilt FAT can end up owning
+        # a customer it can never reach -- which otherwise only surfaces as a
+        # fatal "Drop cable length exceeded" at drop routing.
+        pool_snapshot = [
+            (f, f.geometry, f.road_id, f.cascade_order, f.total_customers,
+             list(f.customers), dict(f.customer_allocations))
+            for f in pool
+        ]
+
+        def _restore_pool() -> None:
+            for (f, geom, road_id, cascade_order, total, customers, allocs) in pool_snapshot:
+                f.geometry = geom
+                f.road_id = road_id
+                f.cascade_order = cascade_order
+                f.total_customers = total
+                f.customers = customers
+                f.customer_allocations = allocs
+
+        # Chunkings, tried in order until every rebuilt FAT can serve its
+        # customers (decision DC-1b, docs/reports/module-restructuring/
+        # chunk-0.7.md). The first is the established one (dealt by distance
+        # from the victim), so every design that already rebalanced keeps
+        # exactly its result; the compact one is only a fallback for pools
+        # whose victim-ordered chunks would stretch beyond drop reach.
+        by_victim = sorted(pool_homepasses, key=lambda hp: _dist(hp.geometry, victim.geometry))
+        chunkings = (("victim-distance", _deal_in_order(by_victim, sizes)),
+                     ("compact", _deal_compact(pool_homepasses, sizes)))
+
+        rebuild_log: List[str] = []
+        reach_violation: Optional[str] = None
+        for chunking, chunks in chunkings:
+            _restore_pool()
+            rebuild_log = []
+            reach_violation = None
+            for i, chunk_hps in enumerate(chunks):
+                target = target_fats[i]
+                before = target.total_customers
+                _rebuild(target, chunk_hps)
+                # spec §8: a repartition operation must never itself create a
+                # new empty FAT — every size in `sizes` is > 0 by construction
+                # of _balanced_partition_sizes, so this is a defensive assert,
+                # not an expected path.
+                if target.total_customers <= 0:
+                    raise ValidationError(
+                        f"[FAT-REBALANCE] Repartition produced an empty FAT "
+                        f"({target.name}) from a non-empty pool — internal "
+                        f"invariant violated."
+                    )
+                rebuild_log.append(
+                    f"[FAT-REBALANCE] {target.name}: {before} -> "
+                    f"{target.total_customers} customers ({len(chunk_hps)} homepass-parts, {chunking} chunks)"
                 )
+                if dist_calc is not None and reach_violation is None:
+                    for hp in chunk_hps:
+                        d = dist_calc.distance_points(hp.geometry, target.geometry)
+                        if d > rc.MAX_BOX_TO_CUSTOMER_DISTANCE:
+                            reach_violation = (
+                                f"{target.name} would serve customer {hp.fid} at "
+                                f"{d:.0f}m (> {rc.MAX_BOX_TO_CUSTOMER_DISTANCE}m drop reach)"
+                            )
+                            break
+            if reach_violation is None:
+                break
+
+        if reach_violation is not None:
+            _restore_pool()
+            blocked_victims.add(victim.name)
             logger.log(
-                f"[FAT-REBALANCE] {target.name}: {before} -> "
-                f"{target.total_customers} customers ({len(chunk_hps)} homepass-parts)"
+                f"[FAT-REBALANCE-BLOCKED] {victim.name} = "
+                f"{victim.total_customers} customers"
             )
+            logger.log(f"  pool-rebalance reverted (no chunking can be served): {reach_violation}")
+            continue
+
+        for line in rebuild_log:
+            logger.log(line)
 
         for f in dissolved:
             logger.log(f"[FAT-REBALANCE] {f.name} ({f.total_customers} customers) dissolved")

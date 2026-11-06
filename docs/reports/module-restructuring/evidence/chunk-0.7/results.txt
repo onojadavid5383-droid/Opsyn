@@ -1,0 +1,77 @@
+# chunk 0.7 — PF-2 investigation (engine only, no database; test image opsyn-mr-ci-tests)
+
+## Reproduction (tests/unit/test_engine_dense_grid_regression.py at HEAD 14dfd23)
+ValidationError [B2B_ROUTING_FAILED] FAT-02A-03 -> FAT-02A-04 (device is 36.43 m from assigned road 2; maximum is 25.00 m)  1 failed in 1.91s
+
+## "Bisect" over every engine commit (git archive snapshots; regression test copied in)
+0feb3db  FAILED  B2B_ROUTING_FAILED FAT-02B-02 -> FAT-02B-03 (36.43 m, road 2)   [run directly; old conftest needs 'jose']
+1a54b22  FAILED  same as 0feb3db
+d80921d  FAILED  B2B_ROUTING_FAILED FAT-02B-02 -> FAT-02B-03 (36.4… m)
+d689dec  FAILED  B2B_ROUTING_FAILED FAT-02B-02
+ac5ab73  FAILED  B2B_ROUTING_FAILED FAT-02B-01
+fe5b1d4  FAILED  B2B_ROUTING_FAILED FAT-02B-01
+14dfd23  FAILED  B2B_ROUTING_FAILED FAT-02A-03
+=> not a regression: present at every engine commit in this repository
+
+## Anchor probe (failing device, UTM metres)
+point=(540978.60,730908.85) assigned road 2 = street at y≈730872.5; nearest roads: 31.9 m (road 5, avenue), 36.43 m (road 2), 74.12 m (road 3)
+=> more than 25 m from EVERY road
+
+## Stage probe (first stage that puts a FAT > 25 m from all roads)
+generate_fats                 0 off-road
+_rebalance_fats_for_capacity  TEMP-FAT-000008 at (540978.6, 730909.9), 31.9 m   <- introduced here
+(later stages only rename it: FAT-0002A-04 -> FAT-02A-04 -> FAT-02A-03; snapping keeps the point)
+
+## Candidate probe (create_fat_from_homepasses during rebalancing)
+4 rebuilt FATs placed at the raw homepass CENTROID, 33–40 m from their road; each pools customers from two parallel streets (roads 2 and 3, ~110 m apart):
+  counter 3: customers_by_road={2: 4, 3: 3}, 31.90 m from any road  <- the PF-2 FAT
+  counters 2, 6, 7: within 25 m of an avenue (re-anchored later by final reconciliation)
+
+## Fix attempts (both reverted; patch: attempted-fixes-1-and-2.patch)
+1. create_fat_from_homepasses never places a FAT > 25 m from its road
+   -> Drop cable length exceeded: FAT-01A-02 -> Customer_80 is 198.10m (max 151.00m)
+2. + rebalancer rejects a repartition whose FATs cannot serve their customers (restore + block victim)
+   -> [FAT-MIN-CAPACITY] FAT(s) below minimum (7) without the explicit global final FAT exception flag
+Engine unit tests during both attempts: 76 passed, 1 xfailed (no collateral failures)
+
+## After revert
+engine identical to HEAD (git status clean for app/modules/fttx_designer)
+tests/unit: 626 passed, 2 xfailed (PF-2 reproduction strict xfail + pre-existing T-junction xfail)
+
+# ── Resumed with DC-1a = A (2026-11-05) ─────────────────────────────
+
+## Option A implemented (evidence/chunk-0.7/option-a.patch)
+create_fat_from_homepasses: own road first (centroid only if <= 25 m from it); with allow_other_roads (rebalancer only) the
+nearest other roads within 150 m are tried; the FAT takes the serving road's id; fallback never leaves the road.
+_rebalance_fats_for_capacity: keeps the road placement chose; ported the ORIGINAL script's drop-reach revert guard (lines 4402-4481).
+
+## First scoping error (fixed): option A in generate_fats too
+-> "FAT TEMP-FAT-000001 has cross-street assignment for customer 0" (generate_fats invariant) + test_cancelling_during_wing_repair failed
+-> scoped to rebalancing via allow_other_roads=True from _rebuild only: 76 engine unit tests pass
+
+## Option A probe (rebalanced pools)
+rebuilds 1,2,3,5,6,7: road-anchored, max drop 55-125 m (no off-road FATs; B2B_ROUTING_FAILED gone)
+rebuilds 4,8: chunk spans y 730661..730973 (312 m along an avenue); best road position max drop 184 m -> no road can serve it
+-> revert guard rejects -> 2 victims stay at 4 customers -> FAT-MIN-CAPACITY (only one final exception allowed)
+
+## Full CI job (unmodified compose command, option A in place)
+ruff clean; GIS DB ready; 1127 passed, 6 skipped, 12 xfailed, exit 0 (no XPASS, no regressions)
+--runxfail on auto/recalc/journey/repro: every direct PF-2 failure is now [FAT-MIN-CAPACITY]; no B2B_ROUTING_FAILED anywhere
+
+# ── Resumed with DC-1b = 1, spatially compact chunks (2026-11-05) ───────
+_rebalance_fats_for_capacity: chunkings tried in order: victim-distance (established) -> compact (seed = remaining customer
+farthest from the remaining centre, fill with its nearest neighbours); revert guard if neither can be served.
+engine unit tests with --runxfail: 77 passed (PF-2 reproduction now PASSES; 76 existing pass)
+grid run: all 4 repartitions used "compact chunks"; FAT-REBALANCE After: FATs=16, underfilled=0, customers=120, Capacity: PASS; result 16 FATs, 2 FDTs
+determinism: 3 separate processes -> identical FAT positions (hash 20bb0f3055)
+
+PF-2 markers removed: 8 (auto_design x5, recalc x1, reference auto path x1, unit reproduction x1)
+full CI job, markers removed: 1135 passed; 1 failed = test_auto_existing_pole_comes_back_as_reuse:
+  pole-reuse assertion PASSED; then submit_design -> 422 "The design has 1 error"
+  diagnostic (scratch test, isolated): 2 ERROR issues, B2B_TOO_LONG: 387.11 m and 289.79 m (limit 251 m)
+  (1 error in the full suite vs 2 isolated: engine state appears to carry over between runs in one process; not pursued)
+=> new finding PF-3, declared strict xfail (raises=HTTPException) on that probe
+
+final full CI job (unmodified compose command): ruff clean; 1135 passed, 5 skipped, 5 xfailed, exit 0
+  skipped: 3 static + 2 D6 identity probes blocked by PF-3; xfailed: T-junction, T1, H1, A.2, PF-3
+side observation: MAX_FAT_TO_FAT_DISTANCE = 250 in the port vs 150 in the original script (not changed)

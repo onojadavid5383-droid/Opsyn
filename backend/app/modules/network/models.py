@@ -64,6 +64,8 @@ class NetAsset(Base):
     project_id:       Mapped[uuid.UUID | None]       = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="SET NULL"))
     design_id:        Mapped[uuid.UUID | None]       = mapped_column(UUID(as_uuid=True))
     lineage_id:       Mapped[uuid.UUID]              = mapped_column(UUID(as_uuid=True), nullable=False, default=uuid.uuid4)
+    # The design this live row was promoted from (migration 0111); lineage_id stays the row's own
+    origin_design_id: Mapped[uuid.UUID | None]       = mapped_column(UUID(as_uuid=True))
     attributes:       Mapped[dict[str, Any]]         = mapped_column(JSONB, nullable=False, default=dict)
     capacity:         Mapped[int | None]             = mapped_column(Integer)
     used_capacity:    Mapped[int | None]             = mapped_column(Integer)
@@ -93,6 +95,10 @@ class NetCable(Base):
     fiber_count:       Mapped[int | None]             = mapped_column(Integer)
     # Set by the net_cables_length trigger from ST_Length(geom::geography).
     length_m:          Mapped[Decimal | None]         = mapped_column(Numeric(12, 2))
+    # 0116 (chunk 2.2), set by the database trigger: the designed route (design_geom once released, else geom) and
+    # the as-built geometry's length (NULL until captured). length_m stays the current geometry's length.
+    route_length_m:     Mapped[Decimal | None]        = mapped_column(Numeric(12, 2))
+    installed_length_m: Mapped[Decimal | None]        = mapped_column(Numeric(12, 2))
     installation_type: Mapped[str | None]             = mapped_column(String(20))
     route_method:      Mapped[str]                    = mapped_column(String(20), nullable=False, default="ROAD_GRAPH")
     source_asset_id:   Mapped[uuid.UUID | None]       = mapped_column(UUID(as_uuid=True), ForeignKey("net_assets.id", ondelete="SET NULL"))
@@ -102,6 +108,7 @@ class NetCable(Base):
     project_id:        Mapped[uuid.UUID | None]       = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="SET NULL"))
     design_id:         Mapped[uuid.UUID | None]       = mapped_column(UUID(as_uuid=True))
     lineage_id:        Mapped[uuid.UUID]              = mapped_column(UUID(as_uuid=True), nullable=False, default=uuid.uuid4)
+    origin_design_id:  Mapped[uuid.UUID | None]       = mapped_column(UUID(as_uuid=True))   # migration 0111
     attributes:        Mapped[dict[str, Any]]         = mapped_column(JSONB, nullable=False, default=dict)
     source_table:      Mapped[str | None]             = mapped_column(String(50))
     source_id:         Mapped[uuid.UUID | None]       = mapped_column(UUID(as_uuid=True))

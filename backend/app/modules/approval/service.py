@@ -37,8 +37,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies.permissions import check_permission
-from app.modules.design import audit, versions
+from app.modules.design import audit, boq_baseline, versions
 from app.modules.design.models import Design
+from app.modules.network.lifecycle import LIFECYCLE_STATES, can_transition
 
 DESIGN_STEPS = (("ENGINEERING_REVIEW", "design.review", "Engineering review"),
                 ("LINE_MANAGER_APPROVAL", "design.approve", "Line manager approval"))
@@ -89,12 +90,33 @@ async def _notify(db: AsyncSession, tid: uuid.UUID, recipients: list[uuid.UUID],
                                       related_project_id=str(design.project_id))
 
 
-async def set_lifecycle(db: AsyncSession, design_id: uuid.UUID, target: str) -> None:
-    """Every row of the design's working set to one lifecycle state (one audit summary, not a row each)."""
+WORKING_SET_TABLES = ("net_assets", "net_cables", "net_connections")
+
+
+async def set_lifecycle(db: AsyncSession, design_id: uuid.UUID, target: str,
+                        tables: tuple[str, ...] = WORKING_SET_TABLES) -> None:
+    """Every row of the design's working set to one lifecycle state (one audit summary, not a row each).
+
+    Only along network/lifecycle.TRANSITIONS: if any row's current state can't
+    legally move to `target`, nothing changes and the caller gets a 409 naming
+    the states (chunk 1.1 -- this used to write off-graph states silently).
+    Rows already in `target` are left as they are.
+    """
+    sources = [s for s in LIFECYCLE_STATES if can_transition(s, target)]
+    for table in tables:
+        illegal = (await db.execute(text(f"""
+            SELECT array_agg(DISTINCT lifecycle_status) FROM {table}
+            WHERE design_id = :d AND deleted_at IS NULL AND lifecycle_status <> :s AND NOT (lifecycle_status = ANY(:src))
+        """), {"d": design_id, "s": target, "src": sources})).scalar_one()
+        if illegal:
+            raise _bad(f"{table.replace('net_', '').rstrip('s')} rows in {', '.join(sorted(illegal))} can't move to {target}",
+                       status.HTTP_409_CONFLICT)
     await audit.bulk(db)
-    for table in ("net_assets", "net_cables", "net_connections"):
-        await db.execute(text(f"UPDATE {table} SET lifecycle_status = :s WHERE design_id = :d AND deleted_at IS NULL"),
-                         {"s": target, "d": design_id})
+    for table in tables:
+        await db.execute(text(f"""
+            UPDATE {table} SET lifecycle_status = :s
+            WHERE design_id = :d AND deleted_at IS NULL AND lifecycle_status = ANY(:src)
+        """), {"s": target, "d": design_id, "src": sources})
     await audit.bulk(db, on=False)
 
 
@@ -239,14 +261,21 @@ async def submit_boq(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Desi
     if g["boq"] in ("PENDING", "APPROVED"):
         raise _bad(f"This version's BOQ is already {g['boq'].lower()}", status.HTTP_409_CONFLICT)
     boq = await boq_service.compute_boq(db, tid, design)
+    priced = boq["priced"]
     revision = (await db.execute(text("""
         SELECT coalesce(max(revision), 0) + 1 FROM approval_requests WHERE design_id = :d AND subject_type = 'BOQ'
     """), {"d": design.id})).scalar_one()
     version_no = (await versions.current(db, design)).version_no
     req = await _create(db, tid, caller, design, "BOQ", design.current_version_id, revision, note,
                         {"version_no": version_no, "quantities": boq["quantities"], "streets": boq["streets"],
-                         "notes": boq["notes"], "frozen_at": _now().isoformat()}, BOQ_STEPS)
-    await audit.summary(db, tid, design.id, "boq_submitted", caller, None, {"revision": revision, "version_no": version_no})
+                         "notes": boq["notes"], "frozen_at": _now().isoformat(),
+                         "priced": priced["lines"], "amount": priced["amount"], "currency": priced["currency"],
+                         "warnings": priced["warnings"]}, BOQ_STEPS)
+    # The relational baseline, bound to this request and the frozen version it counts (chunk 2.1, DC-5)
+    base = await boq_baseline.write(db, tid, req, design.project_id)
+    await audit.summary(db, tid, design.id, "boq_submitted", caller, None,
+                        {"revision": revision, "version_no": version_no, "baseline": base["id"],
+                         "content_hash": base["content_hash"], "rule_version": base["rule_version"]})
     await _notify(db, tid, await holders(db, tid, "boq.review"), f"BOQ to review: {design.name}",
                   f"BOQ revision {revision} of {design.name} (version {version_no}) waits for review.", design, caller)
     return await request_out(db, req, caller)
@@ -255,12 +284,30 @@ async def submit_boq(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Desi
 # ── Deciding ─────────────────────────────────────────────────
 
 async def decide(db: AsyncSession, tid: uuid.UUID, caller: Any, request_id: str, decision: str,
-                 comment: str | None) -> dict[str, Any]:
+                 comment: str | None, step_no: int | None = None) -> dict[str, Any]:
+    """Decide the request's open step.
+
+    Concurrency-safe (chunk 1.2): the request and its open step are locked
+    (SELECT ... FOR UPDATE), so two simultaneous decisions are serialised and
+    the second sees the first's outcome. `step_no` is the step the reviewer
+    was looking at; if it is no longer the open step the decision is refused
+    (409) instead of silently landing on the next step. A request whose design
+    version is no longer the design's current one is stale and refused too.
+    """
     r = await _request(db, tid, request_id)
+    r = (await db.execute(text("SELECT * FROM approval_requests WHERE id = :id FOR UPDATE"), {"id": r.id})).one()
     if r.status != "PENDING":
         raise _bad(f"This request is already {r.status.lower()}", status.HTTP_409_CONFLICT)
-    step = (await db.execute(text("SELECT * FROM approval_steps WHERE request_id = :r AND status = 'PENDING'"),
+    step = (await db.execute(text("SELECT * FROM approval_steps WHERE request_id = :r AND status = 'PENDING' FOR UPDATE"),
                              {"r": r.id})).one()
+    if step_no is not None and step.step_no != step_no:
+        raise _bad(f"Step {step_no} of this request has already been decided; it now waits for {step.label.lower()}",
+                   status.HTTP_409_CONFLICT)
+    current_version = (await db.execute(text("SELECT current_version_id FROM designs WHERE id = :d"),
+                                        {"d": r.design_id})).scalar_one()
+    if r.subject_id != current_version:
+        raise _bad("This request is for an earlier version of the design; it can no longer be decided",
+                   status.HTTP_409_CONFLICT)
     if not await can(db, caller, step.feature_key):
         raise _bad(f"{step.label} needs the '{step.feature_key}' permission", status.HTTP_403_FORBIDDEN)
     admin = (caller.role.level if getattr(caller, "role", None) else 1) >= 5
@@ -283,6 +330,8 @@ async def decide(db: AsyncSession, tid: uuid.UUID, caller: Any, request_id: str,
         await db.execute(text("UPDATE approval_steps SET status = 'CANCELLED' WHERE request_id = :r AND status = 'WAITING'"),
                          {"r": r.id})
         await db.execute(text("UPDATE approval_requests SET status = 'REJECTED', decided_at = clock_timestamp() WHERE id = :r"), {"r": r.id})
+        if r.subject_type == "BOQ":
+            await boq_baseline.set_status(db, r.id, "REJECTED", caller.id)
         if r.subject_type == "DESIGN_VERSION":
             # Back to revision in a NEW version: the reviewed one stays exactly as reviewed
             design.status = "REJECTED"
@@ -302,6 +351,8 @@ async def decide(db: AsyncSession, tid: uuid.UUID, caller: Any, request_id: str,
         else:
             await db.execute(text("UPDATE approval_requests SET status = 'APPROVED', decided_at = clock_timestamp() WHERE id = :r"),
                              {"r": r.id})
+            if r.subject_type == "BOQ":
+                await boq_baseline.set_status(db, r.id, "APPROVED", caller.id)
             if r.subject_type == "DESIGN_VERSION":
                 design.status = "APPROVED"
                 await set_lifecycle(db, design.id, "APPROVED")
@@ -323,6 +374,8 @@ async def withdraw(db: AsyncSession, tid: uuid.UUID, caller: Any, request_id: st
     await db.execute(text("UPDATE approval_steps SET status = 'CANCELLED' WHERE request_id = :r AND status IN ('WAITING', 'PENDING')"),
                      {"r": r.id})
     await db.execute(text("UPDATE approval_requests SET status = 'WITHDRAWN', decided_at = clock_timestamp() WHERE id = :r"), {"r": r.id})
+    if r.subject_type == "BOQ":
+        await boq_baseline.set_status(db, r.id, "WITHDRAWN", caller.id)
     design = await db.get(Design, r.design_id)
     if r.subject_type == "DESIGN_VERSION":
         design.status = "MODIFIED"

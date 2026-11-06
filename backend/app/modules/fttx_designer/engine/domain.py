@@ -120,6 +120,8 @@ class FAT:
     # SupportStructure.name. "" when unsnapped (see snap_to_structures'
     # fallback paths). Reporting-only; never read by design/routing logic.
     structure_name: str = ""
+    # Physical mounting point; snapped_geometry may be offset for display.
+    support_geometry: Optional[QgsPointXY] = None
 
 
 @dataclass
@@ -183,6 +185,7 @@ class FDT:
     is_global_final_fdt_exception: bool = False
     # See FAT.structure_name — same convention, stamped by snap_to_structures.
     structure_name: str = ""
+    support_geometry: Optional[QgsPointXY] = None
 
 
 # =============================================================================

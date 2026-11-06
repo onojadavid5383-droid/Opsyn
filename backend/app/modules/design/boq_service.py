@@ -4,7 +4,7 @@
 # The bill of quantities for whatever is in a design's working set — the
 # same for auto- and hand-made designs (decision D2). Two parts:
 #
-#   quantities   straight from the database: devices by type (poles split
+#   quantities   by the shared rules in boq_lines.py: devices by type (poles split
 #                new / existing), cables by category and fibre count with
 #                total length (length_m is computed from the geometry by
 #                the database, never by a client)
@@ -23,43 +23,23 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.design import boq_lines, boq_pricing
 from app.modules.design.engine_bridge import (
     ENGINE_LOCK, HOMEPASS_COUNT_FIELD, EngineContext, MissingInputs, context_for, load_inputs,
 )
 from app.modules.design.hydrator import hydrate, load_working_set
-from app.modules.network.asset_types import ASSET_TYPES, CABLE_CATEGORIES
 
-QUANTITIES_SQL = """
-SELECT 'asset' AS kind, asset_type AS key,
-       CASE WHEN asset_type = 'POLE' AND coalesce((attributes->>'existing')::boolean, false) THEN 'existing' ELSE '' END AS variant,
-       count(*) AS n, NULL::float8 AS length_m, NULL::int AS fiber_count
-FROM net_assets WHERE design_id = :d AND tenant_id = :tid AND deleted_at IS NULL
-GROUP BY 1, 2, 3
-UNION ALL
-SELECT 'cable', cable_category, '', count(*), sum(length_m)::float8, fiber_count
-FROM net_cables WHERE design_id = :d AND tenant_id = :tid AND deleted_at IS NULL
-GROUP BY 2, fiber_count
-"""
+EXISTING_GROUP, RETIRE_GROUP = boq_lines.EXISTING_GROUP, boq_lines.RETIRE_GROUP
 
 
 async def quantities(db: AsyncSession, tid: uuid.UUID, design_id: uuid.UUID) -> list[dict[str, Any]]:
-    rows = (await db.execute(text(QUANTITIES_SQL), {"d": design_id, "tid": tid})).all()
-    out: list[dict[str, Any]] = []
-    for r in rows:
-        if r.kind == "asset":
-            label = ASSET_TYPES[r.key].label + (" (existing)" if r.variant == "existing" else " (new)" if r.key == "POLE" else "")
-            out.append({"group": "Devices", "item": label, "code": r.key, "quantity": int(r.n), "unit": "each"})
-        else:
-            fibres = f", {r.fiber_count} fibres" if r.fiber_count else ""
-            out.append({"group": "Cable", "item": f"{CABLE_CATEGORIES[r.key].label} cable{fibres}", "code": r.key,
-                        "quantity": round((r.length_m or 0.0), 1), "unit": "m", "pieces": int(r.n),
-                        "fiber_count": r.fiber_count})
-    order = {"Devices": 0, "Cable": 1}
-    out.sort(key=lambda x: (order[x["group"]], x["item"]))
-    return out
+    """Quantities of the working set, by the shared rules (boq_lines; chunk 2.1 -- the baseline uses the same).
+    Every line says whether it is to be bought: infrastructure that already stands -- live assets the design reuses
+    or changes (design_asset_refs) and surveyed existing poles -- is listed with purchase=False, and so is what it
+    retires; none of it is new material (D6, chunks 1.4, 1.5c)."""
+    return [ln.as_quantity() for ln in (await boq_lines.load_working_rows(db, tid, design_id)).lines()]
 
 
 def _street_boq(ctx: EngineContext, hydrated: Any) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
@@ -104,8 +84,15 @@ def _street_boq(ctx: EngineContext, hydrated: Any) -> tuple[list[dict[str, Any]]
 async def compute_boq(db: AsyncSession, tid: uuid.UUID, design: Any) -> dict[str, Any]:
     from fastapi.concurrency import run_in_threadpool
 
+    rows = await boq_lines.load_working_rows(db, tid, design.id)
+    lines = rows.lines()
     result: dict[str, Any] = {
-        "quantities": await quantities(db, tid, design.id),
+        "quantities": [ln.as_quantity() for ln in lines],
+        # route / allowances / engineering requirement / installed, per cable type (chunk 2.2)
+        "cable_lengths": boq_lines.cable_lengths(rows.cables, lines),
+        "allowances": rows.allowances.as_json(),
+        # product lines with today's rates, the amount and named warnings (chunk 2.4)
+        "priced": await boq_pricing.priced_working_set(db, tid, design.id),
         "streets": [], "street_boq_available": False, "notes": [], "engine_findings": [],
     }
     try:

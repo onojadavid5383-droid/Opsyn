@@ -30,13 +30,17 @@ LIFECYCLE_STATES: tuple[str, ...] = (
 )
 
 # Allowed next states. RETIRED is terminal.
+# A design's rows go back to DESIGNED for rework from UNDER_REVIEW (the review
+# sent it back, or the submitter withdrew it) and from APPROVED (reopened
+# before any deployment) -- the approval workflow's documented paths
+# (approval/service.py); bulk moves are enforced against this graph.
 TRANSITIONS: dict[str, frozenset[str]] = {
     "DRAFT":        frozenset({"PLANNED", "DESIGNED"}),
     "PLANNED":      frozenset({"DRAFT", "DESIGNED"}),
     "DESIGNED":     frozenset({"PLANNED", "UNDER_REVIEW"}),
-    "UNDER_REVIEW": frozenset({"APPROVED", "REJECTED"}),
+    "UNDER_REVIEW": frozenset({"APPROVED", "REJECTED", "DESIGNED"}),
     "REJECTED":     frozenset({"DESIGNED", "RETIRED"}),
-    "APPROVED":     frozenset({"CONSTRUCTION"}),
+    "APPROVED":     frozenset({"CONSTRUCTION", "DESIGNED"}),
     "CONSTRUCTION": frozenset({"INSTALLED"}),
     "INSTALLED":    frozenset({"TESTING"}),
     "TESTING":      frozenset({"VERIFIED", "FAULTY", "INSTALLED"}),

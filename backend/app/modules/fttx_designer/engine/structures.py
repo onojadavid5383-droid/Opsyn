@@ -410,12 +410,18 @@ def propose_poles_at_cable_turns(
     logger: 'PerformanceLogger',
     support_radius_m: float = 12.0,
     turn_threshold_deg: float = 40.0,
+    max_span_m: Optional[float] = None,
 ) -> List[SupportStructure]:
-    """Propose supports at turns on the actual planned B2B road paths.
+    """Propose supports at turns and long gaps on the planned B2B road paths.
 
     Only turns used by a cable route are considered. Existing and already
     proposed poles satisfy the corner; an unsupported turn gets a proposed
     pole that is then included in the pole-to-pole graph.
+
+    With ``max_span_m``, a route that runs further than that without passing
+    a support (a street with no poles, joining two pole runs) gets proposed
+    poles along it, so no aerial span exceeds the limit and the pole graph
+    stays connected wherever the road network is.
     """
     from .hop_limits import _b2b_endpoint
 
@@ -440,6 +446,53 @@ def propose_poles_at_cable_turns(
         cross = incoming[0] * outgoing[1] - incoming[1] * outgoing[0]
         dot = incoming[0] * outgoing[0] + incoming[1] * outgoing[1]
         return abs(math.degrees(math.atan2(cross, dot)))
+
+    def _propose_along_gaps(vertices, fdt, wing, fat) -> None:
+        nonlocal next_id
+        step_m = 5.0
+        # Distance walked since the last point within support_radius_m of a
+        # support; the support itself is up to support_radius_m further back.
+        unsupported = 0.0
+        for a, b in zip(vertices, vertices[1:]):
+            length = dist_calc.distance_points(a, b)
+            if length <= 1e-9:
+                continue
+            walked = 0.0
+            while walked < length - 1e-9:
+                step = min(step_m, length - walked)
+                walked += step
+                unsupported += step
+                t = walked / length
+                point = QgsPointXY(a.x() + (b.x() - a.x()) * t, a.y() + (b.y() - a.y()) * t)
+                if _has_support(point):
+                    unsupported = 0.0
+                    continue
+                if unsupported + support_radius_m < max_span_m - 1e-6:
+                    continue
+                # Poles stand along streets: a straight stretch of the route
+                # (a device stub, an unrouted fallback) is no place for one.
+                point_geometry = QgsGeometry.fromPointXY(point)
+                if not any(
+                    road.geometry is not None and not road.geometry.isEmpty()
+                    and dist_calc.distance(road.geometry, point_geometry) <= support_radius_m
+                    for road in roads.values()
+                ):
+                    continue
+                proposed.append(PoleStructure(
+                    id=next_id,
+                    geometry=point,
+                    status="proposed",
+                    remarks=(
+                        f"pole-proposed: supports {fat.from_device or fdt.name} "
+                        f"to {fat.name} B2B span (no pole within {max_span_m:.0f}m)"
+                    ),
+                ))
+                next_id += 1
+                unsupported = 0.0
+                logger.log(
+                    f"[POLE_PROPOSED_SPAN] {fdt.name} Wing {wing}, hop to "
+                    f"{fat.name}: route ran {max_span_m:.0f}m without a support."
+                )
 
     fat_by_name = {fat.name: fat for fat in fats}
     try:
@@ -488,7 +541,8 @@ def propose_poles_at_cable_turns(
                         corner = vertices[index]
                         # Endpoint stubs terminate at already-mounted devices;
                         # only intermediate route turns need another support.
-                        if index == 1 or index == len(vertices) - 2:
+                        if (dist_calc.distance_points(corner, previous_point) <= support_radius_m
+                                or dist_calc.distance_points(corner, end_point) <= support_radius_m):
                             continue
                         turn_deg = _turn_angle(
                             vertices[index - 1], corner, vertices[index + 1]
@@ -513,6 +567,8 @@ def propose_poles_at_cable_turns(
                             f"hop to {fat.name}: {turn_deg:.0f} degree turn had no "
                             f"support within {support_radius_m:.0f}m."
                         )
+                    if max_span_m:
+                        _propose_along_gaps(vertices, fdt, wing, fat)
                     previous_point = end_point
                     previous_road_id = fat.road_id
     finally:
@@ -547,6 +603,12 @@ def snap_to_structures(fdts: List[FDT],
     ``structures`` list, removing the dependency on a QGIS layer.
     """
     logger.start_module("Structure Snapping")
+    for device in [*fdts, *fats]:
+        device.support_geometry = None
+        device.structure_name = ""
+        device.snapped_geometry = None
+    for fat in fats:
+        fat.offset_geometry = None
 
     # Ownership/boundary repairs can move FATs between FDTs and recalculate
     # FDT anchors after their original road IDs were assigned.  Before using
@@ -679,6 +741,7 @@ def snap_to_structures(fdts: List[FDT],
         if occupancy[pole_id]["fdt"] >= MAX_FDT_PER_STRUCTURE:
             continue
         fdt.snapped_geometry = pole_point
+        fdt.support_geometry = pole_point
         fdt.structure_name = struct_by_id[pole_id].name
         occupancy[pole_id]["fdt"] += 1
         assigned_fdt_ids.add(id(fdt))
@@ -752,6 +815,7 @@ def snap_to_structures(fdts: List[FDT],
         if occupancy[pole_id]["fat"] >= MAX_FAT_PER_STRUCTURE:
             continue
         fat.snapped_geometry = pole_point
+        fat.support_geometry = pole_point
         fat.structure_name = struct_by_id[pole_id].name
         occupancy[pole_id]["fat"] += 1
         assigned_fat_ids.add(id(fat))
@@ -799,6 +863,7 @@ def snap_to_structures(fdts: List[FDT],
                 # structure_name recorded for reporting must be cleared too —
                 # the FAT is genuinely no longer mounted on that structure.
                 fat.snapped_geometry = fat.geometry
+                fat.support_geometry = None
                 fat.structure_name = ""
                 if road:
                     fat.offset_geometry = calculate_offset_point(
@@ -824,6 +889,96 @@ def snap_to_structures(fdts: List[FDT],
     logger.end_module("Structure Snapping")
 
     return fdts, fats
+
+
+def propose_missing_device_poles(
+    fdts: List[FDT], fats: List[FAT], homepasses: List[Homepass],
+    structures: List[SupportStructure], roads: Dict[int, RoadSegment],
+    config: FTTXConfig, dist_calc: DistanceCalculator, logger: PerformanceLogger,
+) -> List[SupportStructure]:
+    """Supply physical mounts left unresolved by the occupancy-capped snap.
+
+    The earlier spacing proposal only handles demand between two poles. It
+    misses empty corridors, zone exclusions, and occupied supports. Propose
+    at an already validated device location, keeping cable endpoints and
+    customer drops fixed. New supports are returned for inventory and BOQ.
+    """
+    from .hop_limits import _b2b_endpoint
+
+    if not config.allow_proposed_poles:
+        return []
+    poles = [s for s in structures if s.structure_type.lower() == "pole"]
+    proposed: List[SupportStructure] = []
+    next_id = max((s.id for s in structures), default=-1) + 1
+    home_by_id = {hp.fid: hp for hp in homepasses}
+    occupancy = defaultdict(lambda: {"fdt": 0, "fat": 0})
+
+    def point_key(point):
+        return (round(point.x(), 6), round(point.y(), 6))
+
+    devices = [(fdt, "fdt", fdt.primary_road_id) for fdt in fdts]
+    devices += [(fat, "fat", fat.road_id) for fat in fats]
+    for device, kind, _ in devices:
+        if device.support_geometry is not None:
+            occupancy[point_key(device.support_geometry)][kind] += 1
+
+    for device, kind, road_id in devices:
+        if device.support_geometry is not None:
+            continue
+        point = _b2b_endpoint(device)
+        road = roads.get(road_id)
+        road_geom = getattr(road, "geometry", None)
+        if point is None or road_geom is None or road_geom.isEmpty():
+            logger.log(f"[POLE_PROPOSAL_UNREACHABLE] {device.name}: no valid road anchor.")
+            continue
+        customer_points = [home_by_id[fid].geometry for fid in getattr(device, "customers", [])
+                           if fid in home_by_id]
+        drop_limit = config.max_box_to_customer_distance + config.drop_length_tolerance
+        if any(dist_calc.distance_points(point, hp) > drop_limit for hp in customer_points):
+            logger.log(f"[POLE_PROPOSAL_UNREACHABLE] {device.name}: customer drop exceeds limit.")
+            continue
+
+        def site_valid(site):
+            return (dist_calc.distance(QgsGeometry.fromPointXY(site), road_geom)
+                    <= config.max_device_road_anchor_distance
+                    and all(dist_calc.distance_points(site, hp) <= drop_limit
+                            for hp in customer_points))
+
+        if not site_valid(point):
+            logger.log(f"[POLE_PROPOSAL_UNREACHABLE] {device.name}: mounting site is outside road reach.")
+            continue
+        cap = MAX_FDT_PER_STRUCTURE if kind == "fdt" else MAX_FAT_PER_STRUCTURE
+        nearby = sorted(
+            (s for s in [*poles, *proposed]
+             if dist_calc.distance_points(s.geometry, point) <= 1.0),
+            key=lambda s: (dist_calc.distance_points(s.geometry, point), s.id),
+        )
+        mount = next((s for s in nearby if occupancy[point_key(s.geometry)][kind] < cap
+                      and site_valid(s.geometry)), None)
+        if mount is None:
+            site = point
+            if nearby:
+                # Do not create coincident poles to evade an occupied mount.
+                # A small, checked offset keeps the device attachment short.
+                radius = min(2.0, config.pole_proposal_search_radius_m)
+                candidates = [QgsPointXY(point.x() + radius * math.cos(i * math.pi / 4),
+                                         point.y() + radius * math.sin(i * math.pi / 4))
+                              for i in range(8)]
+                site = next((p for p in candidates if site_valid(p)
+                             and all(dist_calc.distance_points(p, s.geometry) > 1.0
+                                     for s in [*poles, *proposed])), None)
+                if site is None:
+                    logger.log(f"[POLE_PROPOSAL_UNREACHABLE] {device.name}: no unoccupied mounting site.")
+                    continue
+            mount = PoleStructure(id=next_id, geometry=site, status="proposed",
+                                  remarks=f"pole-proposed: mounting support for {device.name}")
+            next_id += 1
+            proposed.append(mount)
+            logger.log(f"[POLE_PROPOSED_DEVICE] {device.name}: proposed missing mounting support.")
+        device.support_geometry = mount.geometry
+        device.structure_name = mount.name
+        occupancy[point_key(mount.geometry)][kind] += 1
+    return proposed
 
 
 def snap_to_poles(fdts: List[FDT],
@@ -939,12 +1094,14 @@ def _restamp_snapped_structure_names(fdts: List['FDT'], fats: List['FAT'],
         for s in structures if s.structure_type == "pole"
     }
     for fdt in fdts:
-        if fdt.snapped_geometry:
-            key = (round(fdt.snapped_geometry.x(), 6), round(fdt.snapped_geometry.y(), 6))
+        anchor = fdt.support_geometry or fdt.snapped_geometry
+        if anchor is not None:
+            key = (round(anchor.x(), 6), round(anchor.y(), 6))
             if key in name_by_point:
                 fdt.structure_name = name_by_point[key]
         for fat in fdt.fats:
-            if fat.snapped_geometry:
-                key = (round(fat.snapped_geometry.x(), 6), round(fat.snapped_geometry.y(), 6))
+            anchor = fat.support_geometry or fat.snapped_geometry
+            if anchor is not None:
+                key = (round(anchor.x(), 6), round(anchor.y(), 6))
                 if key in name_by_point:
                     fat.structure_name = name_by_point[key]

@@ -71,9 +71,9 @@ function GroupHeader({ group, hidden, onSet }: {
  * One tier. Layers with nothing in service are folded away behind a
  * toggle — a list of twenty mostly-zero rows buries the ones that matter.
  */
-function LayerGroup({ group, zoom }: { group: GisLayerGroup; zoom: number }) {
+export function LayerGroup({ group, zoom, allTypes = false }: { group: GisLayerGroup; zoom: number; allTypes?: boolean }) {
   const { hidden, toggleLayer, setLayers } = useNetworkMapStore();
-  const [showEmpty, setShowEmpty] = useState(false);
+  const [showEmpty, setShowEmpty] = useState(allTypes);
   const empty = group.layers.filter(l => l.count === 0).length;
   const rows = showEmpty ? group.layers : group.layers.filter(l => l.count > 0);
   return (

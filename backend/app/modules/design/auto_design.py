@@ -299,8 +299,38 @@ async def run_status(db: AsyncSession, tid: uuid.UUID, design: Design) -> dict[s
 
 # ── Writing the output into the design ───────────────────────
 
+async def _resolve_reuses(db: AsyncSession, tid: uuid.UUID, adapted: Adapted) -> list[tuple[Any, uuid.UUID]]:
+    """Each engine pole standing on a live pole → (reuse row, live asset id). A live pole that no longer exists
+    can't be referenced: it becomes a surveyed existing design pole (never purchased), with a warning."""
+    from app.modules.design.adapters import AssetRow
+    found: list[tuple[Any, uuid.UUID]] = []
+    for r in adapted.reuses:
+        live = (await db.execute(text("""
+            SELECT id FROM net_assets WHERE tenant_id = :t AND asset_type = 'POLE' AND asset_code = :c
+              AND design_id IS NULL AND deleted_at IS NULL
+        """), {"t": tid, "c": r.live_asset_code})).scalar_one_or_none()
+        if live is not None:
+            found.append((r, live))
+            continue
+        adapted.warnings.append(f"Live pole {r.live_asset_code} is no longer in the network; {r.engine_code} is kept "
+                                "as a surveyed existing pole instead of a reuse")
+        adapted.assets.append(AssetRow(key=("POLE", r.engine_code), lng=r.lng, lat=r.lat, name=r.engine_code,
+                                       attributes={"existing": True, "live_asset_code": r.live_asset_code, **r.attributes}))
+    return found
+
+
 async def _write_rows(db: AsyncSession, tid: uuid.UUID, design: Design, adapted: Adapted, method: str,
                       actor_id: uuid.UUID | None) -> None:
+    reuses = await _resolve_reuses(db, tid, adapted)
+    if reuses:
+        # Existing live poles are referenced, never copied (D6, chunk 1.4)
+        await db.execute(text("""
+            INSERT INTO design_asset_refs (tenant_id, design_id, asset_id, change_kind, match_method, match_distance_m,
+                                           attributes, created_by)
+            VALUES (:tid, :d, :a, 'REUSE', 'ENGINE_EXISTING_STRUCTURE', :m, CAST(:attrs AS jsonb), :by)
+            ON CONFLICT (design_id, asset_id) DO NOTHING
+        """), [{"tid": tid, "d": design.id, "a": live, "m": r.distance_m,
+                "attrs": json.dumps(r.attributes, default=str), "by": actor_id} for r, live in reuses])
     ids = {a.key: uuid.uuid4() for a in adapted.assets}
     if adapted.assets:
         await db.execute(text("""
@@ -364,7 +394,7 @@ async def apply_output(db: AsyncSession, tid: uuid.UUID, design_id: uuid.UUID, *
     # The manual edit log refers to rows about to be replaced (Phase 6)
     from app.modules.design.operations import clear_log
     await clear_log(db, design.id)
-    for table in ("net_connections", "net_cables", "net_assets"):
+    for table in ("design_asset_refs", "net_connections", "net_cables", "net_assets"):
         await db.execute(text(f"DELETE FROM {table} WHERE design_id = :d AND tenant_id = :tid"), {"d": design.id, "tid": tid})
 
     actor_id = getattr(actor, "id", None) or run.created_by

@@ -116,6 +116,7 @@ from .structures import (
     _restamp_snapped_structure_names,
     assign_pole_tags,
     propose_aerial_poles,
+    propose_missing_device_poles,
     propose_poles_at_cable_turns,
     snap_to_structures,
 )
@@ -775,6 +776,12 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
             ),
         )
 
+        if (config.deployment_type == DeploymentType.AERIAL
+                and config.b2b_routing_mode == B2BRoutingMode.POLE_TO_POLE):
+            structures += propose_missing_device_poles(
+                fdts, fats, homepasses, structures, roads, config, dist_calc, logger,
+            )
+
         # Structure snapping and FAT frontage offsets determine the actual
         # cable endpoints. Reconcile against those final positions as well as
         # the original device geometry (checked inside snap_to_structures),
@@ -870,6 +877,7 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
         ):
             _corner_poles = propose_poles_at_cable_turns(
                 fdts, fats, cable_router, structures, roads, dist_calc, logger,
+                max_span_m=getattr(config, "pole_max_spacing_m", 60.0),
             )
             if _corner_poles:
                 structures = structures + _corner_poles

@@ -24,6 +24,11 @@
 #                    device (e.g. a closure) at the cut
 #   EXTEND_CABLE     lengthen a cable from one end to an asset or point
 #   CONNECT / DISCONNECT   FEED/SPLIT/SPLICE/PATCH/DROP/UPLINK links
+#   REUSE_ASSET      use a live pole as it is (design_asset_refs REUSE)
+#   MODIFY_ASSET     propose changing a live asset's name, description,
+#                    capacity or attributes (MODIFY; applied at handover)
+#   RETIRE_ASSET     propose retiring a live asset, with a reason (RETIRE)
+#   RELEASE_ASSET    withdraw any of those three
 #
 # Every operation runs in one transaction and is logged in
 # design_operations with the before and after images of every row it
@@ -55,16 +60,19 @@ from app.modules.network.asset_types import ASSET_TYPES, CABLE_CATEGORIES, CONNE
 from app.modules.network.codes import next_codes
 
 LIFECYCLE = "DESIGNED"
-TABLES = ("net_assets", "net_cables", "net_connections")
+# design_asset_refs: reuse/modify/retire of live assets (0112/0113, chunks 1.5b/1.5c) -- tracked so undo/redo restore them exactly
+TABLES = ("net_assets", "net_cables", "net_connections", "design_asset_refs")
 # Geometry goes into row images as hex EWKB: to_jsonb() would write GeoJSON,
 # which jsonb_populate_record() can't read back into a geometry column
 GEOM_COLS = {"net_assets": ("geom", "design_geom", "asbuilt_geom"), "net_cables": ("geom", "design_geom", "asbuilt_geom"),
-             "net_connections": ()}
+             "net_connections": (), "design_asset_refs": ()}
 FEEDING_CABLES = ("BOX_TO_BOX", "DISTRIBUTION", "CLOSURE_FDT", "FEEDER")
 OP_LABEL = {
     "ADD_ASSET": "Add", "MOVE_ASSET": "Move", "DELETE_ASSET": "Delete", "UPDATE_ATTRS": "Edit details",
     "DRAW_CABLE": "Draw cable", "EDIT_CABLE_GEOM": "Redraw cable", "SPLIT_CABLE": "Split cable",
     "EXTEND_CABLE": "Extend cable", "CONNECT": "Connect", "DISCONNECT": "Disconnect", "DELETE_CABLE": "Delete cable",
+    "REUSE_ASSET": "Reuse", "RELEASE_ASSET": "Withdraw", "MODIFY_ASSET": "Propose change",
+    "RETIRE_ASSET": "Propose retirement",
 }
 _columns: dict[str, list[str]] = {}
 
@@ -559,10 +567,172 @@ async def _disconnect(db: AsyncSession, design: Design, tr: Tracker, p: dict[str
     return {"label": "Disconnect"}
 
 
+REUSABLE_TYPES = ("POLE",)              # poles first (chunk 1.4 scope); other types follow the same path
+# What a design proposes for an existing live asset (design_asset_refs.change_kind, 0112/0113)
+KIND_WORD = {"REUSE": "reuses", "MODIFY": "proposes changing", "RETIRE": "proposes retiring"}
+WITHDRAW_LABEL = {"REUSE": "Stop reusing", "MODIFY": "Withdraw change to", "RETIRE": "Withdraw retirement of"}
+# Fields a MODIFY may propose for a live asset (chunk 1.5c). Geometry, type, code and lifecycle are not edited
+# through a proposal: moving or replacing plant is a retirement plus a new design asset.
+MODIFIABLE = ("name", "description", "capacity", "attributes")
+RETIRABLE_STATES = ("ACTIVE", "FAULTY")            # lifecycle.TRANSITIONS: only these may move to RETIRED
+
+
+async def _live_reusable(db: AsyncSession, design: Design, asset_id: Any) -> Any:
+    aid = _uuid(asset_id, "The asset")
+    a = (await db.execute(text("""
+        SELECT id, asset_code, asset_type, lifecycle_status, name, description, capacity, used_capacity, attributes,
+               updated_at FROM net_assets
+        WHERE id = :id AND tenant_id = :t AND design_id IS NULL AND deleted_at IS NULL
+    """), {"id": aid, "t": design.tenant_id})).first()
+    if a is None:
+        raise _bad("That asset is not in the live network", status.HTTP_404_NOT_FOUND)
+    return a
+
+
+async def _existing_ref(db: AsyncSession, design: Design, asset_id: Any) -> Any:
+    return (await db.execute(text("SELECT id, change_kind FROM design_asset_refs WHERE design_id = :d AND asset_id = :a"),
+                             {"d": design.id, "a": asset_id})).first()
+
+
+async def _reuse_asset(db: AsyncSession, design: Design, tr: Tracker, p: dict[str, Any], actor: Any) -> dict[str, Any]:
+    """Reference an existing live asset instead of drawing a new one: nothing is created or bought for it (chunk 1.5b)."""
+    a = await _live_reusable(db, design, p.get("asset_id"))
+    if a.asset_type not in REUSABLE_TYPES:
+        raise _bad(f"Only {', '.join(t.lower() for t in REUSABLE_TYPES)}s can be reused so far")
+    if a.lifecycle_status == "RETIRED":
+        raise _bad(f"{a.asset_code} is retired; it can't be reused", status.HTTP_409_CONFLICT)
+    if (ref := await _existing_ref(db, design, a.id)) is not None:
+        raise _bad(f"This design already {KIND_WORD[ref.change_kind]} {a.asset_code}", status.HTTP_409_CONFLICT)
+    ref_id = (await db.execute(text("""
+        INSERT INTO design_asset_refs (tenant_id, design_id, asset_id, change_kind, match_method, match_distance_m, created_by)
+        VALUES (:t, :d, :a, 'REUSE', 'MANUAL', 0, :by) RETURNING id
+    """), {"t": design.tenant_id, "d": design.id, "a": a.id, "by": getattr(actor, "id", None)})).scalar_one()
+    tr.made("design_asset_refs", ref_id)
+    return {"label": f"Reuse {a.asset_code}", "asset_id": str(a.id), "asset_code": a.asset_code}
+
+
+def _reason(p: dict[str, Any], required: bool) -> str | None:
+    r = p.get("reason")
+    if r is not None and not isinstance(r, str):
+        raise _bad("The reason must be text")
+    r = (r or "").strip() or None
+    if required and r is None:
+        raise _bad("Say why the asset is to be retired")
+    if r and len(r) > 1000:
+        raise _bad("The reason is longer than 1000 characters")
+    return r
+
+
+def _proposed_changes(a: Any, changes: Any) -> dict[str, Any]:
+    """The proposed values that differ from the live asset. 422 for unknown fields, bad values or no change."""
+    if not isinstance(changes, dict) or not changes:
+        raise _bad("Say what is to change")
+    unknown = sorted(set(changes) - set(MODIFIABLE))
+    if unknown:
+        raise _bad(f"These can't be changed through a design: {', '.join(unknown)}")
+    out: dict[str, Any] = {}
+    for k in ("name", "description"):
+        if k in changes:
+            v = changes[k]
+            if v is not None and not isinstance(v, str):
+                raise _bad(f"The {k} must be text")
+            v = (v or "").strip() or None
+            if k == "name" and v and len(v) > 200:
+                raise _bad("The name is longer than 200 characters")
+            if v != getattr(a, k):
+                out[k] = v
+    if "capacity" in changes:
+        v = changes["capacity"]
+        if v is not None and (isinstance(v, bool) or not isinstance(v, int) or v < 0):
+            raise _bad("The capacity must be a whole number, 0 or more")
+        if v is not None and a.used_capacity is not None and v < a.used_capacity:
+            raise _bad(f"{a.asset_code} already uses {a.used_capacity}; the capacity can't be lower")
+        if v != a.capacity:
+            out["capacity"] = v
+    if "attributes" in changes:
+        v = changes["attributes"]
+        if not isinstance(v, dict):
+            raise _bad("The attributes must be an object")
+        current = a.attributes or {}
+        diff = {k: x for k, x in v.items() if current.get(k) != x}
+        if diff:
+            out["attributes"] = diff                 # merged into the live attributes at handover
+    if not out:
+        raise _bad(f"Nothing would change on {a.asset_code}")
+    return out
+
+
+async def _modify_asset(db: AsyncSession, design: Design, tr: Tracker, p: dict[str, Any], actor: Any) -> dict[str, Any]:
+    """Propose changing a live asset (chunk 1.5c). The live row is untouched until handover; proposing again replaces
+    the proposal, and a reuse of the same asset becomes this proposal (the design still uses the asset)."""
+    a = await _live_reusable(db, design, p.get("asset_id"))
+    if a.lifecycle_status == "RETIRED":
+        raise _bad(f"{a.asset_code} is retired; it can't be changed", status.HTTP_409_CONFLICT)
+    proposed = _proposed_changes(a, p.get("changes"))
+    reason = _reason(p, required=False)
+    ref = await _existing_ref(db, design, a.id)
+    if ref is not None and ref.change_kind == "RETIRE":
+        raise _bad(f"This design proposes retiring {a.asset_code}; withdraw that first", status.HTTP_409_CONFLICT)
+    params = {"t": design.tenant_id, "d": design.id, "a": a.id, "by": getattr(actor, "id", None),
+              "p": json.dumps(proposed), "r": reason, "base": a.updated_at}
+    if ref is None:
+        ref_id = (await db.execute(text("""
+            INSERT INTO design_asset_refs (tenant_id, design_id, asset_id, change_kind, match_method, match_distance_m,
+                                           proposed, reason, base_updated_at, created_by)
+            VALUES (:t, :d, :a, 'MODIFY', 'MANUAL', 0, CAST(:p AS jsonb), :r, :base, :by) RETURNING id
+        """), params)).scalar_one()
+        tr.made("design_asset_refs", ref_id)
+    else:
+        await tr.touch("design_asset_refs", [ref.id])
+        await db.execute(text("""
+            UPDATE design_asset_refs SET change_kind = 'MODIFY', proposed = CAST(:p AS jsonb), reason = :r,
+                   base_updated_at = :base WHERE id = :id
+        """), {**params, "id": ref.id})
+    return {"label": f"Propose change to {a.asset_code}", "asset_id": str(a.id), "asset_code": a.asset_code,
+            "proposed": proposed}
+
+
+async def _retire_asset(db: AsyncSession, design: Design, tr: Tracker, p: dict[str, Any], actor: Any) -> dict[str, Any]:
+    """Propose retiring a live asset (chunk 1.5c): it goes to RETIRED at handover, never before."""
+    a = await _live_reusable(db, design, p.get("asset_id"))
+    if a.lifecycle_status not in RETIRABLE_STATES:
+        raise _bad(f"{a.asset_code} is {a.lifecycle_status.lower()}; only an active or faulty asset can be retired",
+                   status.HTTP_409_CONFLICT)
+    reason = _reason(p, required=True)
+    if (ref := await _existing_ref(db, design, a.id)) is not None:
+        raise _bad(f"This design already {KIND_WORD[ref.change_kind]} {a.asset_code}; withdraw that first",
+                   status.HTTP_409_CONFLICT)
+    ref_id = (await db.execute(text("""
+        INSERT INTO design_asset_refs (tenant_id, design_id, asset_id, change_kind, match_method, match_distance_m,
+                                       reason, base_updated_at, created_by)
+        VALUES (:t, :d, :a, 'RETIRE', 'MANUAL', 0, :r, :base, :by) RETURNING id
+    """), {"t": design.tenant_id, "d": design.id, "a": a.id, "r": reason, "base": a.updated_at,
+           "by": getattr(actor, "id", None)})).scalar_one()
+    tr.made("design_asset_refs", ref_id)
+    return {"label": f"Propose retiring {a.asset_code}", "asset_id": str(a.id), "asset_code": a.asset_code}
+
+
+async def _release_asset(db: AsyncSession, design: Design, tr: Tracker, p: dict[str, Any], actor: Any) -> dict[str, Any]:
+    """Withdraw what the design does with a live asset: a reuse, a proposed change or a proposed retirement."""
+    aid = _uuid(p.get("asset_id"), "The asset")
+    r = (await db.execute(text("""
+        SELECT r.id, r.change_kind, a.asset_code FROM design_asset_refs r JOIN net_assets a ON a.id = r.asset_id
+        WHERE r.design_id = :d AND r.asset_id = :a
+    """), {"d": design.id, "a": aid})).first()
+    if r is None:
+        raise _bad("This design doesn't reuse, change or retire that asset", status.HTTP_404_NOT_FOUND)
+    await tr.touch("design_asset_refs", [r.id])
+    await db.execute(text("DELETE FROM design_asset_refs WHERE id = :id"), {"id": r.id})
+    return {"label": f"{WITHDRAW_LABEL[r.change_kind]} {r.asset_code}", "asset_id": str(aid), "asset_code": r.asset_code,
+            "change_kind": r.change_kind}
+
+
 OPS: dict[str, Callable[..., Any]] = {
     "ADD_ASSET": _add_asset, "MOVE_ASSET": _move_asset, "DELETE_ASSET": _delete_asset, "UPDATE_ATTRS": _update_attrs,
     "DRAW_CABLE": _draw_cable, "DELETE_CABLE": _delete_cable, "EDIT_CABLE_GEOM": _edit_cable_geom,
     "SPLIT_CABLE": _split_cable, "EXTEND_CABLE": _extend_cable, "CONNECT": _connect, "DISCONNECT": _disconnect,
+    "REUSE_ASSET": _reuse_asset, "RELEASE_ASSET": _release_asset,
+    "MODIFY_ASSET": _modify_asset, "RETIRE_ASSET": _retire_asset,
 }
 
 

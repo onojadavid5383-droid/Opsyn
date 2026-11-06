@@ -1,0 +1,26 @@
+# chunk 0.4 — isolated throwaway DB (compose project opsyn-mr-gis): alembic upgrade head + scripts/seed.py
+
+## pytest tests/integration/test_reference_fixture_db.py tests/integration/test_reference_journey_db.py -rfEsxX
+11 passed, 3 skipped, 4 xfailed
+SKIPPED [3] test_reference_journey_db.py: blocked: auto design did not run (PF-2)
+XFAIL test_database_refuses_a_cross_tenant_reference   (T1)
+XFAIL test_auto_design_runs_on_the_reference_survey     (PF-2)
+XFAIL test_repeating_the_publication_returns_the_first_result (H1)
+XFAIL test_promoted_rows_keep_their_own_lineage         (A.2/H1)
+
+## same with --runxfail (each xfail fails for exactly its stated reason)
+engine/pipeline.py:963 ValidationError [B2B_ROUTING_FAILED] FAT-02A-01 -> FAT-02A-02 (device is 36.43 m from assigned road 7; maximum is 25.00 m)
+deployment/service.py:67 HTTPException 409: This design is not being deployed
+test_reference_journey_db.py:227 AssertionError: [<same uuid>, <same uuid>]   (FDT and FAT share lineage_id = design id)
+test_reference_fixture_db.py:169 Failed: DID NOT RAISE DBAPIError            (opsyn_app, tenant A, FK to tenant B pole accepted)
+4 failed, 11 passed, 3 skipped
+
+## committed seeder twice: python -m scripts.seed_fttx_reference
+run 1: state hash a12aa09f672e  counts 4|1|4|1|1|105|2  (REF assets|REF cables|OLT ports|OLT connections|designs|inputs|tenants)
+run 2: state hash a12aa09f672e  counts 4|1|4|1|1|105|2
+(earlier attempt failed: standalone script lacked full ORM mapper registration — fixed in main())
+
+## both modules re-run on the pre-committed fixture: 11 passed, 3 skipped, 4 xfailed
+## CI mode (no NETWORK_GIS_DB_URL): 18 skipped
+## ruff check (3 new files): All checks passed!
+## dev DB after chunk: REF assets 0, designs 0, tenants 3 (unchanged)

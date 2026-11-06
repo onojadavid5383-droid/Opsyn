@@ -101,8 +101,10 @@ def hydrate(ctx: EngineContext, ws: dict[str, list[Any]], homepass_fc: dict[str,
         parent = by_id.get(parent_of.get(r.id))
         if parent is None or parent.asset_type != "FDT":
             parent = fdt_by_code.get(str(at.get("parent_fdt_code") or "").lower())
+        road_id = ctx.nearest_road_id(pt)
         fat = FAT(
-            name=r.asset_code, geometry=pt, road_id=ctx.nearest_road_id(pt) or -1,
+            # road ids are 0-based feature ids: "or -1" turned road 0 into "no road" (PF-4, chunk 1.1a)
+            name=r.asset_code, geometry=pt, road_id=road_id if road_id is not None else -1,
             total_customers=_int(r.used_capacity if r.used_capacity is not None else at.get("customers")),
             cascade_order=_int(at.get("sequence")), from_device=parent.asset_code if parent else "",
             to_device="", wing=str(at.get("wing") or "A"),

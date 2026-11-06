@@ -20,7 +20,8 @@
 #              % verified, per FDT
 #   promote    once everything is VERIFIED and no code clashes with the
 #              live network: VERIFIED → ACTIVE and design_id → NULL on the
-#              SAME rows (lineage_id keeps the design) — nothing is copied;
+#              SAME rows (each keeps its own lineage_id; origin_design_id
+#              records the design, migration 0111) — nothing is copied;
 #              the live topology re-derives; the design becomes DEPLOYED
 #              and the version it deployed is frozen first
 # ============================================================
@@ -36,7 +37,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.approval.service import gate, holders, _notify
+from app.modules.approval.service import _notify, gate, holders, set_lifecycle
 from app.modules.design import audit, versions
 from app.modules.design.models import Design
 from app.modules.network.lifecycle import can_transition
@@ -70,10 +71,44 @@ async def _require_open(db: AsyncSession, design: Design) -> Any:
 
 # ── Deploy ───────────────────────────────────────────────────
 
+async def _require_reused_assets(db: AsyncSession, design: Design, step: str) -> None:
+    """Every live asset the design reuses, changes or retires must still be as the design expects: re-checked at
+    release and handover with the same rules as validation (chunks 1.4, 1.5c)."""
+    from app.modules.design.validation_service import KIND_DOES, asset_change_problems
+    bad = await asset_change_problems(db, design.id)
+    if bad:
+        raise _bad(f"Can't {step}: " + ", ".join(f"{KIND_DOES[r['change_kind']]} {r['asset_code']} {r['problem']}"
+                                                  for r in bad[:10]), status.HTTP_409_CONFLICT)
+
+
+# Handover applies what the design proposed for live assets (chunk 1.5c), on the live rows themselves, after
+# _require_reused_assets has proven none of them changed since the proposal. The row audit trigger records each
+# change with the actor; the design_asset_refs row stays as the design's record of it.
+APPLY_MODIFY_SQL = """
+UPDATE net_assets a SET
+    name        = CASE WHEN jsonb_exists(r.proposed, 'name') THEN r.proposed->>'name' ELSE a.name END,
+    description = CASE WHEN jsonb_exists(r.proposed, 'description') THEN r.proposed->>'description' ELSE a.description END,
+    capacity    = CASE WHEN jsonb_exists(r.proposed, 'capacity') THEN (r.proposed->>'capacity')::int ELSE a.capacity END,
+    attributes  = a.attributes || coalesce(r.proposed->'attributes', '{}'::jsonb),
+    updated_at = now(), updated_by = :by
+FROM design_asset_refs r
+WHERE r.asset_id = a.id AND r.design_id = :d AND r.change_kind = 'MODIFY' AND a.design_id IS NULL AND a.deleted_at IS NULL
+RETURNING a.id
+"""
+APPLY_RETIRE_SQL = """
+UPDATE net_assets a SET lifecycle_status = 'RETIRED', updated_at = now(), updated_by = :by
+FROM design_asset_refs r
+WHERE r.asset_id = a.id AND r.design_id = :d AND r.change_kind = 'RETIRE' AND a.design_id IS NULL
+  AND a.deleted_at IS NULL AND a.lifecycle_status IN ('ACTIVE', 'FAULTY')
+RETURNING a.id
+"""
+
+
 async def deploy(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design, note: str | None) -> dict[str, Any]:
     g = await gate(db, tid, design)
     if not g["can_deploy"]:
         raise _bad("Not ready to deploy: " + "; ".join(g["reasons"]), status.HTTP_409_CONFLICT)
+    await _require_reused_assets(db, design, "release")
     dep = await open_deployment(db, design.id)
     if dep is not None and dep.status == "IN_PROGRESS":
         raise _bad("This design is already being deployed", status.HTTP_409_CONFLICT)
@@ -269,6 +304,10 @@ async def promote(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design)
     if clashes:
         raise _bad(f"These codes are already used in the live network; rename them first: {', '.join(clashes)}",
                    status.HTTP_409_CONFLICT)
+    await _require_reused_assets(db, design, "hand over")
+    kinds = dict((await db.execute(text("SELECT change_kind, count(*) FROM design_asset_refs WHERE design_id = :d "
+                                        "GROUP BY 1"), {"d": design.id})).all())
+    reused = kinds.get("REUSE", 0)
 
     # The as-built state stays in the design's history: a version of its own
     # after the approved one (which was frozen when it was submitted)
@@ -280,17 +319,33 @@ async def promote(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design)
                (SELECT count(*) FROM net_cables WHERE design_id = :d AND deleted_at IS NULL) AS cables,
                (SELECT coalesce(sum(length_m), 0)::float8 FROM net_cables WHERE design_id = :d AND deleted_at IS NULL) AS cable_m
     """), {"d": design.id})).one()
-    # The same rows become live: lifecycle ACTIVE, no design, lineage kept (one audit row each: "promote")
+    # The same rows become live: lifecycle ACTIVE, no design, their own lineage kept and the design recorded
+    # as their origin (one audit row each: "promote")
     for t in ("net_assets", "net_cables"):
         await db.execute(text(f"""
-            UPDATE {t} SET lifecycle_status = 'ACTIVE', lineage_id = design_id, design_id = NULL, updated_at = now()
+            UPDATE {t} SET lifecycle_status = 'ACTIVE', origin_design_id = design_id, design_id = NULL, updated_at = now()
             WHERE design_id = :d AND deleted_at IS NULL
         """), {"d": design.id})
+    # Connections are never field-stepped on their own: a connection is verified
+    # once both its ends are (checked above), so walk it along the legal chain
+    # CONSTRUCTION -> INSTALLED -> TESTING -> VERIFIED before it goes live (chunk
+    # 1.1 -- it used to jump CONSTRUCTION -> ACTIVE, off the lifecycle graph).
+    for step in ("INSTALLED", "TESTING", "VERIFIED"):
+        await set_lifecycle(db, design.id, step, tables=("net_connections",))
     await db.execute(text("""
-        UPDATE net_connections SET lifecycle_status = 'ACTIVE', design_id = NULL, updated_at = now() WHERE design_id = :d
+        UPDATE net_connections SET lifecycle_status = 'ACTIVE', design_id = NULL, updated_at = now()
+        WHERE design_id = :d AND lifecycle_status = 'VERIFIED'
     """), {"d": design.id})
+    # Proposed changes to live assets, all or nothing (the checks above passed, so every one must apply)
+    modified_ids = [str(i) for i in (await db.execute(text(APPLY_MODIFY_SQL), {"d": design.id, "by": caller.id})).scalars()]
+    retired_ids = [str(i) for i in (await db.execute(text(APPLY_RETIRE_SQL), {"d": design.id, "by": caller.id})).scalars()]
+    modified, retired = len(modified_ids), len(retired_ids)
+    if (modified, retired) != (kinds.get("MODIFY", 0), kinds.get("RETIRE", 0)):
+        raise RuntimeError(f"handover applied {modified}/{kinds.get('MODIFY', 0)} changes and "
+                           f"{retired}/{kinds.get('RETIRE', 0)} retirements")       # rolls the handover back
     await sync_derived_connections(db, tid)
     summary = {"assets": counts.assets, "cables": counts.cables, "cable_m": round(counts.cable_m, 1),
+               "reused": reused, "modified": modified, "retired": retired,      # live assets: nothing created for them
                "version_no": v.version_no}
     await db.execute(text("""
         UPDATE deployments SET status = 'PROMOTED', promoted_by = :by, promoted_at = clock_timestamp(),
@@ -300,6 +355,9 @@ async def promote(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design)
     design.updated_at = datetime.datetime.now(datetime.timezone.utc)
     await db.flush()
     await audit.summary(db, tid, design.id, "promoted", caller, None, summary)
+    if modified or retired:     # the live rows' own audit entries carry no design: record which design changed them
+        await audit.summary(db, tid, design.id, "live_assets_changed", caller, None,
+                            {"modified": modified_ids, "retired": retired_ids})
     await _notify(db, tid, await holders(db, tid, "network.view"), f"In service: {design.name}",
                   f"{counts.assets} devices and {round(counts.cable_m / 1000, 2)} km of cable from {design.name} are now live.",
                   design, caller)

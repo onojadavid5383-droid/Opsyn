@@ -1,0 +1,7 @@
+# frontend
+typecheck: exit 0 (no output)
+ Test Files  20 passed (20)
+      Tests  310 passed (310)
+✖ 542 problems (0 errors, 542 warnings)
+
+  1 passed (7.5s)

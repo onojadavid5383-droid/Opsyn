@@ -1,0 +1,26 @@
+# chunk 0.6 — docker compose -p opsyn-mr-ci -f docker-compose.test.yml run --rm tests (unmodified default command)
+INFO  [alembic.runtime.migration] Running upgrade 0108 -> 0109, Persist one-time token redemption independently of the Redis cache.
+Preparing network-GIS test database 'opsyn_gis_test' on test-db
+  scripts.seed done
+  network_gis_seed.sql loaded
+INFO  [alembic.runtime.migration] Running upgrade 0108 -> 0109, Persist one-time token redemption independently of the Redis cache.
+Network-GIS test database ready
+1127 passed, 6 skipped, 11 xfailed, 1520 warnings in 215.82s (0:03:35)
+exit=0 (recorded by the tool)
+
+# before the PF-2 markers (same command, explicit -rfEX)
+FAILED tests/integration/test_auto_design_db.py::test_the_run_becomes_a_new_auto_version
+FAILED tests/integration/test_auto_design_db.py::test_the_generated_design_reads_back
+FAILED tests/integration/test_auto_design_db.py::test_regenerate_needs_confirmation_and_keeps_the_old_state
+FAILED tests/integration/test_auto_design_db.py::test_import_a_standalone_run
+FAILED tests/integration/test_auto_design_db.py::test_a_design_in_review_refuses_the_output
+FAILED tests/integration/test_recalc_db.py::test_moving_an_engine_fat_recalculates_its_cables
+6 failed, 1127 passed, 6 skipped, 5 xfailed, 1520 warnings in 209.50s (0:03:29)
+
+# guard checks
+NETWORK_GIS_DB_URL=…/opsyn_test → refusing database 'opsyn_test': the name must end in '_gis_test'
+ENVIRONMENT=production → ENVIRONMENT='production'; only testing or development
+NETWORK_GIS_DB_URL empty → NETWORK_GIS_DB_URL is not set
+main opsyn_test afterwards: 140 public tables
+
+# credentials in CI log: 0 matches for the seed passwords

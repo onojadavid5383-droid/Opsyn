@@ -16,6 +16,7 @@ import { formatLength } from './mapMath';
 import type { Picked } from './NetworkLayers';
 import { markerDataUrl } from './markerImages';
 import { LifecycleState } from './LifecycleState';
+import { LiveAssetChange, type LiveAssetChangeProps } from './LiveAssetChange';
 import s from './NetworkMap.module.css';
 
 const ROUTE_SHORT: Record<string, string> = {
@@ -31,10 +32,12 @@ interface Props {
   onDetails?: (id: string, kind: 'asset' | 'cable') => void;
   /** Design features (Phase 8): open this feature's audit trail */
   onHistory?: (id: string, code: string) => void;
+  /** Design mode, a live asset: reuse it (poles), propose changing or retiring it (chunks 1.5b, 1.5c) */
+  liveChange?: LiveAssetChangeProps;
   onClose:    () => void;
 }
 
-export function FeaturePopup({ picked, typeLabel, cableLabel, onDetails, onHistory, onClose }: Props) {
+export function FeaturePopup({ picked, typeLabel, cableLabel, onDetails, onHistory, liveChange, onClose }: Props) {
   const { map } = useMapInstance();
   const el = useMemo(() => document.createElement('div'), []);
 
@@ -78,6 +81,8 @@ export function FeaturePopup({ picked, typeLabel, cableLabel, onDetails, onHisto
           <dt>Route</dt><dd>{ROUTE_SHORT[picked.route_method] ?? picked.route_method}</dd>
         </>)}
       </dl>
+
+      {liveChange && <LiveAssetChange {...liveChange} />}
 
       {(onDetails || onHistory) && (
         <div className={s.popupActions}>

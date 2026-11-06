@@ -528,6 +528,10 @@ class FTTXConfig:
     # project_abbreviation (sanitized upstream to alnum-upper) is woven into
     # every generated device tag via _project_tag(). Both blank = unchanged
     # legacy tag format / default report title.
+    project_code: str = ""
+    region: str = ""
+    state: str = ""
+    country: str = ""
     project_name: str = ""
     project_abbreviation: str = ""
     enable_closure_generation: bool = True

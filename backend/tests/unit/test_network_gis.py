@@ -40,13 +40,16 @@ class TestLifecycle:
         ("DRAFT", "PLANNED"), ("DESIGNED", "UNDER_REVIEW"), ("UNDER_REVIEW", "APPROVED"),
         ("APPROVED", "CONSTRUCTION"), ("TESTING", "VERIFIED"), ("VERIFIED", "ACTIVE"),
         ("ACTIVE", "FAULTY"), ("FAULTY", "ACTIVE"), ("ACTIVE", "RETIRED"),
+        ("UNDER_REVIEW", "DESIGNED"),  # sent back or withdrawn for rework
+        ("APPROVED", "DESIGNED"),      # reopened before any deployment (decision, chunk 1.1)
     ])
     def test_allowed_moves(self, current, target):
         assert can_transition(current, target)
 
     @pytest.mark.parametrize("current,target", [
         ("DRAFT", "ACTIVE"),          # cannot skip review and construction
-        ("APPROVED", "DESIGNED"),     # an approved design is locked
+        ("CONSTRUCTION", "DESIGNED"), # once construction starts, a design can't be reopened
+        ("APPROVED", "ACTIVE"),       # an approved design still has to be built and verified
         ("RETIRED", "ACTIVE"),        # retired is terminal
         ("ACTIVE", "ACTIVE"),         # staying put is not a transition
         ("ACTIVE", "NOT_A_STATE"),

@@ -82,6 +82,7 @@ describe('compare overlay features', () => {
   it('gives each change its role, with a ghost and an arrow for a move', () => {
     const c: DesignCompare = {
       from: 1, to: 2, counts: { added: 1, removed: 1, moved: 1, changed: 1 },
+      classified: { items: [], counts: { add: 1, modify: 2, reuse: 0, remove: 1 }, withdrawn: [] },
       added: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [3.44, 6.67] }, properties: { id: 'n', asset_code: 'FAT-3' } }],
       removed: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [3.43, 6.67] }, properties: { id: 'o', asset_code: 'FAT-1' } }],
       moved: [{ kind: 'asset', code: 'FDT-1', type: 'FDT', id: 'f', from: [3.43, 6.67], to: [3.4302, 6.67], distance_m: 22.1 }],
@@ -157,13 +158,35 @@ describe('ViewCard', () => {
   it('keys the comparison and goes to a moved device', async () => {
     const onGo = vi.fn();
     const c = { from: 1, to: 3, counts: { added: 0, removed: 2, moved: 1, changed: 0 }, added: [], removed: [], changed: [],
-      moved: [{ kind: 'asset', code: 'FDT-1', type: 'FDT', id: 'f', from: [3.43, 6.67], to: [3.4302, 6.67], distance_m: 22.1 }] } as DesignCompare;
+      moved: [{ kind: 'asset', code: 'FDT-1', type: 'FDT', id: 'f', from: [3.43, 6.67], to: [3.4302, 6.67], distance_m: 22.1 }],
+      classified: { items: [{ class: 'modify', scope: 'design', kind: 'asset', code: 'FDT-1', type: 'FDT', id: 'f', detail: 'moved 22 m' }],
+                    counts: { add: 0, modify: 1, reuse: 0, remove: 0 }, withdrawn: [] } } as DesignCompare;
     render(<ViewCard view={{ mode: 'compare', from: 1, to: 3 }} label={null} compare={c} loading={false} error={false} canRestore
       onBack={() => {}} onCompare={() => {}} onRestore={() => {}} onGo={onGo} />);
     expect(screen.getByText('Version 1 → version 3')).toBeInTheDocument();
     expect(screen.getByText('2 removed')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /FDT-1 moved 22 m/ }));
     expect(onGo).toHaveBeenCalledWith(3.4302, 6.67);
+  });
+
+  it('lists every change as added, modified, reused or removed, live assets marked existing (chunk 1.5d)', () => {
+    const c = { from: 1, to: 2, counts: { added: 0, removed: 0, moved: 0, changed: 0 }, added: [], removed: [], moved: [], changed: [],
+      classified: {
+        items: [
+          { class: 'reuse', scope: 'live', kind: 'asset', code: 'P-1', type: 'POLE', id: 'p', detail: 'used as it is' },
+          { class: 'remove', scope: 'live', kind: 'asset', code: 'MH-1', type: 'MANHOLE', id: 'm', detail: 'retire: collapsed' },
+        ],
+        counts: { add: 0, modify: 0, reuse: 1, remove: 1 },
+        withdrawn: [{ scope: 'live', code: 'P-2', type: 'POLE', id: 'p2', class: 'reuse' }],
+      } } as DesignCompare;
+    render(<ViewCard view={{ mode: 'compare', from: 1, to: 2 }} label={null} compare={c} loading={false} error={false} canRestore
+      onBack={() => {}} onCompare={() => {}} onRestore={() => {}} onGo={() => {}} />);
+    const kinds = screen.getByRole('list', { name: 'Changes by kind' });
+    expect(within(kinds).getAllByRole('listitem').map(li => li.textContent)).toEqual(['0 added', '0 modified', '1 reused', '1 removed']);
+    expect(within(screen.getByRole('region', { name: 'Reused' })).getByText('existing · used as it is')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Removed' })).getByText('existing · retire: collapsed')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Withdrawn' })).getByText('existing · reuse withdrawn')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Added' })).not.toBeInTheDocument();
   });
 
   it('says a version is read-only', () => {

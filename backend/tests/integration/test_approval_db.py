@@ -28,6 +28,7 @@ from app.modules.approval import service as approval
 from app.modules.design import operations, service
 from app.modules.design.inputs import parse_input_file
 from app.modules.design.schemas import DesignCreate
+from tests.integration.gis_harness import a_project
 
 DB_URL = os.environ.get("NETWORK_GIS_DB_URL")
 pytestmark = [
@@ -83,7 +84,7 @@ async def people(db):
 
 
 async def build(db, name, who, *, fed=True):
-    project = (await db.execute(text("SELECT id FROM projects WHERE tenant_id = :t LIMIT 1"), {"t": TENANT})).scalar_one()
+    project = await a_project(db, TENANT)
     out = await service.create_design(db, TENANT, who, str(project), DesignCreate(name=name))
     d = await service.load_design(db, TENANT, out.id)
     for layer, data in (("road", ROADS), ("homepass", HP)):

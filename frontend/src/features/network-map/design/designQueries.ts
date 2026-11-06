@@ -36,7 +36,11 @@ export const designKeys = {
   input:      (id: string, key: DesignInputLayerKey) => ['design', id, 'input', key] as const,
   features:   (id: string) => ['design', id, 'features'] as const,
   summary:    (id: string) => ['design', id, 'summary'] as const,
+  reuses:     (id: string) => ['design', id, 'reuses'] as const,
+  assetChanges: (id: string) => ['design', id, 'asset-changes'] as const,
   boq:        (id: string) => ['design', id, 'boq'] as const,
+  boqPriced:  (id: string) => ['design', id, 'boq-priced'] as const,
+  boqChoices: (id: string) => ['design', id, 'boq-choices'] as const,
   validation: (id: string) => ['design', id, 'validation'] as const,
   generate:   (id: string) => ['design', id, 'generate'] as const,
   importable: (id: string) => ['design', id, 'importable'] as const,
@@ -83,6 +87,16 @@ export function useDesignInputFeatures(id: string | null, key: DesignInputLayerK
 
 export function useDesignFeatures(id: string | null) {
   return useQuery({ queryKey: designKeys.features(id ?? ''), queryFn: () => designApi.features(id!), enabled: !!id });
+}
+
+/** Live assets this design reuses (chunk 1.5b) */
+export function useDesignReuses(id: string | null) {
+  return useQuery({ queryKey: designKeys.reuses(id ?? ''), queryFn: () => designApi.reuses(id!), enabled: !!id });
+}
+
+/** Reuse, proposed change or retirement of live assets (chunk 1.5c) */
+export function useDesignAssetChanges(id: string | null) {
+  return useQuery({ queryKey: designKeys.assetChanges(id ?? ''), queryFn: () => designApi.assetChanges(id!), enabled: !!id });
 }
 
 export function useDesignSummary(id: string | null) {
@@ -234,7 +248,8 @@ function afterEdit(qc: QueryClient, id: string, res: DesignOpResult) {
   } else {
     void qc.invalidateQueries({ queryKey: designKeys.features(id), exact: true });     // no delta: reload the map
   }
-  for (const key of [designKeys.validation(id), designKeys.boq(id), designKeys.design(id), designKeys.ops(id)]) {
+  for (const key of [designKeys.validation(id), designKeys.boq(id), designKeys.design(id), designKeys.ops(id), designKeys.reuses(id),
+                     designKeys.assetChanges(id), designKeys.boqPriced(id)]) {
     void qc.invalidateQueries({ queryKey: key, exact: true });
   }
 }

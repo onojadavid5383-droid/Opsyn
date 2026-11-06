@@ -6,13 +6,17 @@
 // ============================================================
 
 import { formatDistanceToNow } from 'date-fns';
+import { createPortal } from 'react-dom';
+import type { ReactNode } from 'react';
 import { BadgeCheck, ClipboardList, History, PencilRuler, ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react';
 import type { DesignBoq, DesignDelta, DesignSummary } from '@shared';
 import { describeDelta, formatKm } from './designFormat';
 import type { DesignDrawer } from './designStore';
 import d from './Design.module.css';
+import { useShellSlots } from '../../../layouts/ShellSlots';
 
 interface ToolbarProps {
+  children?: ReactNode;
   editable:    boolean;
   validating:  boolean;
   drawer:      DesignDrawer;
@@ -33,11 +37,13 @@ interface ToolbarProps {
 }
 
 export function DesignToolbar({
-  editable, validating, drawer, issueCount, onValidate, onDrawer, onAutoDesign, onManualDesign, autoProgress = null, manualOn = false, onVersions, onReview,
+  editable, validating, drawer, issueCount, onValidate, onDrawer, onAutoDesign, onManualDesign, autoProgress = null, manualOn = false, onVersions, onReview, children,
 }: ToolbarProps) {
   const toggle = (which: Exclude<DesignDrawer, null>) => onDrawer(drawer === which ? null : which);
-  return (
-    <div className={d.toolbar} role="toolbar" aria-label="Design tools">
+  const { designToolbar: slot } = useShellSlots();
+  const toolbar = (
+    <div className={`${d.toolbar} ${slot ? d.toolbarDocked : ''}`} role="toolbar" aria-label="Design tools">
+      <div className={d.toolbarActions}>
       <div className={d.tracks} role="group" aria-label="Build the design">
         <button type="button" className={d.trackBtn} onClick={onAutoDesign}
           disabled={!onAutoDesign || (!editable && autoProgress === null)} aria-describedby={onAutoDesign ? undefined : 'dt-soon'}
@@ -79,11 +85,15 @@ export function DesignToolbar({
           <BadgeCheck size={16} aria-hidden />Review
         </button>
       )}
+      </div>
+      {children}
     </div>
   );
+  return slot ? createPortal(toolbar, slot) : toolbar;
 }
 
 interface StripProps {
+  compact?: boolean;
   summary:  DesignSummary | undefined;
   boq:      DesignBoq | undefined;
   onIssues: () => void;
@@ -104,8 +114,9 @@ function Stat({ label, value, hint, pulse }: { label: string; value: string; hin
 
 const n = (v: number) => v.toLocaleString('en-GB');
 
-export function SummaryStrip({ summary, boq, onIssues, onBoq, change }: StripProps) {
-  if (!summary) return <div className={d.strip} aria-busy="true"><div className={d.skel} /></div>;
+export function SummaryStrip({ summary, boq, onIssues, onBoq, change, compact = false }: StripProps) {
+  const className = `${d.strip} ${compact ? d.summaryCompact : ''}`;
+  if (!summary) return <div className={className} aria-label="Design summary" aria-busy="true"><div className={d.skel} /></div>;
   const touched = (code: string) =>
     change?.delta.boq.some(c => c.code === code && c.unit === 'each') ? String(change.seq) : undefined;
   const cableTouched = change?.delta.boq.some(c => c.unit === 'm') ? String(change.seq) : undefined;
@@ -113,7 +124,7 @@ export function SummaryStrip({ summary, boq, onIssues, onBoq, change }: StripPro
     ? `Checked ${formatDistanceToNow(new Date(summary.validated_at), { addSuffix: true })}`
     : 'Not checked yet';
   return (
-    <section className={d.strip} aria-label="Design summary">
+    <section className={className} aria-label="Design summary">
       <dl className={d.stats}>
         <Stat label="Homepasses" value={n(summary.homepasses)} hint={`${n(summary.customers)} customers`} />
         <Stat label="FDT" value={n(summary.fdt)} pulse={touched('FDT')} />

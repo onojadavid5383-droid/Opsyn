@@ -143,16 +143,17 @@ export function DesignOverlays({ design, onFit }: OverlayProps) {
         manualOn={manual}
         onVersions={() => setDrawer(drawer === 'versions' ? null : 'versions')}
         onReview={() => setDrawer(drawer === 'review' ? null : 'review')}
-      />
-      {/* Before the strip: the strip steps aside for the rail (Design.module.css .palette ~ .strip) */}
-      {manual && isEditable(design.status) && <ManualToolbar designId={design.id} busy={operate.isPending} />}
+      >
       <SummaryStrip
+        compact
         summary={summary.data}
         boq={boq.data}
         onIssues={() => setDrawer('validation')}
         onBoq={() => setDrawer('boq')}
         change={change}
       />
+      </DesignToolbar>
+      {manual && isEditable(design.status) && <ManualToolbar designId={design.id} busy={operate.isPending} />}
       {drawer === 'validation' && (
         <ValidationPanel
           validation={validation.data}

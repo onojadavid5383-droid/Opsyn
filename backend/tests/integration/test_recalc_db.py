@@ -29,6 +29,7 @@ from app.modules.fttx_designer.config_io import config_from_dict
 from app.modules.fttx_designer.engine.pipeline import run_fttx_design
 from app.modules.fttx_designer.geojson_io import build_input_layers, layer_to_geojson, layer_to_rows
 from app.modules.fttx_designer.models import FttxDesignRun, FttxDesignRunLayer, FttxDesignRunOutput
+from tests.integration.gis_harness import a_project
 
 DB_URL = os.environ.get("NETWORK_GIS_DB_URL")
 pytestmark = [
@@ -71,7 +72,7 @@ async def db():
 
 
 async def new_design(db, name):
-    project = (await db.execute(text("SELECT id FROM projects WHERE tenant_id = :t LIMIT 1"), {"t": TENANT})).scalar_one()
+    project = await a_project(db, TENANT)
     out = await service.create_design(db, TENANT, CALLER, str(project), DesignCreate(name=name))
     d = await service.load_design(db, TENANT, out.id)
     for layer, data in (("road", ROADS), ("homepass", fc(HP))):

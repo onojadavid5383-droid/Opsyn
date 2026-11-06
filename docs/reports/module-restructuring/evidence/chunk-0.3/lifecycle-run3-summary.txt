@@ -1,0 +1,11 @@
+# lifecycle *_db.py run 3
+FAILED tests/integration/test_auto_design_db.py::test_the_run_becomes_a_new_auto_version
+FAILED tests/integration/test_auto_design_db.py::test_the_generated_design_reads_back
+FAILED tests/integration/test_auto_design_db.py::test_regenerate_needs_confirmation_and_keeps_the_old_state
+FAILED tests/integration/test_auto_design_db.py::test_import_a_standalone_run
+FAILED tests/integration/test_auto_design_db.py::test_a_design_in_review_refuses_the_output
+FAILED tests/integration/test_recalc_db.py::test_moving_an_engine_fat_recalculates_its_cables
+      3 E   app.modules.fttx_designer.engine.errors.ValidationError: [B2B_ROUTING_FAILED] 1 box-to-box hop(s) could not be routed. First failures: FAT-02A-03 -> FAT-02A-04 (device is 36.43 m from assigned road 5; maximum is 25.0
+      1 E   sqlalchemy.exc.NoResultFound: No row was found when one was required
+      1 E   assert (0 >= 14)
+      1 E   AssertionError: assert (409 == 409 and 'Confirm to replace' in 'An auto design is already running for this design; wait for it to finish.')

@@ -10,6 +10,9 @@
 #   POST   /approvals/{id}/comments           a review comment (asset / point)  network.view
 #   PATCH  /approval-comments/{id}            resolve / reopen a comment        network.view
 #   GET    /approvals/{id}/boq-diff           BOQ revision vs the previous one  network.view
+#   GET    /approvals/{id}/baseline           the relational BOQ baseline (2.1) network.view
+#   GET    /boqs?status=&q=&project_id=       the BOQ Manager list (2.5)        network.view
+#   GET    /boqs/{request_id}                 one BOQ: baseline, request, diff  network.view
 # Deciding checks the open step's own feature key (design.review,
 # design.approve, boq.review, boq.approve) in the service.
 # ============================================================
@@ -39,6 +42,8 @@ class SubmitRequest(BaseModel):
 class DecideRequest(BaseModel):
     decision: Literal["APPROVE", "REJECT", "approve", "reject"]
     comment: Optional[str] = Field(None, max_length=4000)
+    # The step the reviewer was looking at (optimistic check, chunk 1.2); optional for older clients
+    step_no: Optional[int] = Field(None, ge=1)
 
 
 class CommentRequest(BaseModel):
@@ -83,7 +88,7 @@ async def reopen(design_id: str, db: AsyncSession = Depends(get_db), caller: Use
 @router.post("/approvals/{request_id}/decide")
 async def decide(request_id: str, body: DecideRequest, db: AsyncSession = Depends(get_db),
                  caller: User = Depends(audited("network.view"))):
-    return {"success": True, "data": await service.decide(db, caller.tenant_id, caller, request_id, body.decision, body.comment)}
+    return {"success": True, "data": await service.decide(db, caller.tenant_id, caller, request_id, body.decision, body.comment, body.step_no)}
 
 
 @router.post("/approvals/{request_id}/withdraw")
@@ -108,3 +113,47 @@ async def resolve(comment_id: str, body: ResolveRequest, db: AsyncSession = Depe
 async def boq_diff(request_id: str, db: AsyncSession = Depends(get_db),
                    caller: User = Depends(check_permission("network.view"))):
     return {"success": True, "data": await service.boq_diff(db, caller.tenant_id, request_id)}
+
+
+@router.get("/boqs")
+async def list_boqs(status: str | None = None, q: str | None = None, project_id: str | None = None,
+                    db: AsyncSession = Depends(get_db), caller: User = Depends(check_permission("network.view"))):
+    """The BOQ Manager list (chunk 2.5)."""
+    from app.modules.design import boq_baseline as baseline
+    return {"success": True, "data": await baseline.list_baselines(db, caller.tenant_id, status, q, project_id)}
+
+
+@router.get("/boqs/{request_id}")
+async def get_boq(request_id: str, db: AsyncSession = Depends(get_db),
+                  caller: User = Depends(check_permission("network.view"))):
+    """One BOQ for the BOQ Manager: the baseline (lines, sources, rates), its approval request (steps, trail), the
+    design and project, and the changes against the previous revision."""
+    from fastapi import HTTPException
+    from sqlalchemy import text as sql
+
+    from app.modules.design import boq_baseline as baseline
+    r = await service._request(db, caller.tenant_id, request_id)
+    base = await baseline.baseline(db, caller.tenant_id, r.id)
+    if base is None:
+        raise HTTPException(404, "This request has no BOQ baseline")
+    d = (await db.execute(sql("""
+        SELECT d.id::text AS id, d.name, d.status, p.id::text AS project_id, p.name AS project_name, v.version_no
+        FROM designs d JOIN projects p ON p.id = d.project_id
+        LEFT JOIN design_versions v ON v.id = CAST(:v AS uuid) WHERE d.id = :d
+    """), {"d": r.design_id, "v": base["design_version_id"]})).one()
+    return {"success": True, "data": {"baseline": base, "request": await service.request_out(db, r, caller),
+                                      "design": dict(d._mapping), "diff": await service.boq_diff(db, caller.tenant_id, str(r.id))}}
+
+
+@router.get("/approvals/{request_id}/baseline")
+async def boq_baseline(request_id: str, db: AsyncSession = Depends(get_db),
+                       caller: User = Depends(check_permission("network.view"))):
+    """The relational BOQ baseline of a BOQ request (chunk 2.1): its design version, lines and their source features."""
+    from fastapi import HTTPException
+
+    from app.modules.design import boq_baseline as baseline
+    r = await service._request(db, caller.tenant_id, request_id)
+    data = await baseline.baseline(db, caller.tenant_id, r.id)
+    if data is None:
+        raise HTTPException(404, "This request has no BOQ baseline")
+    return {"success": True, "data": data}

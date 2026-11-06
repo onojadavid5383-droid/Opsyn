@@ -5,7 +5,7 @@
 // ============================================================
 
 import { ArrowLeft, RotateCcw } from 'lucide-react';
-import type { DesignCompare } from '@shared';
+import type { DesignChangeClass, DesignClassifiedItem, DesignCompare } from '@shared';
 import { CMP } from './compareFeatures';
 import type { DesignView } from './designStore';
 import d from './Design.module.css';
@@ -30,8 +30,24 @@ function center(f: GeoJSON.Feature): [number, number] | null {
   return null;
 }
 
+const CLASS_TITLE: Record<DesignChangeClass, string> = { add: 'Added', modify: 'Modified', reuse: 'Reused', remove: 'Removed' };
+const CLASS_ORDER: DesignChangeClass[] = ['add', 'modify', 'reuse', 'remove'];
+const WITHDRAWN: Record<DesignChangeClass, string> = { add: 'addition', modify: 'change', reuse: 'reuse', remove: 'retirement' };
+const PER_GROUP = 6;
+
+/** Where an item is on the map, when the compare carries it (the design's own features; live assets are not in it) */
+function whereIs(c: DesignCompare, i: DesignClassifiedItem): [number, number] | null {
+  if (i.scope !== 'design') return null;
+  if (i.class === 'modify') return c.moved.find(m => m.id === i.id)?.to ?? null;
+  const f = (i.class === 'add' ? c.added : c.removed).find(x => x.properties?.id === i.id);
+  return f ? center(f) : null;
+}
+
+function itemText(i: DesignClassifiedItem): string {
+  return [i.scope === 'live' ? 'existing' : null, i.detail].filter(Boolean).join(' · ');
+}
+
 export function ViewCard({ view, label, compare, loading, error, canRestore, onBack, onCompare, onRestore, onGo }: Props) {
-  const code = (f: GeoJSON.Feature) => String(f.properties?.asset_code ?? '');
   return (
     <section className={d.viewCard} aria-label={view.mode === 'version' ? `Viewing version ${view.no}` : 'Comparing versions'}>
       {view.mode === 'version' ? (<>
@@ -54,26 +70,37 @@ export function ViewCard({ view, label, compare, loading, error, canRestore, onB
             <li><span className={d.keyMoved} aria-hidden>→</span>{compare.counts.moved} moved</li>
             <li><span className={d.keyRerouted} style={{ ['--k' as string]: CMP.rerouted }} aria-hidden />{compare.counts.changed} changed</li>
           </ul>
+          {/* Every difference as one of four kinds: the design's own features and the live assets it references */}
+          <ul className={d.cmpClasses} aria-label="Changes by kind">
+            {CLASS_ORDER.map(k => <li key={k}><strong>{compare.classified.counts[k]}</strong> {CLASS_TITLE[k].toLowerCase()}</li>)}
+          </ul>
           <div className={d.cmpLists}>
-            {compare.moved.slice(0, 6).map(m => (
-              <button key={`m${m.id}`} type="button" className={d.cmpItem} onClick={() => onGo(m.to[0], m.to[1])}>
-                <code>{m.code}</code> moved {Math.round(m.distance_m)} m
-              </button>
-            ))}
-            {compare.added.slice(0, 4).map(f => {
-              const c = center(f);
-              return c && <button key={`a${f.properties?.id}`} type="button" className={d.cmpItem} onClick={() => onGo(c[0], c[1])}>
-                <code>{code(f)}</code> added</button>;
+            {CLASS_ORDER.map(k => {
+              const items = compare.classified.items.filter(i => i.class === k);
+              if (!items.length) return null;
+              return (
+                <section key={k} aria-label={CLASS_TITLE[k]} className={d.cmpGroup}>
+                  <h4 className={d.cmpGroupTitle}>{CLASS_TITLE[k]}</h4>
+                  {items.slice(0, PER_GROUP).map(i => {
+                    const at = whereIs(compare, i);
+                    const body = <><code>{i.code}</code> {itemText(i)}</>;
+                    return at
+                      ? <button key={i.scope + i.id} type="button" className={d.cmpItem} onClick={() => onGo(at[0], at[1])}>{body}</button>
+                      : <p key={i.scope + i.id} className={d.cmpItem}>{body}</p>;
+                  })}
+                  {items.length > PER_GROUP && <p className={d.cmpItem}>and {items.length - PER_GROUP} more</p>}
+                </section>
+              );
             })}
-            {compare.removed.slice(0, 4).map(f => {
-              const c = center(f);
-              return c && <button key={`r${f.properties?.id}`} type="button" className={d.cmpItem} onClick={() => onGo(c[0], c[1])}>
-                <code>{code(f)}</code> removed</button>;
-            })}
-            {compare.changed.filter(c => c.kind === 'cable' && c.length_before_m != null).slice(0, 4).map(c => (
-              <p key={`c${c.id}`} className={d.cmpItem}><code>{c.code}</code> {Math.round(c.length_before_m ?? 0)} → {Math.round(c.length_after_m ?? 0)} m</p>
-            ))}
-            {compare.counts.added + compare.counts.removed + compare.counts.moved + compare.counts.changed === 0 && (
+            {compare.classified.withdrawn.length > 0 && (
+              <section aria-label="Withdrawn" className={d.cmpGroup}>
+                <h4 className={d.cmpGroupTitle}>Withdrawn</h4>
+                {compare.classified.withdrawn.map(w => (
+                  <p key={w.id} className={d.cmpItem}><code>{w.code}</code> existing · {WITHDRAWN[w.class]} withdrawn</p>
+                ))}
+              </section>
+            )}
+            {compare.classified.items.length + compare.classified.withdrawn.length === 0 && (
               <p className={d.blockNote}>The two versions hold the same network.</p>
             )}
           </div>

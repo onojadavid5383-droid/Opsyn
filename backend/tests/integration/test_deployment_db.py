@@ -5,7 +5,7 @@
 # deploy (APPROVED → CONSTRUCTION, designed geometry kept) → install / test /
 # verify / fail with legal transitions only → as-built capture and the
 # variance report → promote: the SAME rows become live (ACTIVE, no
-# design_id, lineage kept, audit "promote"), nothing duplicated, the live
+# design_id, own lineage kept, origin_design_id set, audit "promote"), nothing duplicated, the live
 # trace walks them; code clashes and unverified rows refuse promotion.
 # Also: every geometry column of the design tables is in the version /
 # operation-log geometry lists. Harness: NETWORK_GIS_DB_URL, rolled back.
@@ -32,6 +32,7 @@ from app.modules.design import operations, service, versions
 from app.modules.design.inputs import parse_input_file
 from app.modules.design.schemas import DesignCreate
 from app.modules.network import topology_service
+from tests.integration.gis_harness import a_project
 
 DB_URL = os.environ.get("NETWORK_GIS_DB_URL")
 pytestmark = [
@@ -85,7 +86,7 @@ async def people(db):
 
 
 async def build(db, name, who):
-    project = (await db.execute(text("SELECT id FROM projects WHERE tenant_id = :t LIMIT 1"), {"t": TENANT})).scalar_one()
+    project = await a_project(db, TENANT)
     out = await service.create_design(db, TENANT, who, str(project), DesignCreate(name=name))
     d = await service.load_design(db, TENANT, out.id)
     for layer, data in (("road", ROADS), ("homepass", HP)):
@@ -245,14 +246,20 @@ async def test_promote_makes_the_same_rows_live(db, people):
     d = S["design"]
     ids = {i["id"] for i in await items(db, d.id)}
     live_before = (await db.execute(text("SELECT count(*) FROM net_assets WHERE design_id IS NULL AND deleted_at IS NULL"))).scalar_one()
+    lineage_before = dict((await db.execute(text("""
+        SELECT id::text, lineage_id FROM net_assets WHERE id = ANY(CAST(:ids AS uuid[]))
+        UNION ALL SELECT id::text, lineage_id FROM net_cables WHERE id = ANY(CAST(:ids AS uuid[]))
+    """), {"ids": list(ids)})).all())
     out = await deployment.promote(db, TENANT, people["admin"], d)
     assert out["design_status"] == "DEPLOYED" and out["promoted"]["assets"] == 2 and out["promoted"]["cables"] == 1
     rows = (await db.execute(text("""
-        SELECT id::text, design_id, lifecycle_status, lineage_id FROM net_assets WHERE id = ANY(CAST(:ids AS uuid[]))
-        UNION ALL SELECT id::text, design_id, lifecycle_status, lineage_id FROM net_cables WHERE id = ANY(CAST(:ids AS uuid[]))
+        SELECT id::text, design_id, lifecycle_status, lineage_id, origin_design_id FROM net_assets WHERE id = ANY(CAST(:ids AS uuid[]))
+        UNION ALL SELECT id::text, design_id, lifecycle_status, lineage_id, origin_design_id FROM net_cables WHERE id = ANY(CAST(:ids AS uuid[]))
     """), {"ids": list(ids)})).all()
     assert len(rows) == 3                                                        # the same rows, not copies
-    assert all(r.design_id is None and r.lifecycle_status == "ACTIVE" and r.lineage_id == d.id for r in rows)
+    assert all(r.design_id is None and r.lifecycle_status == "ACTIVE" for r in rows)
+    # each row keeps its own lineage; the design it came from is its origin (chunk 1.3, migration 0111)
+    assert all(r.lineage_id == lineage_before[r.id] and r.origin_design_id == d.id for r in rows)
     live_after = (await db.execute(text("SELECT count(*) FROM net_assets WHERE design_id IS NULL AND deleted_at IS NULL"))).scalar_one()
     assert live_after == live_before + 2
     assert (await db.execute(text("SELECT count(*) FROM net_assets WHERE design_id = :d"), {"d": d.id})).scalar_one() == 0

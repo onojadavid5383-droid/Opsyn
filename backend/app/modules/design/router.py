@@ -28,7 +28,16 @@
 #   GET    /designs/{id}/versions                  versions, current first    network.view
 #   POST   /designs/{id}/versions                  save (name) the current    design.edit
 #   GET    /designs/{id}/versions/{no}/features    a version's map features   network.view
-#   GET    /designs/{id}/compare?from=&to=         added/removed/moved/changed network.view
+#   GET    /designs/{id}/boq-priced               priced BOQ, amount, warnings network.view
+#   GET    /designs/{id}/boq-choices              loaded templates, changes  network.view
+#   POST   /designs/{id}/boq-templates            load a template (2.4)      design.edit
+#   DELETE /designs/{id}/boq-templates/{tid}      unload it                  design.edit
+#   POST   /designs/{id}/boq-adjustments          add an item / remove one   design.edit
+#   DELETE /designs/{id}/boq-adjustments/{aid}    undo that change           design.edit
+#   GET    /designs/{id}/boq-allowances           the BOQ allowance rules    network.view
+#   PUT    /designs/{id}/boq-allowances           replace them (2.2)         design.edit
+#   GET    /designs/{id}/compare?from=&to=         added/removed/moved/changed, plus  network.view
+#                                                  live-asset refs and add/modify/reuse/remove (1.5d)
 #   POST   /designs/{id}/versions/{no}/restore     back to a version (new one) design.edit
 #   GET    /designs/{id}/history                   the design's audit trail   network.view
 #   GET    /network/history/{entity_id}            one asset / cable's trail  network.view
@@ -149,6 +158,86 @@ async def delete_inputs(design_id: str, layer_key: str, db: AsyncSession = Depen
     design = await service.load_design(db, caller.tenant_id, design_id)
     removed = await service.delete_inputs(db, caller.tenant_id, caller, design, _layer(layer_key))
     return {"success": True, "data": {"removed": removed}}
+
+
+@router.get("/designs/{design_id}/reuses")
+async def reuses(design_id: str, db: AsyncSession = Depends(get_db),
+                 caller: User = Depends(check_permission("network.view"))):
+    """Live assets the design reuses instead of creating (REUSE_ASSET / auto design)."""
+    design = await service.load_design(db, caller.tenant_id, design_id)
+    return {"success": True, "data": await service.reuses(db, caller.tenant_id, design)}
+
+
+@router.get("/designs/{design_id}/asset-changes")
+async def asset_changes(design_id: str, db: AsyncSession = Depends(get_db),
+                        caller: User = Depends(check_permission("network.view"))):
+    """What the design does with live assets: REUSE, MODIFY (proposed values) or RETIRE (with the reason)."""
+    design = await service.load_design(db, caller.tenant_id, design_id)
+    return {"success": True, "data": await service.asset_changes(db, caller.tenant_id, design)}
+
+
+@router.get("/designs/{design_id}/boq-allowances")
+async def get_boq_allowances(design_id: str, db: AsyncSession = Depends(get_db),
+                             caller: User = Depends(check_permission("network.view"))):
+    """The design's BOQ allowance rules (chunk 2.2): {} = none."""
+    design = await service.load_design(db, caller.tenant_id, design_id)
+    return {"success": True, "data": await service.boq_allowances(design)}
+
+
+@router.put("/designs/{design_id}/boq-allowances")
+async def put_boq_allowances(design_id: str, body: dict[str, Any] = Body(..., examples=[{
+                                 "slack_per_end_m": {"FDT": 15, "FAT": 10}, "drop_service_loop_m": 5, "aerial_sag_pct": 2}]),
+                             db: AsyncSession = Depends(get_db), caller: User = Depends(audited("design.edit"))):
+    """Replace the design's BOQ allowance rules; each allowance becomes its own BOQ line."""
+    design = await service.load_design(db, caller.tenant_id, design_id)
+    return {"success": True, "data": await service.set_boq_allowances(db, caller.tenant_id, caller, design, body)}
+
+
+@router.get("/designs/{design_id}/boq-priced")
+async def boq_priced(design_id: str, db: AsyncSession = Depends(get_db),
+                     caller: User = Depends(check_permission("network.view"))):
+    """The working set's priced BOQ (2.4): product lines with today's rates, the amount and named warnings."""
+    from app.modules.design import boq_pricing
+    design = await service.load_design(db, caller.tenant_id, design_id)
+    return {"success": True, "data": await boq_pricing.priced_working_set(db, caller.tenant_id, design.id)}
+
+
+@router.get("/designs/{design_id}/boq-choices")
+async def boq_choices(design_id: str, db: AsyncSession = Depends(get_db),
+                      caller: User = Depends(check_permission("network.view"))):
+    design = await service.load_design(db, caller.tenant_id, design_id)
+    return {"success": True, "data": await service.boq_choices(db, caller.tenant_id, design)}
+
+
+@router.post("/designs/{design_id}/boq-templates")
+async def load_boq_template(design_id: str, body: dict[str, Any] = Body(..., examples=[{"template_id": "…"}]),
+                            db: AsyncSession = Depends(get_db), caller: User = Depends(audited("design.edit"))):
+    design = await service.load_design(db, caller.tenant_id, design_id)
+    return {"success": True, "data": await service.load_boq_template(db, caller.tenant_id, caller, design,
+                                                                     body.get("template_id"))}
+
+
+@router.delete("/designs/{design_id}/boq-templates/{template_id}")
+async def unload_boq_template(design_id: str, template_id: str, db: AsyncSession = Depends(get_db),
+                              caller: User = Depends(audited("design.edit"))):
+    design = await service.load_design(db, caller.tenant_id, design_id)
+    return {"success": True, "data": await service.unload_boq_template(db, caller.tenant_id, caller, design, template_id)}
+
+
+@router.post("/designs/{design_id}/boq-adjustments")
+async def add_boq_adjustment(design_id: str, body: dict[str, Any] = Body(..., examples=[
+                                 {"kind": "add", "product_id": "…", "quantity": "2", "reason": "Spare for the river crossing"},
+                                 {"kind": "exclude", "template_id": "…", "product_id": "…", "reason": "Poles are concrete"}]),
+                             db: AsyncSession = Depends(get_db), caller: User = Depends(audited("design.edit"))):
+    design = await service.load_design(db, caller.tenant_id, design_id)
+    return {"success": True, "data": await service.add_boq_adjustment(db, caller.tenant_id, caller, design, body)}
+
+
+@router.delete("/designs/{design_id}/boq-adjustments/{adjustment_id}")
+async def delete_boq_adjustment(design_id: str, adjustment_id: str, db: AsyncSession = Depends(get_db),
+                                caller: User = Depends(audited("design.edit"))):
+    design = await service.load_design(db, caller.tenant_id, design_id)
+    return {"success": True, "data": await service.delete_boq_adjustment(db, caller.tenant_id, caller, design, adjustment_id)}
 
 
 @router.get("/designs/{design_id}/features")

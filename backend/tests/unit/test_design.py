@@ -76,6 +76,25 @@ class TestInputParser:
         assert [f["properties"]["customers"] for f in out.features] == [4, 2, 1, 3]
         assert out.warnings == ["1 homepasses had no customer count and were counted as 1"]
 
+    @pytest.mark.parametrize("layer", ["homepass", "pole", "pickup", "existing_structure"])
+    def test_elevated_points_are_saved_as_2d(self, layer):
+        point = {"type": "Point", "coordinates": [3.276964, 6.593996, 14.7]}
+        out = parse_input_file(layer, "points.geojson", gj(feat(point, customers=4)))
+        assert not out.errors
+        assert out.features[0]["geometry"] == {"type": "Point", "coordinates": [3.276964, 6.593996]}
+        assert out.features[0]["properties"]["customers"] == 4
+
+    @pytest.mark.parametrize("layer,geometry,expected", [
+        ("road", {"type": "MultiLineString", "coordinates": [[[3.35, 6.6, 0], [3.36, 6.6, 2]]]},
+         [[[3.35, 6.6], [3.36, 6.6]]]),
+        ("building", {"type": "Polygon", "coordinates": [[[3.35, 6.6, 0], [3.36, 6.6, 0], [3.36, 6.61, 0], [3.35, 6.6, 0]]]},
+         [[[3.35, 6.6], [3.36, 6.6], [3.36, 6.61], [3.35, 6.6]]]),
+    ])
+    def test_nested_elevated_geometry_is_saved_as_2d(self, layer, geometry, expected):
+        out = parse_input_file(layer, "geometry.geojson", gj(feat(geometry)))
+        assert not out.errors
+        assert out.features[0]["geometry"]["coordinates"] == expected
+
     def test_excel_points_and_lines(self):
         poles = parse_input_file("pole", "p.xlsx", xlsx([["Longitude", "Latitude", "height_m"], [3.35, 6.6, 9]]))
         assert poles.features[0] == {"geometry": {"type": "Point", "coordinates": [3.35, 6.6]}, "properties": {"height_m": 9}}
@@ -138,6 +157,7 @@ class TestValidationCodes:
         header = text.split("from __future__")[0]          # the comment header only
         documented = set(re.findall(r"\b([A-Z]+(?:_[A-Z]+)+)\b", header))     # every code has an underscore
         raised = set(re.findall(r'_issue\("(?:ERROR|WARNING|INFO)", "([A-Z_]+)"', text))
+        raised |= set(re.findall(r'"code": "([A-Z_]+)"', text))           # asset_change_problems (chunk 1.5c)
         assert raised == documented
 
 

@@ -1,0 +1,5 @@
+# backend CI job (docker compose -p opsyn-mr-ci -f docker-compose.test.yml run --rm tests)
+All checks passed!
+alembic upgrades run: 92
+1044 passed, 81 skipped, 1 xfailed, 1431 warnings in 292.39s (0:04:52)
+exit=0

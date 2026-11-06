@@ -1,0 +1,50 @@
+# lifecycle *_db.py run 2
+FAILED tests/integration/test_auto_design_db.py::test_broker_down_fails_the_run_cleanly
+FAILED tests/integration/test_recalc_db.py::test_moving_a_hand_built_fat_recalculates_its_cables
+FAILED tests/integration/test_recalc_db.py::test_moving_an_engine_fat_recalculates_its_cables
+FAILED tests/integration/test_approval_db.py::test_errors_block_submission - ...
+FAILED tests/integration/test_approval_db.py::test_submit_freezes_and_locks
+FAILED tests/integration/test_approval_db.py::test_only_permitted_others_decide
+FAILED tests/integration/test_approval_db.py::test_reject_sends_it_back_as_a_new_version
+FAILED tests/integration/test_approval_db.py::test_two_steps_to_approval - sq...
+FAILED tests/integration/test_approval_db.py::test_boq_frozen_revised_and_approved
+FAILED tests/integration/test_approval_db.py::test_comments - KeyError: 'design'
+FAILED tests/integration/test_approval_db.py::test_withdraw_and_reopen - sqla...
+FAILED tests/integration/test_deployment_db.py::test_not_deployable_until_design_and_boq_approved
+FAILED tests/integration/test_deployment_db.py::test_deploy_moves_to_construction_and_keeps_the_design
+FAILED tests/integration/test_deployment_db.py::test_field_steps_follow_the_lifecycle
+FAILED tests/integration/test_deployment_db.py::test_asbuilt_and_variance - K...
+FAILED tests/integration/test_deployment_db.py::test_promotion_needs_everything_verified
+FAILED tests/integration/test_deployment_db.py::test_live_code_clash_refuses_promotion
+FAILED tests/integration/test_deployment_db.py::test_promote_makes_the_same_rows_live
+ERROR tests/integration/test_design_db.py::test_create_design_with_version_one
+ERROR tests/integration/test_design_db.py::test_inputs_upload_reject_append_replace
+ERROR tests/integration/test_design_db.py::test_boundary_from_inputs_and_validation_of_drawn_ones
+ERROR tests/integration/test_design_db.py::test_route_follows_the_roads - sql...
+ERROR tests/integration/test_design_db.py::test_boq_and_validation_on_a_working_set
+ERROR tests/integration/test_design_db.py::test_empty_design_validation_is_informative
+ERROR tests/integration/test_design_db.py::test_designs_are_tenant_isolated
+ERROR tests/integration/test_design_db.py::test_a_design_in_review_or_later_is_frozen
+ERROR tests/integration/test_auto_design_db.py::test_generate_queues_a_run_from_the_design_inputs
+ERROR tests/integration/test_auto_design_db.py::test_the_run_becomes_a_new_auto_version
+ERROR tests/integration/test_auto_design_db.py::test_the_generated_design_reads_back
+ERROR tests/integration/test_auto_design_db.py::test_regenerate_needs_confirmation_and_keeps_the_old_state
+ERROR tests/integration/test_auto_design_db.py::test_import_a_standalone_run
+ERROR tests/integration/test_auto_design_db.py::test_a_design_in_review_refuses_the_output
+ERROR tests/integration/test_manual_design_db.py::test_build_a_chain_and_a_drop_by_hand
+ERROR tests/integration/test_manual_design_db.py::test_move_undo_redo_exact
+ERROR tests/integration/test_manual_design_db.py::test_delete_restores_rows_links_and_cables
+ERROR tests/integration/test_manual_design_db.py::test_attrs_split_extend_redraw_connect
+ERROR tests/integration/test_manual_design_db.py::test_a_new_edit_ends_the_redo_branch
+ERROR tests/integration/test_manual_design_db.py::test_undo_everything_then_redo_everything
+ERROR tests/integration/test_manual_design_db.py::test_refusals - sqlalchemy....
+ERROR tests/integration/test_manual_design_db.py::test_snap - sqlalchemy.exc....
+ERROR tests/integration/test_versions_db.py::test_every_change_is_audited_with_its_actor
+ERROR tests/integration/test_versions_db.py::test_saved_versions_stay_readable
+ERROR tests/integration/test_versions_db.py::test_compare_two_versions - sqla...
+ERROR tests/integration/test_versions_db.py::test_replacing_inputs_keeps_the_old_ones
+ERROR tests/integration/test_versions_db.py::test_restore_brings_back_the_working_set_and_inputs
+ERROR tests/integration/test_versions_db.py::test_restore_refusals - sqlalche...
+     36 E   sqlalchemy.exc.NoResultFound: No row was found when one was required
+      9 E   KeyError: 'design'
+      1 E   KeyError: 'req'

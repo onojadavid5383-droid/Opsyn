@@ -345,3 +345,185 @@ async def summary(db: AsyncSession, tid: uuid.UUID, design: Design) -> dict[str,
         "cable_km": round(float(r.cable_m) / 1000.0, 3), "errors": int(r.errors or 0), "warnings": int(r.warnings or 0),
         "validated_at": r.validated_at,
     }
+
+
+async def reuses(db: AsyncSession, tid: uuid.UUID, design: Design) -> list[dict[str, Any]]:
+    """The live assets this design reuses (design_asset_refs, chunks 1.4/1.5b): nothing is created or bought for them."""
+    rows = (await db.execute(text("""
+        SELECT a.id::text AS asset_id, a.asset_code, a.asset_type, a.lifecycle_status, r.match_method,
+               r.match_distance_m::float8 AS match_distance_m
+        FROM design_asset_refs r JOIN net_assets a ON a.id = r.asset_id
+        WHERE r.design_id = :d AND r.tenant_id = :t AND r.change_kind = 'REUSE'
+        ORDER BY a.asset_code
+    """), {"d": design.id, "t": tid})).all()
+    return [dict(r._mapping) for r in rows]
+
+
+async def asset_changes(db: AsyncSession, tid: uuid.UUID, design: Design) -> list[dict[str, Any]]:
+    """Everything the design does with live assets (chunk 1.5c): reuse, proposed change, proposed retirement.
+    `current` holds the live values a MODIFY would replace, so the proposal reads as before -> after."""
+    rows = (await db.execute(text("""
+        SELECT a.id::text AS asset_id, a.asset_code, a.asset_type, a.lifecycle_status, r.change_kind, r.match_method,
+               r.match_distance_m::float8 AS match_distance_m, r.proposed, r.reason, r.base_updated_at,
+               jsonb_build_object('name', a.name, 'description', a.description, 'capacity', a.capacity,
+                                  'attributes', a.attributes) AS current
+        FROM design_asset_refs r JOIN net_assets a ON a.id = r.asset_id
+        WHERE r.design_id = :d AND r.tenant_id = :t
+        ORDER BY a.asset_code
+    """), {"d": design.id, "t": tid})).all()
+    return [dict(r._mapping) for r in rows]
+
+
+# ── BOQ allowances (chunk 2.2) ───────────────────────────────
+
+async def boq_allowances(design: Design) -> dict[str, Any]:
+    from app.modules.design import boq_lines
+    return {"allowances": boq_lines.parse_allowances(design.boq_allowances).as_json(), "rules": {
+        k: v for k, v in boq_lines.RULES.items() if k in ("slack_per_end", "drop_service_loop", "aerial_sag")}}
+
+
+async def set_boq_allowances(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design,
+                             raw: dict[str, Any]) -> dict[str, Any]:
+    """Replace the design's allowance rules ({} = none). Validated; stored canonically; audited. Frozen versions keep
+    the rules they were frozen with (versions.take), so this changes only the working set's BOQ."""
+    from app.modules.design import audit, boq_lines
+    ensure_editable(design)
+    try:
+        new = boq_lines.parse_allowances(raw).as_json()
+    except boq_lines.AllowanceError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from None
+    old = boq_lines.parse_allowances(design.boq_allowances).as_json()
+    if new != old:
+        design.boq_allowances = new
+        design.updated_at = datetime.datetime.now(datetime.timezone.utc)
+        await db.flush()
+        await audit.summary(db, tid, design.id, "boq_allowances_changed", caller, old, new)
+    return await boq_allowances(design)
+
+
+# ── Priced BOQ choices (chunk 2.4): templates loaded, items added or excluded ──
+
+async def boq_choices(db: AsyncSession, tid: uuid.UUID, design: Design) -> dict[str, Any]:
+    p = {"d": design.id, "t": tid}
+    loaded = [dict(r._mapping) for r in (await db.execute(text("""
+        SELECT b.template_id::text AS template_id, t.name, t.feature_kind, t.feature_type, t.is_active, b.loaded_at
+        FROM design_boq_templates b JOIN product_templates t ON t.id = b.template_id
+        WHERE b.design_id = :d AND b.tenant_id = :t ORDER BY b.loaded_at, b.id
+    """), p)).all()]
+    adj = [dict(r._mapping) for r in (await db.execute(text("""
+        SELECT a.id::text AS id, a.kind, a.product_id::text AS product_id, p.product_code, p.product_name, p.unit,
+               a.template_id::text AS template_id, a.quantity, a.reason, a.created_at
+        FROM design_boq_adjustments a JOIN products p ON p.id = a.product_id
+        WHERE a.design_id = :d AND a.tenant_id = :t ORDER BY a.created_at, a.id
+    """), p)).all()]
+    for a in adj:
+        a["quantity"] = None if a["quantity"] is None else str(a["quantity"])
+    return {"templates": loaded, "adjustments": adj}
+
+
+async def _choice_changed(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design, action: str,
+                          detail: dict[str, Any]) -> dict[str, Any]:
+    from app.modules.design import audit
+    design.updated_at = datetime.datetime.now(datetime.timezone.utc)
+    await db.flush()
+    await audit.summary(db, tid, design.id, action, caller, None, detail)
+    return await boq_choices(db, tid, design)
+
+
+async def load_boq_template(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design, template_id: Any) -> dict[str, Any]:
+    ensure_editable(design)
+    tpl = (await db.execute(text("SELECT id, name, is_active FROM product_templates WHERE id = :id AND tenant_id = :t"),
+                            {"id": _uuid_or_404(str(template_id), "Template"), "t": tid})).first()
+    if tpl is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such template")
+    if not tpl.is_active:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Template {tpl.name} is retired")
+    if (await db.execute(text("SELECT 1 FROM design_boq_templates WHERE design_id = :d AND template_id = :tpl"),
+                         {"d": design.id, "tpl": tpl.id})).first():
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Template {tpl.name} is already loaded")
+    await db.execute(text(
+        "INSERT INTO design_boq_templates (tenant_id, design_id, template_id, loaded_by) VALUES (:t, :d, :tpl, :by)"),
+        {"t": tid, "d": design.id, "tpl": tpl.id, "by": getattr(caller, "id", None)})
+    return await _choice_changed(db, tid, caller, design, "boq_template_loaded", {"template": tpl.name})
+
+
+async def unload_boq_template(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design, template_id: Any) -> dict[str, Any]:
+    """Unload a template, with the exclusions made against it."""
+    ensure_editable(design)
+    tpl = _uuid_or_404(str(template_id), "Template")
+    gone = (await db.execute(text("DELETE FROM design_boq_templates WHERE design_id = :d AND template_id = :tpl RETURNING id"),
+                             {"d": design.id, "tpl": tpl})).first()
+    if gone is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That template isn't loaded in this design")
+    await db.execute(text("DELETE FROM design_boq_adjustments WHERE design_id = :d AND template_id = :tpl"),
+                     {"d": design.id, "tpl": tpl})
+    return await _choice_changed(db, tid, caller, design, "boq_template_unloaded", {"template_id": str(tpl)})
+
+
+async def add_boq_adjustment(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design,
+                             body: dict[str, Any]) -> dict[str, Any]:
+    """kind add: a manual item (product, quantity, reason). kind exclude: an item of a loaded template that isn't
+    needed (template, product, reason). Both need a reason and survive regeneration."""
+    from decimal import Decimal, InvalidOperation
+    ensure_editable(design)
+    kind = body.get("kind")
+    if kind not in ("add", "exclude"):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "kind must be add or exclude")
+    reason = body.get("reason")
+    reason = reason.strip() if isinstance(reason, str) else ""
+    if not reason:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Say why")
+    if len(reason) > 1000:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "The reason is longer than 1000 characters")
+    prod = (await db.execute(text("SELECT id, product_code, is_active FROM products WHERE id = :id AND tenant_id = :t"),
+                             {"id": _uuid_or_404(str(body.get("product_id")), "Product"), "t": tid})).first()
+    if prod is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such product")
+    params: dict[str, Any] = {"t": tid, "d": design.id, "k": kind, "p": prod.id, "r": reason,
+                              "by": getattr(caller, "id", None), "tpl": None, "q": None}
+    if kind == "add":
+        if not prod.is_active:
+            raise HTTPException(status.HTTP_409_CONFLICT, f"{prod.product_code} is retired")
+        raw = body.get("quantity")
+        try:
+            q = Decimal(str(raw))
+        except (InvalidOperation, ValueError):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "The quantity must be a number") from None
+        if isinstance(raw, bool) or not q.is_finite() or q <= 0 or q != q.quantize(Decimal("0.001")):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                                "The quantity must be more than 0, with at most 3 decimal places")
+        params["q"] = q
+    else:
+        tpl = _uuid_or_404(str(body.get("template_id")), "Template")
+        if not (await db.execute(text("SELECT 1 FROM design_boq_templates WHERE design_id = :d AND template_id = :tpl"),
+                                 {"d": design.id, "tpl": tpl})).first():
+            raise HTTPException(status.HTTP_409_CONFLICT, "That template isn't loaded in this design")
+        if not (await db.execute(text("SELECT 1 FROM product_template_items WHERE template_id = :tpl AND product_id = :p"),
+                                 {"tpl": tpl, "p": prod.id})).first():
+            raise HTTPException(status.HTTP_409_CONFLICT, f"{prod.product_code} isn't in that template")
+        if (await db.execute(text(
+                "SELECT 1 FROM design_boq_adjustments WHERE design_id = :d AND kind = 'exclude' AND template_id = :tpl "
+                "AND product_id = :p"), {"d": design.id, "tpl": tpl, "p": prod.id})).first():
+            raise HTTPException(status.HTTP_409_CONFLICT, f"{prod.product_code} is already removed")
+        params["tpl"] = tpl
+    await db.execute(text("""
+        INSERT INTO design_boq_adjustments (tenant_id, design_id, kind, product_id, template_id, quantity, reason, created_by)
+        VALUES (:t, :d, :k, :p, :tpl, :q, :r, :by)
+    """), params)
+    action = "boq_item_added" if kind == "add" else "boq_item_removed"
+    return await _choice_changed(db, tid, caller, design, action,
+                                 {"product": prod.product_code, "reason": reason,
+                                  "quantity": None if params["q"] is None else str(params["q"])})
+
+
+async def delete_boq_adjustment(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design,
+                                adjustment_id: Any) -> dict[str, Any]:
+    """Undo an addition or a removal."""
+    ensure_editable(design)
+    gone = (await db.execute(text(
+        "DELETE FROM design_boq_adjustments WHERE id = :id AND design_id = :d RETURNING kind, product_id"),
+        {"id": _uuid_or_404(str(adjustment_id), "BOQ change"), "d": design.id})).first()
+    if gone is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such BOQ change in this design")
+    return await _choice_changed(db, tid, caller, design, "boq_change_undone",
+                                 {"kind": gone.kind, "product_id": str(gone.product_id)})

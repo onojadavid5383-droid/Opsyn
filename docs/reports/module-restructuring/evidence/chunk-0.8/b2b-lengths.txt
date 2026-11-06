@@ -1,0 +1,35 @@
+B2B_PROPS ['cable_arch', 'cable_length', 'cable_type', 'end_device', 'exception_cost_estimate', 'fdt_id', 'fdt_port', 'length_exception', 'length_excess_m', 'length_limit_m', 'name', 'start_device', 'tap_sequence', 'wing', 'wing_name']
+CABLE B2B_FDT-02B_03_FAT-02B-02_FAT-02B-03 stored_length_m=289.8 engine_length=289.6863276386506 geom_geodesic=289.8 npts=4 backtrack_m=0.0 start=FAT-02B-02 end=FAT-02B-03 hop_seq=None cable_arch=PCC
+CABLE B2B_FDT-02A_03_FAT-02A-02_FAT-02A-03 stored_length_m=220.8 engine_length=220.76059024225842 geom_geodesic=220.8 npts=7 backtrack_m=0.0 start=FAT-02A-02 end=FAT-02A-03 hop_seq=None cable_arch=PCC
+CABLE B2B_FDT-02B_01_FDT-02_FAT-02B-01 stored_length_m=206.8 engine_length=206.75171538004287 geom_geodesic=206.8 npts=5 backtrack_m=0.0 start=FDT-02 end=FAT-02B-01 hop_seq=None cable_arch=PCC
+CABLE B2B_FDT-01A_03_FAT-01A-02_FAT-01A-03 stored_length_m=200.8 engine_length=200.7721688655905 geom_geodesic=200.8 npts=6 backtrack_m=0.0 start=FAT-01A-02 end=FAT-01A-03 hop_seq=None cable_arch=PCC
+CABLE B2B_FDT-01B_04_FAT-01B-03_FAT-01B-04 stored_length_m=190.2 engine_length=190.16457603614313 geom_geodesic=190.2 npts=5 backtrack_m=0.0 start=FAT-01B-03 end=FAT-01B-04 hop_seq=None cable_arch=PCC
+CABLE B2B_FDT-02B_02_FAT-02B-01_FAT-02B-02 stored_length_m=190.2 engine_length=190.16467435380554 geom_geodesic=190.2 npts=4 backtrack_m=0.0 start=FAT-02B-01 end=FAT-02B-02 hop_seq=None cable_arch=PCC
+
+# second diagnostic pass (exception fields of the engine's b2b output layer)
+CABLE B2B_FDT-02B_03_FAT-02B-02_FAT-02B-03 cable_arch=PCC length_exception=True limit=250.0 excess=39.69 cost=2579.61
+CABLE B2B_FDT-02A_03_FAT-02A-02_FAT-02A-03 cable_arch=PCC length_exception=False limit=0.0 excess=0.0 cost=0.0
+CABLE B2B_FDT-02B_01_FDT-02_FAT-02B-01 cable_arch=PCC length_exception=False limit=0.0 excess=0.0 cost=0.0
+
+# policy sources
+engine/config.py:91          ALLOW_DOCUMENTED_B2B_EXCEPTIONS = True  # source script default
+engine/config.py:548         allow_documented_b2b_exceptions: bool = True   (per-run FTTXConfig field)
+original script line 236     ALLOW_DOCUMENTED_B2B_EXCEPTIONS = True
+engine/validation.py:530-552 exception mode tags length_exception/limit/excess/cost; logs
+                             "These require engineering sign-off before build."
+frontend FttxConfigFields.tsx toggle "Allow documented cable-length exceptions"
+design/adapters.py:281-286   b2b attributes kept: fdt_code, wing, tap_sequence, cable_type, cable_arch  (exception fields dropped)
+design/validation_service.py:77-90  B2B_TOO_LONG ERROR for any BOX_TO_BOX/DISTRIBUTION length_m > max_box_to_box + tolerance
+
+# ── Resumed with DC-15 = 1, carry through to sign-off (2026-11-05) ──────
+red (code stashed to HEAD): adapter KeyError 'length_exception'; documented case still ERROR B2B_TOO_LONG; submit refused  (4 failed, 2 passed)
+green: tests/unit/test_adapter_b2b_length_exception.py + tests/integration/test_b2b_length_exception_db.py: 6 passed; ruff clean
+  (test-side fix between runs: the redraw detour first added only 1.2 m (318.59 -> 319.81), below documented + 1 m tolerance; widened)
+reference journey, PF-3 marker removed: 6 passed, 4 xfailed, 0 skipped (auto design approved, deployed, promoted end to end)
+--runxfail on the journey:
+  D6/B1: approved BOQ items include 'Pole (existing)'
+  D6:    identity probe fails; diagnostic: ORIGINAL REF-POLE-EX1 live ACTIVE at 0.00 m (audit: create x1) AND design copy POLE-001
+         (existing=true, live_asset_code=REF-POLE-EX1) also live ACTIVE at 0.00 m  => duplicate live pole, no data loss
+  H1:    409 This design is not being deployed
+  A.2:   FDT and FAT share lineage_id
+full CI job: ruff clean; 1142 passed, 3 skipped, 6 xfailed, exit 0

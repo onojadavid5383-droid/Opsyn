@@ -43,6 +43,7 @@ from app.modules.network.router import router as network_router
 from app.modules.gis.router import router as gis_router
 from app.modules.design.router import router as design_router
 from app.modules.approval.router import router as approval_router
+from app.modules.catalogue.router import router as catalogue_router
 from app.modules.deployment.router import router as deployment_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.forms.router import router as forms_router
@@ -148,6 +149,7 @@ def create_app() -> FastAPI:
     app.include_router(gis_router,            prefix=f"{PREFIX}",              tags=["GIS"])
     app.include_router(design_router,         prefix=f"{PREFIX}",              tags=["Design"])
     app.include_router(approval_router,       prefix=f"{PREFIX}",              tags=["Approval"])
+    app.include_router(catalogue_router,      prefix=f"{PREFIX}",              tags=["Catalogue"])
     app.include_router(deployment_router,     prefix=f"{PREFIX}",              tags=["Deployment"])
     app.include_router(form_builder_router,            prefix=f"{PREFIX}/form-builder", tags=["Form Builder"])
     app.include_router(form_builder_submission_router, prefix=f"{PREFIX}/form-builder", tags=["Form Builder"])

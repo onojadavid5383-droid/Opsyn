@@ -1,0 +1,52 @@
+import sys
+sys.path.insert(0, "/app")
+import pytest
+from geographiclib.geodesic import Geodesic
+from sqlalchemy import select, text
+from tests.integration import test_reference_journey_db as J
+from tests.integration.test_reference_journey_db import db, fx  # noqa: F401  module fixtures
+from app.modules.fttx_designer.models import FttxDesignRunOutput
+
+
+pytestmark = [pytest.mark.asyncio(loop_scope="module")]
+
+
+def geo_len(coords):
+    return sum(Geodesic.WGS84.Inverse(a[1], a[0], b[1], b[0])["s12"] for a, b in zip(coords, coords[1:]))
+
+
+def backtrack_m(coords):
+    """Length of segments that retrace an earlier segment in the opposite direction."""
+    segs, seen = [], set()
+    for a, b in zip(coords, coords[1:]):
+        k, rk = (tuple(map(lambda v: round(v, 6), a)), tuple(map(lambda v: round(v, 6), b))), None
+        rk = (k[1], k[0])
+        segs.append((k, rk))
+    total = 0.0
+    for i, (k, rk) in enumerate(segs):
+        if rk in {s[0] for s in segs[:i]}:
+            total += geo_len([list(k[0]), list(k[1])])
+    return total
+
+
+async def test_pf3_diag(db, fx, monkeypatch):
+    await J.test_auto_design_runs_on_the_reference_survey(db, fx, monkeypatch)
+    run = await J.auto_design.latest_run(db, J.T, fx.design)
+    out = (await db.execute(select(FttxDesignRunOutput).where(FttxDesignRunOutput.run_id == run.id))).scalar_one()
+    b2b = {f["properties"].get("name"): f for f in out.output_layers["b2b"]["features"]}
+    print("B2B_PROPS", sorted((out.output_layers["b2b"]["features"][0]["properties"]).keys()))
+    rows = (await db.execute(text("""
+        SELECT asset_code, name, length_m, ST_NPoints(geom) AS n FROM net_cables
+        WHERE design_id = :d AND cable_category = 'BOX_TO_BOX' ORDER BY length_m DESC LIMIT 6
+    """), {"d": fx.design})).all()
+    for r in rows:
+        f = b2b.get(r.name)
+        if f is None:
+            print("MISSING", r.asset_code); continue
+        c = f["geometry"]["coordinates"]
+        p = f["properties"]
+        eng = p.get("length") or p.get("Length") or p.get("length_m") or p.get("cable_length")
+        print(f"CABLE {r.name} stored_length_m={float(r.length_m):.1f} engine_length={eng} geom_geodesic={geo_len(c):.1f} "
+              f"npts={len(c)} backtrack_m={backtrack_m(c):.1f} start={p.get('start_device')} end={p.get('end_device')} "
+              f"cable_arch={p.get('cable_arch')} length_exception={p.get('length_exception')!r} "
+              f"limit={p.get('length_limit_m')} excess={p.get('length_excess_m')} cost={p.get('exception_cost_estimate')}")

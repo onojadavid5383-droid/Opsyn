@@ -218,10 +218,11 @@ function IssueFocus({ issue }: { issue: DesignIssue | null }) {
   useEffect(() => {
     map.addSource('design-issue', { type: 'geojson', data: EMPTY });
     map.addLayer({ id: 'design-issue-line', type: 'line', source: 'design-issue',
-      filter: ['!=', ['geometry-type'], 'Point'],
+      // Multi* too: a BOQ line's features are shown as one MultiPoint / MultiLineString (chunk 2.5)
+      filter: ['match', ['geometry-type'], ['Point', 'MultiPoint'], false, true],
       paint: { 'line-color': ['get', 'color'], 'line-width': 7, 'line-opacity': 0.45 } });
     map.addLayer({ id: 'design-issue-point', type: 'circle', source: 'design-issue',
-      filter: ['==', ['geometry-type'], 'Point'],
+      filter: ['match', ['geometry-type'], ['Point', 'MultiPoint'], true, false],
       paint: { 'circle-radius': 22, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-width': 3.5, 'circle-stroke-color': ['get', 'color'] } });
     return () => removeAll(map, ['design-issue-line', 'design-issue-point'], ['design-issue']);
   }, [map]);

@@ -171,8 +171,11 @@ function GlassSelectInner({
         )}
       </div>
 
+      {/* The portal exists only while the menu shows. Created at mount instead, inside a dialog it was marked
+          aria-hidden by the dialog's modal focus manager (it hides what is outside the dialog when it opens),
+          so every option was hidden from assistive technology (chunk 2.3). */}
+      {isMounted && (
       <FloatingPortal root={overlayRoot()}>
-        {isMounted && (
           <FloatingFocusManager context={context} modal={false}>
             <div
               ref={setFloating}
@@ -214,8 +217,8 @@ function GlassSelectInner({
               })}
             </div>
           </FloatingFocusManager>
-        )}
       </FloatingPortal>
+      )}
     </FloatingNode>
   );
 }

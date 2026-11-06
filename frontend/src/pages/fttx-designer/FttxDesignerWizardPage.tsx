@@ -7,7 +7,8 @@
 //   4. Progress (live poll)
 //   5. Results (BOQ / optical summary / log)
 //
-// The active step is derived from the run's own `status` (not separate
+// Setup stays on Upload Layers until the user explicitly continues.
+// The active execution step is derived from the run's own `status` (not separate
 // local wizard state) so refreshing the page or coming back to it later
 // always resumes at the right place. Steps 1/2/3 remain revisitable
 // while status is draft/layers_pending/ready (see the backend gate fix
@@ -17,7 +18,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   fttxDesignerApi,
   readGeoJsonFile,
@@ -29,7 +30,7 @@ import {
   type FttxDesignRun,
   type FttxDesignRunLayer,
 } from '../../api/fttx-designer.api';
-import { ArrowLeft, Check, CircleAlert, CircleCheck, FileDown, FileText, MapPinned, Network, RotateCcw, Square } from 'lucide-react';
+import { ArrowLeft, Check, CircleAlert, CircleCheck, FileDown, FileText, MapPinned, Network, RotateCcw, Square, Route, House, UtilityPole, Building2, MapPin, Upload } from 'lucide-react';
 import { useUIStore } from '../../store/ui.store';
 import { Button, Spinner, Input, Select, Badge } from '../../components/ui';
 import { FttxConfigFields } from '../../components/fttx/FttxConfigFields';
@@ -73,7 +74,7 @@ function stepForStatus(run: FttxDesignRun | undefined): StepId {
     case 'layers_pending':
       return 2;
     case 'ready':
-      return 3;
+      return 2;
     case 'queued':
     case 'running':
     case 'cancelling':
@@ -101,7 +102,7 @@ function StepIndicator({ current, canEditSetup, onSelect }: {
     { id: 5, label: 'Results' },
   ];
   return (
-    <nav className={s.stepper} aria-label="Design run steps">
+    <nav className={`${s.stepper} liquid-glass-chip`} aria-label="Design run steps">
       <ol>
         {steps.map((item, index) => (
           <li key={item.id} className={item.id < current ? s.stepComplete : item.id === current ? s.stepCurrent : s.stepUpcoming}
@@ -136,17 +137,17 @@ function StepConfig({ run, onSaved }: { run: FttxDesignRun; onSaved: () => void 
       config: settingsToConfig(settings, run.config),
     }),
     onSuccess: () => { toast.success('Configuration saved'); onSaved(); },
-    onError: (e: ApiError) => toast.error('Could not save configuration', e?.detail),
+    onError: (e: ApiError) => toast.error('Could not save configuration', e?.detail ?? (e as unknown as Error).message),
   });
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <Input label="Run Name" value={name} onChange={setName} placeholder="e.g. Kokona Estate — Phase 1" />
+    <div className={s.configForm}>
+      <div className={s.runIdentity}><Input label="Run name" value={name} onChange={setName} placeholder="e.g. Kokona Estate — Phase 1" /></div>
       <FttxConfigFields value={settings} onChange={setSettings}
         unavailableDeployments={['underground','drainage','hybrid']}
         deploymentNote="The web design engine currently supports aerial runs. Other modes are shown for planning but cannot run here yet." />
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
+      <div className={s.configActions}>
+        <Button variant="primary" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
           {saveMutation.isPending ? <><Spinner size="xs" /> Saving…</> : 'Save & Continue'}
         </Button>
       </div>
@@ -168,6 +169,7 @@ function LayerUploadCard({
   const [fileName, setFileName] = useState<string | null>(uploaded?.original_filename ?? null);
 
   const uploadMutation = useMutation({
+    mutationKey: ['fttx-layer-edit', run.id],
     mutationFn: async (file: File) => {
       const geojson = await readGeoJsonFile(file);
       return fttxDesignerApi.uploadLayer(run.id, layerKey, geojson, file.name);
@@ -187,46 +189,31 @@ function LayerUploadCard({
     if (!f) return;
     setFileName(f.name);
     uploadMutation.mutate(f);
+    e.target.value = '';
   };
 
   const isRequired = FTTX_REQUIRED_LAYER_KEYS.includes(layerKey);
   const inputId = `fttx-layer-upload-${layerKey}`;
 
+  const Icon = { road: Route, homepass: House, pole: UtilityPole, building: Building2, pickup: MapPin }[layerKey];
+  const error = uploadMutation.error as ApiError | Error | null;
   return (
-    <div style={{
-      border: `2px dashed ${uploaded ? 'var(--accent)' : 'var(--border)'}`,
-      borderRadius: 10, padding: '16px 18px', background: 'var(--surface2)',
-      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-    }}>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
-          <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--chalk1)' }}>{LAYER_LABELS[layerKey]}</span>
-          {isRequired ? (
-            <Badge variant="danger" size="xs">Required</Badge>
-          ) : (
-            <Badge variant="default" size="xs">Optional</Badge>
-          )}
-        </div>
-        <div style={{ fontSize: 11, color: 'var(--chalk3)', marginBottom: 4 }}>{LAYER_HINTS[layerKey]}</div>
-        {fileName && (
-          <div style={{ fontSize: 12, color: uploaded ? 'var(--accent)' : 'var(--chalk3)' }}>
-            {fileName}{uploaded?.feature_count != null ? ` — ${uploaded.feature_count} feature(s)` : ''}
-          </div>
-        )}
+    <div className={s.uploadRow} data-uploaded={Boolean(uploaded)} aria-busy={uploadMutation.isPending}>
+      <span className={s.uploadIcon}><Icon size={19} strokeWidth={1.6} aria-hidden="true" /></span>
+      <div className={s.uploadDetails}>
+        <div className={s.uploadTitle}><strong>{LAYER_LABELS[layerKey]}</strong><span className={s.uploadRequirement}>{isRequired ? 'Required' : 'Optional'}</span></div>
+        <p className={s.uploadHint}>{LAYER_HINTS[layerKey]}</p>
+        {(fileName || uploaded?.original_filename) && <div className={s.uploadFile} aria-live="polite">
+          {uploaded && !uploadMutation.isPending ? <CircleCheck size={13} aria-hidden="true" /> : <FileText size={13} aria-hidden="true" />}
+          <span>{fileName || uploaded?.original_filename}</span>
+          {uploaded?.feature_count != null && !uploadMutation.isPending && <small>{uploaded.feature_count.toLocaleString()} features</small>}
+        </div>}
+        {error && <p className={s.uploadError} role="alert">{(error as ApiError).detail ?? error.message}</p>}
       </div>
-      <div>
-        <input
-          ref={fileRef} type="file" accept=".json,.geojson,application/geo+json,application/json"
-          onChange={handleChange} style={{ display: 'none' }} id={inputId}
-        />
-        <Button
-          variant={uploaded ? 'secondary' : 'primary'} size="sm"
-          disabled={uploadMutation.isPending}
-          onClick={() => fileRef.current?.click()}
-        >
-          {uploadMutation.isPending ? <><Spinner size="xs" /> Uploading…</> : uploaded ? 'Replace' : 'Choose File'}
-        </Button>
-      </div>
+      <input ref={fileRef} type="file" accept=".json,.geojson,application/geo+json,application/json" onChange={handleChange} hidden id={inputId} aria-label={`Upload ${LAYER_LABELS[layerKey]}`} />
+      <Button className={s.uploadButton} variant="secondary" size="sm" disabled={uploadMutation.isPending} onClick={() => fileRef.current?.click()} aria-label={`${uploaded ? 'Replace' : 'Choose file for'} ${LAYER_LABELS[layerKey]}`}>
+        {uploadMutation.isPending ? <><Spinner size="xs" /> Uploading...</> : <><Upload size={14} aria-hidden="true" />{uploaded ? 'Replace' : 'Choose file'}</>}
+      </Button>
     </div>
   );
 }
@@ -249,6 +236,7 @@ function HomepassFieldSelector({ run, homepassLayer }: { run: FttxDesignRun; hom
   );
 
   const saveMutation = useMutation({
+    mutationKey: ['fttx-layer-edit', run.id],
     mutationFn: (value: string) => fttxDesignerApi.updateRunConfig(run.id, {
       config: { ...run.config, homepass_field_name: value },
     }),
@@ -316,24 +304,23 @@ function StepLayers({
     queryClient.invalidateQueries({ queryKey: ['fttx-designer', 'run', run.id, 'layers'] });
   };
 
+  const pendingLayerEdits = useIsMutating({ mutationKey: ['fttx-layer-edit', run.id] });
   const allRequiredUploaded = FTTX_REQUIRED_LAYER_KEYS.every(k => byKey.has(k));
   const homepassLayer = byKey.get('homepass');
 
+  const requiredCount = FTTX_REQUIRED_LAYER_KEYS.filter(key => byKey.has(key)).length;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {[...FTTX_REQUIRED_LAYER_KEYS, ...FTTX_OPTIONAL_LAYER_KEYS].map(key => (
-        <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <LayerUploadCard run={run} layerKey={key} uploaded={byKey.get(key)} onUploaded={refresh} />
-          {key === 'homepass' && homepassLayer && (
-            <HomepassFieldSelector run={run} homepassLayer={homepassLayer} />
-          )}
-        </div>
-      ))}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
-        <Button onClick={onContinue} disabled={!allRequiredUploaded}>
-          {allRequiredUploaded ? 'Continue to Review' : 'Upload required layers to continue'}
-        </Button>
+    <div className={s.uploadSection}>
+      <div className={s.uploadHeading}><h2>Input layers</h2><span aria-live="polite">{requiredCount} of {FTTX_REQUIRED_LAYER_KEYS.length} required uploaded</span></div>
+      <div className={s.uploadList}>
+        {[...FTTX_REQUIRED_LAYER_KEYS, ...FTTX_OPTIONAL_LAYER_KEYS].map(key => (
+          <div key={key} className={s.uploadItem}>
+            <LayerUploadCard run={run} layerKey={key} uploaded={byKey.get(key)} onUploaded={refresh} />
+            {key === 'homepass' && homepassLayer && <div className={s.homepassSelector}><HomepassFieldSelector run={run} homepassLayer={homepassLayer} /></div>}
+          </div>
+        ))}
       </div>
+      <div className={s.uploadFooter}><span>GeoJSON files (.geojson or .json)</span><Button variant="primary" onClick={onContinue} disabled={!allRequiredUploaded || pendingLayerEdits > 0}>Save and Continue</Button></div>
     </div>
   );
 }
@@ -355,6 +342,10 @@ function StepReview({
   });
 
   const configRows: [string, unknown][] = [
+    ['Project / Design Code', run.config.project_code || 'Not provided'],
+    ['Region', run.config.region || 'Not provided'],
+    ['State', run.config.state || 'Not provided'],
+    ['Country', run.config.country || 'Not provided'],
     ['Deployment Type', run.config.deployment_type ?? 'aerial'],
     ['Cascade Architecture', run.config.cascade_architecture ?? 'pcc'],
     ['PON Architecture', run.config.pon_architecture ?? 'single_pon'],
@@ -663,32 +654,25 @@ function FttxDesignerWizardContent() {
   const run = runQuery.data;
   const step = stepSelection?.runId === run.id ? stepSelection.step : stepForStatus(run);
   const canEditSetup = run.status === 'draft' || run.status === 'layers_pending' || run.status === 'ready';
-  const statusVariant = run.status === 'completed' ? 'resolved' as const
-    : run.status === 'failed' ? 'critical' as const
-    : run.status === 'running' || run.status === 'queued' || run.status === 'cancelling' ? 'warning' as const
-    : run.status === 'cancelled' ? 'default' as const : 'info' as const;
 
   return (
-    <main className={s.page}>
+    <main className={`${s.page} liquid-glass-backdrop`}>
       <div className={s.inner}>
         <header className={s.header}>
-          <Button variant="ghost" size="sm" leftIcon={<ArrowLeft size={16} />} onClick={() => navigate('/fttx-designer')}>FTTx Designer</Button>
-          <span className={s.headerDivider} aria-hidden="true">/</span>
+          <Button variant="ghost" size="sm" className={s.backButton} aria-label="Back to FTTx Designer" onClick={() => navigate('/fttx-designer')}><ArrowLeft size={20} /></Button>
           <div className={s.headerTitle}>
-            <span className={s.eyebrow}>Design run</span>
-            <h1>{run.name || `Design Run ${run.id.slice(0, 8)}`}</h1>
+            <h1>{String(run.config.project_name || run.name || `Design Run ${run.id.slice(0, 8)}`)}</h1>
           </div>
-          <Badge className={s.headerBadge} variant={statusVariant} dot>{run.status.replaceAll('_', ' ')}</Badge>
         </header>
         <StepIndicator current={step} canEditSetup={canEditSetup} onSelect={selected => setStepSelection({ runId: run.id, step: selected })} />
-        <section className={s.stepPanel} aria-label={`${step === 5 ? 'Results' : step === 4 ? 'Design progress' : 'Design setup'} step`}>
-          <div className={s.panelHead}>
+        <section className={`${s.stepPanel} ${step <= 3 ? s.setupPanel : ''}`} aria-label={`${step === 5 ? 'Results' : step === 4 ? 'Design progress' : 'Design setup'} step`}>
+          {step >= 4 && <div className={s.panelHead}>
             <div className={s.panelIcon}><Network size={18} /></div>
             <div><h2>{run.status === 'failed' ? 'Design run failed' : run.status === 'cancelled' ? 'Design run cancelled' : run.status === 'cancelling' ? 'Stopping design run' : step === 5 ? 'Design results' : step === 4 ? 'Design in progress' : 'Design setup'}</h2>
               <p>{run.status === 'failed' ? 'Review the error and download the run log for troubleshooting.' : run.status === 'cancelled' ? 'This run was stopped before outputs were generated.' : run.status === 'cancelling' ? 'Cancellation was requested. The worker is stopping at its next safe checkpoint.' : step === 5 ? 'Review generated network assets and deliverables.' : step === 4 ? 'The designer is processing your network layers.' : 'Configure the run and prepare the source layers.'}</p>
             </div>
-          </div>
-          {step === 1 && <StepConfig run={run} onSaved={() => { setStepSelection(null); refreshRun(); }} />}
+          </div>}
+          {step === 1 && <StepConfig run={run} onSaved={() => { setStepSelection({ runId: run.id, step: 2 }); refreshRun(); }} />}
           {step === 2 && <StepLayers run={run} layers={layersQuery.data ?? []} onContinue={() => { setStepSelection({ runId: run.id, step: 3 }); refreshRun(); }} />}
           {step === 3 && <StepReview run={run} layers={layersQuery.data ?? []} onQueued={() => { setStepSelection(null); refreshRun(); }} />}
           {step === 4 && <StepProgress runId={run.id} />}

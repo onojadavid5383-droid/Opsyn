@@ -1362,8 +1362,13 @@ export interface DesignSummary {
   validated_at: string | null;
 }
 
+/** Infrastructure already standing (reused live assets, surveyed existing poles): listed, never bought (chunk 1.4) */
+export type DesignBoqGroup = 'Devices' | 'Cable' | 'Existing, not purchased' | 'To be retired';
+
 export interface DesignBoqQuantity {
-  group:        'Devices' | 'Cable';
+  group:        DesignBoqGroup;
+  /** false for infrastructure that already stands */
+  purchase?:    boolean;
   item:         string;
   code:         string;
   quantity:     number;
@@ -1469,13 +1474,40 @@ export interface EngineFinding { severity: string; category: string; message: st
 
 export type DesignOpKind =
   | 'ADD_ASSET' | 'MOVE_ASSET' | 'DELETE_ASSET' | 'UPDATE_ATTRS' | 'DRAW_CABLE' | 'DELETE_CABLE'
-  | 'EDIT_CABLE_GEOM' | 'SPLIT_CABLE' | 'EXTEND_CABLE' | 'CONNECT' | 'DISCONNECT';
+  | 'EDIT_CABLE_GEOM' | 'SPLIT_CABLE' | 'EXTEND_CABLE' | 'CONNECT' | 'DISCONNECT'
+  | 'REUSE_ASSET' | 'RELEASE_ASSET' | 'MODIFY_ASSET' | 'RETIRE_ASSET';
 
 /** One end of a drawn / extended cable */
 export type DesignCableEnd = { asset_id: string } | { lng: number; lat: number };
 
 /** POST /designs/{id}/operations — op plus its own fields (see operations.py) */
 export type DesignOperationBody = { op: DesignOpKind } & Record<string, unknown>;
+
+/** A live asset the design reuses instead of creating (chunk 1.4/1.5b): nothing is built or bought for it */
+export interface DesignReuse {
+  asset_id: string; asset_code: string; asset_type: NetAssetType; lifecycle_status: NetLifecycleStatus;
+  match_method: 'ENGINE_EXISTING_STRUCTURE' | 'MANUAL'; match_distance_m: number | null;
+}
+
+/** What a design does with a live asset (design_asset_refs, chunk 1.5c). Applied to the live row at handover. */
+export type DesignAssetChangeKind = 'REUSE' | 'MODIFY' | 'RETIRE';
+
+/** Fields a MODIFY may propose (operations.py MODIFIABLE) */
+export interface DesignAssetFields {
+  name?: string | null; description?: string | null; capacity?: number | null; attributes?: Record<string, unknown>;
+}
+
+/** GET /designs/{id}/asset-changes */
+export interface DesignAssetChange extends DesignReuse {
+  change_kind:     DesignAssetChangeKind;
+  /** MODIFY: only the fields that change (attributes are merged) */
+  proposed:        DesignAssetFields | null;
+  reason:          string | null;
+  /** The live asset's updated_at when proposed; a later live change makes the proposal stale */
+  base_updated_at: string | null;
+  /** The live values now */
+  current:         { name: string | null; description: string | null; capacity: number | null; attributes: Record<string, unknown> };
+}
 
 export interface DesignOpHistory {
   can_undo:   boolean;
@@ -1492,7 +1524,7 @@ export interface DesignRerouted {
 
 /** A BOQ line an edit changed (Phase 7) */
 export interface DesignBoqChange {
-  item: string; code: string; unit: 'each' | 'm'; group: 'Devices' | 'Cable'; before: number; after: number; change: number;
+  item: string; code: string; unit: 'each' | 'm'; group: DesignBoqGroup; before: number; after: number; change: number;
 }
 
 /** What an edit changed: the client patches its cache from this (Phase 7) */
@@ -1558,11 +1590,29 @@ export interface DesignChange {
   length_before_m?: number | null; length_after_m?: number | null; geometry_before?: GeoJSON.Geometry;
 }
 
+/** The four kinds of change a revision makes (chunk 1.5d). For a live asset: reuse it, change it (modify), retire it (remove). */
+export type DesignChangeClass = 'add' | 'modify' | 'reuse' | 'remove';
+
+export interface DesignClassifiedItem {
+  class: DesignChangeClass;
+  /** the design's own feature, or an existing live asset the design references */
+  scope: 'design' | 'live';
+  kind:  'asset' | 'cable'; code: string; type: string | null; id: string;
+  detail: string | null;
+}
+
 /** GET /designs/{id}/compare?from=&to= */
 export interface DesignCompare {
   from: number; to: number;
+  /** the design's own features only */
   added: GeoJSON.Feature[]; removed: GeoJSON.Feature[]; moved: DesignMove[]; changed: DesignChange[];
   counts: { added: number; removed: number; moved: number; changed: number };
+  /** every difference, design and live assets, as add / modify / reuse / remove; withdrawn live-asset proposals apart */
+  classified: {
+    items:     DesignClassifiedItem[];
+    counts:    Record<DesignChangeClass, number>;
+    withdrawn: { scope: 'live'; code: string; type: string | null; id: string; class: DesignChangeClass }[];
+  };
 }
 
 /** POST /designs/{id}/versions/{no}/restore */
@@ -1663,4 +1713,98 @@ export interface DeploymentAdvanceResult {
 export interface PromoteResult {
   promoted: { assets: number; cables: number; cable_m: number; version_no: number };
   design_status: DesignStatus;
+}
+
+// ── Product catalogue (chunk 2.3; backend app/modules/catalogue) ─────
+// Rates and quantities are exact decimals, sent as strings.
+
+export type ProductCategory = 'material' | 'labor' | 'consumable' | 'equipment_rental' | 'permit' | 'service';
+export type FeatureKind = 'asset' | 'cable';
+
+export interface CatalogueProduct {
+  id: string; product_code: string; product_name: string; category: ProductCategory; description: string | null;
+  unit: string; standard_cost: string | null; rate_updated_at: string | null; supplier: string | null;
+  lead_time_days: number | null; is_active: boolean; updated_at: string;
+}
+
+export interface CatalogueTemplateSummary {
+  id: string; name: string; description: string | null; feature_kind: FeatureKind | null; feature_type: string | null;
+  is_active: boolean; updated_at: string; items: number;
+}
+
+export interface CatalogueTemplateItem {
+  id: string; product_id: string; product_code: string; product_name: string; unit: string; standard_cost: string | null;
+  product_active: boolean; quantity: string; sort_order: number; note: string | null;
+}
+
+export interface CatalogueTemplate extends Omit<CatalogueTemplateSummary, 'items'> { items: CatalogueTemplateItem[] }
+
+export interface CatalogueMapping {
+  id: string; feature_kind: FeatureKind; feature_type: string; fiber_count: number | null;
+  attribute_match: Record<string, string | number | boolean>; priority: number; note: string | null;
+  product_id: string; product_code: string; product_name: string; product_active: boolean; created_at: string;
+}
+
+export interface CatalogueLengthClass {
+  id: string; cable_category: string; fiber_count: number | null; max_length_m: string | null; min_spare_m: string;
+  product_id: string; product_code: string; product_name: string; unit: string;
+}
+
+export interface CatalogueFeatureTypes {
+  asset: { value: string; label: string }[]; cable: { value: string; label: string }[]; categories: ProductCategory[];
+}
+
+// ── Priced BOQ and the BOQ Manager (chunks 2.4, 2.5) ─────────
+// Quantities, rates and amounts are exact decimals, sent as strings.
+
+export type PricedOrigin = 'derived' | 'template' | 'manual';
+
+export interface PricedLine {
+  key: string; origin: PricedOrigin; group: string; rule: string; product_id: string; code: string; item: string;
+  unit: string; quantity: string; rate: string | null; rate_date: string | null; total: string | null;
+  template_id: string | null; template: string | null; note: string | null; sources: number; feature_ids: string[];
+}
+
+export interface BoqWarning { code: string; message: string; [k: string]: unknown }
+
+export interface PricedBoq {
+  lines: PricedLine[]; amount: string; currency: string | null; warnings: BoqWarning[]; unpriced_lines: number;
+}
+
+export interface BoqChoices {
+  templates: { template_id: string; name: string; feature_kind: FeatureKind | null; feature_type: string | null;
+               is_active: boolean; loaded_at: string }[];
+  adjustments: { id: string; kind: 'add' | 'exclude'; product_id: string; product_code: string; product_name: string;
+                 unit: string; template_id: string | null; quantity: string | null; reason: string; created_at: string }[];
+}
+
+export interface BoqListRow {
+  request_id: string; id: string; boq_number: string; revision: number; status: string; amount: string | null;
+  currency: string | null; warnings: number; origin: 'submitted' | 'backfill'; submitted_at: string | null;
+  approved_at: string | null; design_id: string; design_name: string; project_id: string; project_name: string;
+  version_no: number | null;
+}
+
+export interface BaselineSource { kind: string; feature_id: string; lineage_id: string | null; quantity: string }
+
+export interface BaselineLine {
+  id: string; key: string; group: string | null; item: string; code: string | null; quantity: string; unit: string;
+  origin: string; rule: string | null; purchase: boolean; pieces: number | null; fiber_count: number | null;
+  kind: 'priced' | 'engineering'; product_id: string | null; rate: string | null; total: string | null;
+  rate_date: string | null; rate_source: string | null; template_id: string | null; note: string | null;
+  sources: BaselineSource[];
+}
+
+export interface BoqBaseline {
+  id: string; design_id: string; design_version_id: string; approval_request_id: string; revision: number;
+  boq_number: string; status: string; rule_version: string | null; content_hash: string | null; origin: string;
+  allowances: Record<string, unknown> | null; currency: string | null; amount: string | null; warnings: BoqWarning[];
+  rules: Record<string, string>; lines: BaselineLine[];
+}
+
+export interface BoqDetail {
+  baseline: BoqBaseline;
+  request: ApprovalRequest;
+  design: { id: string; name: string; status: string; project_id: string; project_name: string; version_no: number | null };
+  diff: BoqDiff;
 }

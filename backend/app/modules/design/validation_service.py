@@ -12,6 +12,11 @@
 #
 #   DROP_TOO_LONG       drop cable > max_box_to_customer_distance (+tol)  ERROR
 #   B2B_TOO_LONG        box-to-box / distribution > max_box_to_box        ERROR
+#   B2B_LENGTH_EXCEPTION  a box-to-box hop over the limit that the engine  WARNING
+#                       documented as a costed exception (length_exception
+#                       attributes) and that is no longer than documented;
+#                       the engine requires engineering sign-off, which is
+#                       the design review (decision DC-15, chunk 0.8)
 #   FAT_OVER_CAPACITY   FAT customers > its ports (or the engine's 8)     ERROR
 #   FDT_TOO_MANY_FATS   FATs fed > profile.max_fat_per_fdt                ERROR
 #   FDT_OVER_CAPACITY   customers under an FDT > profile.max_fdt_capacity ERROR
@@ -22,6 +27,17 @@
 #                       (a drop needs only its FAT end; a feeder from a
 #                       named pickup point only its closure end)
 #   HAND_DRAWN_ROUTE    cable geometry drawn by hand, not road-routed     WARNING
+#   REUSED_ASSET_GONE   a live asset the design reuses, changes or        ERROR
+#                       retires was deleted, retired or is no longer in
+#                       the live network
+#   LIVE_ASSET_CHANGED  a live asset the design proposes to change or     ERROR
+#                       retire changed in the live network since
+#   RETIRED_ASSET_IN_USE  an asset proposed for retirement still carries  ERROR
+#                       cables, connections or child devices (live or in
+#                       this design)
+#   MODIFY_BELOW_USED   proposed capacity below the asset's used capacity ERROR
+#   RETIRE_NOT_ALLOWED  asset proposed for retirement is not active or   ERROR
+#                       faulty (lifecycle: only those may be retired)
 #   OUTSIDE_BOUNDARY    asset / cable outside the design boundary         WARNING
 #   HOMEPASS_UNREACHED  homepasses beyond drop reach of every FAT         WARNING
 #   NO_BOUNDARY / NO_ROADS / EMPTY_DESIGN                                  INFO
@@ -45,6 +61,67 @@ from app.modules.fttx_designer.engine.config import MAX_CUSTOMERS_PER_FAT, get_c
 SEVERITY_ORDER = {"ERROR": 0, "WARNING": 1, "INFO": 2}
 
 
+# What the design does with each referenced live asset (design_asset_refs, 0112/0113), and what has gone wrong
+# with it since. Shared by validation (ERRORs) and by release and handover (409), so all three agree.
+KIND_DOES = {"REUSE": "reused", "MODIFY": "to be changed", "RETIRE": "to be retired"}
+ASSET_CHANGE_PROBLEMS_SQL = """
+SELECT a.id AS asset_id, a.asset_code, r.change_kind,
+       CASE WHEN a.deleted_at IS NOT NULL THEN 'deleted'
+            WHEN a.lifecycle_status = 'RETIRED' THEN 'retired'
+            WHEN a.design_id IS NOT NULL THEN 'no longer in the live network' END AS gone,
+       (r.change_kind <> 'REUSE' AND a.updated_at > r.base_updated_at) AS stale,
+       CASE WHEN r.change_kind = 'RETIRE' AND a.lifecycle_status NOT IN ('ACTIVE', 'FAULTY', 'RETIRED')
+            THEN a.lifecycle_status END AS not_retirable,
+       CASE WHEN r.change_kind = 'MODIFY' AND (r.proposed->>'capacity') IS NOT NULL AND a.used_capacity IS NOT NULL
+                 AND (r.proposed->>'capacity')::int < a.used_capacity THEN a.used_capacity END AS used_over,
+       CASE WHEN r.change_kind = 'RETIRE' THEN
+         (SELECT count(*) FROM net_cables c WHERE c.tenant_id = r.tenant_id AND c.deleted_at IS NULL
+              AND c.lifecycle_status <> 'RETIRED' AND (c.design_id IS NULL OR c.design_id = r.design_id)
+              AND (c.source_asset_id = a.id OR c.dest_asset_id = a.id))
+       + (SELECT count(*) FROM net_connections k WHERE k.tenant_id = r.tenant_id AND k.deleted_at IS NULL
+              AND k.lifecycle_status <> 'RETIRED' AND (k.design_id IS NULL OR k.design_id = r.design_id)
+              AND (k.source_asset_id = a.id OR k.dest_asset_id = a.id))
+       + (SELECT count(*) FROM net_assets ch WHERE ch.tenant_id = r.tenant_id AND ch.deleted_at IS NULL
+              AND ch.lifecycle_status <> 'RETIRED' AND (ch.design_id IS NULL OR ch.design_id = r.design_id)
+              AND ch.parent_id = a.id) END AS in_use
+FROM design_asset_refs r JOIN net_assets a ON a.id = r.asset_id
+WHERE r.design_id = :d
+ORDER BY a.asset_code
+"""
+
+
+async def asset_change_problems(db: AsyncSession, design_id: Any) -> list[dict[str, Any]]:
+    """Every problem with the live assets the design reuses, changes or retires: {asset_id, asset_code, code, problem}.
+    `problem` completes "<code> is ..." / "<code> ..." for the release and handover refusals."""
+    out: list[dict[str, Any]] = []
+    for r in (await db.execute(text(ASSET_CHANGE_PROBLEMS_SQL), {"d": design_id})).all():
+        does = KIND_DOES[r.change_kind]
+        base = {"asset_id": r.asset_id, "asset_code": r.asset_code, "change_kind": r.change_kind}
+        if r.gone:
+            out.append({**base, "code": "REUSED_ASSET_GONE", "problem": f"is {r.gone}",
+                        "message": f"{r.asset_code} is {does} by this design but is {r.gone}; "
+                                   + ("withdraw the retirement." if r.change_kind == "RETIRE"
+                                      else "reference another asset or design a new one.")})
+            continue
+        if r.stale:
+            out.append({**base, "code": "LIVE_ASSET_CHANGED", "problem": "changed in the live network since the proposal",
+                        "message": f"{r.asset_code} is {does} by this design but has changed in the live network since; "
+                                   "review it, withdraw the proposal and propose it again."})
+        if r.not_retirable:
+            out.append({**base, "code": "RETIRE_NOT_ALLOWED", "problem": f"is {r.not_retirable.lower()}",
+                        "message": f"{r.asset_code} is to be retired but is {r.not_retirable.lower()}; only an active "
+                                   "or faulty asset can be retired."})
+        if r.used_over is not None:
+            out.append({**base, "code": "MODIFY_BELOW_USED", "problem": f"already uses {r.used_over}",
+                        "message": f"The proposed capacity of {r.asset_code} is below the {r.used_over} it already uses."})
+        if r.in_use:
+            out.append({**base, "code": "RETIRED_ASSET_IN_USE",
+                        "problem": f"still carries {r.in_use} cables, connections or devices",
+                        "message": f"{r.asset_code} is to be retired but still carries {r.in_use} cables, connections or "
+                                   "devices (live or in this design); move or retire them first."})
+    return out
+
+
 def _issue(severity: str, code: str, message: str, *, rule: str | None = None, asset_id: Any = None,
            cable_id: Any = None, geom: str | None = None, **meta: Any) -> dict[str, Any]:
     return {"severity": severity, "code": code, "rule": rule, "message": message,
@@ -62,14 +139,21 @@ async def run_checks(db: AsyncSession, tid: uuid.UUID, design: Any) -> list[dict
         SELECT (SELECT count(*) FROM net_assets WHERE design_id = :d AND deleted_at IS NULL) AS assets,
                (SELECT count(*) FROM net_cables WHERE design_id = :d AND deleted_at IS NULL) AS cables,
                (SELECT count(*) FROM design_inputs WHERE design_id = :d AND layer_key = 'road') AS roads,
-               (SELECT boundary IS NOT NULL FROM designs WHERE id = :d) AS has_boundary
+               (SELECT boundary IS NOT NULL FROM designs WHERE id = :d) AS has_boundary,
+               (SELECT count(*) FROM design_asset_refs WHERE design_id = :d) AS refs
     """), p)).one()
     if not counts.has_boundary:
         issues.append(_issue("INFO", "NO_BOUNDARY", "No boundary is drawn yet; the design area is not defined."))
     if not counts.roads:
         issues.append(_issue("INFO", "NO_ROADS", "No roads are uploaded; cables cannot be routed along roads."))
+    # ── Live assets reused, changed or retired (chunks 1.4, 1.5c) ──
+    # Checked before the empty-design return: a design may only change or retire live assets
+    for r in await asset_change_problems(db, design.id):
+        issues.append(_issue("ERROR", r["code"], r["message"], rule="live_asset_change", asset_id=r["asset_id"],
+                             change_kind=r["change_kind"]))
     if not counts.assets and not counts.cables:
-        issues.append(_issue("INFO", "EMPTY_DESIGN", "The design has no assets or cables yet."))
+        if not counts.refs:
+            issues.append(_issue("INFO", "EMPTY_DESIGN", "The design has no assets or cables yet."))
         return issues
 
     # ── Cable lengths (engine distance rules) ────────────────
@@ -77,14 +161,30 @@ async def run_checks(db: AsyncSession, tid: uuid.UUID, design: Any) -> list[dict
     b2b_max = cfg.max_box_to_box_distance + cfg.drop_length_tolerance
     for r in (await db.execute(text("""
         SELECT id, asset_code, cable_category, length_m::float8 AS len, route_method,
-               source_asset_id, dest_asset_id, ST_AsGeoJSON(geom, 7) AS g, attributes->>'pickup' AS pickup
+               source_asset_id, dest_asset_id, ST_AsGeoJSON(geom, 7) AS g, attributes->>'pickup' AS pickup,
+               attributes->>'length_exception' AS lx, (attributes->>'length_limit_m')::float8 AS lx_limit,
+               (attributes->>'length_excess_m')::float8 AS lx_excess,
+               (attributes->>'exception_cost_estimate')::float8 AS lx_cost
         FROM net_cables WHERE design_id = :d AND tenant_id = :tid AND deleted_at IS NULL
     """), p)).all():
         if r.cable_category == "DROP" and (r.len or 0) > drop_max:
             issues.append(_issue("ERROR", "DROP_TOO_LONG",
                                  f"Drop {r.asset_code} is {r.len:.0f} m; the limit is {cfg.max_box_to_customer_distance:.0f} m.",
                                  rule="max_box_to_customer_distance", cable_id=r.id, geom=r.g, length_m=r.len, limit_m=drop_max))
-        if r.cable_category in ("BOX_TO_BOX", "DISTRIBUTION") and (r.len or 0) > b2b_max:
+        # A hop the engine documented as a costed exception stays reviewable
+        # (WARNING) only while it is no longer than documented; lengthening it
+        # afterwards, or any undocumented over-length hop, is an ERROR.
+        documented = (r.lx == "true" and r.lx_limit is not None and r.lx_excess is not None
+                      and (r.len or 0) <= r.lx_limit + r.lx_excess + cfg.drop_length_tolerance)
+        if r.cable_category in ("BOX_TO_BOX", "DISTRIBUTION") and (r.len or 0) > b2b_max and documented:
+            issues.append(_issue("WARNING", "B2B_LENGTH_EXCEPTION",
+                                 f"{r.asset_code} runs {r.len:.0f} m between boxes, {r.lx_excess:.0f} m over the "
+                                 f"{r.lx_limit:.0f} m limit: a documented engineering exception"
+                                 + (f" (estimated extra cost {r.lx_cost:,.0f})" if r.lx_cost else "")
+                                 + "; it needs sign-off in review.",
+                                 rule="max_box_to_box_distance", cable_id=r.id, geom=r.g, length_m=r.len,
+                                 limit_m=r.lx_limit, excess_m=r.lx_excess, cost_estimate=r.lx_cost))
+        elif r.cable_category in ("BOX_TO_BOX", "DISTRIBUTION") and (r.len or 0) > b2b_max:
             issues.append(_issue("ERROR", "B2B_TOO_LONG",
                                  f"{r.asset_code} runs {r.len:.0f} m between boxes; the limit is {cfg.max_box_to_box_distance:.0f} m.",
                                  rule="max_box_to_box_distance", cable_id=r.id, geom=r.g, length_m=r.len, limit_m=b2b_max))

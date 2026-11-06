@@ -75,8 +75,20 @@ class CableRow:
 
 
 @dataclass
+class ReuseRow:
+    """An engine pole standing on a LIVE pole: the design reuses that asset (design_asset_refs, 0112), it never copies it."""
+    live_asset_code: str
+    engine_code: str
+    lng: float
+    lat: float
+    distance_m: float
+    attributes: dict[str, Any] = field(default_factory=dict)      # what the engine said about it (original_name)
+
+
+@dataclass
 class Adapted:
     assets: list[AssetRow] = field(default_factory=list)
+    reuses: list[ReuseRow] = field(default_factory=list)
     cables: list[CableRow] = field(default_factory=list)
     links: list[tuple[AssetKey, AssetKey]] = field(default_factory=list)     # FEED source → dest
     warnings: list[str] = field(default_factory=list)
@@ -87,11 +99,29 @@ class Adapted:
             out[a.asset_type] = out.get(a.asset_type, 0) + 1
         for c in self.cables:
             out[c.cable_category] = out.get(c.cable_category, 0) + 1
+        if self.reuses:
+            out["REUSE"] = len(self.reuses)              # live assets referenced, not created
         return out
 
 
 def _features(layers: dict[str, Any], key: str) -> list[dict[str, Any]]:
     return list((layers.get(key) or {}).get("features") or [])
+
+
+def _length_exception(p: dict[str, Any]) -> dict[str, Any]:
+    """The engine's documented box-to-box length exception (length_exception=True:
+    over the hop limit, kept as a costed exception needing engineering sign-off),
+    carried onto the cable so validation can show it for review instead of
+    rejecting it (decision DC-15). Nothing when the hop is within its limit."""
+    if p.get("length_exception") not in (True, "true", "True", 1, "1"):
+        return {}
+    out: dict[str, Any] = {"length_exception": True}
+    for key in ("length_limit_m", "length_excess_m", "exception_cost_estimate"):
+        try:
+            out[key] = round(float(p.get(key)), 2)
+        except (TypeError, ValueError):
+            pass
+    return out
 
 
 def _s(v: Any) -> str:
@@ -232,18 +262,35 @@ def adapt_engine_output(
                      attributes={k: v for k, v in {"closure_kind": "DOME", "road_name": _s(p.get("road_name")) or None,
                                                    "pickup_name": _s(p.get("pickup_name")) or None}.items() if v}))
 
+    reused: dict[str, str] = {}                      # engine pole code -> live pole code
     for f in _features(layers, "pole_output"):
         p, pt = f.get("properties") or {}, _point(f)
         code = _s(p.get("Name")) or _s(p.get("Tag"))
         if not pt or not code:
             continue
         match = next((pole for pole in input_poles if _metres(pt, (pole[0], pole[1])) <= EXISTING_POLE_TOLERANCE_M), None)
+        if match and match[2]:
+            # A live inventory pole: reference it, don't copy it (D6, chunk 1.4)
+            out.reuses.append(ReuseRow(live_asset_code=match[2], engine_code=code, lng=pt[0], lat=pt[1],
+                                       distance_m=round(_metres(pt, (match[0], match[1])), 2),
+                                       attributes={k: v for k, v in {"engine_code": code,
+                                                                     "original_name": _s(p.get("Original_Name"))}.items() if v}))
+            reused[code] = match[2]
+            continue
+        # A surveyed existing structure with no inventory record yet: a design row (its first record at handover),
+        # never purchased (boq_service)
         attrs: dict[str, Any] = {"existing": match is not None}
         if match and match[2]:
             attrs["live_asset_code"] = match[2]
         if _s(p.get("Original_Name")):
             attrs["original_name"] = _s(p.get("Original_Name"))
         add(AssetRow(key=("POLE", code), lng=pt[0], lat=pt[1], name=code, attributes=attrs))
+    # FDTs/FATs mounted on a reused pole name the live pole, not the engine's code for it
+    for a in out.assets:
+        engine_pole = a.attributes.get("structure_name")
+        if engine_pole in reused:
+            a.attributes["structure_name"] = reused[engine_pole]
+            a.attributes["structure_ref"] = "LIVE"
 
     # ── Connections: FDT feeds its FATs, a closure feeds its FDTs ──
     for a in out.assets:
@@ -282,9 +329,10 @@ def adapt_engine_output(
         p = f.get("properties") or {}
         cable(f, "BOX_TO_BOX", _s(p.get("name")), fiber_count=_digits(p.get("cable_type")),
               source=ref(p.get("start_device")), dest=ref(p.get("end_device")),
-              attributes={k: v for k, v in {"fdt_code": _s(p.get("fdt_id")), "wing": _s(p.get("wing")),
-                                            "tap_sequence": _s(p.get("tap_sequence")), "cable_type": _s(p.get("cable_type")),
-                                            "cable_arch": _s(p.get("cable_arch"))}.items() if v})
+              attributes={**{k: v for k, v in {"fdt_code": _s(p.get("fdt_id")), "wing": _s(p.get("wing")),
+                                               "tap_sequence": _s(p.get("tap_sequence")), "cable_type": _s(p.get("cable_type")),
+                                               "cable_arch": _s(p.get("cable_arch"))}.items() if v},
+                          **_length_exception(p)})
     for f in _features(layers, "b2c"):
         p = f.get("properties") or {}
         cable(f, "DROP", _s(p.get("name")), route_method="DIRECT", source=ref(p.get("fat_name")),

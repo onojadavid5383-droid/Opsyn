@@ -72,8 +72,7 @@ describe('FTTx settings (shared by the wizard and the drawer)', () => {
     const onChange = vi.fn();
     render(<FttxConfigFields value={settingsFromConfig({})} onChange={onChange} showProject={false} />);
     expect(screen.queryByLabelText('Project Name')).not.toBeInTheDocument();
-    // Settings are split into tabs; coverage lives under Parameters.
-    await userEvent.click(screen.getByRole('tab', { name: 'Parameters' }));
+    expect(screen.getByRole('button', { name: /^Parameters/ })).toHaveAttribute('aria-expanded', 'true');
     await userEvent.type(screen.getByLabelText('Coverage (%)'), '5');
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ coverage_pct: '1005' }));
   });

@@ -13,7 +13,7 @@
 
 import {
   Activity, CalendarClock, ChartColumn, ClipboardList, Contact, FolderKanban,
-  LayoutDashboard, ListChecks, Map as MapIcon, Network, ScrollText, Server,
+  LayoutDashboard, ListChecks, Map as MapIcon, Network, Package, ReceiptText, ScrollText, Server,
   Settings, Siren, UserCog, Workflow, type LucideIcon,
 } from 'lucide-react';
 
@@ -89,6 +89,10 @@ export const NAV_SECTIONS: NavSection[] = [
         ],
       },
       { id: 'fttx', label: 'FTTx Designer', path: '/fttx-designer', icon: Network, keywords: ['design runs', 'planning', 'boq'] },
+      { id: 'boqs', label: 'BOQs', path: '/boqs', icon: ReceiptText,
+        keywords: ['bill of quantities', 'boq manager', 'costs', 'approved boq', 'mboq'] },
+      { id: 'catalogue', label: 'Product catalogue', path: '/catalogue', icon: Package,
+        keywords: ['products', 'templates', 'rates', 'prices', 'boq', 'materials'] },
     ],
   },
   {

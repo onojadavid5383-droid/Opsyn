@@ -45,9 +45,9 @@ function ring(tier: NetTier, attrs: string): string {
   return `<g transform="translate(${C} ${C}) scale(${k}) translate(${-C} ${-C})">${shape(tier, attrs)}</g>`;
 }
 
-export function markerSvg(type: NetAssetType, variant: IconVariant): string {
+export function markerSvg(type: NetAssetType, variant: IconVariant, color?: string): string {
   const tier = ASSET_TIER[type];
-  const fill = TIER_COLOR[tier];
+  const fill = color ?? TIER_COLOR[tier];
   const glyphSize = TIER_SHAPE[tier] === 'dot' ? 11 : 15;
   const glyph = renderToStaticMarkup(createElement(ASSET_GLYPH[type], {
     size: glyphSize, color: '#FFFFFF', strokeWidth: 2.25, 'aria-hidden': true,
@@ -128,6 +128,6 @@ export async function addFttxMarkerImages(map: MlMap): Promise<void> {
 }
 
 /** A marker as a data URL, for the panel legend and the inspector header. */
-export function markerDataUrl(type: NetAssetType, variant: IconVariant = 'ok'): string {
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markerSvg(type, variant))}`;
+export function markerDataUrl(type: NetAssetType, variant: IconVariant = 'ok', color?: string): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markerSvg(type, variant, color))}`;
 }

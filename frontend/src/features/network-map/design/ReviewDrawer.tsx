@@ -62,8 +62,11 @@ function Timeline({ req }: { req: ApprovalRequest }) {
 function Decide({ designId, req }: { designId: string; req: ApprovalRequest }) {
   const [reason, setReason] = useState('');
   const [sending, setSending] = useState(false);
+  // The step on screen travels with the decision: if someone decided it meanwhile, the server refuses
+  // instead of applying this decision to the next step (chunk 1.2)
+  const shownStep = req.steps.find(s => s.status === 'PENDING')?.step_no;
   const decide = useApprovalAction(designId, (a: { decision: 'APPROVE' | 'REJECT'; comment: string | null }) =>
-    designApi.decide(req.id, a.decision, a.comment));
+    designApi.decide(req.id, a.decision, a.comment, shownStep));
   const withdraw = useApprovalAction(designId, () => designApi.withdraw(req.id));
   const step = req.steps.find(s => s.status === 'PENDING');
   if (req.status !== 'PENDING') return null;

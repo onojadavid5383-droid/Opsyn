@@ -88,13 +88,13 @@ describe('ReviewDrawer', () => {
     const section = await screen.findByRole('region', { name: 'Design version 2 review' });
     expect(within(section).getByText('waiting')).toBeInTheDocument();
     await userEvent.click(within(section).getByRole('button', { name: 'Pass engineering review' }));
-    await waitFor(() => expect(api.decide).toHaveBeenCalledWith('r1', 'APPROVE', null));
+    await waitFor(() => expect(api.decide).toHaveBeenCalledWith('r1', 'APPROVE', null, 1));   // the step on screen (chunk 1.2)
     await userEvent.click(within(section).getByRole('button', { name: 'Send back…' }));
     const send = within(section).getByRole('button', { name: 'Send back' });
     expect(send).toBeDisabled();
     await userEvent.type(within(section).getByLabelText('Why is it sent back?'), 'Wrong pole');
     await userEvent.click(send);
-    await waitFor(() => expect(api.decide).toHaveBeenCalledWith('r1', 'REJECT', 'Wrong pole'));
+    await waitFor(() => expect(api.decide).toHaveBeenCalledWith('r1', 'REJECT', 'Wrong pole', 1));
   });
 
   it('tells someone who may not decide who is needed, and lets the submitter withdraw', async () => {

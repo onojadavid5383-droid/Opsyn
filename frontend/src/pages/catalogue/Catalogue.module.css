@@ -1,0 +1,24 @@
+/* Product catalogue (chunk 2.3) — solid surfaces, the shared tokens */
+.panel { margin-top: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.toolbar > :first-child { flex: 1 1 260px; }
+.check { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--text-primary); cursor: pointer; }
+.check input { width: 16px; height: 16px; accent-color: var(--brand); }
+.help { margin: 0; font-size: var(--text-sm); color: var(--text-secondary); max-width: 80ch; }
+.note { margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3); border-left: 3px solid var(--border-strong); font-size: var(--text-sm); color: var(--text-secondary); }
+.err { margin: 0; font-size: var(--text-sm); color: var(--danger, #b42318); }
+.form { display: flex; flex-direction: column; gap: var(--space-3); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+@media (max-width: 640px) { .pair { grid-template-columns: 1fr; } }
+.inline { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); align-items: end; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md, 8px); }
+.items { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.items th { text-align: left; font-weight: var(--weight-semibold); color: var(--text-secondary); padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border); }
+.items td { padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border); vertical-align: middle; }
+.items code { font-family: var(--font-mono); }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cellInput { width: 100%; min-width: 60px; max-width: 140px; min-height: 30px; padding: 2px var(--space-2); border: 1px solid var(--border-input); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-primary); font: inherit; text-align: inherit; }
+.cellInput:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 0; }
+.iconBtn { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-secondary); cursor: pointer; }
+.iconBtn:hover { background: var(--surface-hover); color: var(--text-primary); }
+.iconBtn:focus-visible { outline: 2px solid var(--focus-ring); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

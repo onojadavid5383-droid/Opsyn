@@ -31,6 +31,7 @@ export type EditTarget =
   | { kind: 'point'; lng: number; lat: number; snappedTo?: string };
 
 export interface EditState {
+  preset?: { capacity?: number; fiber_count?: number; attributes?: Record<string, unknown> };
   tool:    EditTool;
   /** add: the asset type; cable: the cable category; split: a device to place at the cut (or null) */
   subtype: string | null;
@@ -40,7 +41,7 @@ export interface EditState {
 }
 
 export type EditEvent =
-  | { type: 'TOOL'; tool: EditTool; subtype?: string | null; start?: EditTarget }
+  | { type: 'TOOL'; tool: EditTool; subtype?: string | null; start?: EditTarget; preset?: EditState['preset'] }
   | { type: 'CLICK'; target: EditTarget }
   | { type: 'FINISH' }
   | { type: 'CANCEL' }
@@ -75,7 +76,7 @@ export function reduce(s: EditState, e: EditEvent): Step {
     case 'TOOL': {
       const subtype = e.subtype ?? (e.tool === 'cable' ? 'BOX_TO_BOX' : e.tool === 'add' ? 'FAT' : null);
       const route: RouteMode = e.tool === 'cable' && subtype === 'DROP' ? 'straight' : 'road';
-      return { state: { tool: e.tool, subtype, route, picks: e.start ? [e.start] : [], points: [] } };
+      return { state: { tool: e.tool, subtype, route, picks: e.start ? [e.start] : [], points: [], ...(e.preset ? { preset: e.preset } : {}) } };
     }
     case 'ROUTE':
       return { state: { ...s, route: e.route } };
@@ -104,7 +105,7 @@ function click(s: EditState, t: EditTarget): Step {
       return { state: { ...s, points: [...s.points, [t.lng, t.lat]] } };
     case 'add':
       if (t.kind === 'asset' && !t.live) return { state: s, error: `${t.code} is already there; pick an empty spot` };
-      return { state: s, op: { op: 'ADD_ASSET', asset_type: s.subtype ?? 'FAT', lng: t.lng, lat: t.lat } };
+      return { state: s, op: { op: 'ADD_ASSET', asset_type: s.subtype ?? 'FAT', lng: t.lng, lat: t.lat, ...s.preset } };
     case 'move':
       if (!first) {
         if (t.kind !== 'asset' || t.live) return { state: s, error: 'Click a device of this design to move' };
@@ -123,7 +124,7 @@ function click(s: EditState, t: EditTarget): Step {
       }
       return {
         state: s,
-        op: { op: 'DRAW_CABLE', cable_category: s.subtype ?? 'BOX_TO_BOX', route: s.route, from: cableEnd(first), to: cableEnd(t) },
+        op: { op: 'DRAW_CABLE', cable_category: s.subtype ?? 'BOX_TO_BOX', route: s.route, from: cableEnd(first), to: cableEnd(t), ...s.preset },
       };
     case 'connect':
       if (t.kind !== 'asset') return { state: s, error: 'Click a device' };

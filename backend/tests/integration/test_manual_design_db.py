@@ -25,6 +25,7 @@ if os.environ.get("NETWORK_GIS_DB_URL"):
 from app.modules.design import boq_service, operations, service, snap, validation_service
 from app.modules.design.inputs import parse_input_file
 from app.modules.design.schemas import DesignCreate
+from tests.integration.gis_harness import a_project
 
 DB_URL = os.environ.get("NETWORK_GIS_DB_URL")
 pytestmark = [
@@ -68,7 +69,7 @@ async def db():
 
 @pytest_asyncio.fixture(loop_scope="module", scope="module")
 async def design(db):
-    project = (await db.execute(text("SELECT id FROM projects WHERE tenant_id = :t LIMIT 1"), {"t": TENANT})).scalar_one()
+    project = await a_project(db, TENANT)
     out = await service.create_design(db, TENANT, CALLER, str(project), DesignCreate(name="Hand-built block"))
     d = await service.load_design(db, TENANT, out.id)
     for layer, data in (("road", ROADS), ("homepass", HP), ("pole", POLE)):

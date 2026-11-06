@@ -65,6 +65,8 @@ jobs:
       REDIS_URL: redis://localhost:6379/0
       SECRET_KEY: ci-test-secret-key-minimum-32-characters-long
       ENVIRONMENT: testing
+      # The network-GIS *_db.py suites run against their own database
+      NETWORK_GIS_DB_URL: postgresql+asyncpg://opsyn:opsyn_test@localhost:5432/opsyn_gis_test
 
     steps:
       - uses: actions/checkout@v4
@@ -93,6 +95,9 @@ jobs:
 
       - name: Run Alembic migrations (test DB)
         run: alembic upgrade head
+
+      - name: Prepare network-GIS test database
+        run: python -m scripts.prepare_network_gis_test_db
 
       - name: Run unit tests
         run: pytest tests/unit/ -v --tb=short --no-header

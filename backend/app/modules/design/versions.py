@@ -45,7 +45,11 @@ FORMAT = 2
 TABLES = ("net_assets", "net_cables", "net_connections")
 GEOM = {"net_assets": ("geom", "design_geom", "asbuilt_geom"), "net_cables": ("geom", "design_geom", "asbuilt_geom"),
         "net_connections": (),
-        "design_inputs": ("geom",)}
+        "design_inputs": ("geom",),
+        "design_asset_refs": (),                       # reuses of live assets (0112, chunk 1.4)
+        "design_boq_templates": (), "design_boq_adjustments": ()}   # the priced BOQ's choices (0118, chunk 2.4)
+BOQ_CHOICES = ("design_boq_templates", "design_boq_adjustments")
+NO_SOFT_DELETE = ("design_inputs", "design_asset_refs", *BOQ_CHOICES)
 MOVED_M = 0.5
 ASSET_FIELDS = ("name", "capacity", "used_capacity", "lifecycle_status", "attributes", "parent_id")
 CABLE_FIELDS = ("name", "fiber_count", "route_method", "lifecycle_status", "attributes")
@@ -59,7 +63,7 @@ def _bad(msg: str, code: int = status.HTTP_422_UNPROCESSABLE_ENTITY) -> HTTPExce
 
 async def _rows(db: AsyncSession, table: str, design_id: uuid.UUID) -> list[dict[str, Any]]:
     geoms = "".join(f" || jsonb_build_object('{c}', encode(ST_AsEWKB(t.{c}), 'hex'))" for c in GEOM[table])
-    live = " AND t.deleted_at IS NULL" if table != "design_inputs" else ""
+    live = " AND t.deleted_at IS NULL" if table not in NO_SOFT_DELETE else ""
     return list((await db.execute(text(f"SELECT to_jsonb(t){geoms} FROM {table} t WHERE t.design_id = :d{live} ORDER BY t.id"),
                                   {"d": design_id})).scalars())
 
@@ -67,13 +71,15 @@ async def _rows(db: AsyncSession, table: str, design_id: uuid.UUID) -> list[dict
 async def take(db: AsyncSession, design: Design) -> tuple[bytes, dict[str, int]]:
     """The design's whole current state, compressed, and what it holds."""
     payload: dict[str, Any] = {"format": FORMAT}
-    for t in (*TABLES, "design_inputs"):
+    for t in (*TABLES, "design_inputs", "design_asset_refs", *BOQ_CHOICES):
         payload[t.replace("net_", "")] = await _rows(db, t, design.id)
     payload["boundary"] = (await db.execute(text("SELECT encode(ST_AsEWKB(boundary), 'hex') FROM designs WHERE id = :d"),
                                             {"d": design.id})).scalar_one()
     payload["engine_config"] = design.engine_config or {}
+    payload["boq_allowances"] = design.boq_allowances or {}         # the BOQ rules this version is counted with (2.2)
     counts = {"assets": len(payload["assets"]), "cables": len(payload["cables"]),
-              "connections": len(payload["connections"]), "inputs": len(payload["design_inputs"])}
+              "connections": len(payload["connections"]), "inputs": len(payload["design_inputs"]),
+              "reuses": len(payload["design_asset_refs"])}
     for a in payload["assets"]:
         counts[a["asset_type"]] = counts.get(a["asset_type"], 0) + 1
     counts["cable_m"] = round(sum(float(c.get("length_m") or 0) for c in payload["cables"]), 1)
@@ -241,14 +247,19 @@ def _features_from(payload: dict[str, Any]) -> list[dict[str, Any]]:
     return feats
 
 
-async def version_features(db: AsyncSession, tid: uuid.UUID, design: Design, no: int) -> dict[str, Any]:
+async def _payload(db: AsyncSession, design: Design, no: int) -> dict[str, Any]:
+    """A version's assets, cables and live-asset references: the snapshot, or the working set for the current one."""
     v = await _version(db, design, no)
     if v.id == design.current_version_id or v.snapshot is None:
         if v.id != design.current_version_id:
             raise _bad(f"Version {no} was never frozen, so its state wasn't kept", status.HTTP_409_CONFLICT)
-        payload = {"assets": await _rows(db, "net_assets", design.id), "cables": await _rows(db, "net_cables", design.id)}
-    else:
-        payload = unpack(v.snapshot)
+        return {"assets": await _rows(db, "net_assets", design.id), "cables": await _rows(db, "net_cables", design.id),
+                "design_asset_refs": await _rows(db, "design_asset_refs", design.id)}
+    return unpack(v.snapshot)
+
+
+async def version_features(db: AsyncSession, tid: uuid.UUID, design: Design, no: int) -> dict[str, Any]:
+    payload = await _payload(db, design, no)
     return {"type": "FeatureCollection", "version_no": no, "features": _features_from(payload)}
 
 
@@ -298,12 +309,94 @@ def compare_features(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> di
             "counts": {"added": len(added), "removed": len(removed), "moved": len(moved), "changed": len(changed)}}
 
 
+# What a design does with a live asset, as a change class (chunk 1.5d): reusing it is "reuse", changing it
+# "modify", retiring it "remove" -- the same four classes as the design's own features (add/modify/remove).
+REF_CLASS = {"REUSE": "reuse", "MODIFY": "modify", "RETIRE": "remove"}
+CLASSES = ("add", "modify", "reuse", "remove")
+
+
+def _ref_entry(r: dict[str, Any], assets: dict[str, Any]) -> dict[str, Any]:
+    a = assets.get(str(r["asset_id"])) or {}
+    return {"asset_id": str(r["asset_id"]), "code": a.get("asset_code") or "(no longer in the network)",
+            "type": a.get("asset_type"), "change_kind": r.get("change_kind") or "REUSE",
+            "proposed": r.get("proposed"), "reason": r.get("reason")}
+
+
+def compare_refs(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> dict[str, Any]:
+    """Live-asset references between two versions (pure): proposed (new in `new`, or revised there) and withdrawn.
+    Entries are _ref_entry dicts; a revised one carries `before` (its kind, proposed values and reason in `old`)."""
+    a = {r["asset_id"]: r for r in old}
+    b = {r["asset_id"]: r for r in new}
+    proposed = []
+    for k, r in b.items():
+        o = a.get(k)
+        if o is None:
+            proposed.append(r)
+        elif (o["change_kind"], o["proposed"], o["reason"]) != (r["change_kind"], r["proposed"], r["reason"]):
+            proposed.append({**r, "before": {"change_kind": o["change_kind"], "proposed": o["proposed"],
+                                             "reason": o["reason"]}})
+    withdrawn = [r for k, r in a.items() if k not in b]
+    return {"proposed": sorted(proposed, key=lambda r: r["code"]), "withdrawn": sorted(withdrawn, key=lambda r: r["code"])}
+
+
+def _ref_detail(r: dict[str, Any]) -> str:
+    if r["change_kind"] == "MODIFY":
+        detail = "change " + ", ".join(sorted(r.get("proposed") or {}))
+    elif r["change_kind"] == "RETIRE":
+        detail = f"retire: {r['reason']}" if r.get("reason") else "retire"
+    else:
+        detail = "used as it is"
+    if "before" in r:
+        was = r["before"]["change_kind"]
+        detail += f" (was {REF_CLASS[was]})" if was != r["change_kind"] else " (revised)"
+    return detail
+
+
+def classify(design_diff: dict[str, Any], ref_diff: dict[str, Any]) -> dict[str, Any]:
+    """Every difference as one of add / modify / reuse / remove (pure; chunk 1.5d). `scope` says whose it is: the
+    design's own feature or an existing live asset. A move and a field change of one feature are one "modify"."""
+    def feat(f: dict[str, Any], cls: str) -> dict[str, Any]:
+        p = f["properties"]
+        return {"class": cls, "scope": "design", "kind": p["kind"], "code": p["asset_code"],
+                "type": p.get("asset_type") or p.get("cable_category"), "id": p["id"], "detail": None}
+
+    items = [feat(f, "add") for f in design_diff["added"]] + [feat(f, "remove") for f in design_diff["removed"]]
+    mods: dict[str, dict[str, Any]] = {}
+    for m in design_diff["moved"]:
+        mods[m["id"]] = {"class": "modify", "scope": "design", "kind": "asset", "code": m["code"], "type": m["type"],
+                         "id": m["id"], "detail": f"moved {round(m['distance_m'])} m"}
+    for c in design_diff["changed"]:
+        e = mods.setdefault(c["id"], {"class": "modify", "scope": "design", "kind": c["kind"], "code": c["code"],
+                                      "type": None, "id": c["id"], "detail": None})
+        what = ", ".join(c["fields"])
+        e["detail"] = f"{e['detail']}; {what}" if e["detail"] else what
+    items += list(mods.values())
+    items += [{"class": REF_CLASS[r["change_kind"]], "scope": "live", "kind": "asset", "code": r["code"], "type": r["type"],
+               "id": r["asset_id"], "detail": _ref_detail(r)} for r in ref_diff["proposed"]]
+    order = {c: i for i, c in enumerate(CLASSES)}
+    items.sort(key=lambda i: (order[i["class"]], i["scope"] != "design", i["code"]))
+    return {"items": items, "counts": {c: sum(1 for i in items if i["class"] == c) for c in CLASSES},
+            "withdrawn": [{"scope": "live", "code": r["code"], "type": r["type"], "id": r["asset_id"],
+                           "class": REF_CLASS[r["change_kind"]]} for r in ref_diff["withdrawn"]]}
+
+
+async def _ref_entries(db: AsyncSession, payload: dict[str, Any]) -> list[dict[str, Any]]:
+    refs = payload.get("design_asset_refs") or []
+    if not refs:
+        return []
+    got = (await db.execute(text("SELECT id::text AS id, asset_code, asset_type FROM net_assets "
+                                 "WHERE id = ANY(CAST(:ids AS uuid[]))"), {"ids": [str(r["asset_id"]) for r in refs]})).all()
+    assets = {r.id: {"asset_code": r.asset_code, "asset_type": r.asset_type} for r in got}
+    return [_ref_entry(r, assets) for r in refs]
+
+
 async def compare(db: AsyncSession, tid: uuid.UUID, design: Design, a: int, b: int) -> dict[str, Any]:
     if a == b:
         raise _bad("Pick two different versions")
-    fa = await version_features(db, tid, design, a)
-    fb = await version_features(db, tid, design, b)
-    return {"from": a, "to": b, **compare_features(fa["features"], fb["features"])}
+    pa, pb = await _payload(db, design, a), await _payload(db, design, b)
+    diff = compare_features(_features_from(pa), _features_from(pb))
+    refs = compare_refs(await _ref_entries(db, pa), await _ref_entries(db, pb))
+    return {"from": a, "to": b, **diff, "live": refs, "classified": classify(diff, refs)}
 
 
 # ── Restore ──────────────────────────────────────────────────
@@ -345,11 +438,25 @@ async def restore(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design,
     await _insert(db, "net_assets", payload.get("assets") or [])
     await _insert(db, "net_cables", payload.get("cables") or [])
     await _insert(db, "net_connections", payload.get("connections") or [])
+    # Reuses come back only for live assets that still exist (a referenced asset can't be hard-deleted while a
+    # design references it, but an old version may name one deleted since); the rest are reported, not failed
+    await db.execute(text("DELETE FROM design_asset_refs WHERE design_id = :d"), {"d": design.id})
+    refs = payload.get("design_asset_refs") or []
+    present = set((await db.execute(text("SELECT id::text FROM net_assets WHERE id = ANY(CAST(:ids AS uuid[]))"),
+                                    {"ids": [r["asset_id"] for r in refs]})).scalars()) if refs else set()
+    await _insert(db, "design_asset_refs", [r for r in refs if r["asset_id"] in present])
+    dropped_reuses = len(refs) - len([r for r in refs if r["asset_id"] in present])
+    # The priced BOQ's choices come back as the version had them (none in versions from before 0118); templates
+    # and products are never deleted (RESTRICT), so they always resolve
+    for t in BOQ_CHOICES:
+        await db.execute(text(f"DELETE FROM {t} WHERE design_id = :d"), {"d": design.id})
+        await _insert(db, t, payload.get(t) or [])
     if "boundary" in payload:
         await db.execute(text("UPDATE designs SET boundary = CASE WHEN CAST(:b AS text) IS NULL THEN NULL "
                               "ELSE ST_GeomFromEWKB(decode(:b, 'hex')) END WHERE id = :d"),
                          {"b": payload["boundary"], "d": design.id})
         design.engine_config = payload.get("engine_config") or {}
+        design.boq_allowances = payload.get("boq_allowances") or {}
     await audit.bulk(db, on=False)
     new = await start(db, tid, design, "RESTORED", f"Restored from version {no}", target, caller)
     design.status = "MODIFIED" if design.status not in ("DRAFT",) else design.status
@@ -359,6 +466,7 @@ async def restore(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design,
     validation = await validation_service.validate(db, tid, design)
     await audit.summary(db, tid, design.id, "version_restored", caller,
                         {"version_no": replaced.version_no if replaced else None},
-                        {"restored_from": no, "version_no": new.version_no, "counts": target.snapshot_counts})
+                        {"restored_from": no, "version_no": new.version_no, "counts": target.snapshot_counts,
+                         "dropped_reuses": dropped_reuses})
     return {"version_no": new.version_no, "restored_from": no, "kept_as": replaced.version_no if replaced else None,
             "validation": validation["summary"], "inputs_restored": payload.get("design_inputs") is not None}

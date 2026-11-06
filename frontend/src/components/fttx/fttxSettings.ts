@@ -7,6 +7,7 @@ export type FttxSettings = Record<string, string | boolean>;
 export const DEFAULT_FTTX_SETTINGS: FttxSettings = {
   deployment_type:'aerial', cascade_architecture:'pcc', pon_architecture:'single_pon', coverage_pct:'100',
   b2b_routing_mode:'road',
+  project_code:'', region:'', state:'', country:'',
   growth_reserve_pct:'0', project_name:'', project_abbreviation:'', max_box_to_box_distance:'250',
   max_box_to_customer_distance:'150', drop_length_tolerance:'1', snap_offset_distance:'1', fat_offset_radius:'0.5',
   splitter_pattern:'1x9,1x9,1x9,1x8', enable_closure_generation:true, fast_mode:false, marker_interval_m:'50',
@@ -39,11 +40,25 @@ const BOOL_KEYS = new Set(['enable_closure_generation','fast_mode','allow_propos
 const NUMBER_KEYS = new Set(['coverage_pct','growth_reserve_pct','max_box_to_box_distance','max_box_to_customer_distance','drop_length_tolerance','snap_offset_distance','fat_offset_radius','marker_interval_m','pole_max_spacing_m','pole_proposal_search_radius_m','ug_spacing_m','ug_duct_diameter_mm','ug_duct_ways','ug_spare_capacity_pct','dr_spacing_m','dr_duct_diameter_mm','dr_duct_ways','olt_launch_power_dbm','optical_splice_loss_db','optical_connector_loss_db','optical_engineering_margin_db','optical_margin_pass_db','optical_margin_marginal_db']);
 const OBJECT_KEYS = new Set(['optical_splitter_library','optical_fiber_atten_db_per_km']);
 
+export function opticalJsonError(value: string): string | undefined {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return 'Enter a JSON object enclosed in { }.';
+    }
+  } catch {
+    return 'Invalid JSON. Check double quotes, commas, and closing braces.';
+  }
+}
+
 export function settingsFromConfig(config: Record<string, unknown> | null | undefined): FttxSettings {
   const out = { ...DEFAULT_FTTX_SETTINGS };
   for (const [key, value] of Object.entries(config ?? {})) {
     if (BOOL_KEYS.has(key)) out[key] = value !== false;
-    else if (value !== undefined && value !== null) out[key] = typeof value === 'object' ? JSON.stringify(value) : String(value);
+    else if (value !== undefined && value !== null) out[key] = typeof value === 'object' ? JSON.stringify(value, null, OBJECT_KEYS.has(key) ? 2 : undefined) : String(value);
+  }
+  for (const key of OBJECT_KEYS) {
+    if (!opticalJsonError(String(out[key]))) out[key] = JSON.stringify(JSON.parse(String(out[key])), null, 2);
   }
   return out;
 }
@@ -61,7 +76,11 @@ export function settingsToConfig(settings: FttxSettings, base: Record<string, un
         out[key] = Number.isFinite(fallback) ? fallback : 0;
       }
     }
-    else if (OBJECT_KEYS.has(key)) { try { out[key] = JSON.parse(String(value)); } catch { /* preserve base until valid JSON */ } }
+    else if (OBJECT_KEYS.has(key)) {
+      const error = opticalJsonError(String(value));
+      if (error) throw new Error(`${key === 'optical_splitter_library' ? 'Optical splitter library' : 'Fiber attenuation'}: ${error}`);
+      out[key] = JSON.parse(String(value));
+    }
     else if (key === 'splitter_pattern') {
       const raw = String(value).trim();
       if (raw.startsWith('[')) {

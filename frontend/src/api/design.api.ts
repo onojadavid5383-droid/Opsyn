@@ -6,7 +6,7 @@
 import type {
   APIResponse, ApprovalOverview, DeploymentAction, DeploymentAdvanceResult, DeploymentItem, DeploymentProgress, PromoteResult, ApprovalRequest, AuditEntry, BoqDiff, Design, DesignCompare, DesignRestoreResult, DesignVersionInfo, DesignBoq, DesignGenerateStatus, DesignImportResult, DesignInputLayer, DesignInputLayerKey,
   DesignInputUploadResult, DesignOpLog, DesignOperationBody, DesignOpResult, DesignRoute, DesignSnap, DesignSnapKind,
-  DesignStatus, DesignSummary, DesignValidation, ImportableRun,
+  BoqChoices, DesignAssetChange, DesignReuse, DesignStatus, PricedBoq, DesignSummary, DesignValidation, ImportableRun,
 } from '@shared';
 import apiClient from './client';
 
@@ -59,6 +59,28 @@ export const designApi = {
 
   features: (id: string) =>
     apiClient.get<APIResponse<GeoJSON.FeatureCollection>>(`/designs/${id}/features`).then(r => r.data.data),
+
+  reuses: (id: string) =>
+    apiClient.get<APIResponse<DesignReuse[]>>(`/designs/${id}/reuses`).then(r => r.data.data),
+
+  /** Reuse, proposed change or proposed retirement of live assets (chunk 1.5c) */
+  assetChanges: (id: string) =>
+    apiClient.get<APIResponse<DesignAssetChange[]>>(`/designs/${id}/asset-changes`).then(r => r.data.data),
+
+  /** Priced BOQ of the working set, and the choices that shape it (chunks 2.4, 2.5) */
+  boqPriced: (id: string) =>
+    apiClient.get<APIResponse<PricedBoq>>(`/designs/${id}/boq-priced`).then(r => r.data.data),
+  boqChoices: (id: string) =>
+    apiClient.get<APIResponse<BoqChoices>>(`/designs/${id}/boq-choices`).then(r => r.data.data),
+  loadBoqTemplate: (id: string, templateId: string) =>
+    apiClient.post<APIResponse<BoqChoices>>(`/designs/${id}/boq-templates`, { template_id: templateId }).then(r => r.data.data),
+  unloadBoqTemplate: (id: string, templateId: string) =>
+    apiClient.delete<APIResponse<BoqChoices>>(`/designs/${id}/boq-templates/${templateId}`).then(r => r.data.data),
+  addBoqAdjustment: (id: string, body: { kind: 'add' | 'exclude'; product_id: string; template_id?: string;
+                                         quantity?: string; reason: string }) =>
+    apiClient.post<APIResponse<BoqChoices>>(`/designs/${id}/boq-adjustments`, body).then(r => r.data.data),
+  deleteBoqAdjustment: (id: string, adjustmentId: string) =>
+    apiClient.delete<APIResponse<BoqChoices>>(`/designs/${id}/boq-adjustments/${adjustmentId}`).then(r => r.data.data),
 
   summary: (id: string) =>
     apiClient.get<APIResponse<DesignSummary>>(`/designs/${id}/summary`).then(r => r.data.data),
@@ -146,8 +168,10 @@ export const designApi = {
   reopen: (id: string) =>
     apiClient.post<APIResponse<{ status: string; version_no: number }>>(`/designs/${id}/reopen`).then(r => r.data.data),
 
-  decide: (requestId: string, decision: 'APPROVE' | 'REJECT', comment: string | null) =>
-    apiClient.post<APIResponse<ApprovalRequest>>(`/approvals/${requestId}/decide`, { decision, comment }).then(r => r.data.data),
+  /** stepNo: the step the reviewer was looking at; the server refuses (409) if it has been decided meanwhile */
+  decide: (requestId: string, decision: 'APPROVE' | 'REJECT', comment: string | null, stepNo?: number) =>
+    apiClient.post<APIResponse<ApprovalRequest>>(`/approvals/${requestId}/decide`,
+      { decision, comment, ...(stepNo ? { step_no: stepNo } : {}) }).then(r => r.data.data),
 
   withdraw: (requestId: string) =>
     apiClient.post<APIResponse<ApprovalRequest>>(`/approvals/${requestId}/withdraw`).then(r => r.data.data),

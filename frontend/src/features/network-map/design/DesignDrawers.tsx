@@ -11,6 +11,7 @@ import { Crosshair, X } from 'lucide-react';
 import type { DesignBoq, DesignIssue, DesignValidation } from '@shared';
 import { SEVERITY_COLOR, SEVERITY_LABEL, designError, formatQuantity, groupIssues } from './designFormat';
 import d from './Design.module.css';
+import { PricedBoq } from './PricedBoq';
 
 function DrawerHead({ title, sub, onClose }: { title: string; sub?: string; onClose: () => void }) {
   return (
@@ -138,6 +139,8 @@ interface BoqProps {
 export function BoqDrawer({ boq, loading, error, onClose }: BoqProps) {
   const devices = boq?.quantities.filter(q => q.group === 'Devices') ?? [];
   const cables = boq?.quantities.filter(q => q.group === 'Cable') ?? [];
+  const existing = boq?.quantities.filter(q => q.group === 'Existing, not purchased') ?? [];
+  const retiring = boq?.quantities.filter(q => q.group === 'To be retired') ?? [];
   // Only the columns the engine actually filled
   const columns = STREET_COLUMNS.filter(c => boq?.streets.some(r => r[c.key] != null && r[c.key] !== ''));
   return (
@@ -149,9 +152,15 @@ export function BoqDrawer({ boq, loading, error, onClose }: BoqProps) {
         {boq && boq.quantities.length === 0 && (
           <p className={d.blockNote}>Nothing to count yet. The BOQ fills in once the design has FDTs, FATs and cables.</p>
         )}
-        {[{ title: 'Devices', rows: devices }, { title: 'Cable', rows: cables }].filter(g => g.rows.length).map(g => (
-          <section key={g.title} className={d.boqGroup}>
+        {[{ title: 'Devices', rows: devices, note: '' }, { title: 'Cable', rows: cables, note: '' },
+          { title: 'Existing, not purchased', rows: existing,
+            note: 'Already standing in the network or on site. Listed for the record; not bought.' },
+          { title: 'To be retired', rows: retiring,
+            note: 'Live assets this design takes out of service at handover. Nothing is bought for them.' }]
+          .filter(g => g.rows.length).map(g => (
+          <section key={g.title} className={d.boqGroup} aria-label={g.title}>
             <h3>{g.title}</h3>
+            {g.note && <p className={d.blockNote}>{g.note}</p>}
             <table className={d.boqTable}>
               <thead><tr><th scope="col">Item</th><th scope="col" className={d.num}>Quantity</th></tr></thead>
               <tbody>
@@ -165,6 +174,7 @@ export function BoqDrawer({ boq, loading, error, onClose }: BoqProps) {
             </table>
           </section>
         ))}
+        <PricedBoq />
         {boq?.street_boq_available && boq.streets.length > 0 && columns.length > 0 && (
           <section className={d.boqGroup}>
             <h3>By street <span className={d.groupN}>FTTx engine</span></h3>

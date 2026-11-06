@@ -35,6 +35,7 @@ from app.modules.fttx_designer.config_io import config_from_dict
 from app.modules.fttx_designer.engine.pipeline import run_fttx_design
 from app.modules.fttx_designer.geojson_io import build_input_layers, layer_to_geojson, layer_to_rows
 from app.modules.fttx_designer.models import FttxDesignRun, FttxDesignRunLayer, FttxDesignRunOutput
+from tests.integration.gis_harness import a_project
 
 DB_URL = os.environ.get("NETWORK_GIS_DB_URL")
 pytestmark = [
@@ -83,7 +84,7 @@ async def db():
 
 
 async def new_design(db, name, with_inputs=True):
-    project = (await db.execute(text("SELECT id FROM projects WHERE tenant_id = :t LIMIT 1"), {"t": TENANT})).scalar_one()
+    project = await a_project(db, TENANT)
     out = await service.create_design(db, TENANT, CALLER, str(project), DesignCreate(name=name))
     d = await service.load_design(db, TENANT, out.id)
     if with_inputs:
@@ -165,7 +166,7 @@ async def test_generate_queues_a_run_from_the_design_inputs(db, design, live_pol
     assert exc.value.status_code == 409 and "already running" in exc.value.detail
 
 
-async def test_the_run_becomes_a_new_auto_version(db, design):
+async def test_the_run_becomes_a_new_auto_version(db, design, live_pole):
     run = await auto_design.latest_run(db, TENANT, design.id)
     output = await run_like_the_task(db, run)
     pole_fc = next(r.geojson for r in (await db.execute(
@@ -183,11 +184,13 @@ async def test_the_run_becomes_a_new_auto_version(db, design):
     assert "validated_at" in v.validation_summary and isinstance(v.validation_summary["engine_findings"], list)
     assert run.design_version_id == v.id
 
-    # The live pole came back as an existing pole of the design
-    pole = (await db.execute(text("""
-        SELECT attributes FROM net_assets WHERE design_id = :d AND asset_type = 'POLE' AND attributes->>'live_asset_code' = 'POLE-AUTO-LIVE'
-    """), {"d": design.id})).scalar_one_or_none()
-    assert pole is not None and pole["existing"] is True
+    # The live pole is reused, not copied into the design (chunk 1.4)
+    copies = (await db.execute(text("""
+        SELECT count(*) FROM net_assets WHERE design_id = :d AND asset_type = 'POLE' AND attributes->>'live_asset_code' = 'POLE-AUTO-LIVE'
+    """), {"d": design.id})).scalar_one()
+    reused = (await db.execute(text("SELECT asset_id FROM design_asset_refs WHERE design_id = :d AND change_kind = 'REUSE'"),
+                               {"d": design.id})).scalars().all()
+    assert copies == 0 and reused == [live_pole]
 
     # Every FAT is fed; drops go straight to the premises and are not flagged
     issues = await auto_design.validation_service.stored_issues(db, TENANT, design.id)

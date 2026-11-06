@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import heapq
+import math
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from .domain import RoadSegment, SupportStructure
@@ -32,6 +33,7 @@ def build_pole_graph(
     topology=None,
     max_junction_span_m: float = 60.0,
     edge_paths: Optional[Dict[Tuple[int, int], List[QgsPointXY]]] = None,
+    max_road_match_m: float = _MAX_ROAD_MATCH_M,
 ) -> Tuple[List[SupportStructure], Dict[int, Dict[int, float]]]:
     """Connect consecutive poles along each road into a weighted graph.
 
@@ -60,7 +62,7 @@ def build_pole_graph(
             if geometry is None or geometry.isEmpty():
                 continue
             distance = float(dist_calc.distance(geometry, pole_geometry))
-            if distance <= _MAX_ROAD_MATCH_M:
+            if distance <= max_road_match_m:
                 chainage = float(geometry.lineLocatePoint(pole_geometry))
                 candidates.append((distance, road_id, chainage))
         if not candidates:
@@ -69,7 +71,7 @@ def build_pole_graph(
         best_distance = candidates[0][0]
         best_road_geometry = roads[candidates[0][1]].geometry
         for distance, road_id, chainage in candidates:
-            if distance > min(_MAX_ROAD_MATCH_M, best_distance + _JUNCTION_ROAD_MATCH_DELTA_M):
+            if distance > min(max_road_match_m, best_distance + _JUNCTION_ROAD_MATCH_DELTA_M):
                 break
             if road_id != candidates[0][1]:
                 candidate_geometry = roads[road_id].geometry
@@ -93,7 +95,7 @@ def build_pole_graph(
         paths[(left, right)] = compact
         paths[(right, left)] = list(reversed(compact))
 
-    def road_span(road_id: int, left: int, right: int) -> List[QgsPointXY]:
+    def road_path(road_id: int, start: QgsPointXY, end: QgsPointXY) -> List[QgsPointXY]:
         geometry = roads[road_id].geometry
         parts = geometry.asMultiPolyline() if geometry.isMultipart() else [geometry.asPolyline()]
         best = None
@@ -101,27 +103,30 @@ def build_pole_graph(
             if len(part) < 2:
                 continue
             line = QgsGeometry.fromPolylineXY(part)
-            a = float(line.lineLocatePoint(QgsGeometry.fromPointXY(poles[left].geometry)))
-            b = float(line.lineLocatePoint(QgsGeometry.fromPointXY(poles[right].geometry)))
-            if best is None or a + b < best[0]:
-                best = (a + b, part, a, b)
+            start_geom, end_geom = QgsGeometry.fromPointXY(start), QgsGeometry.fromPointXY(end)
+            proximity = dist_calc.distance(line, start_geom) + dist_calc.distance(line, end_geom)
+            if best is None or proximity < best[0]:
+                best = (proximity, part, line)
         if best is None:
-            return [poles[left].geometry, poles[right].geometry]
-        _, part, a, b = best
-        line = QgsGeometry.fromPolylineXY(part)
-        points: List[QgsPointXY] = [
-            poles[left].geometry, line.interpolate(a).asPoint()
-        ]
+            return [start, end]
+        _, part, line = best
+        a = float(line.lineLocatePoint(QgsGeometry.fromPointXY(start)))
+        b = float(line.lineLocatePoint(QgsGeometry.fromPointXY(end)))
         lo, hi = sorted((a, b))
+        intermediate = []
         travelled = 0.0
         for p, q in zip(part, part[1:]):
-            travelled += dist_calc.distance_points(p, q)
+            # lineLocatePoint/interpolate use CRS units, not geodesic metres.
+            travelled += math.hypot(q.x() - p.x(), q.y() - p.y())
             if lo + 1e-6 < travelled < hi - 1e-6:
-                points.append(q)
-        points.extend([line.interpolate(b).asPoint(), poles[right].geometry])
+                intermediate.append(q)
         if a > b:
-            points.reverse()
-        return points
+            intermediate.reverse()
+        return [start, line.interpolate(a).asPoint(), *intermediate,
+                line.interpolate(b).asPoint(), end]
+
+    def road_span(road_id: int, left: int, right: int) -> List[QgsPointXY]:
+        return road_path(road_id, poles[left].geometry, poles[right].geometry)
 
     for road_id, members in road_members.items():
         members.sort(key=lambda item: item[0])
@@ -134,122 +139,168 @@ def build_pole_graph(
                 continue
             add_edge(left, right, road_span(road_id, left, right))
 
-    # RoadTopologyEngine heals near-miss endpoints and un-noded T-junctions
-    # in its graph, while the source road geometries remain unchanged. Exact
-    # geometry intersection therefore leaves the support graph fragmented.
-    # Join the nearest pole on each incident road at those healed junctions.
-    if topology is not None and max_junction_span_m > 0:
-        def connect_at(point: QgsPointXY, incident_roads: Sequence[int]) -> None:
-            candidates: List[int] = []
-            for road_id in incident_roads:
-                members = road_members.get(road_id, ())
-                if not members:
-                    continue
-                road = roads.get(road_id)
-                geometry = getattr(road, "geometry", None) if road else None
-                if geometry is None or geometry.isEmpty():
-                    continue
-                chainage = float(geometry.lineLocatePoint(
-                    QgsGeometry.fromPointXY(point)
-                ))
-                _, pole_index = min(members, key=lambda item: abs(item[0] - chainage))
-                pole_distance = dist_calc.distance_points(poles[pole_index].geometry, point)
-                # A topology junction is a turn point, not permission to span
-                # an entire block diagonally. Only supports physically at the
-                # junction can transfer between its incident road corridors.
-                if pole_distance <= 12.0:
-                    candidates.append(pole_index)
-            # A repaired junction needs support from at least two distinct
-            # poles. The direct span cap prevents a topology repair from
-            # creating an implausibly long aerial hop.
-            for offset, left in enumerate(candidates):
-                for right in candidates[offset + 1:]:
-                    if left == right:
-                        continue
-                    span = dist_calc.distance_points(
-                        poles[left].geometry, poles[right].geometry
-                    )
-                    if span > 24.0:
-                        continue
-                    adjacency[left][right] = min(
-                        adjacency[left].get(right, float("inf")), span
-                    )
-                    adjacency[right][left] = min(
-                        adjacency[right].get(left, float("inf")), span
-                    )
-                    paths[(left, right)] = [poles[left].geometry, point, poles[right].geometry]
-                    paths[(right, left)] = list(reversed(paths[(left, right)]))
+    # Road joins may lie between supports. Transfer through junctions only
+    # along road geometry, within the configured span limit, and with support
+    # for a substantial direction change.
+    if max_junction_span_m > 0:
+        def supported_path(points, support_indices):
+            compact = []
+            for point in points:
+                if not compact or dist_calc.distance_points(point, compact[-1]) > 1e-6:
+                    compact.append(point)
+            length = sum(dist_calc.distance_points(a, b) for a, b in zip(compact, compact[1:]))
+            if length > max_junction_span_m + 1e-6:
+                return False
+            for before, corner, after in zip(compact, compact[1:], compact[2:]):
+                incoming = (corner.x() - before.x(), corner.y() - before.y())
+                outgoing = (after.x() - corner.x(), after.y() - corner.y())
+                angle = abs(math.degrees(math.atan2(
+                    incoming[0] * outgoing[1] - incoming[1] * outgoing[0],
+                    incoming[0] * outgoing[0] + incoming[1] * outgoing[1])))
+                if angle >= 40.0 and not any(
+                    dist_calc.distance_points(poles[index].geometry, corner) <= 12.0
+                    for index in support_indices
+                ):
+                    return False
+            return True
 
-        for node_id, node_data in getattr(topology, "_nodes", {}).items():
-            incident = sorted(
-                road_id for road_id in node_data.get("edges", set())
-                if road_id in roads
-            )
-            if len(incident) > 1:
-                connect_at(node_data["point"], incident)
+        # Junctions: every point where road centre-lines meet, i.e. shared
+        # endpoints, T-junctions and crossings on a road's interior. The road
+        # router nodes the network the same way (unary union), so the support
+        # graph agrees with it about which streets connect.
+        junction_roads: Dict[Tuple[float, float], set] = {
+            key: set(incident) for key, incident in _road_junctions(roads).items()
+        }
+        # Virtual connectors are explicitly repaired road gaps, not arbitrary
+        # proximity links between parallel streets or separate networks.
+        # RoadTopologyEngine gives each one its own negative road id.
+        links: List[Tuple[Tuple[float, float], Tuple[float, float]]] = []
+        if topology is not None:
+            node_points = getattr(topology, "node_points", {})
+            topo_nodes = getattr(topology, "_nodes", {})
+            for node_id, edges in getattr(topology, "adj", {}).items():
+                for neighbor_id, road_id, _weight in edges:
+                    if road_id >= 0 or node_id >= neighbor_id:
+                        continue
+                    left_point, right_point = node_points.get(node_id), node_points.get(neighbor_id)
+                    if left_point is None or right_point is None:
+                        continue
+                    keys = []
+                    for point, nid in ((left_point, node_id), (right_point, neighbor_id)):
+                        key = (round(point.x(), 6), round(point.y(), 6))
+                        junction_roads.setdefault(key, set()).update(
+                            rid for rid in topo_nodes.get(nid, {}).get("edges", set()) if rid in roads)
+                        keys.append(key)
+                    links.append((keys[0], keys[1]))
 
-        # Virtual connectors join two distinct topology nodes (road_id=-1).
-        # Apply the same support-span check across their small repaired gap.
-        for node_id, edges in getattr(topology, "adj", {}).items():
-            for neighbor_id, road_id, _weight in edges:
-                if road_id != -1 or node_id >= neighbor_id:
+        # Corridor graph: poles and junctions are stops along each road; a
+        # road piece joins consecutive stops. Short pole-less links between
+        # junctions (split ways, slip roads) are walked through, not dead ends.
+        stops: Dict[int, List[Tuple[float, tuple]]] = {}
+        for road_id, members in road_members.items():
+            for chainage, pole_index in members:
+                stops.setdefault(road_id, []).append((chainage, ("p", pole_index)))
+        for key, incident in junction_roads.items():
+            for road_id in incident:
+                if road_id not in roads:
                     continue
-                left_roads = getattr(topology, "_nodes", {}).get(
-                    node_id, {}
-                ).get("edges", set())
-                right_roads = getattr(topology, "_nodes", {}).get(
-                    neighbor_id, {}
-                ).get("edges", set())
-                left_point = getattr(topology, "node_points", {}).get(node_id)
-                right_point = getattr(topology, "node_points", {}).get(neighbor_id)
-                if left_point is None or right_point is None:
+                chainage = float(roads[road_id].geometry.lineLocatePoint(
+                    QgsGeometry.fromPointXY(QgsPointXY(*key))))
+                stops.setdefault(road_id, []).append((chainage, ("j", key)))
+
+        def stop_point(node: tuple) -> QgsPointXY:
+            return poles[node[1]].geometry if node[0] == "p" else QgsPointXY(*node[1])
+
+        corridor: Dict[tuple, List[Tuple[tuple, List[QgsPointXY], float]]] = {}
+
+        def link(a: tuple, b: tuple, points: List[QgsPointXY]) -> None:
+            length = sum(dist_calc.distance_points(p, q) for p, q in zip(points, points[1:]))
+            corridor.setdefault(a, []).append((b, points, length))
+            corridor.setdefault(b, []).append((a, list(reversed(points)), length))
+
+        for road_id, items in stops.items():
+            items.sort(key=lambda item: item[0])
+            for (_, a), (_, b) in zip(items, items[1:]):
+                if a != b:
+                    link(a, b, road_path(road_id, stop_point(a), stop_point(b)))
+        for a, b in links:
+            link(("j", a), ("j", b), [QgsPointXY(*a), QgsPointXY(*b)])
+
+        # From every pole, search outward through junctions (never through
+        # another pole) within the span limit; each pole reached that way is
+        # joined if the turns on the path are supported.
+        for source in range(len(poles)):
+            start_node = ("p", source)
+            if start_node not in corridor:
+                continue
+            best = {start_node: 0.0}
+            previous: Dict[tuple, Tuple[tuple, List[QgsPointXY]]] = {}
+            order = 0
+            queue: List[Tuple[float, int, tuple]] = [(0.0, order, start_node)]
+            while queue:
+                cost, _, node = heapq.heappop(queue)
+                if cost > best.get(node, float("inf")):
                     continue
-                connect_at(left_point, sorted(left_roads))
-                connect_at(right_point, sorted(right_roads))
-                # Pair the nearest supported pole at either connector end.
-                def nearest_for(road_ids, point):
-                    nearby = []
-                    for rid in road_ids:
-                        members = road_members.get(rid, ())
-                        if not members:
-                            continue
-                        road = roads[rid]
-                        chainage = float(road.geometry.lineLocatePoint(
-                            QgsGeometry.fromPointXY(point)
-                        ))
-                        _, pole_index = min(members, key=lambda item: abs(item[0] - chainage))
-                        nearby.append(pole_index)
-                    nearby = [
-                        index for index in nearby
-                        if dist_calc.distance_points(poles[index].geometry, point)
-                        <= 12.0
-                    ]
-                    return min(
-                        nearby,
-                        key=lambda index: dist_calc.distance_points(
-                            poles[index].geometry, point
-                        ),
-                    ) if nearby else None
-                left_pole = nearest_for(left_roads, left_point)
-                right_pole = nearest_for(right_roads, right_point)
-                if left_pole is not None and right_pole is not None and left_pole != right_pole:
-                    span = dist_calc.distance_points(
-                        poles[left_pole].geometry, poles[right_pole].geometry
-                    )
-                    if span <= 24.0:
-                        adjacency[left_pole][right_pole] = min(
-                            adjacency[left_pole].get(right_pole, float("inf")), span
-                        )
-                        adjacency[right_pole][left_pole] = min(
-                            adjacency[right_pole].get(left_pole, float("inf")), span
-                        )
-                        paths[(left_pole, right_pole)] = [
-                            poles[left_pole].geometry, left_point, right_point,
-                            poles[right_pole].geometry,
-                        ]
-                        paths[(right_pole, left_pole)] = list(reversed(paths[(left_pole, right_pole)]))
+                if node[0] == "p" and node != start_node:
+                    pieces = []
+                    current = node
+                    while current != start_node:
+                        before, points = previous[current]
+                        pieces.append(points)
+                        current = before
+                    if len(pieces) > 1:  # through at least one junction
+                        path = [point for points in reversed(pieces) for point in points]
+                        if supported_path(path, (source, node[1])):
+                            add_edge(source, node[1], path)
+                    continue
+                for neighbor, points, length in corridor.get(node, ()):
+                    candidate = cost + length
+                    if candidate > max_junction_span_m + 1e-6:
+                        continue
+                    if candidate < best.get(neighbor, float("inf")):
+                        best[neighbor] = candidate
+                        previous[neighbor] = (node, points)
+                        order += 1
+                        heapq.heappush(queue, (candidate, order, neighbor))
 
     return poles, adjacency
+
+
+def _road_junctions(roads: Dict[int, RoadSegment]) -> Dict[Tuple[float, float], set]:
+    """Points where two or more road centre-lines meet, with their roads."""
+    from shapely.geometry import MultiPoint, Point
+    from shapely.strtree import STRtree
+
+    ids, shapes = [], []
+    for road_id, road in roads.items():
+        geometry = getattr(road, "geometry", None)
+        if geometry is None or geometry.isEmpty():
+            continue
+        ids.append(road_id)
+        shapes.append(geometry._geom)
+    junctions: Dict[Tuple[float, float], set] = {}
+    if len(shapes) < 2:
+        return junctions
+    tree = STRtree(shapes)
+    for left, shape in enumerate(shapes):
+        for right in tree.query(shape):
+            right = int(right)
+            if right <= left:
+                continue
+            meeting = shape.intersection(shapes[right])
+            if meeting.is_empty:
+                continue
+            # Overlapping stretches meet along a line: join at its ends.
+            points = []
+            for part in getattr(meeting, "geoms", [meeting]):
+                if isinstance(part, Point):
+                    points.append(part)
+                elif hasattr(part, "boundary"):
+                    points.extend(getattr(part.boundary, "geoms", []))
+            for point in MultiPoint(points).geoms if points else []:
+                key = (round(point.x, 6), round(point.y, 6))
+                junctions.setdefault(key, set()).update((ids[left], ids[right]))
+    return junctions
 
 
 def route_between_supports(

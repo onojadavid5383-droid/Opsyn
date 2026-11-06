@@ -72,6 +72,13 @@ def _in_range(coords: Any) -> bool:
     return all(_in_range(c) for c in coords)
 
 
+def _coordinates_2d(coords: Any) -> list:
+    """Design input geometry is stored in 2D; ignore optional elevation."""
+    if coords and isinstance(coords[0], (int, float)):
+        return list(coords[:2])
+    return [_coordinates_2d(c) for c in coords]
+
+
 def _check_geometry(layer: str, geom: dict[str, Any]) -> str | None:
     gtype = geom.get("type")
     if gtype not in GEOMETRY_TYPES[layer]:
@@ -145,6 +152,7 @@ def parse_input_file(layer: str, filename: str, data: bytes) -> ParsedInputs:
                 no_count += 1
                 count = 1
             props["customers"] = count
+        geom = {"type": geom["type"], "coordinates": _coordinates_2d(geom["coordinates"])}
         out.features.append({"geometry": geom, "properties": _json_safe(props)})
 
     if not out.features and not out.errors:

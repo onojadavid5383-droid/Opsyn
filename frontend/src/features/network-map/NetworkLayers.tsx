@@ -45,6 +45,8 @@ export interface PickedAsset {
   name: string;
   lifecycle_status: NetLifecycleStatus;
   lngLat: [number, number];
+  /** 'live': picked from the live network (map search); only these can be reused by a design */
+  source?: 'live' | 'design';
 }
 export interface PickedCable {
   kind: 'cable';
