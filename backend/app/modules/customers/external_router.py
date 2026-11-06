@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import hmac as hmac_lib
 import json
+import logging
 import uuid
 from typing import Any, Optional
 
@@ -28,6 +29,10 @@ from app.modules.customers.service import customer_service
 from app.modules.webhooks.models import WebhookApiKey
 
 router = APIRouter()
+log_ = logging.getLogger("opsyn.external")
+
+# Only the Finance App may confirm payments; other apps' keys are rejected.
+PAYMENT_CONFIRM_APP = "finance"
 
 
 # ── HMAC helpers ──────────────────────────────────────────────
@@ -161,7 +166,9 @@ async def receive_external_task(
         }
 
     log.status = 'processing'
+    await db.flush()
 
+    savepoint = await db.begin_nested()
     try:
         dept_id: Optional[uuid.UUID] = None
         if payload.get('department_id'):
@@ -186,6 +193,7 @@ async def receive_external_task(
             currency               = payload.get('currency', 'NGN'),
         )
 
+        await savepoint.commit()
         log.status = 'success'
         import datetime
         log.processed_at = datetime.datetime.utcnow()
@@ -200,10 +208,8 @@ async def receive_external_task(
         }
 
     except Exception as exc:
-        log.status = 'failed'
-        log.error  = str(exc)
-        await db.commit()
-        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, f"Processing failed: {exc}")
+        await _fail(db, savepoint, log, exc)
+        raise _internal_error(log)
 
 
 # ══════════════════════════════════════════════════════════════
@@ -245,6 +251,14 @@ async def confirm_payment(
     # Verify HMAC before any processing
     await _resolve_tenant_and_verify(db, tenant_id, x_webhook_app, raw_body, x_webhook_signature)
 
+    # Authenticated -- now authorise: only the Finance App confirms payments.
+    # Checked after the signature so an unauthenticated caller learns nothing.
+    if x_webhook_app != PAYMENT_CONFIRM_APP:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            f"Only the '{PAYMENT_CONFIRM_APP}' app may confirm payments.",
+        )
+
     # Idempotency check
     log = await _log_external_event(db, tenant_id, x_webhook_app, payload, x_webhook_ref)
     if log.status in ('success', 'processing'):
@@ -252,7 +266,12 @@ async def confirm_payment(
         return {"success": True, "idempotent": True, "log_id": str(log.id)}
 
     log.status = 'processing'
+    await db.flush()
 
+    # Everything below runs in a savepoint: if the confirmation is rejected,
+    # the PaymentConfirmation row and any partial pipeline writes roll back,
+    # and only the 'failed' log entry is committed.
+    savepoint = await db.begin_nested()
     try:
         pr_id_raw = payload.get('payment_request_id')
         if not pr_id_raw:
@@ -277,6 +296,7 @@ async def confirm_payment(
             caller               = None,
         )
 
+        await savepoint.commit()
         log.status = 'success'
         import datetime
         log.processed_at = datetime.datetime.utcnow()
@@ -291,12 +311,31 @@ async def confirm_payment(
         }
 
     except ValueError as exc:
-        log.status = 'failed'
-        log.error  = str(exc)
-        await db.commit()
+        # Validation failures are the caller's to fix, so the reason is returned.
+        await _fail(db, savepoint, log, exc)
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc))
     except Exception as exc:
-        log.status = 'failed'
-        log.error  = str(exc)
-        await db.commit()
-        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, f"Processing failed: {exc}")
+        await _fail(db, savepoint, log, exc)
+        raise _internal_error(log)
+
+
+# ── Failure helpers ───────────────────────────────────────────
+
+async def _fail(db: AsyncSession, savepoint, log: ExternalTaskLog, exc: Exception) -> None:
+    """Roll back the work in the savepoint, then record the failure on the
+    log row (outside the savepoint, so it survives) and commit it."""
+    if savepoint.is_active:
+        await savepoint.rollback()
+    log.status = 'failed'
+    log.error  = str(exc)[:2000]
+    await db.commit()
+
+
+def _internal_error(log: ExternalTaskLog) -> HTTPException:
+    """Generic 500: details go to the server log and the ExternalTaskLog row,
+    never to the caller."""
+    log_.exception("external_webhook_failed", extra={"log_id": str(log.id)})
+    return HTTPException(
+        status.HTTP_500_INTERNAL_SERVER_ERROR,
+        f"Processing failed. Reference: {log.id}",
+    )

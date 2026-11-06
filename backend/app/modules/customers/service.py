@@ -34,6 +34,29 @@ def _actor_label(user: Optional[User]) -> str:
     return user.username
 
 
+# ── Payment confirmation checks ───────────────────────────────
+
+def _check_amount_paid(pr: "PaymentRequest", payload: dict) -> None:
+    """Raise ValueError unless payload.amount_paid equals pr.amount exactly
+    (2 d.p.), and payload.currency, when given, matches pr.currency."""
+    from decimal import Decimal, InvalidOperation
+
+    raw = payload.get("amount_paid")
+    if raw is None or isinstance(raw, bool):
+        raise ValueError("payload.amount_paid is required.")
+    try:
+        paid = Decimal(str(raw)).quantize(Decimal("0.01"))
+    except (InvalidOperation, ValueError):
+        raise ValueError("payload.amount_paid must be a number.")
+    due = Decimal(str(pr.amount or 0)).quantize(Decimal("0.01"))
+    if paid != due:
+        raise ValueError(f"amount_paid {paid} does not match the amount due {due}.")
+
+    currency = payload.get("currency")
+    if currency is not None and str(currency).upper() != (pr.currency or "").upper():
+        raise ValueError(f"currency {currency} does not match the request currency {pr.currency}.")
+
+
 # ── Payment link helpers ──────────────────────────────────────
 
 async def _generate_payment_link(
@@ -396,11 +419,25 @@ class CustomerService:
         if not pr:
             raise ValueError(f"PaymentRequest {payment_request_id} not found.")
 
+        # A request can be paid once. Without this, a second confirmation with
+        # a different X-Webhook-Ref slips past the idempotency check and
+        # creates a duplicate project for the same payment.
+        if pr.status == 'paid':
+            raise ValueError("This payment request has already been confirmed as paid.")
+
+        # The amount collected must match what was requested; a mismatch
+        # (partial or over-payment) is rejected for finance review rather than
+        # activating the customer.
+        _check_amount_paid(pr, confirmation_payload)
+
         pr.status     = 'paid'
         pr.updated_at = datetime.datetime.utcnow()
 
         customer = (await db.execute(
-            select(Customer).where(Customer.id == pr.customer_id)
+            select(Customer).where(
+                Customer.id        == pr.customer_id,
+                Customer.tenant_id == tenant_id,
+            )
         )).scalar_one_or_none()
         if not customer:
             raise ValueError("Customer not found for this payment request.")
