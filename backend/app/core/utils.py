@@ -9,10 +9,15 @@ from fastapi import Request
 
 
 def get_client_ip(request: Request) -> Optional[str]:
-    """Extract the real client IP, honouring X-Forwarded-For behind a proxy."""
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    """Return the client IP for audit logging.
+
+    Deliberately does NOT read X-Forwarded-For itself: any client can send
+    that header, so trusting it here would let a caller write an arbitrary IP
+    into the audit trail. Proxy resolution happens once, at the edge -- nginx
+    overwrites X-Forwarded-For with $remote_addr and uvicorn runs with
+    --proxy-headers (docker-compose.prod.yml), so request.client.host is
+    already the real client address behind the proxy.
+    """
     if request.client:
         return request.client.host
     return None

@@ -1390,8 +1390,12 @@ async def reassign_task(
     req:     ReassignRequest = ...,
     db:      AsyncSession    = Depends(get_db),
     caller:  User            = Depends(get_current_user),
+    request: Request         = ...,
 ):
-    task = await task_workflow_service.reassign_task(db, task_id, req.to_user_id, caller, reason=req.reason)
+    task = await task_workflow_service.reassign_task(
+        db, task_id, req.to_user_id, caller, reason=req.reason,
+        ip_address=get_client_ip(request),
+    )
     await db.commit()
     return {"success": True, "data": _task_dict(task)}
 
@@ -1408,6 +1412,7 @@ async def forward_task(
 ):
     task = await task_workflow_service.forward_task(
         db, task_id, req.to_user_id, caller, note=req.note,
+        ip_address=get_client_ip(request),
     )
     await db.commit()
     return {"success": True, "data": _task_dict(task)}
@@ -1436,8 +1441,12 @@ async def forward_dept(
     req:     ForwardDeptRequest = ...,
     db:      AsyncSession      = Depends(get_db),
     caller:  User              = Depends(get_current_user),
+    request: Request           = ...,
 ):
-    task = await task_workflow_service.forward_dept(db, task_id, req.to_dept_id, caller, note=req.note)
+    task = await task_workflow_service.forward_dept(
+        db, task_id, req.to_dept_id, caller, note=req.note,
+        ip_address=get_client_ip(request),
+    )
     await db.commit()
     return {"success": True, "data": _task_dict(task)}
 
@@ -1448,8 +1457,11 @@ async def return_dept(
     req:     ReturnDeptRequest = ...,
     db:      AsyncSession      = Depends(get_db),
     caller:  User              = Depends(get_current_user),
+    request: Request           = ...,
 ):
-    task = await task_workflow_service.return_dept(db, task_id, req.reason, caller)
+    task = await task_workflow_service.return_dept(
+        db, task_id, req.reason, caller, ip_address=get_client_ip(request),
+    )
     await db.commit()
     return {"success": True, "data": _task_dict(task)}
 
