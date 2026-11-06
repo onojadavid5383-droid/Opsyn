@@ -1022,7 +1022,9 @@ async def upload_asset_file(
             detail=f"Invalid asset_type '{asset_type}'. Must be one of: {', '.join(sorted(_VALID_UPLOAD_TYPES))}",
         )
 
-    file_bytes = await file.read()
+    from app.modules.infrastructure.upload_service import MAX_UPLOAD_SIZE_BYTES
+    from app.modules.infrastructure.xlsx_safety import read_upload_capped
+    file_bytes = await read_upload_capped(file, MAX_UPLOAD_SIZE_BYTES)
 
     # Create session record so run_full_validation has a session_id to reference
     session_obj = InfraUploadSession(
@@ -1342,7 +1344,9 @@ async def upload_deletion_file(
             detail=f"Invalid asset_type '{asset_type}'. Must be one of: {', '.join(sorted(_VALID_DELETION_TYPES))}",
         )
 
-    file_bytes = await file.read()
+    from app.modules.infrastructure.upload_service import MAX_UPLOAD_SIZE_BYTES
+    from app.modules.infrastructure.xlsx_safety import read_upload_capped
+    file_bytes = await read_upload_capped(file, MAX_UPLOAD_SIZE_BYTES)
     filename   = file.filename or "deletion.xlsx"
 
     # Layer 1: file format + header validation

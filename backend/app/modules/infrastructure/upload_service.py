@@ -113,6 +113,12 @@ def validate_file(file_bytes: bytes, filename: str) -> FileValidationResult:
         )
         return FileValidationResult(valid=False, errors=errors)
 
+    # Zip-bomb / XXE guard before openpyxl touches the archive.
+    from app.modules.infrastructure.xlsx_safety import check_xlsx_archive
+    archive_errors = check_xlsx_archive(file_bytes)
+    if archive_errors:
+        return FileValidationResult(valid=False, errors=archive_errors)
+
     try:
         openpyxl.load_workbook(io.BytesIO(file_bytes), read_only=True, data_only=True)
     except Exception as exc:

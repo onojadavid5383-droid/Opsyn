@@ -38,6 +38,7 @@ python-multipart>=0.0.9,<0.1
 
 # ── Excel upload / report generation ─────────────────────────
 openpyxl>=3.1,<4.0
+defusedxml>=0.7,<0.8             # openpyxl parses workbook XML through it when installed (XXE / entity bombs)
 
 # ── Auth & Security ───────────────────────────────────────────
 # PyJWT replaces python-jose (unmaintained). Passwords use bcrypt directly;
