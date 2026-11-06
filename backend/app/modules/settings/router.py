@@ -631,6 +631,15 @@ class OltMapCreate(BaseModel):
     longitude:       Optional[float] = None
 
 
+def _validated_smartolt_url(url: str) -> str:
+    """422 unless `url` is a safe outbound https destination (url_safety)."""
+    from app.core.url_safety import UnsafeURLError, validate_outbound_url
+    try:
+        return validate_outbound_url(url)
+    except UnsafeURLError as exc:
+        raise HTTPException(422, f"Invalid SmartOLT api_url: {exc}")
+
+
 def _cfg_dict(c) -> dict:
     return {
         "id":                    str(c.id),
@@ -675,7 +684,7 @@ async def create_smartolt_config(
     cfg = SmartOLTConfig(
         tenant_id             = tenant_id,
         api_key               = payload.api_key,
-        api_url               = payload.api_url or "https://app.smartolt.com",
+        api_url               = _validated_smartolt_url(payload.api_url or "https://app.smartolt.com"),
         webhook_secret        = payload.webhook_secret,
         polling_enabled       = payload.polling_enabled or False,
         polling_interval_secs = payload.polling_interval_secs or 60,
@@ -702,7 +711,7 @@ async def update_smartolt_config(
     if not cfg:
         raise HTTPException(404, "SmartOLT config not found — use POST to create.")
     if payload.api_key               is not None: cfg.api_key               = payload.api_key
-    if payload.api_url               is not None: cfg.api_url               = payload.api_url
+    if payload.api_url               is not None: cfg.api_url               = _validated_smartolt_url(payload.api_url)
     if payload.webhook_secret        is not None: cfg.webhook_secret        = payload.webhook_secret
     if payload.polling_enabled       is not None: cfg.polling_enabled       = payload.polling_enabled
     if payload.polling_interval_secs is not None: cfg.polling_interval_secs = payload.polling_interval_secs

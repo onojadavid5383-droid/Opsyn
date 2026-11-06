@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import json
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 import structlog
@@ -69,6 +70,14 @@ async def _poll_tenant(config: Any, engine) -> None:
     if not api_key:
         return
 
+    # Re-validate the tenant-configured URL right before calling it.
+    from app.core.url_safety import UnsafeURLError, assert_outbound_url
+    try:
+        await assert_outbound_url(api_url)
+    except UnsafeURLError as exc:
+        log.warning("smartolt_poll_blocked_unsafe_url", tenant_id=str(tenant_id), reason=str(exc))
+        return
+
     async with Session() as db:
         olt_maps = (await db.execute(
             select(SmartOLTOltMap).where(
@@ -83,7 +92,7 @@ async def _poll_tenant(config: Any, engine) -> None:
         for olt_map in olt_maps:
             try:
                 resp = await client.get(
-                    f"{api_url}/api/v1/olts/{olt_map.smartolt_olt_id}/alarms",
+                    f"{api_url}/api/v1/olts/{quote(str(olt_map.smartolt_olt_id), safe='')}/alarms",
                     headers={"Authorization": f"Bearer {api_key}"},
                 )
                 if resp.status_code != 200:

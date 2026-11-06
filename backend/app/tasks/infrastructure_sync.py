@@ -8,6 +8,8 @@ import asyncio
 import logging
 from datetime import datetime as _dt, timezone as _tz
 
+from urllib.parse import quote
+
 import httpx
 from celery import shared_task
 from sqlalchemy import select
@@ -53,6 +55,16 @@ async def _sync_all() -> None:
 
 
 async def _sync_tenant(db, cfg: SmartOLTConfig) -> None:
+    from app.core.url_safety import UnsafeURLError, assert_outbound_url
+
+    api_url = (cfg.api_url or "https://app.smartolt.com").rstrip("/")
+    # Re-validate the tenant-configured URL right before calling it.
+    try:
+        await assert_outbound_url(api_url)
+    except UnsafeURLError as exc:
+        logger.warning("SmartOLT port sync skipped for tenant %s: %s", cfg.tenant_id, exc)
+        return
+
     headers = {"Authorization": f"Bearer {cfg.api_key}"} if cfg.api_key else {}
 
     olt_maps = (await db.execute(
@@ -66,7 +78,7 @@ async def _sync_tenant(db, cfg: SmartOLTConfig) -> None:
         for olt_map in olt_maps:
             try:
                 resp = await client.get(
-                    f"{cfg.api_url}/api/v1/olts/{olt_map.smartolt_olt_id}/ports",
+                    f"{api_url}/api/v1/olts/{quote(str(olt_map.smartolt_olt_id), safe='')}/ports",
                     headers=headers,
                 )
                 if resp.status_code != 200:
