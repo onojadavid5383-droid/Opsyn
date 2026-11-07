@@ -916,6 +916,11 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
 
         cable_router.b2b_routing_mode = config.b2b_routing_mode.value
         if config.b2b_routing_mode == B2BRoutingMode.POLE_TO_POLE:
+            # Straight aerial spans may never cross a building footprint.
+            _building_layer = layers.get('building')
+            cable_router.set_building_footprints(
+                [_feature.geometry() for _feature in _building_layer.getFeatures()]
+                if _building_layer is not None else [])
             _pole_edge_count = cable_router.build_support_graph(
                 structures, roads,
                 max_junction_span_m=getattr(config, "pole_max_spacing_m", 60.0),

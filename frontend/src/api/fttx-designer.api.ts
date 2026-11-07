@@ -71,6 +71,9 @@ export interface FttxDesignRunLayer {
    * GeoJSON's features — lets the wizard offer a real dropdown for
    * "which field holds the homepass count" instead of a blind guess. */
   property_keys: string[];
+  /** Homepass layer only: per property, how many features hold a positive
+   * numeric count, zero, nothing, or a value the engine would read as 0. */
+  property_stats?: Record<string, { numeric: number; zero: number; missing: number; invalid: number }>;
 }
 
 export interface FttxDesignRunResults {
@@ -159,6 +162,7 @@ export const fttxDesignerApi = {
   createRun: (payload: { name?: string | null; config?: Record<string, unknown> }) =>
     apiClient.post<FttxDesignRun>('/fttx-designer/runs', payload).then(r => r.data),
 
+  /** Omitting `name` keeps the stored run name; `null` clears it. */
   updateRunConfig: (runId: string, payload: { name?: string | null; config: Record<string, unknown> }) =>
     apiClient.put<FttxDesignRun>(`/fttx-designer/runs/${runId}/config`, payload).then(r => r.data),
 

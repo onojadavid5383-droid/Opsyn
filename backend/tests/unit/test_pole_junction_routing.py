@@ -55,7 +55,10 @@ def test_one_corner_support_connects_incident_corridor_with_geometry_weight():
     poles, adjacency = build_pole_graph([pole(1, -10), pole(2, 0, 30)], roads, dist(), topology(point(0)), edge_paths=paths)
     assert adjacency[0][1] == pytest.approx(40)
     geometry = route_between_supports(poles, adjacency, dist(), point(-10), point(0, 30), point(-10), point(0, 30), edge_paths=paths)
-    assert geometry.length() == pytest.approx(adjacency[0][1])
+    # The corridor (40 m along the roads) decides that the poles connect; the
+    # aerial cable spans straight from pole to pole.
+    assert geometry.length() == pytest.approx((10 ** 2 + 30 ** 2) ** 0.5)
+    assert [(p.x(), p.y()) for p in geometry.asPolyline()] == [(-10, 0), (0, 30)]
 
 
 def test_support_matching_can_use_the_same_limit_as_device_snapping():

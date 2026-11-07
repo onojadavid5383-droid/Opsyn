@@ -462,6 +462,52 @@ class CableRouter:
         self._support_max_span_m = 60.0
         self.last_support_route_diagnostic: Dict[str, object] = {}
         self.support_component_ids: Dict[int, int] = {}
+        self._building_shapes: List[Any] = []
+        self._building_tree = None
+        self._road_tree = None
+        self._road_shapes: List[Any] = []
+
+    def set_building_footprints(self, geometries) -> None:
+        """Building footprints no aerial span may cross (optional layer)."""
+        from shapely.strtree import STRtree
+        self._building_shapes = [g._geom for g in geometries
+                                 if g is not None and not g.isEmpty() and getattr(g, "_geom", None) is not None]
+        self._building_tree = STRtree(self._building_shapes) if self._building_shapes else None
+
+    def straight_span_stays_in_street(self, a: QgsPointXY, b: QgsPointXY) -> bool:
+        """A straight aerial span a-b keeps to the street: it crosses no
+        building footprint, and no point of it is farther from a road
+        centre-line than the farther of its two poles (poles stand at the
+        street edge, so the span stays inside the street reserve)."""
+        from shapely.geometry import LineString, Point
+        if self._road_tree is None:
+            from shapely.strtree import STRtree
+            self._road_shapes = [road.geometry._geom for road in self.roads.values()
+                                 if road.geometry is not None and not road.geometry.isEmpty()]
+            self._road_tree = STRtree(self._road_shapes) if self._road_shapes else None
+        if self._road_tree is None:
+            return False
+        line = LineString([(a.x(), a.y()), (b.x(), b.y())])
+        if self._building_tree is not None:
+            for index in self._building_tree.query(line):
+                if line.intersects(self._building_shapes[int(index)]):
+                    return False
+
+        def to_road(x: float, y: float) -> float:
+            point = Point(x, y)
+            nearest = self._road_tree.nearest(point)
+            road = self._road_shapes[int(nearest)]
+            projected = road.interpolate(road.project(point))
+            return self.dist_calc.distance_points(QgsPointXY(x, y), QgsPointXY(projected.x, projected.y))
+
+        band = max(to_road(a.x(), a.y()), to_road(b.x(), b.y())) + 1.0
+        length = self.dist_calc.distance_points(a, b)
+        steps = max(2, int(length / 2.0) + 1)
+        for k in range(1, steps):
+            t = k / steps
+            if to_road(a.x() + (b.x() - a.x()) * t, a.y() + (b.y() - a.y()) * t) > band:
+                return False
+        return True
 
     def build_support_graph(self, structures, roads, max_junction_span_m=60.0) -> int:
         """Build the optional aerial cable graph from snapped support poles."""
@@ -501,7 +547,15 @@ class CableRouter:
         start_road_id: Optional[int] = None,
         end_road_id: Optional[int] = None,
     ) -> Tuple[QgsGeometry, float]:
-        """Route a box-to-box hop over connected support structures."""
+        """Route a box-to-box hop over connected support structures.
+
+        The result is always a path through the accepted support graph, or
+        empty with ``last_support_route_diagnostic["reason"]`` set. A shorter
+        road path is never substituted: the cable would be labelled
+        pole-to-pole while running where no support carries it. A long
+        detour is recorded in the diagnostic instead (``detour_ratio``).
+        ``start_road_id``/``end_road_id`` are accepted for call compatibility.
+        """
         self.last_support_route_diagnostic = {}
         geometry = route_between_supports(
             self._support_poles,
@@ -516,6 +570,7 @@ class CableRouter:
             max_direct_span_m=self._support_max_span_m,
             edge_paths=self._support_edge_paths,
             diagnostic=self.last_support_route_diagnostic,
+            span_ok=self.straight_span_stays_in_street,
         )
         if geometry is None or geometry.isEmpty():
             return QgsGeometry(), 0.0
@@ -525,16 +580,8 @@ class CableRouter:
             for left, right in zip(points, points[1:])
         )
         straight = self.dist_calc.distance_points(start, end)
-        if (straight > 0.01 and length >= 120.0 and length / straight >= 2.5):
-            # Support graphs can be disconnected too. For suspect pole routes,
-            # compare with the road graph's road-ID-aware recovery path.
-            road_geom, road_length = self.find_shortest_path_points(
-                start, end, start_road_id=start_road_id,
-                end_road_id=end_road_id,
-            )
-            if (road_geom is not None and not road_geom.isEmpty()
-                    and 0 < road_length < length):
-                return road_geom, road_length
+        if straight > 0.01:
+            self.last_support_route_diagnostic["detour_ratio"] = round(length / straight, 3)
         return geometry, length
 
     def _ensure_routing_layer(self, logger=None) -> QgsVectorLayer:

@@ -34,7 +34,8 @@ import { ArrowLeft, Check, CircleAlert, CircleCheck, FileDown, FileText, MapPinn
 import { useUIStore } from '../../store/ui.store';
 import { Button, Spinner, Input, Select, Badge } from '../../components/ui';
 import { FttxConfigFields } from '../../components/fttx/FttxConfigFields';
-import { settingsFromConfig, settingsToConfig } from '../../components/fttx/fttxSettings';
+import { malformedOpticalSettings, settingsFromConfig, settingsToConfig } from '../../components/fttx/fttxSettings';
+import { OpticalSettingsRecovery } from '../../components/fttx/OpticalSettingsRecovery';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import type { ApiError } from '../../api/client';
 import s from './FttxDesignerWizardPage.module.css';
@@ -146,8 +147,9 @@ function StepConfig({ run, onSaved }: { run: FttxDesignRun; onSaved: () => void 
       <FttxConfigFields value={settings} onChange={setSettings}
         unavailableDeployments={['underground','drainage','hybrid']}
         deploymentNote="The web design engine currently supports aerial runs. Other modes are shown for planning but cannot run here yet." />
+      <OpticalSettingsRecovery value={settings} onChange={setSettings} />
       <div className={s.configActions}>
-        <Button variant="primary" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
+        <Button variant="primary" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || malformedOpticalSettings(settings).length > 0}>
           {saveMutation.isPending ? <><Spinner size="xs" /> Saving…</> : 'Save & Continue'}
         </Button>
       </div>
@@ -162,7 +164,7 @@ function LayerUploadCard({
   run: FttxDesignRun;
   layerKey: FttxLayerKey;
   uploaded?: FttxDesignRunLayer;
-  onUploaded: () => void;
+  onUploaded: () => Promise<unknown>;
 }) {
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -174,9 +176,11 @@ function LayerUploadCard({
       const geojson = await readGeoJsonFile(file);
       return fttxDesignerApi.uploadLayer(run.id, layerKey, geojson, file.name);
     },
+    // Returning the refetch keeps this upload pending until the run and its
+    // layers (readiness, homepass fields) are reloaded from the server.
     onSuccess: (layer) => {
       toast.success(`${LAYER_LABELS[layerKey]} uploaded`, `${layer.feature_count ?? 0} feature(s)`);
-      onUploaded();
+      return onUploaded();
     },
     onError: (e: ApiError | Error) => {
       toast.error(`Could not upload ${LAYER_LABELS[layerKey]}`, (e as ApiError)?.detail ?? e.message);
@@ -218,38 +222,86 @@ function LayerUploadCard({
   );
 }
 
-// Field on the homepass layer that holds the customer count — mirrors the
-// engine's FTTXConfig.homepass_field_name (default "Name"). Offered as a
-// dropdown of the uploaded layer's own property names (see LayerOut.
-// property_keys in router.py) rather than free text, so the user can't
-// typo a field name the layer doesn't actually have.
+// The engine's FTTXConfig.homepass_field_name default.
+const ENGINE_HOMEPASS_FIELD = 'Name';
+const runKey = (runId: string) => ['fttx-designer', 'run', runId];
+
+/** The customer-count field the run would execute with, checked against the
+ * current homepass upload. Only fields holding numbers are offered (the
+ * engine reads anything else as 0 customers); a saved field that the
+ * current layer no longer has is invalid, never silently replaced. */
+function homepassFieldState(run: FttxDesignRun, layer: FttxDesignRunLayer | undefined) {
+  const configured = String(run.config.homepass_field_name ?? '').trim() || null;
+  const effective = configured ?? ENGINE_HOMEPASS_FIELD;
+  const keys = layer?.property_keys ?? [];
+  const stats = layer?.property_stats;
+  const options = stats
+    ? Object.keys(stats).filter(k => stats[k].numeric + stats[k].zero > 0).sort()
+    : keys;
+  const textOnly = stats ? Object.keys(stats).filter(k => !options.includes(k)) : [];
+  let problem: string | null = null;
+  if (layer && !options.includes(effective)) {
+    if (!(stats ? effective in stats : keys.includes(effective))) {
+      problem = configured
+        ? `The saved field "${configured}" is not on the current homepass layer. Choose the field holding the customer count.`
+        : 'Choose the field holding the customer count.';
+    } else {
+      problem = `"${effective}" holds no numeric customer counts. Choose a numeric field.`;
+    }
+  }
+  const s = stats?.[effective];
+  const unusable = s ? s.missing + s.invalid : 0;
+  const note = !problem && s && unusable > 0
+    ? `${unusable} of ${s.numeric + s.zero + unusable} homepass features have no numeric value in "${effective}"; they will count as 0 customers.`
+    : null;
+  return { configured, effective, options, textOnly, problem, note, valid: Boolean(layer) && !problem };
+}
+
+// Field on the homepass layer that holds the customer count. Changes are
+// written one at a time, newest last: a superseded selection is skipped, so
+// an older choice can never land after a newer one. The visible value is
+// the pending choice while it saves, otherwise the persisted one.
 function HomepassFieldSelector({ run, homepassLayer }: { run: FttxDesignRun; homepassLayer: FttxDesignRunLayer }) {
   const toast = useToast();
   const queryClient = useQueryClient();
-  const configuredValue = String(run.config.homepass_field_name ?? '') || null;
-  const options = homepassLayer.property_keys ?? [];
-  // Pre-fill with the engine's own default ("Name") when nothing has been
-  // explicitly chosen yet and the layer actually has that field — matches
-  // what a run would use if the user skipped this control entirely.
-  const [selected, setSelected] = useState(
-    configuredValue ?? (options.includes('Name') ? 'Name' : ''),
-  );
+  const field = homepassFieldState(run, homepassLayer);
+  const options = field.options;
+  const [pendingValue, setPendingValue] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const latest = useRef<string | null>(null);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
 
   const saveMutation = useMutation({
     mutationKey: ['fttx-layer-edit', run.id],
-    mutationFn: (value: string) => fttxDesignerApi.updateRunConfig(run.id, {
-      config: { ...run.config, homepass_field_name: value },
-    }),
-    onSuccess: () => {
-      toast.success('Homepass field saved');
-      queryClient.invalidateQueries({ queryKey: ['fttx-designer', 'run', run.id] });
+    mutationFn: (value: string) => {
+      latest.current = value;
+      const job = queue.current.then(async () => {
+        if (latest.current !== value) return;   // superseded before it was sent
+        const current = queryClient.getQueryData<FttxDesignRun>(runKey(run.id)) ?? run;
+        const saved = await fttxDesignerApi.updateRunConfig(run.id, {
+          config: { ...current.config, homepass_field_name: value },
+        });
+        queryClient.setQueryData<FttxDesignRun>(runKey(run.id), old =>
+          old ? { ...saved, uploaded_layer_keys: old.uploaded_layer_keys } : saved);
+      });
+      queue.current = job.catch(() => undefined);
+      return job;
     },
-    onError: (e: ApiError) => toast.error('Could not save homepass field', e?.detail),
+    onSuccess: (_data, value) => { if (latest.current === value) toast.success('Homepass field saved'); },
+    onError: (e: ApiError, value) => {
+      if (latest.current !== value) return;
+      const detail = e?.detail ?? (e as unknown as Error).message ?? 'request failed';
+      setSaveError(`Not saved: ${detail}. The saved field is shown.`);
+      toast.error('Could not save homepass field', detail);
+    },
+    onSettled: (_data, _error, value) => { if (latest.current === value) setPendingValue(null); },
   });
 
   const handleChange = (value: string) => {
-    setSelected(value);
-    if (value) saveMutation.mutate(value);
+    if (!value) return;
+    setPendingValue(value);
+    setSaveError(null);
+    saveMutation.mutate(value);
   };
 
   if (options.length === 0) {
@@ -258,13 +310,13 @@ function HomepassFieldSelector({ run, homepassLayer }: { run: FttxDesignRun; hom
         fontSize: 12, color: 'var(--chalk3)', background: 'var(--surface2)',
         border: '1px solid var(--border)', borderRadius: 8, padding: '10px 14px', marginTop: -4,
       }}>
-        No attribute fields found on the uploaded homepass layer — each feature needs a
+        No numeric attribute fields found on the uploaded homepass layer — each feature needs a
         numeric "properties" value for the customer count.
       </div>
     );
   }
 
-  const value = selected && options.includes(selected) ? selected : '';
+  const value = pendingValue ?? (field.valid ? field.effective : '');
 
   return (
     <Select
@@ -273,11 +325,12 @@ function HomepassFieldSelector({ run, homepassLayer }: { run: FttxDesignRun; hom
       onChange={handleChange}
       options={options.map(k => ({ label: k, value: k }))}
       placeholder="Select the field holding the customer count…"
+      error={pendingValue ? undefined : (saveError ?? field.problem ?? undefined)}
       hint={
-        saveMutation.isPending
+        pendingValue
           ? 'Saving…'
-          : `Which property on the uploaded homepass layer holds the customer count${
-              configuredValue ? ` (currently "${configuredValue}")` : ''
+          : field.note ?? `Which numeric property on the uploaded homepass layer holds the customer count${
+              field.textOnly.length ? ` (${field.textOnly.length} text-only field${field.textOnly.length === 1 ? '' : 's'} hidden)` : ''
             }.`
       }
       required
@@ -299,14 +352,35 @@ function StepLayers({
   }, [layers]);
 
   const queryClient = useQueryClient();
-  const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: ['fttx-designer', 'run', run.id] });
-    queryClient.invalidateQueries({ queryKey: ['fttx-designer', 'run', run.id, 'layers'] });
-  };
+  // Prefix match: reloads the run and its layer list.
+  const refresh = () => queryClient.invalidateQueries({ queryKey: runKey(run.id) });
 
   const pendingLayerEdits = useIsMutating({ mutationKey: ['fttx-layer-edit', run.id] });
   const allRequiredUploaded = FTTX_REQUIRED_LAYER_KEYS.every(k => byKey.has(k));
   const homepassLayer = byKey.get('homepass');
+  const homepassField = homepassFieldState(run, homepassLayer);
+  const [continueError, setContinueError] = useState<string | null>(null);
+
+  // Readiness never navigates by itself. Save and Continue re-reads the run
+  // and its layers from the server and advances only if that authoritative
+  // state has every required upload and a valid saved count field.
+  const continueMutation = useMutation({
+    mutationFn: async () => {
+      const [freshRun, freshLayers] = await Promise.all([
+        queryClient.fetchQuery({ queryKey: runKey(run.id), queryFn: () => fttxDesignerApi.getRun(run.id), staleTime: 0 }),
+        queryClient.fetchQuery({ queryKey: [...runKey(run.id), 'layers'], queryFn: () => fttxDesignerApi.listLayers(run.id), staleTime: 0 }),
+      ]);
+      const keys = new Set(freshLayers.map(l => l.layer_key));
+      const missing = FTTX_REQUIRED_LAYER_KEYS.filter(k => !keys.has(k));
+      if (missing.length) throw new Error(`Upload ${missing.map(k => LAYER_LABELS[k]).join(', ')} first.`);
+      const check = homepassFieldState(freshRun, freshLayers.find(l => l.layer_key === 'homepass'));
+      if (!check.valid) throw new Error(check.problem ?? 'Choose the field holding the customer count.');
+    },
+    onMutate: () => setContinueError(null),
+    onSuccess: () => onContinue(),
+    onError: (e: Error) => setContinueError(e.message),
+  });
+  const canContinue = allRequiredUploaded && pendingLayerEdits === 0 && homepassField.valid && !continueMutation.isPending;
 
   const requiredCount = FTTX_REQUIRED_LAYER_KEYS.filter(key => byKey.has(key)).length;
   return (
@@ -320,7 +394,10 @@ function StepLayers({
           </div>
         ))}
       </div>
-      <div className={s.uploadFooter}><span>GeoJSON files (.geojson or .json)</span><Button variant="primary" onClick={onContinue} disabled={!allRequiredUploaded || pendingLayerEdits > 0}>Save and Continue</Button></div>
+      {continueError && <p className={s.uploadError} role="alert">{continueError}</p>}
+      <div className={s.uploadFooter}><span>GeoJSON files (.geojson or .json)</span><Button variant="primary" onClick={() => continueMutation.mutate()} disabled={!canContinue}>
+        {continueMutation.isPending ? <><Spinner size="xs" /> Checking…</> : 'Save and Continue'}
+      </Button></div>
     </div>
   );
 }
@@ -673,7 +750,7 @@ function FttxDesignerWizardContent() {
             </div>
           </div>}
           {step === 1 && <StepConfig run={run} onSaved={() => { setStepSelection({ runId: run.id, step: 2 }); refreshRun(); }} />}
-          {step === 2 && <StepLayers run={run} layers={layersQuery.data ?? []} onContinue={() => { setStepSelection({ runId: run.id, step: 3 }); refreshRun(); }} />}
+          {step === 2 && <StepLayers run={run} layers={layersQuery.data ?? []} onContinue={() => setStepSelection({ runId: run.id, step: 3 })} />}
           {step === 3 && <StepReview run={run} layers={layersQuery.data ?? []} onQueued={() => { setStepSelection(null); refreshRun(); }} />}
           {step === 4 && <StepProgress runId={run.id} />}
           {step === 5 && <StepResults run={run} navigate={navigate} />}

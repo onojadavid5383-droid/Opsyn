@@ -103,3 +103,24 @@ export function settingsToConfig(settings: FttxSettings, base: Record<string, un
   else out.occupancy_gpkg_path = managedOccupancyPath;
   return out;
 }
+
+const OPTICAL_OBJECT_LABELS: Record<string, string> = {
+  optical_splitter_library: 'optical splitter library',
+  optical_fiber_atten_db_per_km: 'fiber attenuation table',
+};
+
+/** Optical object settings whose saved value is not a JSON object. Their
+ * editors were removed, so the form cannot fix them; the caller must offer
+ * an explicit recovery instead of failing on save. */
+export function malformedOpticalSettings(settings: FttxSettings): { key: string; label: string }[] {
+  return [...OBJECT_KEYS]
+    .filter(key => opticalJsonError(String(settings[key] ?? '')))
+    .map(key => ({ key, label: OPTICAL_OBJECT_LABELS[key] ?? key }));
+}
+
+/** Replace one malformed optical object with the engine's standard value
+ * (explicit user action only; valid custom values are never touched). */
+export function withStandardOpticalValue(settings: FttxSettings, key: string): FttxSettings {
+  if (!OBJECT_KEYS.has(key)) return settings;
+  return { ...settings, [key]: JSON.stringify(JSON.parse(String(DEFAULT_FTTX_SETTINGS[key])), null, 2) };
+}

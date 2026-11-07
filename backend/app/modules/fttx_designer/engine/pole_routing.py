@@ -24,6 +24,80 @@ _MAX_DEVICE_TO_POLE_M = 5.0
 # Allow a small tolerance so an otherwise direct hop just above the trigger
 # does not take a large graph loop.
 _DIRECT_SPAN_TOLERANCE_FACTOR = 1.25
+# Span policy (kept explicit; see the FTTx design-consistency fix):
+#   * consecutive poles on one road are joined at any length -- an existing
+#     same-road span longer than pole_max_spacing_m is accepted, and the
+#     proposal pass densifies planned routes to that setting;
+#   * a transfer through road junctions is capped at max_junction_span_m;
+#   * on every span, a turn of _CORNER_TURN_DEG or more needs a support
+#     within _CORNER_SUPPORT_RADIUS_M (a pole set back from the road also
+#     supports the corner where its own drop meets the road).
+_CORNER_TURN_DEG = 40.0
+_CORNER_SUPPORT_RADIUS_M = 12.0
+# Bounded corridor search: simple paths explored per source pole.
+_MAX_CORRIDOR_EXPANSIONS = 4000
+
+
+def _turn_deg(before: QgsPointXY, corner: QgsPointXY, after: QgsPointXY) -> float:
+    incoming = (corner.x() - before.x(), corner.y() - before.y())
+    outgoing = (after.x() - corner.x(), after.y() - corner.y())
+    if math.hypot(*incoming) <= 1e-12 or math.hypot(*outgoing) <= 1e-12:
+        return 0.0
+    return abs(math.degrees(math.atan2(
+        incoming[0] * outgoing[1] - incoming[1] * outgoing[0],
+        incoming[0] * outgoing[0] + incoming[1] * outgoing[1])))
+
+
+def _offset_from_span(point: QgsPointXY, a: QgsPointXY, b: QgsPointXY, dist_calc: DistanceCalculator) -> float:
+    dx, dy = b.x() - a.x(), b.y() - a.y()
+    norm = dx * dx + dy * dy
+    t = 0.0 if norm <= 1e-18 else max(0.0, min(1.0, ((point.x() - a.x()) * dx + (point.y() - a.y()) * dy) / norm))
+    return dist_calc.distance_points(point, QgsPointXY(a.x() + dx * t, a.y() + dy * t))
+
+
+def _device_to_device_spans(chain_points: Sequence[QgsPointXY], dist_calc: DistanceCalculator,
+                            span_ok=None) -> List[int]:
+    """Indexes of the chain poles the cable is strung on: always the first
+    and last (the devices' own poles). An empty pole in between is skipped
+    only when the straight span that replaces it passes within
+    ``_CORNER_SUPPORT_RADIUS_M`` of it *and* ``span_ok(a, b)`` confirms the
+    span stays in the street (never over a building). Greedy, so each span
+    reaches as far along the chain as that allows."""
+    if len(chain_points) <= 2:
+        return list(range(len(chain_points)))
+    kept = [0]
+    last = len(chain_points) - 1
+    while kept[-1] < last:
+        anchor = kept[-1]
+        reach = anchor + 1
+        for candidate in range(anchor + 2, last + 1):
+            if all(_offset_from_span(chain_points[k], chain_points[anchor], chain_points[candidate], dist_calc)
+                   <= _CORNER_SUPPORT_RADIUS_M for k in range(anchor + 1, candidate)) and (
+                    span_ok is None or span_ok(chain_points[anchor], chain_points[candidate])):
+                reach = candidate
+        kept.append(reach)
+    return kept
+
+
+def unsupported_corners(
+    points: Sequence[QgsPointXY],
+    supports: Sequence[Tuple[QgsPointXY, float]],
+    dist_calc: DistanceCalculator,
+) -> List[QgsPointXY]:
+    """Corners of ``points`` turning ``_CORNER_TURN_DEG`` or more with no
+    support (point, radius) close enough."""
+    compact: List[QgsPointXY] = []
+    for point in points:
+        if not compact or dist_calc.distance_points(point, compact[-1]) > 1e-6:
+            compact.append(point)
+    missing = []
+    for before, corner, after in zip(compact, compact[1:], compact[2:]):
+        if _turn_deg(before, corner, after) < _CORNER_TURN_DEG:
+            continue
+        if not any(dist_calc.distance_points(support, corner) <= radius
+                   for support, radius in supports):
+            missing.append(corner)
+    return missing
 
 
 def build_pole_graph(
@@ -54,6 +128,7 @@ def build_pole_graph(
         return poles, adjacency
 
     road_members: Dict[int, List[Tuple[float, int]]] = {}
+    support_radius: Dict[int, float] = {}
     for pole_index, pole in enumerate(poles):
         pole_geometry = QgsGeometry.fromPointXY(pole.geometry)
         candidates: List[Tuple[float, int, float]] = []
@@ -69,6 +144,7 @@ def build_pole_graph(
             continue
         candidates.sort()
         best_distance = candidates[0][0]
+        support_radius[pole_index] = max(_CORNER_SUPPORT_RADIUS_M, best_distance + 0.5)
         best_road_geometry = roads[candidates[0][1]].geometry
         for distance, road_id, chainage in candidates:
             if distance > min(max_road_match_m, best_distance + _JUNCTION_ROAD_MATCH_DELTA_M):
@@ -128,6 +204,20 @@ def build_pole_graph(
     def road_span(road_id: int, left: int, right: int) -> List[QgsPointXY]:
         return road_path(road_id, poles[left].geometry, poles[right].geometry)
 
+    def turns_supported(points: Sequence[QgsPointXY], support_indices) -> bool:
+        """Every turn of at least ``_CORNER_TURN_DEG`` has a support pole
+        within ``_CORNER_SUPPORT_RADIUS_M``. One rule for every span, so the
+        same physical bend gets the same decision whether it lies inside one
+        road feature or where two features meet."""
+        return not unsupported_corners(
+            points,
+            [(poles[index].geometry, support_radius.get(index, _CORNER_SUPPORT_RADIUS_M))
+             for index in support_indices],
+            dist_calc)
+
+    # Consecutive poles on one road. No span cap here (pole_max_spacing_m is
+    # a densification trigger, not a hard limit; see module constants), but a
+    # bend in the road between them needs support like any other corner.
     for road_id, members in road_members.items():
         members.sort(key=lambda item: item[0])
         ordered_indices: List[int] = []
@@ -137,7 +227,9 @@ def build_pole_graph(
         for left, right in zip(ordered_indices, ordered_indices[1:]):
             if left == right:
                 continue
-            add_edge(left, right, road_span(road_id, left, right))
+            span = road_span(road_id, left, right)
+            if turns_supported(span, (left, right)):
+                add_edge(left, right, span)
 
     # Road joins may lie between supports. Transfer through junctions only
     # along road geometry, within the configured span limit, and with support
@@ -151,18 +243,7 @@ def build_pole_graph(
             length = sum(dist_calc.distance_points(a, b) for a, b in zip(compact, compact[1:]))
             if length > max_junction_span_m + 1e-6:
                 return False
-            for before, corner, after in zip(compact, compact[1:], compact[2:]):
-                incoming = (corner.x() - before.x(), corner.y() - before.y())
-                outgoing = (after.x() - corner.x(), after.y() - corner.y())
-                angle = abs(math.degrees(math.atan2(
-                    incoming[0] * outgoing[1] - incoming[1] * outgoing[0],
-                    incoming[0] * outgoing[0] + incoming[1] * outgoing[1])))
-                if angle >= 40.0 and not any(
-                    dist_calc.distance_points(poles[index].geometry, corner) <= 12.0
-                    for index in support_indices
-                ):
-                    return False
-            return True
+            return turns_supported(compact, support_indices)
 
         # Junctions: every point where road centre-lines meet, i.e. shared
         # endpoints, T-junctions and crossings on a road's interior. The road
@@ -228,40 +309,32 @@ def build_pole_graph(
 
         # From every pole, search outward through junctions (never through
         # another pole) within the span limit; each pole reached that way is
-        # joined if the turns on the path are supported.
+        # joined if the turns on the path are supported. Every simple path
+        # within the cap is tried (bounded), not only the shortest to each
+        # node: an unsupported shortcut must not hide a longer supported
+        # corridor. add_edge keeps the shortest supported one, with its
+        # weight measured from the same geometry it stores.
         for source in range(len(poles)):
             start_node = ("p", source)
             if start_node not in corridor:
                 continue
-            best = {start_node: 0.0}
-            previous: Dict[tuple, Tuple[tuple, List[QgsPointXY]]] = {}
-            order = 0
-            queue: List[Tuple[float, int, tuple]] = [(0.0, order, start_node)]
-            while queue:
-                cost, _, node = heapq.heappop(queue)
-                if cost > best.get(node, float("inf")):
-                    continue
+            expansions = 0
+            stack: List[Tuple[tuple, float, Tuple[tuple, ...], Tuple[List[QgsPointXY], ...]]] = [
+                (start_node, 0.0, (start_node,), ())]
+            while stack and expansions < _MAX_CORRIDOR_EXPANSIONS:
+                node, cost, visited, pieces = stack.pop()
+                expansions += 1
                 if node[0] == "p" and node != start_node:
-                    pieces = []
-                    current = node
-                    while current != start_node:
-                        before, points = previous[current]
-                        pieces.append(points)
-                        current = before
                     if len(pieces) > 1:  # through at least one junction
-                        path = [point for points in reversed(pieces) for point in points]
+                        path = [point for points in pieces for point in points]
                         if supported_path(path, (source, node[1])):
                             add_edge(source, node[1], path)
                     continue
                 for neighbor, points, length in corridor.get(node, ()):
                     candidate = cost + length
-                    if candidate > max_junction_span_m + 1e-6:
+                    if candidate > max_junction_span_m + 1e-6 or neighbor in visited:
                         continue
-                    if candidate < best.get(neighbor, float("inf")):
-                        best[neighbor] = candidate
-                        previous[neighbor] = (node, points)
-                        order += 1
-                        heapq.heappush(queue, (candidate, order, neighbor))
+                    stack.append((neighbor, candidate, visited + (neighbor,), pieces + (points,)))
 
     return poles, adjacency
 
@@ -316,11 +389,19 @@ def route_between_supports(
     max_direct_span_m: float = 60.0,
     edge_paths: Optional[Dict[Tuple[int, int], List[QgsPointXY]]] = None,
     diagnostic: Optional[Dict[str, object]] = None,
+    span_ok=None,
 ) -> Optional[QgsGeometry]:
     """Return cable geometry through the shortest connected pole chain.
 
     Start and end are the cable attachment points; anchors identify the
     snapped supports. Pole-to-pole mode does not fall back to road routing.
+
+    The road corridors decide *which* poles may be joined (``build_pole_graph``
+    and its turn/span rules); the cable itself is strung aerially, so the
+    emitted geometry hops straight from support to support: start device,
+    each pole of the chain in order, end device. It never traces the road
+    centre-line or drops to it between poles. ``edge_paths`` is accepted for
+    call compatibility and to report spans the graph has no geometry for.
     """
     if diagnostic is not None:
         diagnostic.clear()
@@ -423,17 +504,34 @@ def route_between_supports(
             chain.append(current)
             current = previous[current]
         chain.reverse()
-    points = [start]
-    for left, right in zip(chain, chain[1:]):
-        span_points = (edge_paths or {}).get((left, right))
-        if not span_points:
-            if diagnostic is not None:
-                diagnostic["reason"] = f"support span {left}->{right} has no route geometry"
-            return None
-        points.extend(span_points)
-    if len(chain) == 1:
-        points.append(poles[chain[0]].geometry)
+    if edge_paths is not None:
+        for left, right in zip(chain, chain[1:]):
+            if not edge_paths.get((left, right)):
+                if diagnostic is not None:
+                    diagnostic["reason"] = f"support span {left}->{right} has no route geometry"
+                return None
+    if diagnostic is not None:
+        diagnostic["support_chain"] = list(chain)
+    # The cable spans straight from the start device's pole to the end
+    # device's pole. Empty poles in between are not vertices; a pole is kept
+    # only where the straight span would otherwise leave the street, i.e. it
+    # lies more than _CORNER_SUPPORT_RADIUS_M off the span (a corner).
+    kept = _device_to_device_spans([poles[index].geometry for index in chain], dist_calc, span_ok)
+    if diagnostic is not None:
+        diagnostic["span_poles"] = [chain[i] for i in kept]
+    points = [start, poles[chain[kept[0]]].geometry]
+    street_spans = 0
+    for left, right in zip(kept, kept[1:]):
+        a, b = poles[chain[left]].geometry, poles[chain[right]].geometry
+        if span_ok is not None and right == left + 1 and not span_ok(a, b):
+            # Even neighbouring poles cannot be joined straight without
+            # leaving the street: follow that span's street geometry.
+            points.extend((edge_paths or {}).get((chain[left], chain[right]), [a, b])[1:-1])
+            street_spans += 1
+        points.append(b)
     points.append(end)
+    if diagnostic is not None and street_spans:
+        diagnostic["street_following_spans"] = street_spans
 
     deduped: List[QgsPointXY] = []
     for point in points:

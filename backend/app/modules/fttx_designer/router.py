@@ -46,6 +46,8 @@ from app.modules.staff.models import User
 from app.modules.fttx_designer.cancellation import request_cancellation
 from app.modules.fttx_designer.config_io import InvalidFttxConfigError, config_from_dict
 from app.modules.fttx_designer.ded_report import generate_ded_report
+from app.modules.fttx_designer.geojson_io import GeoJsonLayerError, to_wgs84
+from app.modules.fttx_designer.homepass_field import homepass_field_problem, property_stats
 from app.modules.fttx_designer.models import FttxDesignRun, FttxDesignRunLayer, FttxDesignRunOutput
 from app.tasks.fttx_design_run import run_fttx_design_task
 
@@ -58,6 +60,8 @@ _REQUIRED_LAYER_KEYS = {"road", "homepass", "pole"}
 # ── Schemas ──────────────────────────────────────────────────────────────
 
 class RunCreate(BaseModel):
+    # On PUT .../config an omitted ``name`` keeps the stored name; an explicit
+    # value (including null, to clear it) replaces it.
     name: Optional[str] = None
     config: Dict[str, Any] = {}
 
@@ -152,6 +156,9 @@ class LayerOut(BaseModel):
     feature_count: Optional[int]
     uploaded_at: str
     property_keys: List[str] = []
+    # Homepass layer only: per property, how many features hold a numeric
+    # count, zero, nothing, or a value the engine would read as 0.
+    property_stats: Dict[str, Dict[str, int]] = {}
 
     class Config:
         from_attributes = True
@@ -166,6 +173,7 @@ class LayerOut(BaseModel):
             feature_count=layer.feature_count,
             uploaded_at=layer.uploaded_at.isoformat(),
             property_keys=_sample_property_keys(layer.geojson),
+            property_stats=property_stats(layer.geojson) if layer.layer_key == "homepass" else {},
         )
 
 
@@ -218,6 +226,15 @@ async def _get_run_or_404(db: AsyncSession, run_id: uuid.UUID, tenant_id: uuid.U
     if run is None or run.tenant_id != tenant_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="FTTx design run not found")
     return run
+
+
+async def _homepass_layer(db: AsyncSession, run_id: uuid.UUID) -> Optional[FttxDesignRunLayer]:
+    return (await db.execute(
+        select(FttxDesignRunLayer).where(
+            FttxDesignRunLayer.run_id == run_id,
+            FttxDesignRunLayer.layer_key == "homepass",
+        )
+    )).scalar_one_or_none()
 
 
 async def _uploaded_layer_keys(db: AsyncSession, run_id: uuid.UUID) -> List[str]:
@@ -311,7 +328,18 @@ async def update_run_config(
     except InvalidFttxConfigError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
-    run.name = body.name
+    # A changed customer-count field must exist on the current homepass layer
+    # and hold numbers; an unchanged one is re-checked at execution, so
+    # replacing the homepass file never traps the user on this endpoint.
+    new_field = body.config.get("homepass_field_name")
+    if new_field != (run.config or {}).get("homepass_field_name") and new_field:
+        homepass = await _homepass_layer(db, run_id)
+        problem = homepass_field_problem(homepass.geojson, str(new_field)) if homepass is not None else None
+        if problem:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=problem)
+
+    if "name" in body.model_fields_set:
+        run.name = body.name
     run.config = body.config
     await db.commit()
     await db.refresh(run)
@@ -349,6 +377,14 @@ async def upload_layer(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="geojson must be a GeoJSON FeatureCollection",
         )
+    # Store every layer in WGS84 longitude/latitude: a file that declares its
+    # own CRS (QGIS exports often do, e.g. UTM) is reprojected now, and one
+    # whose coordinates cannot be longitude/latitude is refused instead of
+    # producing infinite positions later in the design.
+    try:
+        geojson = await run_in_threadpool(to_wgs84, body.geojson, layer_key.capitalize())
+    except GeoJsonLayerError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
     run = await _get_run_or_404(db, run_id, caller.tenant_id)
     if run.status not in ("draft", "layers_pending", "ready"):
@@ -364,11 +400,11 @@ async def upload_layer(
         )
     )).scalar_one_or_none()
 
-    feature_count = len(body.geojson.get("features") or [])
+    feature_count = len(geojson.get("features") or [])
     if existing is not None:
         existing.original_filename = body.original_filename
         existing.feature_count = feature_count
-        existing.geojson = body.geojson
+        existing.geojson = geojson
         existing.uploaded_by = caller.id
         existing.uploaded_at = datetime.datetime.now(datetime.timezone.utc)
         layer = existing
@@ -379,7 +415,7 @@ async def upload_layer(
             layer_key=layer_key,
             original_filename=body.original_filename,
             feature_count=feature_count,
-            geojson=body.geojson,
+            geojson=geojson,
             uploaded_by=caller.id,
         )
         db.add(layer)
@@ -448,6 +484,13 @@ async def execute_run(
                 f"Required layers: {sorted(_REQUIRED_LAYER_KEYS)}"
             ),
         )
+    homepass = await _homepass_layer(db, run_id)
+    problem = homepass_field_problem(
+        homepass.geojson if homepass is not None else None,
+        (run.config or {}).get("homepass_field_name"),
+    )
+    if problem:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=problem)
 
     run.status = "queued"
     task_id = str(uuid.uuid4())

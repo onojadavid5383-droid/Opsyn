@@ -93,6 +93,21 @@ describe('AutoDesignDrawer', () => {
     expect(await screen.findByText('1 homepass outside the boundary was left out')).toBeInTheDocument();
   });
 
+  it('offers controlled recovery for a malformed saved optical object instead of failing silently', async () => {
+    api.generate.mockResolvedValue({ ...status({ status: 'queued', progress_pct: 0 }), notes: [] });
+    const custom = { '1310': 0.4, '1490': 0.3 };
+    const broken = { ...DESIGN, engine_config: { ...DESIGN.engine_config, optical_splitter_library: '{broken', optical_fiber_atten_db_per_km: custom } };
+    wrap(<AutoDesignDrawer design={broken} summary={EMPTY} status={null} {...props} />);
+    expect(screen.getByRole('alert')).toHaveTextContent("saved optical splitter library is not valid and can't be edited here");
+    expect(screen.getByRole('button', { name: 'Design automatically' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Use the standard optical splitter library' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Design automatically' }));
+    await waitFor(() => expect(api.generate).toHaveBeenCalled());
+    const sent = api.generate.mock.calls[0][1].engine_config as Record<string, unknown>;
+    expect(sent.optical_splitter_library).toMatchObject({ '1x9': { outputs: 9 } });
+    expect(sent.optical_fiber_atten_db_per_km).toEqual(custom);
+  });
+
   it('asks before replacing a design that has content, and says the old one is kept', async () => {
     api.generate.mockResolvedValue(status({ status: 'queued' }));
     wrap(<AutoDesignDrawer design={DESIGN} summary={FULL} status={null} {...props} />);

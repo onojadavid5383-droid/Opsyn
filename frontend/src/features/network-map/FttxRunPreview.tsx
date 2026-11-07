@@ -10,6 +10,7 @@ import { useMapInstance } from './mapContext';
 import { designError, geometryBounds } from './design/designFormat';
 import s from './NetworkMap.module.css';
 import { addFttxMarkerImages, FTTX_ICON_COLORS, fttxIconName } from './markerImages';
+import { aggregateCustomers, deviceId, fatLocalCustomers, reach } from './fttxCustomerCounts';
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 const META: Record<string, { label: string; color: string; geometry: 'point' | 'line'; defaultOn?: boolean }> = {
@@ -338,29 +339,38 @@ export function FttxRunPreviewLayers({ runId, results, visible, order, labelFiel
 }
 
 const DEVICE_LAYER: Record<string,string>={fdt:'FDT',fat:'FAT',closure:'Closure',pickup_point:'Pickup point',pole_output:'Pole'};
-const idOf=(p:Record<string,unknown>)=>String(p.Name??p.name??p.asset_id??p.id??'').trim();
+const idOf=deviceId;
 export function FttxRelationshipPanel({ selected, results, onClose }: {
   selected:{layer:string;properties:Record<string,unknown>}|null; results?:FttxDesignRunResults; onClose:()=>void;
 }) {
   if(!selected||!results)return null;
   const currentId=idOf(selected.properties);
   const nodes=new Map<string,{id:string;type:string}>();
+  const fatsById=new Map<string,Record<string,unknown>>();
   for(const [layer,fc] of Object.entries(results.output_layers)) if(DEVICE_LAYER[layer]) for(const f of fc.features??[]) {
-    const id=idOf((f.properties??{}) as Record<string,unknown>); if(id)nodes.set(id,{id,type:DEVICE_LAYER[layer]});
+    const props=(f.properties??{}) as Record<string,unknown>;
+    const id=idOf(props); if(id)nodes.set(id,{id,type:DEVICE_LAYER[layer]});
+    if(id&&layer==='fat')fatsById.set(id,props);
   }
+  const drops=results.output_layers.b2c?.features??[];
   const edges:{from:string;to:string}[]=[];
   const add=(from:unknown,to:unknown)=>{const a=String(from??'').trim(),b=String(to??'').trim();if(a&&b&&a!==b)edges.push({from:a,to:b});};
   for(const key of ['feeder','b2b','closure_cable']) for(const f of results.output_layers[key]?.features??[]) {const p=(f.properties??{}) as Record<string,unknown>;add(p.start_device,p.end_device);}
   for(const f of results.output_layers.fat?.features??[]) {const p=(f.properties??{}) as Record<string,unknown>;add(p.parent_fdt??p.fdt_id,p.Name??p.name);}
   for(const f of results.output_layers.closure?.features??[]) {const p=(f.properties??{}) as Record<string,unknown>;add(p.pickup_name,p.Name??p.name);}
-  for(const f of results.output_layers.b2c?.features??[]) {const p=(f.properties??{}) as Record<string,unknown>;add(p.fat_name,`Customer ${p.customer_id??idOf(p)}`);}
-  const walk=(start:string,reverse:boolean)=>{const seen=new Set<string>(),queue=[start];while(queue.length){const at=queue.shift()!;for(const e of edges){const next=reverse?(e.to===at?e.from:''):(e.from===at?e.to:'');if(next&&!seen.has(next)){seen.add(next);queue.push(next);}}}seen.delete(start);return [...seen];};
-  const upstream=walk(currentId,true), downstream=walk(currentId,false);
-  const devices=downstream.filter(id=>nodes.has(id)), customers=downstream.filter(id=>id.startsWith('Customer '));
+  const upstream=reach(currentId,edges,true), downstream=reach(currentId,edges,false);
+  const devices=downstream.filter(id=>nodes.has(id));
+  // A FAT shows the customers it serves directly (its own allocations), not
+  // its buildings and not later FATs' customers. Other devices show the sum
+  // over the distinct customer-serving FATs in their scope.
+  const isFat=selected.layer==='fat';
+  const customers=isFat
+    ? fatLocalCustomers(fatsById.get(currentId)??selected.properties,drops)
+    : selected.layer==='pole_output' ? undefined : aggregateCustomers(devices.filter(id=>fatsById.has(id)),fatsById,drops);
   const list=(label:string,items:string[])=><div style={{marginTop:14}}><strong style={{fontSize:14}}>{label} <span style={{opacity:.72}}>({items.length})</span></strong>{items.length?<ul style={{margin:'6px 0 0',paddingLeft:20,lineHeight:1.7}}>{items.map(id=><li key={id}>{nodes.get(id)?.type??'Device'} · {id}</li>)}</ul>:<p style={{opacity:.8,margin:'5px 0 0'}}>None identified</p>}</div>;
   return <aside aria-label="Device connections" style={{position:'absolute',zIndex:9,right:66,top:16,width:'min(360px,calc(100% - 32px))',maxHeight:'calc(100% - 32px)',overflow:'auto',padding:18,border:'1px solid rgba(255,255,255,.72)',borderRadius:16,background:'rgba(9,25,39,.88)',backdropFilter:'blur(18px)',color:'#F4F8FC',boxShadow:'0 14px 40px rgba(0,0,0,.28)',fontSize:14}}>
     <header style={{display:'flex',justifyContent:'space-between',gap:12}}><div><div style={{fontSize:12,opacity:.78}}>{DEVICE_LAYER[selected.layer]??'Device'}</div><strong style={{fontSize:18,overflowWrap:'anywhere'}}>{currentId||'Unnamed device'}</strong></div><button onClick={onClose} aria-label="Close device connections" style={{color:'inherit',background:'transparent',border:0,fontSize:22,cursor:'pointer'}}>×</button></header>
-    <div style={{display:'flex',gap:12,marginTop:14}}><div><strong>{customers.length}</strong><div style={{fontSize:12,opacity:.8}}>Customers downstream</div></div><div><strong>{devices.length}</strong><div style={{fontSize:12,opacity:.8}}>Devices downstream</div></div></div>
+    <div style={{display:'flex',gap:12,marginTop:14}}>{customers!==undefined&&<div><strong>{customers===null?'Unavailable':customers}</strong><div style={{fontSize:12,opacity:.8}}>{isFat?'Customers downstream':'Customers served by downstream FATs'}</div></div>}<div><strong>{devices.length}</strong><div style={{fontSize:12,opacity:.8}}>Devices downstream</div></div></div>
     {list('Upstream devices',upstream)}{list('Downstream devices',devices)}
   </aside>;
 }

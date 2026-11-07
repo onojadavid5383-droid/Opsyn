@@ -418,12 +418,22 @@ def propose_poles_at_cable_turns(
     proposed poles satisfy the corner; an unsupported turn gets a proposed
     pole that is then included in the pole-to-pole graph.
 
-    With ``max_span_m``, a route that runs further than that without passing
-    a support (a street with no poles, joining two pole runs) gets proposed
-    poles along it, so no aerial span exceeds the limit and the pole graph
-    stays connected wherever the road network is.
+    With ``max_span_m`` (``pole_max_spacing_m``, a densification setting, not
+    a universal hard limit), the planned route is measured between its
+    actual consecutive supports -- the two mounted end devices and every
+    eligible pole along it -- and each gap longer than ``max_span_m`` is
+    split evenly with proposed poles. A span exactly at the setting is
+    accepted. A proposed site must lie within ``support_radius_m`` of a road;
+    a gap with no valid site is logged, never hidden.
+
+    A pole is eligible support for a route only if the support graph could
+    use it there: it is within ``support_radius_m`` of the route, and the
+    route passes along the road(s) the pole is matched to (same matching
+    rule as ``build_pole_graph``). A pole on a nearby disconnected street
+    therefore neither satisfies a corner nor shortens a span.
     """
     from .hop_limits import _b2b_endpoint
+    from .pole_routing import _JUNCTION_ROAD_MATCH_DELTA_M, _MAX_ROAD_MATCH_M
 
     existing_poles = [s for s in structures if s.structure_type.lower() == "pole"]
     proposed: List[SupportStructure] = []
@@ -431,11 +441,83 @@ def propose_poles_at_cable_turns(
     original_stats = dict(getattr(cable_router, "route_stats", {}))
     original_failures = list(getattr(cable_router, "route_failures", []))
     original_anchor_misses = list(getattr(cable_router, "route_anchor_misses", []))
+    road_list = [
+        road for road in roads.values()
+        if road.geometry is not None and not road.geometry.isEmpty()
+    ]
+    pole_roads_cache: Dict[int, list] = {}
 
-    def _has_support(point: QgsPointXY) -> bool:
+    def _pole_roads(support) -> list:
+        """Road geometries the support graph assigns this pole to."""
+        key = id(support)
+        if key not in pole_roads_cache:
+            support_geometry = QgsGeometry.fromPointXY(support.geometry)
+            candidates = sorted(
+                (float(dist_calc.distance(road.geometry, support_geometry)), index)
+                for index, road in enumerate(road_list)
+            )
+            candidates = [item for item in candidates if item[0] <= _MAX_ROAD_MATCH_M]
+            matched = []
+            if candidates:
+                best_distance, best_index = candidates[0]
+                best_geometry = road_list[best_index].geometry
+                for distance, index in candidates:
+                    if distance > min(_MAX_ROAD_MATCH_M, best_distance + _JUNCTION_ROAD_MATCH_DELTA_M):
+                        break
+                    geometry = road_list[index].geometry
+                    if index == best_index or geometry.intersects(best_geometry):
+                        matched.append(geometry)
+            pole_roads_cache[key] = matched
+        return pole_roads_cache[key]
+
+    def _route_measure(vertices):
+        chainage = [0.0]
+        for a, b in zip(vertices, vertices[1:]):
+            chainage.append(chainage[-1] + dist_calc.distance_points(a, b))
+        return chainage
+
+    def _project(point: QgsPointXY, vertices, chainage):
+        """(distance m, chainage m, nearest route point)."""
+        best = None
+        for index, (a, b) in enumerate(zip(vertices, vertices[1:])):
+            dx, dy = b.x() - a.x(), b.y() - a.y()
+            norm = dx * dx + dy * dy
+            t = 0.0 if norm <= 1e-18 else max(0.0, min(1.0, (
+                (point.x() - a.x()) * dx + (point.y() - a.y()) * dy) / norm))
+            nearest = QgsPointXY(a.x() + dx * t, a.y() + dy * t)
+            distance = dist_calc.distance_points(point, nearest)
+            if best is None or distance < best[0]:
+                best = (distance, chainage[index] + (chainage[index + 1] - chainage[index]) * t, nearest)
+        return best
+
+    def _at_chainage(target: float, vertices, chainage) -> QgsPointXY:
+        for index in range(len(vertices) - 1):
+            if chainage[index + 1] >= target - 1e-9:
+                span = chainage[index + 1] - chainage[index]
+                t = 0.0 if span <= 1e-12 else (target - chainage[index]) / span
+                a, b = vertices[index], vertices[index + 1]
+                return QgsPointXY(a.x() + (b.x() - a.x()) * t, a.y() + (b.y() - a.y()) * t)
+        return vertices[-1]
+
+    def _route_supports(vertices, chainage):
+        """(chainage m, support) for every support eligible on this route."""
+        found = []
+        if len(vertices) < 2:
+            return found
+        for support in [*existing_poles, *proposed]:
+            distance, along, nearest = _project(support.geometry, vertices, chainage)
+            if distance > support_radius_m:
+                continue
+            nearest_geometry = QgsGeometry.fromPointXY(nearest)
+            if any(float(dist_calc.distance(geometry, nearest_geometry)) <= 1.0
+                   for geometry in _pole_roads(support)):
+                found.append((along, support))
+        return found
+
+    def _has_support(point: QgsPointXY, supports) -> bool:
         return any(
             dist_calc.distance_points(point, support.geometry) <= support_radius_m
-            for support in [*existing_poles, *proposed]
+            for _along, support in supports
         )
 
     def _turn_angle(before: QgsPointXY, corner: QgsPointXY, after: QgsPointXY) -> float:
@@ -449,34 +531,34 @@ def propose_poles_at_cable_turns(
 
     def _propose_along_gaps(vertices, fdt, wing, fat) -> None:
         nonlocal next_id
-        step_m = 5.0
-        # Distance walked since the last point within support_radius_m of a
-        # support; the support itself is up to support_radius_m further back.
-        unsupported = 0.0
-        for a, b in zip(vertices, vertices[1:]):
-            length = dist_calc.distance_points(a, b)
-            if length <= 1e-9:
+        if len(vertices) < 2:
+            return
+        chainage = _route_measure(vertices)
+        total = chainage[-1]
+        # The route's end devices are mounted (support anchors), so the
+        # route's two ends are supports; so is every eligible pole on it.
+        stations = sorted({0.0, total, *(
+            min(max(along, 0.0), total)
+            for along, _support in _route_supports(vertices, chainage))})
+        for left, right in zip(stations, stations[1:]):
+            gap = right - left
+            if gap <= max_span_m + 1e-6:
                 continue
-            walked = 0.0
-            while walked < length - 1e-9:
-                step = min(step_m, length - walked)
-                walked += step
-                unsupported += step
-                t = walked / length
-                point = QgsPointXY(a.x() + (b.x() - a.x()) * t, a.y() + (b.y() - a.y()) * t)
-                if _has_support(point):
-                    unsupported = 0.0
-                    continue
-                if unsupported + support_radius_m < max_span_m - 1e-6:
-                    continue
+            pieces = math.ceil(gap / max_span_m - 1e-9)
+            for step in range(1, pieces):
+                point = _at_chainage(left + gap * step / pieces, vertices, chainage)
                 # Poles stand along streets: a straight stretch of the route
                 # (a device stub, an unrouted fallback) is no place for one.
                 point_geometry = QgsGeometry.fromPointXY(point)
                 if not any(
-                    road.geometry is not None and not road.geometry.isEmpty()
-                    and dist_calc.distance(road.geometry, point_geometry) <= support_radius_m
-                    for road in roads.values()
+                    dist_calc.distance(road.geometry, point_geometry) <= support_radius_m
+                    for road in road_list
                 ):
+                    logger.log(
+                        f"[POLE_SPAN_UNSITED] {fdt.name} Wing {wing}, hop to "
+                        f"{fat.name}: {gap:.1f}m span exceeds {max_span_m:.0f}m "
+                        f"but no road-side site exists at {left + gap * step / pieces:.1f}m."
+                    )
                     continue
                 proposed.append(PoleStructure(
                     id=next_id,
@@ -484,14 +566,14 @@ def propose_poles_at_cable_turns(
                     status="proposed",
                     remarks=(
                         f"pole-proposed: supports {fat.from_device or fdt.name} "
-                        f"to {fat.name} B2B span (no pole within {max_span_m:.0f}m)"
+                        f"to {fat.name} B2B span ({gap:.0f}m between supports "
+                        f"exceeds {max_span_m:.0f}m)"
                     ),
                 ))
                 next_id += 1
-                unsupported = 0.0
                 logger.log(
                     f"[POLE_PROPOSED_SPAN] {fdt.name} Wing {wing}, hop to "
-                    f"{fat.name}: route ran {max_span_m:.0f}m without a support."
+                    f"{fat.name}: {gap:.1f}m between supports exceeds {max_span_m:.0f}m."
                 )
 
     fat_by_name = {fat.name: fat for fat in fats}
@@ -537,6 +619,7 @@ def propose_poles_at_cable_turns(
                     )
                     geometry = result[0] if result else None
                     vertices = geometry.asPolyline() if geometry and not geometry.isEmpty() else []
+                    route_supports = _route_supports(vertices, _route_measure(vertices)) if vertices else []
                     for index in range(1, len(vertices) - 1):
                         corner = vertices[index]
                         # Endpoint stubs terminate at already-mounted devices;
@@ -549,7 +632,7 @@ def propose_poles_at_cable_turns(
                         )
                         if turn_deg < turn_threshold_deg or turn_deg >= 150.0:
                             continue
-                        if _has_support(corner):
+                        if _has_support(corner, route_supports):
                             continue
                         pole = PoleStructure(
                             id=next_id,
@@ -561,6 +644,7 @@ def propose_poles_at_cable_turns(
                             ),
                         )
                         proposed.append(pole)
+                        route_supports.append((0.0, pole))
                         next_id += 1
                         logger.log(
                             f"[POLE_PROPOSED_CORNER] {fdt.name} Wing {wing}, "

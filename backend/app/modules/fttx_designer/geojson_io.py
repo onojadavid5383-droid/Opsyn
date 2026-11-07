@@ -92,6 +92,78 @@ def json_safe(value: Any) -> Any:
     return value
 
 
+_WGS84 = pyproj.CRS.from_epsg(4326)
+
+
+def _declared_crs(feature_collection: Dict[str, Any], label: str) -> Optional["pyproj.CRS"]:
+    """The CRS a GeoJSON file declares in its legacy ``crs`` member (QGIS and
+    other GIS exports still write it, e.g. ``urn:ogc:def:crs:EPSG::32631``),
+    or None when it declares none (RFC 7946: WGS84 longitude/latitude)."""
+    crs = feature_collection.get("crs")
+    if not crs:
+        return None
+    props = (crs.get("properties") or {}) if isinstance(crs, Mapping) else {}
+    name = props.get("name")
+    if not name and props.get("code") is not None:
+        name = f"EPSG:{props['code']}"
+    if not name:
+        raise GeoJsonLayerError(f"{label}: the file's 'crs' member names no coordinate system")
+    try:
+        return pyproj.CRS.from_user_input(name)
+    except pyproj.exceptions.CRSError as exc:
+        raise GeoJsonLayerError(f"{label}: unknown coordinate system '{name}'") from exc
+
+
+def _iter_xy(coords: Any):
+    if isinstance(coords, (list, tuple)) and coords and isinstance(coords[0], numbers.Real):
+        yield coords[0], coords[1]
+    elif isinstance(coords, (list, tuple)):
+        for part in coords:
+            yield from _iter_xy(part)
+
+
+def _geometry_xy(geom: Dict[str, Any]):
+    if geom.get("type") == "GeometryCollection":
+        for part in geom.get("geometries", []):
+            yield from _geometry_xy(part)
+    else:
+        yield from _iter_xy(geom.get("coordinates") or [])
+
+
+def to_wgs84(feature_collection: Dict[str, Any], label: str = "Layer") -> Dict[str, Any]:
+    """Return the FeatureCollection in WGS84 longitude/latitude (RFC 7946).
+
+    A declared ``crs`` is honoured and the geometries reprojected (the
+    ``crs`` member is then dropped). Without one, coordinates must already
+    be longitude/latitude. Coordinates that are not finite longitude/latitude
+    after this -- e.g. metres in a file that declares no CRS -- raise
+    ``GeoJsonLayerError`` instead of silently becoming infinite positions.
+    """
+    source = _declared_crs(feature_collection, label)
+    out = {key: value for key, value in feature_collection.items() if key != "crs"}
+    features = feature_collection.get("features") or []
+    if source is not None and not source.equals(_WGS84, ignore_axis_order=True):
+        transformer = pyproj.Transformer.from_crs(source, _WGS84, always_xy=True)
+        features = [
+            {**feat, "geometry": _reproject_geometry_dict(feat["geometry"], transformer)}
+            if isinstance(feat, Mapping) and feat.get("geometry") else feat
+            for feat in features
+        ]
+    for feat in features:
+        geom = feat.get("geometry") if isinstance(feat, Mapping) else None
+        if not geom:
+            continue
+        for x, y in _geometry_xy(geom):
+            if not (math.isfinite(x) and math.isfinite(y) and -180.0 <= x <= 180.0 and -90.0 <= y <= 90.0):
+                hint = ("Declare the file's coordinate system (its 'crs' member) or export it as "
+                        "WGS84 longitude/latitude.") if source is None else (
+                        "The coordinates do not match the declared coordinate system.")
+                raise GeoJsonLayerError(
+                    f"{label}: coordinate ({x}, {y}) is not a valid longitude/latitude. {hint}")
+    out["features"] = features
+    return out
+
+
 def _utm_epsg_for_extent(extent_4326: QgsRectangle) -> str:
     """Verbatim port of the source script's ``_utm_epsg_for_extent`` — return
     the correct UTM EPSG code for a geographic (EPSG:4326) extent's
@@ -206,13 +278,17 @@ def build_input_layers(
     a set of uploaded GeoJSON FeatureCollections (one per layer key: road,
     homepass, pole, and optionally building, pickup).
 
-    Every layer is reprojected from WGS84 into the same UTM zone, chosen
+    Every layer is read in its declared CRS (WGS84 when none) and
+    reprojected into the same UTM zone, chosen
     from the road layer's own extent (matching the source's own fallback
     UTM-selection rule — see this module's docstring). Raises
     ``GeoJsonLayerError`` if ``road_key`` is missing or empty.
     """
     if road_key not in geojson_by_key:
         raise GeoJsonLayerError(f"Missing required '{road_key}' layer")
+    # Uploads made before CRS normalisation may still carry a projected
+    # 'crs' (e.g. a UTM pickup layer); bring every layer to WGS84 first.
+    geojson_by_key = {key: to_wgs84(fc, label=key) for key, fc in geojson_by_key.items()}
 
     road_extent = _feature_collection_extent(geojson_by_key[road_key], progress_callback)
     target_epsg = _utm_epsg_for_extent(road_extent)

@@ -14,7 +14,8 @@ import { formatDistanceToNow } from 'date-fns';
 import { CheckCircle2, CircleAlert, Download, Square, X } from 'lucide-react';
 import type { Design, DesignGenerateStatus, DesignSummary } from '@shared';
 import { FttxConfigFields } from '../../../components/fttx/FttxConfigFields';
-import { settingsFromConfig, settingsToConfig } from '../../../components/fttx/fttxSettings';
+import { malformedOpticalSettings, settingsFromConfig, settingsToConfig } from '../../../components/fttx/fttxSettings';
+import { OpticalSettingsRecovery } from '../../../components/fttx/OpticalSettingsRecovery';
 import { designError, isEditable } from './designFormat';
 import { RUN_ACTIVE, useCancelGenerate, useGenerate, useImportRun, useImportableRuns } from './designQueries';
 import d from './Design.module.css';
@@ -106,6 +107,8 @@ export function AutoDesignDrawer({ design, summary, status, onClose, onIssues }:
   const [settings, setSettings] = useState(() => settingsFromConfig(design.engine_config));
   const [confirming, setConfirming] = useState<null | { kind: 'run' | 'exception' } | { kind: 'import'; runId: string; name: string }>(null);
   const [showImport, setShowImport] = useState(false);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+  const opticalBroken = malformedOpticalSettings(settings).length > 0;
   const generate = useGenerate(design.id);
   const cancel = useCancelGenerate(design.id);
   const importRun = useImportRun(design.id, design.project_id);
@@ -130,7 +133,14 @@ export function AutoDesignDrawer({ design, summary, status, onClose, onIssues }:
 
   const run = (replace: boolean, allowB2bExceptions = false) => {
     setConfirming(null);
-    const engineConfig = settingsToConfig(settings, design.engine_config);
+    let engineConfig: Record<string, unknown>;
+    try {
+      engineConfig = settingsToConfig(settings, design.engine_config);
+    } catch (e) {
+      setSettingsError((e as Error).message);
+      return;
+    }
+    setSettingsError(null);
     if (allowB2bExceptions) engineConfig.allow_documented_b2b_exceptions = true;
     generate.mutate({ engine_config: engineConfig, replace });
   };
@@ -155,7 +165,7 @@ export function AutoDesignDrawer({ design, summary, status, onClose, onIssues }:
         {status && <RunProgress status={status} onCancel={() => cancel.mutate()} cancelling={cancel.isPending || cancel.isSuccess} />}
         {hasB2bLengthFailure && (
           <button type="button" className={d.ghostBtn}
-            disabled={!!blocked || running || generate.isPending}
+            disabled={!!blocked || running || generate.isPending || opticalBroken}
             onClick={rerunWithB2bExceptions}>
             Complete design with documented B2B exceptions
           </button>
@@ -185,7 +195,9 @@ export function AutoDesignDrawer({ design, summary, status, onClose, onIssues }:
           <div className={d.settings}>
             <FttxConfigFields value={settings} onChange={setSettings} showProject={false}
               unavailableDeployments={UNAVAILABLE} deploymentNote="Only aerial can be designed automatically so far." />
+            <OpticalSettingsRecovery value={settings} onChange={next => { setSettings(next); setSettingsError(null); }} />
           </div>
+          {settingsError && <p className={d.err} role="alert">{settingsError}</p>}
         </section>
 
         {blocked && <p className={d.err} role="status">{blocked}</p>}
@@ -206,7 +218,7 @@ export function AutoDesignDrawer({ design, summary, status, onClose, onIssues }:
           </div>
         ) : (
           <button type="button" className={d.solidBtn} style={{ alignSelf: 'flex-start' }}
-            disabled={!!blocked || running || generate.isPending}
+            disabled={!!blocked || running || generate.isPending || opticalBroken}
             onClick={() => (hasContent ? setConfirming({ kind: 'run' }) : run(false))}>
             {generate.isPending ? 'Starting…' : running ? 'Designing…' : hasContent ? 'Redesign automatically' : 'Design automatically'}
           </button>
