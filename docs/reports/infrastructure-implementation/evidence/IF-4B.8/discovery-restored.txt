@@ -1,0 +1,6 @@
+test_ready_receipt_later_conflict_is_rechecked_and_new_revision_recovers (test_field_collection_discovery_db.DiscoveryJourney.test_ready_receipt_later_conflict_is_rechecked_and_new_revision_recovers) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 98.553s
+
+OK

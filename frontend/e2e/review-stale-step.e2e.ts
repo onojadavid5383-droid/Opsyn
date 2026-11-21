@@ -36,13 +36,13 @@ test('a second reviewer on an already-decided step is refused, not applied to th
     await expect(passA).toBeVisible();
     await expect(passB).toBeVisible();                                  // both reviewers see step 1 open
 
-    const sentA = a.waitForRequest(r => r.url().endsWith(`/approvals/${requestId}/decide`));
-    const doneA = a.waitForResponse(r => r.url().endsWith(`/approvals/${requestId}/decide`));
+    const sentA = a.waitForRequest(r => new URL(r.url()).pathname.endsWith(`/approvals/${requestId}/decide`));
+    const doneA = a.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/approvals/${requestId}/decide`));
     await passA.click();
     expect((await sentA).postDataJSON()).toMatchObject({ decision: 'APPROVE', step_no: 1 });
     expect((await doneA).status()).toBe(200);
 
-    const doneB = b.waitForResponse(r => r.url().endsWith(`/approvals/${requestId}/decide`));
+    const doneB = b.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/approvals/${requestId}/decide`));
     await passB.click();                                                // B still shows step 1
     expect((await doneB).status()).toBe(409);
     await expect(b.getByRole('alert')).toContainText('already been decided');

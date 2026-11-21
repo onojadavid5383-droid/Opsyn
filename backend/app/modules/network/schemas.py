@@ -117,6 +117,16 @@ class AssetRef(BaseModel):
     name:       Optional[str] = None
 
 
+class CabinetRegistrySummary(BaseModel):
+    project: str | None
+    design: int | None
+    installed: int | None
+    occupied: int | None
+    available: int | None
+    utilization: float | None
+    updated_at: str
+
+
 class AssetSummary(BaseModel):
     """List/search row: enough to label, place and select an asset."""
     id:               str
@@ -126,6 +136,7 @@ class AssetSummary(BaseModel):
     lifecycle_status: str
     lng:              float
     lat:              float
+    cabinet:          CabinetRegistrySummary | None = None
 
 
 class AssetOut(BaseModel):
@@ -370,9 +381,16 @@ class UtilisationOut(BaseModel):
     capacity_label: Optional[str] = None
 
 
+class FibreEndOut(BaseModel):
+    side: Literal["A", "B"]
+    asset_code: str
+    port: str | None
+
+
 class FibreOut(BaseModel):
     fiber_no:        int
     tube_no:         int
+    tube_group:      int
     position:        int
     colour:          str
     colour_hex:      str
@@ -380,6 +398,7 @@ class FibreOut(BaseModel):
     tube_colour_hex: str
     status:          str
     recorded:        bool
+    ends:            list[FibreEndOut] = Field(default_factory=list)
 
 
 class FibreUpdate(BaseModel):

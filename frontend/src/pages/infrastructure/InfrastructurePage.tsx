@@ -1,25 +1,24 @@
 // ============================================================
 // OPSYN — InfrastructurePage  (Stage 4 redesign)
-// Light theme · DataTable · Badge · Button · Modal
-// Tabs: Sites · Nodes · Routes · GIS Map
+// Light theme · DataTable · Badge · Button
+// Tabs: Network (the live network) · Sites / Nodes / Routes (retired legacy registers, read-only, 6.2) · OLTs ·
+// Cabinets · Splitters · Map
 // ============================================================
 
 import { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { infrastructureApi } from '../../api/index';
-import { useUIStore } from '../../store/ui.store';
 import {
-  Button, Badge, Modal, Input, Select, Textarea, DataTable,
+  Button, Badge, Input, DataTable,
   type Column,
 } from '../../components/ui';
 import { formBuilderApi, type ContextSchema } from '../../api/form-builder.api';
 import FormRenderer from '../../components/form-builder/FormRenderer';
-import type { ApiError } from '../../api/client';
 import { useUrlTab } from '../../hooks/useUrlTab';
 import { NetworkRegister } from '../../features/network-map/NetworkRegister';
 import { GlassModal } from '../../components/glass';
-import { Map as MapIcon, Plus, Search, Upload } from 'lucide-react';
+import { Archive, Map as MapIcon, Search, Upload } from 'lucide-react';
 import { Page, PageHeader, PageStats } from '../../components/layout/Page';
 import { Tabs } from '../../components/ui/Tabs';
 import s from './Infrastructure.module.css';
@@ -28,53 +27,10 @@ const InfraMapView = lazy(() => import('./InfraMapView'));
 
 const toArr = (d: any): any[] => Array.isArray(d) ? d : (d?.items ?? []);
 
-function useToast() {
-  const { addToast } = useUIStore();
-  return {
-    success: (title: string, message?: string) => addToast({ type: 'success', title, message }),
-    error:   (title: string, message?: string) => addToast({ type: 'error',   title, message }),
-    info:    (title: string, message?: string) => addToast({ type: 'info',    title, message }),
-  };
-}
-
 type TabKey = 'network' | 'sites' | 'nodes' | 'routes' | 'olts' | 'cabinets' | 'splitters' | 'map';
 
 const statusVariant = (s: string) =>
   s === 'active' ? 'resolved' : s === 'maintenance' ? 'warning' : 'critical';
-
-const SITE_TYPE_OPTIONS = [
-  { label: 'POP',         value: 'POP' },
-  { label: 'Exchange',    value: 'exchange' },
-  { label: 'Cabinet',     value: 'cabinet' },
-  { label: 'Data Centre', value: 'data_centre' },
-];
-const NODE_TYPE_OPTIONS = [
-  { label: 'OLT',             value: 'OLT' },
-  { label: 'Aggregation Switch', value: 'AGG' },
-  { label: 'Core Router',     value: 'CORE' },
-  { label: 'Access Switch',   value: 'ACCESS' },
-];
-const CABLE_TYPE_OPTIONS = [
-  { label: 'Single-mode Fiber',    value: 'SMF' },
-  { label: 'Multi-mode Fiber',     value: 'MMF' },
-  { label: 'Aerial ADSS',          value: 'ADSS' },
-  { label: 'Armoured Underground', value: 'ARMOURED' },
-];
-const STATUS_OPTIONS = [
-  { label: 'Active',          value: 'active' },
-  { label: 'Maintenance',     value: 'maintenance' },
-  { label: 'Decommissioned',  value: 'decommissioned' },
-];
-const ROUTE_STATUS_OPTIONS = [
-  { label: 'Active',      value: 'active' },
-  { label: 'Maintenance', value: 'maintenance' },
-  { label: 'Inactive',    value: 'inactive' },
-];
-const NODE_STATUS_OPTIONS = [
-  { label: 'Active',      value: 'active' },
-  { label: 'Maintenance', value: 'maintenance' },
-  { label: 'Offline',     value: 'offline' },
-];
 
 // ── InfraFormsModal — Form Builder integration (Phase 8) ─────
 
@@ -200,17 +156,8 @@ export default function InfrastructurePage() {
   // In the URL (?tab=map) so "Network map" in the navigation opens the map directly
   const [tab, setTab]               = useUrlTab<TabKey>(TAB_KEYS, 'network');
   const [search, setSearch]         = useState('');
-  const [siteModal, setSiteModal]   = useState(false);
-  const [nodeModal, setNodeModal]   = useState(false);
-  const [routeModal, setRouteModal] = useState(false);
   const [infraFormsItem, setInfraFormsItem] = useState<{ id: string; name: string } | null>(null);
-  const toast    = useToast();
-  const qc       = useQueryClient();
   const navigate = useNavigate();
-
-  const [siteForm, setSiteForm]   = useState({ name: '', site_type: 'POP', address: '', status: 'active', notes: '' });
-  const [nodeForm, setNodeForm]   = useState({ name: '', node_type: 'OLT', site_id: '', manufacturer: '', model: '', ip_address: '', status: 'active' });
-  const [routeForm, setRouteForm] = useState({ from_node_id: '', to_node_id: '', cable_type: '', length_km: '', capacity_gbps: '', status: 'active' });
 
   const { data: summary }                            = useQuery({ queryKey: ['infra', 'summary'], queryFn: () => infrastructureApi.getSummary(), refetchInterval: 60000 });
   const { data: sitesData,    isLoading: sitesLoading    } = useQuery({ queryKey: ['infra', 'sites'],    queryFn: () => infrastructureApi.listSites({ size: 200 }) });
@@ -226,9 +173,6 @@ export default function InfrastructurePage() {
   const olts     = toArr((oltsData     as any)?.items ?? oltsData);
   const cabinets = toArr((cabinetsData as any)?.items ?? cabinetsData);
   const splitters = toArr((splittersData as any)?.items ?? splittersData);
-
-  const nodeOptions = nodes.map((n: any) => ({ label: `${n.name} (${n.node_type})`, value: n.id }));
-  const siteOptions = sites.map((s: any) => ({ label: s.name, value: s.id }));
 
   // ── Search filtering ─────────────────────────────────────────
   const q = search.trim().toLowerCase();
@@ -249,31 +193,6 @@ export default function InfrastructurePage() {
   const oltsFiltered     = !q ? olts     : olts.filter((r: any)     => anyOf(r.name, r.id, r.location_description) || matchCoord(r.latitude, r.longitude));
   const cabinetsFiltered = !q ? cabinets : cabinets.filter((r: any) => anyOf(r.cabinet_id, r.id)                   || matchCoord(r.latitude, r.longitude));
   const splittersFiltered = !q ? splitters : splitters.filter((r: any) => anyOf(r.box_id, r.id, r.splitter_level, r.splitter_type) || matchCoord(r.latitude, r.longitude));
-
-  const createSite = useMutation({
-    mutationFn: () => infrastructureApi.createSite(siteForm as any),
-    onSuccess:  () => { qc.invalidateQueries({ queryKey: ['infra'] }); setSiteModal(false); setSiteForm({ name: '', site_type: 'POP', address: '', status: 'active', notes: '' }); toast.success('Site created'); },
-    onError: (e: ApiError) => toast.error('Failed', e?.detail),
-  });
-  const createNode = useMutation({
-    mutationFn: () => infrastructureApi.createNode(nodeForm as any),
-    onSuccess:  () => { qc.invalidateQueries({ queryKey: ['infra'] }); setNodeModal(false); setNodeForm({ name: '', node_type: 'OLT', site_id: '', manufacturer: '', model: '', ip_address: '', status: 'active' }); toast.success('Node created'); },
-    onError: (e: ApiError) => toast.error('Failed', e?.detail),
-  });
-  const createRoute = useMutation({
-    mutationFn: () => infrastructureApi.createRoute({
-      ...routeForm,
-      length_km:     routeForm.length_km     ? parseFloat(routeForm.length_km)     : undefined,
-      capacity_gbps: routeForm.capacity_gbps ? parseFloat(routeForm.capacity_gbps) : undefined,
-    }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['infra'] }); setRouteModal(false); setRouteForm({ from_node_id: '', to_node_id: '', cable_type: '', length_km: '', capacity_gbps: '', status: 'active' }); toast.success('Route created'); },
-    onError: (e: ApiError) => toast.error('Failed', e?.detail),
-  });
-  const deleteRoute = useMutation({
-    mutationFn: (id: string) => infrastructureApi.deleteRoute(id),
-    onSuccess:  () => { qc.invalidateQueries({ queryKey: ['infra'] }); toast.info('Route removed'); },
-    onError: (e: ApiError) => toast.error('Failed', e?.detail),
-  });
 
   const summ = summary as any;
 
@@ -499,39 +418,20 @@ export default function InfrastructurePage() {
       key: 'status', header: 'Status', width: 110,
       render: (_v: any, row: any) => <Badge variant={statusVariant(row.status)} size="sm">{row.status}</Badge>,
     },
-    {
-      key: 'id', header: 'Actions', width: 100,
-      render: (_v: any, row: any) => (
-        <div onClick={(e: React.MouseEvent) => e.stopPropagation()}>
-          <Button variant="danger" size="xs"
-            onClick={() => deleteRoute.mutate(row.id)}
-            disabled={deleteRoute.isPending}
-          >
-            Remove
-          </Button>
-        </div>
-      ),
-    },
   ];
 
   const resultCount =
     tab === 'sites' ? sitesFiltered.length : tab === 'nodes' ? nodesFiltered.length
     : tab === 'routes' ? routesFiltered.length : tab === 'olts' ? oltsFiltered.length
     : tab === 'cabinets' ? cabinetsFiltered.length : splittersFiltered.length;
-  const addAction =
-    tab === 'sites' ? { label: 'Add site', onClick: () => setSiteModal(true) }
-    : tab === 'nodes' ? { label: 'Add node', onClick: () => setNodeModal(true) }
-    : tab === 'routes' ? { label: 'Add route', onClick: () => setRouteModal(true) }
-    : null;
+  // 6.2 (DC-3): the legacy sites / nodes / routes registers are retired and read-only; the live network replaces them
+  const retiredTab = tab === 'sites' || tab === 'nodes' || tab === 'routes';
 
   return (
     <Page width={tab === 'map' ? 'full' : 'default'}>
       <PageHeader
         title={tab === 'map' ? 'Network map' : 'Infrastructure'}
         lede={tab === 'map' ? 'Every mapped asset, fiber route and open incident' : 'FTTx asset registry — sites, nodes, fiber routes and field assets'}
-        primary={addAction ? (
-          <Button variant="primary" size="sm" leftIcon={<Plus size={16} aria-hidden="true" />} onClick={addAction.onClick}>{addAction.label}</Button>
-        ) : undefined}
         secondary={[
           { id: 'upload', label: 'Bulk upload', icon: <Upload size={16} aria-hidden="true" />, onSelect: () => navigate('/infrastructure/upload') },
         ]}
@@ -556,9 +456,9 @@ export default function InfrastructurePage() {
           className={s.tabs}
           items={[
             { value: 'network', label: 'Network' },
-            { value: 'sites', label: 'Sites' },
-            { value: 'nodes', label: 'Nodes' },
-            { value: 'routes', label: 'Routes' },
+            { value: 'sites', label: 'Sites (retired)' },
+            { value: 'nodes', label: 'Nodes (retired)' },
+            { value: 'routes', label: 'Routes (retired)' },
             { value: 'olts', label: 'OLTs' },
             { value: 'cabinets', label: 'Cabinets' },
             { value: 'splitters', label: 'Splitters' },
@@ -587,6 +487,18 @@ export default function InfrastructurePage() {
         {/* The unified network (net_assets / net_cables), Network GIS Phase 2 */}
         {tab === 'network' && <NetworkRegister />}
 
+        {retiredTab && (
+          <div className={s.retired} role="note" aria-label="Retired register">
+            <Archive size={16} aria-hidden="true" />
+            <div>
+              <strong>This register is retired and read-only.</strong>{' '}
+              The live network is now the one record of sites, equipment and cables: record and change them on the network
+              map or in the Network tab. What is listed here is kept as history.
+            </div>
+            <Button variant="secondary" size="xs" onClick={() => setTab('network')}>Open the live network</Button>
+          </div>
+        )}
+
         {/* Sites table */}
         {tab === 'sites' && (
           <DataTable
@@ -595,7 +507,7 @@ export default function InfrastructurePage() {
             rowKey={(row: any) => row.id}
             isLoading={sitesLoading}
             emptyTitle={search ? 'No sites match your search' : 'No sites registered'}
-            emptyMessage={search ? 'Try a different name or ID.' : 'Add your first network site to get started.'}
+            emptyMessage={search ? 'Try a different name or ID.' : 'The legacy register held no sites.'}
             onRowClick={(row: any) => setInfraFormsItem({ id: row.id, name: row.name })}
           />
         )}
@@ -608,7 +520,7 @@ export default function InfrastructurePage() {
             rowKey={(row: any) => row.id}
             isLoading={nodesLoading}
             emptyTitle={search ? 'No nodes match your search' : 'No nodes registered'}
-            emptyMessage={search ? 'Try a different name, IP or ID.' : 'Add your first network node to get started.'}
+            emptyMessage={search ? 'Try a different name, IP or ID.' : 'The legacy register held no nodes.'}
             onRowClick={(row: any) => setInfraFormsItem({ id: row.id, name: row.name })}
           />
         )}
@@ -621,7 +533,7 @@ export default function InfrastructurePage() {
             rowKey={(row: any) => row.id}
             isLoading={routesLoading}
             emptyTitle={search ? 'No routes match your search' : 'No fiber routes registered'}
-            emptyMessage={search ? 'Try a node name or cable type.' : 'Add a fiber route between nodes.'}
+            emptyMessage={search ? 'Try a node name or cable type.' : 'The legacy register held no fiber routes.'}
           />
         )}
 
@@ -673,72 +585,6 @@ export default function InfrastructurePage() {
           </Suspense>
         )}
       </div>
-
-      {/* Register Site Modal */}
-      <Modal
-        open={siteModal}
-        onClose={() => setSiteModal(false)}
-        title="Register New Site"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setSiteModal(false)}>Cancel</Button>
-            <Button variant="primary" onClick={() => createSite.mutate()} disabled={!siteForm.name || createSite.isPending} loading={createSite.isPending}>
-              Register Site
-            </Button>
-          </>
-        }
-      >
-        <Input label="Site Name" required value={siteForm.name} onChange={v => setSiteForm(f => ({ ...f, name: v }))} placeholder="e.g. Lagos Island POP" />
-        <Select label="Site Type" value={siteForm.site_type} onChange={v => setSiteForm(f => ({ ...f, site_type: v }))} options={SITE_TYPE_OPTIONS} />
-        <Input label="Address" value={siteForm.address} onChange={v => setSiteForm(f => ({ ...f, address: v }))} placeholder="Physical address" />
-        <Select label="Status" value={siteForm.status} onChange={v => setSiteForm(f => ({ ...f, status: v }))} options={STATUS_OPTIONS} />
-        <Textarea label="Notes" value={siteForm.notes} onChange={v => setSiteForm(f => ({ ...f, notes: v }))} placeholder="Optional notes…" rows={2} />
-      </Modal>
-
-      {/* Register Node Modal */}
-      <Modal
-        open={nodeModal}
-        onClose={() => setNodeModal(false)}
-        title="Register New Node"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setNodeModal(false)}>Cancel</Button>
-            <Button variant="primary" onClick={() => createNode.mutate()} disabled={!nodeForm.name || createNode.isPending} loading={createNode.isPending}>
-              Register Node
-            </Button>
-          </>
-        }
-      >
-        <Input label="Node Name" required value={nodeForm.name} onChange={v => setNodeForm(f => ({ ...f, name: v }))} placeholder="e.g. OLT-Lagos-024" />
-        <Select label="Node Type" value={nodeForm.node_type} onChange={v => setNodeForm(f => ({ ...f, node_type: v }))} options={NODE_TYPE_OPTIONS} />
-        <Select label="Site" value={nodeForm.site_id} onChange={v => setNodeForm(f => ({ ...f, site_id: v }))} options={siteOptions} />
-        <Input label="IP Address" value={nodeForm.ip_address} onChange={v => setNodeForm(f => ({ ...f, ip_address: v }))} placeholder="e.g. 10.0.1.1" />
-        <Input label="Manufacturer" value={nodeForm.manufacturer} onChange={v => setNodeForm(f => ({ ...f, manufacturer: v }))} placeholder="e.g. Huawei" />
-        <Input label="Model" value={nodeForm.model} onChange={v => setNodeForm(f => ({ ...f, model: v }))} placeholder="e.g. MA5800-X15" />
-        <Select label="Status" value={nodeForm.status} onChange={v => setNodeForm(f => ({ ...f, status: v }))} options={NODE_STATUS_OPTIONS} />
-      </Modal>
-
-      {/* Register Route Modal */}
-      <Modal
-        open={routeModal}
-        onClose={() => setRouteModal(false)}
-        title="Register Fiber Route"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setRouteModal(false)}>Cancel</Button>
-            <Button variant="primary" onClick={() => createRoute.mutate()} disabled={!routeForm.from_node_id || !routeForm.to_node_id || createRoute.isPending} loading={createRoute.isPending}>
-              Register Route
-            </Button>
-          </>
-        }
-      >
-        <Select label="From Node" required value={routeForm.from_node_id} onChange={v => setRouteForm(f => ({ ...f, from_node_id: v }))} options={nodeOptions} />
-        <Select label="To Node" required value={routeForm.to_node_id} onChange={v => setRouteForm(f => ({ ...f, to_node_id: v }))} options={nodeOptions} />
-        <Select label="Cable Type" value={routeForm.cable_type} onChange={v => setRouteForm(f => ({ ...f, cable_type: v }))} options={CABLE_TYPE_OPTIONS} />
-        <Input label="Length (km)" value={routeForm.length_km} onChange={v => setRouteForm(f => ({ ...f, length_km: v }))} type="number" placeholder="e.g. 12.5" />
-        <Input label="Capacity (Gbps)" value={routeForm.capacity_gbps} onChange={v => setRouteForm(f => ({ ...f, capacity_gbps: v }))} type="number" placeholder="e.g. 100" />
-        <Select label="Status" value={routeForm.status} onChange={v => setRouteForm(f => ({ ...f, status: v }))} options={ROUTE_STATUS_OPTIONS} />
-      </Modal>
 
       {/* Infrastructure Forms Modal — triggered by row click on Sites/Nodes */}
       {infraFormsItem && (

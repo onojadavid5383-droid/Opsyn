@@ -1,0 +1,3 @@
+tsc: clean
+Vitest:  Tests 447 passed (447)
+ESLint: ✖ 544 problems (0 errors, 544 warnings)

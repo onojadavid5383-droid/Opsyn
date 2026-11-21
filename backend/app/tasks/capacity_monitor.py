@@ -5,7 +5,6 @@
 # for action_type='create_task' alert rules.
 # ============================================================
 
-import asyncio
 import logging
 import uuid
 from datetime import datetime as _dt, timezone as _tz, timedelta
@@ -33,11 +32,11 @@ _OPS = {
 
 @shared_task(name="infrastructure.check_capacity", bind=True, max_retries=2)
 def check_capacity_thresholds(self):
-    try:
-        asyncio.run(_run_checks())
-    except Exception as exc:
-        logger.exception("Capacity monitor failed: %s", exc)
-        raise self.retry(exc=exc, countdown=60)
+    """Retired (6.2, DC-3): this evaluated legacy node / site configs against the legacy port register, which is now
+    read-only history. Not scheduled any more; a stray call does nothing. Monitoring of the live network is planned
+    with the virtual cabinet (section 5, user 2026-11-19)."""
+    logger.info("infrastructure.check_capacity is retired: legacy monitoring configs are read-only history")
+    return {"retired": True}
 
 
 async def _run_checks() -> None:

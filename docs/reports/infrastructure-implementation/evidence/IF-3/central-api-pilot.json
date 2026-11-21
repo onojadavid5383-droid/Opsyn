@@ -1,0 +1,26 @@
+{
+  "provider": "ODK Central v2026.3.1 API-only pilot",
+  "project_id": 7,
+  "publication": {
+    "tenant_id": "00000000-0000-0000-0000-000000000001",
+    "project_id": 7,
+    "xml_form_id": "opsyn_jcmvjhsf7c7hqhpkdy3em6torncgybbjzrkb5qlxdt6zz2qhnbwq",
+    "version": "1",
+    "source_version_id": "00000000-0000-0000-0000-000000000003",
+    "xml_sha256": "55ef6721f1df637ecb5227a2729e4fcfa15f03ddb0ae196286a7c0d9951bae64",
+    "reused": false
+  },
+  "replay_reused": true,
+  "scoped_publisher_denied_other_project": true,
+  "unassigned_collector_form_hidden": true,
+  "downloaded_xml_exact": true,
+  "offline_queue_then_openrosa_upload": true,
+  "published_form_count_after_replay": 1,
+  "duplicate_upload_submission_count": 1,
+  "complete_attachment_count": 2,
+  "stored_answers_and_attachment_hashes_match": true,
+  "revoked_collector_denied": true,
+  "android_or_kobocollect_tested": false,
+  "collector_authority_adapter_checked_active_and_revoked": true,
+  "opsyn_inventory_modified": false
+}

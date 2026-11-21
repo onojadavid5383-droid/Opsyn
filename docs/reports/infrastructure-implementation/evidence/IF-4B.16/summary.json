@@ -1,0 +1,15 @@
+{
+  "cases_passed": 5,
+  "failures": 0,
+  "skipped": 0,
+  "core_negative_and_restored": true,
+  "binding_restored_good_startup": true,
+  "application_mode": "production",
+  "actual_shared_factory": true,
+  "shared_source_files_unchanged": 432,
+  "database": "if_topology_671c6c4f2e6e4e33",
+  "provider_requests": 0,
+  "production_deployment": false,
+  "complete_system_role_privilege_catalog": false,
+  "unattended_worker_authority": false
+}

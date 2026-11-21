@@ -1,0 +1,8 @@
+﻿{
+    "date":  "2026-11-14",
+    "owned_http_and_preview_stopped":  true,
+    "disposable_database_and_redis_retained":  true,
+    "native_tests_finished":  true,
+    "next_increment":  "IF-4B.20B",
+    "publication_ui_registration_and_browser_verification_pending":  true
+}

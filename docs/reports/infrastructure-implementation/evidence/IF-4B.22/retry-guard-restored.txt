@@ -1,0 +1,17 @@
+
+ RUN  v5.0.5 C:/Users/David/Desktop/Devop/gis/.worktrees/opsyn-infra-field-collection/.if-tools/brief-ui-guard/e4290412e2bd4985/frontend
+
+
+ Test Files  7 passed (7)
+      Tests  33 passed (33)
+   Start at  14:19:14
+   Duration  36.87s (environment 32%, tests 31%, import 19%, setup 13%, transform 5%, worker 1%)
+
+Environment  jsdom was created 7 times · 11.07s total, 32% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.

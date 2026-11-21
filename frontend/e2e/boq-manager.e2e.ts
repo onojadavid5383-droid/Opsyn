@@ -65,6 +65,13 @@ async function catalogue(api: APIRequestContext) {
   return { ids, mapping: mapping.id, kit: kit.id };
 }
 
+/** Click, then wait for the server's answer before checking the screen (under load a reply can take seconds) */
+async function clickAndWait(page: Page, button: ReturnType<Page['getByRole']>, path: RegExp) {
+  const answered = page.waitForResponse(r => path.test(new URL(r.url()).pathname) && r.request().method() !== 'GET');
+  await button.click();
+  expect((await answered).status()).toBeLessThan(300);
+}
+
 function drawerLine(page: Page, group: string, code: string) {
   return page.getByRole('region', { name: 'Priced BOQ' }).getByRole('region', { name: group })
     .getByRole('row', { name: new RegExp(`^${code} `) });
@@ -88,7 +95,7 @@ test('a BOQ is prepared in the design, approved, and stays frozen in the BOQ Man
 
     // A template linked to FATs: its items for both
     await priced.getByLabel('Template to load').selectOption({ label: KIT });
-    await priced.getByRole('button', { name: 'Load template' }).click();
+    await clickAndWait(page, priced.getByRole('button', { name: 'Load template' }), /\/boq-templates$/);
     await expect(drawerLine(page, 'From templates', CLAMP)).toContainText('8 each');
     await expect(drawerLine(page, 'From templates', BRACKET)).toContainText('2 each');
 
@@ -96,7 +103,7 @@ test('a BOQ is prepared in the design, approved, and stays frozen in the BOQ Man
     await drawerLine(page, 'From templates', BRACKET).getByRole('button', { name: 'Remove…' }).click();
     const remove = priced.getByRole('form', { name: new RegExp(`^Remove ${BRACKET}`) });
     await remove.getByLabel("Why isn't it needed?").fill('Brackets come with the FAT enclosure');
-    await remove.getByRole('button', { name: 'Remove it' }).click();
+    await clickAndWait(page, remove.getByRole('button', { name: 'Remove it' }), /\/boq-adjustments$/);
     await expect(drawerLine(page, 'From templates', BRACKET)).toHaveCount(0);
     await expect(priced.getByRole('list', { name: 'Removed template items' })).toContainText('Brackets come with the FAT enclosure');
 
@@ -105,7 +112,7 @@ test('a BOQ is prepared in the design, approved, and stays frozen in the BOQ Man
     const add = priced.getByRole('form', { name: 'Add an item' });
     await add.getByLabel('Product').selectOption({ label: `${PERMIT} · permit (${RUN})` });
     await add.getByLabel('Why is it needed?').fill('LGA road-crossing permit');
-    await add.getByRole('button', { name: 'Add item' }).click();
+    await clickAndWait(page, add.getByRole('button', { name: 'Add item' }), /\/boq-adjustments$/);
     await expect(drawerLine(page, 'Added by hand', PERMIT)).toContainText('LGA road-crossing permit');
     // 2 x 29,547 + 8 x 75.50 + 50,000 = 109,698.00
     await expect(priced.getByLabel('BOQ amount')).toContainText('NGN 109,698.00');
@@ -116,11 +123,19 @@ test('a BOQ is prepared in the design, approved, and stays frozen in the BOQ Man
     const boq = await post<{ id: string }>(api, `/designs/${designId}/boq/submit`, {});
     for (let i = 0; i < 2; i++) await post(api, `/approvals/${boq.id}/decide`, { decision: 'APPROVE' });
 
+    // 2.8: release names exactly what goes to construction -- this approved BOQ, for this design version
+    const boqNumber = (await data<{ baseline: { boq_number: string } }>(await api.get(`${API}/boqs/${boq.id}`))).baseline.boq_number;
+    const deployLoaded = page.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/designs/${designId}/deployment`) && r.ok(), { timeout: 60_000 });
+    await page.goto(`/network?mode=design&design=${designId}&panel=deployment`);
+    await deployLoaded;
+    await expect(page.getByLabel('What is released')).toContainText(`Released with BOQ ${boqNumber}`, { timeout: 30_000 });
+
     // The BOQ Manager: listed, opened, approved with its amount
     await page.goto('/boqs');
     await page.getByLabel('Search BOQs').fill(DESIGN);
     const row = page.getByRole('table', { name: 'BOQs' }).getByRole('row').filter({ hasText: 'NGN 109,698.00' }).first();
     await expect(row).toContainText('Approved', { timeout: 15_000 });
+    await expect(row).toContainText('Child');                         // 2.6: the project already had an approved BOQ
     await row.click();
     await expect(page).toHaveURL(new RegExp(`/boqs/${boq.id}$`));
     const summary = page.getByLabel('BOQ summary');
@@ -128,6 +143,15 @@ test('a BOQ is prepared in the design, approved, and stays frozen in the BOQ Man
     await expect(summary).toContainText('NGN 109,698.00');
     const fatRow = page.getByRole('table', { name: 'Priced products' }).getByRole('row', { name: new RegExp(`^${FAT} `) });
     await expect(fatRow).toContainText('29,547.00');
+
+    // 2.6: its place in the project's chain, and what changed against its parent
+    const chain = page.getByRole('navigation', { name: 'BOQ chain' });
+    await expect(chain).toContainText('Child BOQ');
+    const me = chain.locator('[aria-current="page"]');
+    await expect(me).toHaveText(/-BOQ-\d{4}$/);
+    await page.getByRole('tab', { name: /Changes vs parent/ }).click();
+    await expect(page.getByText(/Compared with its parent .*-(M)?BOQ-\d{4}/)).toBeVisible();
+    await page.getByRole('tab', { name: /Products/ }).click();
 
     // The catalogue rate goes up; after a reload the approved BOQ keeps its rate and amount
     await api.patch(`${API}/catalogue/products/${cat.ids.fat}`, { data: { standard_cost: '31000' } }).then(r => data(r));

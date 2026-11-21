@@ -1,0 +1,12 @@
+{
+  "provider_source_commit": "de0d2a07fd7c9ff698cbc312e550dd40ff058340",
+  "files": {
+    "lib/formats/odata.js": "e23651416680bccb8c0b1eead113c2ad4116a5d49e90c3417b5cfb09c4f9eb2a",
+    "lib/util/odata.js": "f29287c4d5ded7456daa70f2039794764914f4c03d83ea0fd3ca884a4f89e328",
+    "test/integration/api/odata.js": "0919164d758a5ff4cd64427b8b8b8e5d973c9be76defc30b13fc3e54eb7264a8"
+  },
+  "odata_submitter_id_type": "Edm.String",
+  "actor_filter_numeric_supported_by_provider_tests": true,
+  "orderby_with_skiptoken_used": false,
+  "opaque_nextlink_rebuilt_on_pinned_origin": true
+}

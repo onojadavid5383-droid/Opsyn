@@ -101,8 +101,10 @@ class AuditService:
         to_dt:     Optional[datetime.datetime] = None,
         page:      int = 1,
         size:      int = 50,
+        *,
+        tenant_id: uuid.UUID,
     ) -> dict:
-        q = select(AuditLog).order_by(AuditLog.created_at.desc())
+        q = select(AuditLog).where(AuditLog.tenant_id == tenant_id).order_by(AuditLog.created_at.desc())
         if actor_id: q = q.where(AuditLog.actor_id == actor_id)
         if action:   q = q.where(AuditLog.action == action)
         if from_dt:  q = q.where(AuditLog.created_at >= from_dt)
@@ -189,9 +191,9 @@ async def list_audit_logs(
     page:     int = Query(1, ge=1),
     size:     int = Query(50, ge=1, le=200),
     db:       AsyncSession = Depends(get_db),
-    _:        User = Depends(check_permission("settings.admin")),
+    caller:   User = Depends(check_permission("settings.admin")),
 ):
-    result = await audit_service.query(db, actor_id, action, from_dt, to_dt, page, size)
+    result = await audit_service.query(db, actor_id, action, from_dt, to_dt, page, size, tenant_id=caller.tenant_id)
     return {"success": True, "data": result}
 
 

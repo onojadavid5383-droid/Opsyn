@@ -24,6 +24,26 @@ import QuickTaskPanel   from './components/QuickTaskPanel';
 import type { ApiError } from '../../api/client';
 import { GlassSelect } from '../../components/glass';
 
+export type TaskScope = 'internal' | 'external';
+
+/** C.2: the Internal and External task views show only tasks of their stored scope (never inferred). */
+export function scopeTasks<T extends { task_scope?: string }>(tasks: T[] | undefined, scope?: TaskScope): T[] | undefined {
+  if (!tasks || !scope) return tasks;
+  return tasks.filter(t => (t.task_scope ?? 'internal') === scope);
+}
+
+function scopeBoard<B extends { total: number }>(board: B | undefined, scope?: TaskScope): B | undefined {
+  if (!board || !scope) return board;
+  const out: Record<string, unknown> = {};
+  let total = 0;
+  for (const [k, v] of Object.entries(board)) {
+    if (Array.isArray(v)) { const kept = scopeTasks(v as Task[], scope)!; out[k] = kept; total += kept.length; }
+    else out[k] = v;
+  }
+  out.total = total;
+  return out as B;
+}
+
 type ViewMode = 'kanban' | 'status_board' | 'list' | 'gantt' | 'calendar' | 'pending_approvals';
 
 const TABS: { key: ViewMode; label: string }[] = [
@@ -70,7 +90,7 @@ function applyFilters(board: TaskBoard | undefined, filters: TaskFiltersState): 
   return filtered;
 }
 
-export default function TasksPage() {
+export default function TasksPage({ scope }: { scope?: TaskScope } = {}) {
   const [view,         setView]         = useState<ViewMode>('kanban');
   const [panelOpen,    setPanelOpen]    = useState(false);
   const [newTaskOpen,  setNewTaskOpen]  = useState(false);
@@ -132,16 +152,18 @@ export default function TasksPage() {
   });
 
   const board = useMemo(
-    () => applyFilters(rawBoard as TaskBoard | undefined, filters),
-    [rawBoard, filters],
+    () => applyFilters(scopeBoard(rawBoard as TaskBoard | undefined, scope), filters),
+    [rawBoard, filters, scope],
   );
+  const scopedStatusBoard = useMemo(() => scopeBoard(statusBoard, scope), [statusBoard, scope]);
+  const scopedApprovals = useMemo(() => scopeTasks(pendingApprovals, scope), [pendingApprovals, scope]);
 
   const totalCount = board?.total ?? 0;
   const overdueCount = board?.overdue?.length ?? 0;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
-      <h1 className="sr-only">Tasks</h1>
+      <h1 className="sr-only">{scope === 'internal' ? 'Internal tasks' : scope === 'external' ? 'External tasks' : 'Tasks'}</h1>
 
       {/* ── Tab bar ─────────────────────────────────────────── */}
       <div style={{
@@ -282,7 +304,7 @@ export default function TasksPage() {
           )}
           {view === 'status_board' && (
             <StatusKanbanBoard
-              board={statusBoard}
+              board={scopedStatusBoard}
               loading={statusBoardLoading}
               onSelect={setSelectedTask}
               onAdd={() => setNewTaskOpen(true)}
@@ -317,7 +339,7 @@ export default function TasksPage() {
                 <div style={{ textAlign: 'center', padding: 60, color: 'var(--color-text-muted)', fontSize: 12 }}>
                   Loading…
                 </div>
-              ) : !pendingApprovals?.length ? (
+              ) : !scopedApprovals?.length ? (
                 <div style={{ textAlign: 'center', padding: 80, color: 'var(--color-text-muted)' }}>
                   <div style={{ fontSize: 36, marginBottom: 12 }}>✓</div>
                   <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>No tasks awaiting approval</div>
@@ -325,7 +347,7 @@ export default function TasksPage() {
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {(pendingApprovals as any[]).map((t: any) => (
+                  {(scopedApprovals as any[]).map((t: any) => (
                     <div key={t.id} style={{
                       background: 'var(--surface)', border: '1px solid var(--color-border)',
                       borderLeft: '4px solid var(--color-teal)',
@@ -405,6 +427,7 @@ export default function TasksPage() {
       <NewTaskModal
         open={newTaskOpen}
         onClose={() => setNewTaskOpen(false)}
+        initialScope={scope}
       />
 
       <TaskDetailModal

@@ -1,0 +1,21 @@
+test_03_rls_drift_refuses_then_recovers (__main__.RecoveryJourney.test_03_rls_drift_refuses_then_recovers) ... FAIL
+
+======================================================================
+FAIL: test_03_rls_drift_refuses_then_recovers (__main__.RecoveryJourney.test_03_rls_drift_refuses_then_recovers)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/if-reports/pilot/verify_recovery.py", line 155, in test_03_rls_drift_refuses_then_recovers
+    with self.assertRaises(InstallationError) as refused:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: InstallationError not raised
+
+----------------------------------------------------------------------
+Ran 1 test in 2.207s
+
+FAILED (failures=1)

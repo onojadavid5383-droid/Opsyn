@@ -146,7 +146,8 @@ class TestLayerRegistry:
         reg = build_registry({}, {}, "abc")
         assert reg["revision"] == "abc"
         assert reg["tiles"]["url_template"] == "/gis/tiles/network/{z}/{x}/{y}.mvt"
-        assert reg["tiles"]["source_layers"] == {"assets": "assets", "cables": "cables"}
+        assert reg["tiles"]["source_layers"] == {"assets": "assets", "cables": "cables", "ducts": "ducts"}   # 5.2
+        assert reg["tiles"]["ducts_min_zoom"] == 15
         assert reg["tiles"]["max_zoom"] == TILE_MAX_ZOOM
 
 

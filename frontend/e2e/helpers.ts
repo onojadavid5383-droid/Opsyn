@@ -9,11 +9,13 @@ export const API = process.env.OPSYN_E2E_API ?? 'http://localhost:8000/api/v1';
 export const REF_PROJECT = '0a000000-0000-4000-8000-0000000000a1';
 export const REF_DESIGN_NAME = 'REF design A';
 
-export function credentials(): { email: string; password: string } {
-  if (process.env.OPSYN_E2E_EMAIL && process.env.OPSYN_E2E_PASSWORD) {
+export function credentials(which: 'engineer' | 'inspector' = 'engineer'): { email: string; password: string } {
+  if (which === 'engineer' && process.env.OPSYN_E2E_EMAIL && process.env.OPSYN_E2E_PASSWORD) {
     return { email: process.env.OPSYN_E2E_EMAIL, password: process.env.OPSYN_E2E_PASSWORD };
   }
-  const file = resolve(process.cwd(), '../backend/.e2e-credentials.json');   // playwright runs from frontend/
+  // chunk 4.3 (DC-38): a second account records inspections and verifies fixes -- never the one who accepts
+  const name = which === 'engineer' ? '.e2e-credentials.json' : '.e2e-inspector-credentials.json';
+  const file = resolve(process.cwd(), '../backend', name);   // playwright runs from frontend/
   return JSON.parse(readFileSync(file, 'utf-8'));
 }
 
@@ -26,8 +28,8 @@ export async function loginUi(page: Page): Promise<void> {
   await expect(page).not.toHaveURL(/\/login$/);
 }
 
-export async function apiClient(): Promise<APIRequestContext> {
-  const { email, password } = credentials();
+export async function apiClient(which: 'engineer' | 'inspector' = 'engineer'): Promise<APIRequestContext> {
+  const { email, password } = credentials(which);
   const anon = await request.newContext();
   const res = await anon.post(`${API}/auth/login`, { data: { email, password } });
   expect(res.status(), 'e2e login').toBe(200);
@@ -85,16 +87,54 @@ export async function ensureReuseDesign(api: APIRequestContext): Promise<string>
  * measured in chunk 1.5d). So the first match gets 15 s, not the default 5.
  */
 export async function openLivePopup(page: Page, designId: string, code: string) {
-  const loaded = page.waitForResponse(r => r.url().endsWith(`/designs/${designId}/asset-changes`) && r.request().method() === 'GET');
+  const loaded = page.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/designs/${designId}/asset-changes`) && r.request().method() === 'GET');
   await page.goto(`/network?mode=design&design=${designId}`);
   await loaded;
   const search = page.getByRole('combobox', { name: 'Find an asset' });
   await search.fill(code);
   // Wait for the match to be the highlighted option, then choose it with the keyboard (Enter chooses)
   await expect(page.getByRole('listbox', { name: 'Matching assets' })
-    .getByRole('option', { name: new RegExp(code), selected: true })).toBeVisible({ timeout: 15_000 });
+    .getByRole('option', { name: new RegExp(code), selected: true })).toBeVisible({ timeout: 45_000 });   // the search can take seconds on a loaded dev stack
   await search.press('Enter');
   const popup = page.getByRole('dialog', { name: code });
   await expect(popup).toBeVisible();
+  await settled(popup);
   return popup;
+}
+
+/**
+ * Wait until a map popup stops moving. The popup is anchored to the map, which is still flying to the asset (and may
+ * re-frame when the design loads); on a slow host that takes seconds, and a click made meanwhile can land on whatever
+ * slides under the pointer (seen: the button took focus but no click fired). A person waits for it to settle; so do we.
+ */
+export async function settled(locator: ReturnType<Page['getByRole']>, timeoutMs = 20_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  let last = '';
+  let same = 0;
+  while (Date.now() < deadline) {
+    const b = await locator.boundingBox();
+    const key = b ? [b.x, b.y, b.width, b.height].map(v => Math.round(v)).join(',') : '';
+    same = key && key === last ? same + 1 : 0;
+    if (same >= 3) return;                       // unchanged across ~750 ms
+    last = key;
+    await locator.page().waitForTimeout(250);
+  }
+  throw new Error(`The popup kept moving for ${timeoutMs} ms`);
+}
+
+/**
+ * Chunk 4.3 (DC-38): the inspector account records a PASSED inspection (FINAL by default) with uploaded evidence, so
+ * the engineer account (the acceptor) can accept. Returns the inspection id.
+ */
+export async function passFinalInspection(inspector: APIRequestContext, designId: string, kind = 'FINAL', pkg?: string): Promise<string> {
+  const { createHash } = await import('node:crypto');
+  const base = `${API}/designs/${designId}/deployment`;
+  // `pkg` (chunk 4.4) names the package when the design has several in construction
+  const i = await data<{ id: string }>(await inspector.post(`${base}/inspections`, { data: { kind, result: 'PASS' }, params: pkg ? { package: pkg } : {} }), 'inspection');
+  const bytes = Buffer.from(`${kind} inspection ${designId} ${Date.now()}`);
+  const e = await data<{ id: string }>(await inspector.post(`${base}/check-evidence`, { data: {
+    filename: 'inspection.txt', content_type: 'text/plain', size_bytes: bytes.length,
+    sha256: createHash('sha256').update(bytes).digest('hex'), inspection_id: i.id } }), 'inspection evidence');
+  await data(await inspector.put(`${base}/evidence/${e.id}/content`, { data: bytes, headers: { 'Content-Type': 'text/plain' } }), 'upload');
+  return i.id;
 }

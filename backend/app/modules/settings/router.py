@@ -20,6 +20,7 @@ from app.core.database import get_db
 from app.core.context import tenant_id_ctx
 from app.dependencies.auth import get_current_user
 from app.dependencies.permissions import check_permission
+from app.modules.infrastructure.retirement import retired
 from app.modules.staff.models import User
 from app.modules.organisation.models import Department, Region
 from app.modules.projects.models import PipelineTemplate, PipelineTemplateStage
@@ -1074,22 +1075,15 @@ async def list_monitoring_configs(
 
 @router.post("/infrastructure/monitoring", status_code=201)
 async def create_monitoring_config(
-    payload: MonitoringConfigCreate,
     db:      AsyncSession = Depends(get_db),
     caller:  User         = Depends(check_permission("infrastructure.edit")),
 ):
-    from app.modules.infrastructure.models import InfraMonitoringConfig
-    cfg = InfraMonitoringConfig(tenant_id=caller.tenant_id, **payload.model_dump())
-    db.add(cfg)
-    await db.commit()
-    await db.refresh(cfg)
-    return {"success": True, "data": _mon_config_dict(cfg)}
+    raise retired("monitoring")
 
 
 @router.put("/infrastructure/monitoring/{config_id}")
 async def update_monitoring_config(
     config_id: uuid.UUID      = Path(...),
-    payload:   MonitoringConfigUpdate = ...,
     db:        AsyncSession   = Depends(get_db),
     caller:    User           = Depends(check_permission("infrastructure.edit")),
 ):
@@ -1097,11 +1091,7 @@ async def update_monitoring_config(
     cfg = await db.get(InfraMonitoringConfig, config_id)
     if not cfg or cfg.tenant_id != caller.tenant_id:
         raise HTTPException(404, "Monitoring config not found.")
-    for field, val in payload.model_dump(exclude_unset=True).items():
-        setattr(cfg, field, val)
-    await db.commit()
-    await db.refresh(cfg)
-    return {"success": True, "data": _mon_config_dict(cfg)}
+    raise retired("monitoring")
 
 
 @router.delete("/infrastructure/monitoring/{config_id}", status_code=204)
@@ -1114,8 +1104,7 @@ async def delete_monitoring_config(
     cfg = await db.get(InfraMonitoringConfig, config_id)
     if not cfg or cfg.tenant_id != caller.tenant_id:
         raise HTTPException(404, "Monitoring config not found.")
-    await db.delete(cfg)
-    await db.commit()
+    raise retired("monitoring")
 
 
 @router.get("/infrastructure/alert-rules")
@@ -1132,22 +1121,15 @@ async def list_alert_rules(
 
 @router.post("/infrastructure/alert-rules", status_code=201)
 async def create_alert_rule(
-    payload: AlertRuleCreate,
     db:      AsyncSession = Depends(get_db),
     caller:  User         = Depends(check_permission("infrastructure.edit")),
 ):
-    from app.modules.infrastructure.models import InfraAlertRule
-    rule = InfraAlertRule(tenant_id=caller.tenant_id, **payload.model_dump())
-    db.add(rule)
-    await db.commit()
-    await db.refresh(rule)
-    return {"success": True, "data": _alert_rule_dict(rule)}
+    raise retired("alert-rules")
 
 
 @router.put("/infrastructure/alert-rules/{rule_id}")
 async def update_alert_rule(
     rule_id: uuid.UUID      = Path(...),
-    payload: AlertRuleUpdate = ...,
     db:      AsyncSession   = Depends(get_db),
     caller:  User           = Depends(check_permission("infrastructure.edit")),
 ):
@@ -1155,11 +1137,7 @@ async def update_alert_rule(
     rule = await db.get(InfraAlertRule, rule_id)
     if not rule or rule.tenant_id != caller.tenant_id:
         raise HTTPException(404, "Alert rule not found.")
-    for field, val in payload.model_dump(exclude_unset=True).items():
-        setattr(rule, field, val)
-    await db.commit()
-    await db.refresh(rule)
-    return {"success": True, "data": _alert_rule_dict(rule)}
+    raise retired("alert-rules")
 
 
 @router.delete("/infrastructure/alert-rules/{rule_id}", status_code=204)
@@ -1172,5 +1150,4 @@ async def delete_alert_rule(
     rule = await db.get(InfraAlertRule, rule_id)
     if not rule or rule.tenant_id != caller.tenant_id:
         raise HTTPException(404, "Alert rule not found.")
-    await db.delete(rule)
-    await db.commit()
+    raise retired("alert-rules")

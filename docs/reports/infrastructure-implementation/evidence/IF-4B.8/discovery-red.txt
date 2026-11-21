@@ -1,0 +1,20 @@
+test_ready_receipt_later_conflict_is_rechecked_and_new_revision_recovers (test_field_collection_discovery_db.DiscoveryJourney.test_ready_receipt_later_conflict_is_rechecked_and_new_revision_recovers) ... FAIL
+
+======================================================================
+FAIL: test_ready_receipt_later_conflict_is_rechecked_and_new_revision_recovers (test_field_collection_discovery_db.DiscoveryJourney.test_ready_receipt_later_conflict_is_rechecked_and_new_revision_recovers)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/if_work/backend/tests/integration/test_field_collection_discovery_db.py", line 247, in test_ready_receipt_later_conflict_is_rechecked_and_new_revision_recovers
+    self.assertEqual(state['page']['processed'], 0)
+AssertionError: 1 != 0
+
+----------------------------------------------------------------------
+Ran 1 test in 73.854s
+
+FAILED (failures=1)

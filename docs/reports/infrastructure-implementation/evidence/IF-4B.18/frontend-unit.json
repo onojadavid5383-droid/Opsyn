@@ -1,0 +1,9 @@
+{
+  "stage": "unit",
+  "exit_code": 0,
+  "duration_seconds": 15.055,
+  "isolated_source": true,
+  "private_dotenv_loaded": false,
+  "api_base_url": "/api/v1",
+  "inherited_vite_configuration_ignored": true
+}

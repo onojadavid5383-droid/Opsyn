@@ -121,7 +121,7 @@ async def test_moving_a_hand_built_fat_recalculates_its_cables(db):
     assert changed["BOX_TO_BOX"] > 150 and changed["DROP"] > 300
     assert [i["code"] for i in delta["issues"]["new"]].count("DROP_TOO_LONG") == 3
     ids = {f["properties"]["id"] for f in delta["features"]}
-    assert {fat, b2b, *drops} <= ids and delta["removed"] == {"assets": [], "cables": []}
+    assert {fat, b2b, *drops} <= ids and delta["removed"] == {"assets": [], "cables": [], "ducts": []}   # ducts: 5.2
 
     # Undo: lines, lengths and issues all back
     u = await operations.undo(db, TENANT, CALLER, d)

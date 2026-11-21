@@ -1,0 +1,7 @@
+{
+  "database": "if_bridge_2734ee8c2a084a85",
+  "source_database": "if_workspace_7c97411a1160491f",
+  "schema_head": "0130",
+  "browser_database_used_for_further_regression_fixtures": false,
+  "migration_or_production_changes": false
+}

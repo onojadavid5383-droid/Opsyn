@@ -217,6 +217,7 @@ async def test_the_boq_manager_lists_it_with_its_amount_and_filters(db, fx):
     assert len(mine) == 1
     row = mine[0]
     assert (row["status"], row["amount"], row["currency"], row["warnings"]) == ("approved", S["amount"], "NGN", 0)
-    assert row["design_name"] == "REF priced BOQ" and row["version_no"] is not None and row["boq_number"].startswith("BOQ-R")
+    assert row["design_name"] == "REF priced BOQ" and row["version_no"] is not None
+    assert (row["boq_number"], row["role"]) == ("PRJ-0A000000-MBOQ-0001", "master")          # 2.6: the project's first BOQ
     assert [r for r in await boq_baseline.list_baselines(db, T, status_="rejected") if r["request_id"] == str(S["boq"])] == []
     assert await boq_baseline.list_baselines(db, ref.TENANT_B, q="REF priced BOQ") == []          # another tenant sees none

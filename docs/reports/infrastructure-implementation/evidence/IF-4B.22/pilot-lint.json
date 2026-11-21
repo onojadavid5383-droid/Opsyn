@@ -1,0 +1,11 @@
+{
+  "exit_code": 0,
+  "result": "All checks passed!",
+  "config": "/if_work/backend/pyproject.toml",
+  "files": {
+    "prepare_brief_browser.py": "0c236db0d3cce143e5773fde86e76ab56ff61c08eabb76197013cc5475c478b5",
+    "serve_brief_browser.py": "1320dbf9d47a05d3bb927c85ede2981efb0c76c4eb66dc180ea3ba90f50a5bd6",
+    "browser_brief.py": "84d421179ba4834e3a02ce3a7f67b9413b0f9a124077bb49eacfb9bbc74d334c"
+  },
+  "observed_before_browser_run": true
+}

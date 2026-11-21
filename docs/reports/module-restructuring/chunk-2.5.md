@@ -54,7 +54,24 @@ approval request with steps + design and project + diff). The priced working set
 
 ## Full runs
 
-(filled in below)
+Verified after fixing the user's in-progress errors too, at their request:
+- `design/service.py`: a missing `}` had kept the dev backend down from 17:36 for about 4.5 h.
+- `DesignLayers.tsx`: a typecheck cast, using the same `as unknown as ExpressionSpecification` as `symbology.ts`.
+- `ManualToolbar.tsx`: the redesign put the edit feedback ("Working…", done, **errors**, "Recalculated N cables", "Regenerate with the
+  engine") inside tool dropdowns that only open on click, so failed edits showed nothing. That feedback now sits in an always-visible card,
+  shown only when there is something to say; the tool options stay in the dropdowns.
+
+Also mine: `PricedBoq` queried data with no design open, which broke the `BoqDrawer` Vitest. It now renders only with an open design.
+
+- **Backend CI:** **1340 passed**, 3 skipped, 2 xfailed, 0 failed. Lint: passed.
+- **Frontend:** typecheck 0 errors; lint 0 errors (543 warnings, pre-existing); **Vitest 323/323**, the first fully green Vitest of this programme.
+- **Browser, 9 journeys:** final batch on an awake machine: **7/9 (1 failed, 1 skipped), 9/9, 9/9**.
+  - The one failure: in the asset-change journey, the popup form's **Propose retirement** submit click registered (the button was focused and
+    enabled), yet **no request was sent** within 180 s. The network log has no operations call at all, and API polling kept succeeding.
+  - Ruled out: popup rebuilds (a probe saw 0 rebuilds over 13 clicks inside the popup), a mutation queue or offline pause (none configured),
+    and token refresh (requests kept succeeding).
+  - **Open intermittent defect**, carried to the next chunk that touches the popup. Not hidden with a retry.
+- Earlier batches: one run hung while the backend was down, and one ran while the PC slept. Neither is counted.
 
 ## Notes
 

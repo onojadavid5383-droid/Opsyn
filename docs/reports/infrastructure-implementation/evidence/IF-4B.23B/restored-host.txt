@@ -1,0 +1,4 @@
+{"tests_run": 3, "failures": 0, "errors": 0, "skipped": 0, "database": "if_bridge_63c58e4863644b87", "source_files": 439, "actual_jwt_restricted_postgis": true, "controlled_central_transport": true}
+
+ Container opsyn-if-issuance-workspace-tests-run-0279d5c5197e Creating 
+ Container opsyn-if-issuance-workspace-tests-run-0279d5c5197e Created 

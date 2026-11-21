@@ -1,0 +1,13 @@
+test_rotation_failure_and_recovery_preserve_one_authorized_brief (test_field_collection_credentials_db.CredentialJourney.test_rotation_failure_and_recovery_preserve_one_authorized_brief) ... ok
+test_deactivation_during_secret_resolution_and_unassigned_or_injected_requests (test_field_collection_credentials_db.CredentialJourney.test_deactivation_during_secret_resolution_and_unassigned_or_injected_requests) ... ok
+test_revoked_inflight_source_token_blocks_commit_then_new_operation_recovers (test_field_collection_credentials_db.CredentialJourney.test_revoked_inflight_source_token_blocks_commit_then_new_operation_recovers) ... ok
+test_admission_failure_has_no_intent_and_retry_uses_real_validator (test_field_collection_validator_resources_db.ResourcePublicationJourney.test_admission_failure_has_no_intent_and_retry_uses_real_validator) ... ok
+test_cancelled_http_and_shutdown_reap_children_without_intent (test_field_collection_validator_resources_db.ResourcePublicationJourney.test_cancelled_http_and_shutdown_reap_children_without_intent) ... ok
+test_cancellation_concurrent_startup_restart_and_host_failure_close_resources (test_field_collection_startup_db.StartupJourney.test_cancellation_concurrent_startup_restart_and_host_failure_close_resources) ... ok
+test_validator_unavailable_rejection_and_export_policy_drift_do_not_publish (test_field_collection_publication_db.PublicationJourney.test_validator_unavailable_rejection_and_export_policy_drift_do_not_publish) ... ok
+test_managed_real_validator_publication_issue_capture_review (test_field_collection_startup_db.ManagedPublicationJourney.test_managed_real_validator_publication_issue_capture_review) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 463.671s
+
+OK

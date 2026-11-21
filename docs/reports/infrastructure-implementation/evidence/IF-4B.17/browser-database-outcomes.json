@@ -1,0 +1,31 @@
+{
+  "database": "if_workspace_7c97411a1160491f",
+  "cases": [
+    {
+      "case": "acceptance",
+      "work_id": "03a1f073-5d30-48c2-abc1-fee6b1db6c27",
+      "work_receipts": 1,
+      "dispatches": 1,
+      "review_status": "ACCEPTED",
+      "current_position": [
+        3.417,
+        6.438801000000001
+      ],
+      "position_matches_expected": true
+    },
+    {
+      "case": "rejection",
+      "work_id": "c6786399-8196-4c4d-a0ec-8ddba7dc7ab7",
+      "work_receipts": 1,
+      "dispatches": 1,
+      "review_status": "REJECTED",
+      "current_position": [
+        3.417,
+        6.4388000000000005
+      ],
+      "position_matches_expected": true
+    }
+  ],
+  "duplicate_capture_created_no_duplicate_work_or_accepted_submission": true,
+  "rejected_position_not_applied": true
+}

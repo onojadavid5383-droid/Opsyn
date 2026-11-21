@@ -6,22 +6,24 @@
 //                   brings all its items x that feature's count (2.4)
 //   Mappings        which product a design feature IS (FAT 1:8 -> product)
 //   Length classes  packaging hook for cables, empty until configured
+//   Import keywords which imported poles / handholes / manholes are new or existing (C.7)
 // Everyone with network.view can read; only holders of catalogue.manage
 // (granted by the admin) see the edit controls. The server checks again.
 // ============================================================
 
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import type {
   CatalogueFeatureTypes, CatalogueProduct, CatalogueTemplate, CatalogueTemplateSummary, FeatureKind, ProductCategory,
 } from '@shared';
 import { catalogueApi } from '../../api/catalogue.api';
 import { Button, DataTable, Input, Modal, Select, Tabs, Textarea, type Column } from '../../components/ui';
 import { Page, PageHeader } from '../../components/layout/Page';
+import { ImportKeywordsTab } from './ImportKeywordsTab';
 import s from './Catalogue.module.css';
 
-type Tab = 'products' | 'templates' | 'mappings' | 'classes';
+type Tab = 'products' | 'templates' | 'mappings' | 'classes' | 'keywords';
 const keys = {
   access: ['catalogue', 'access'] as const,
   types: ['catalogue', 'feature-types'] as const,
@@ -37,6 +39,20 @@ const CATEGORY_LABEL: Record<ProductCategory, string> = {
   material: 'Material', labor: 'Labour', consumable: 'Consumable', equipment_rental: 'Equipment rental',
   permit: 'Permit', service: 'Service',
 };
+
+const PRODUCT_CLASSES = [
+  { value: 'splitters', label: 'Splitters', prefix: 'SPL' },
+  { value: 'cables', label: 'Cables', prefix: 'CAB' },
+  { value: 'core', label: 'Core and active equipment', prefix: 'CORE' },
+  { value: 'distribution', label: 'Distribution equipment', prefix: 'DIST' },
+  { value: 'civil', label: 'Civil and support structures', prefix: 'CIV' },
+];
+const UNITS = [
+  { value: 'each', label: 'Unit (pieces)' }, { value: 'm', label: 'Meter (m)' },
+  { value: 'kg', label: 'Kilogram (kg)' }, { value: 'km', label: 'Kilometer (km)' },
+  { value: 'g', label: 'Gram (g)' }, { value: 'l', label: 'Liter (l)' },
+
+];
 
 function errorText(err: unknown): string | null {
   if (!err) return null;
@@ -71,12 +87,14 @@ export default function CataloguePage() {
       <Tabs<Tab> label="Catalogue sections" idPrefix="catalogue" value={tab} onChange={setTab} items={[
         { value: 'products', label: 'Products' }, { value: 'templates', label: 'Templates' },
         { value: 'mappings', label: 'Design mappings' }, { value: 'classes', label: 'Cable length classes' },
+        { value: 'keywords', label: 'Import keywords' },
       ]} />
       <div id="catalogue-panel" role="tabpanel" aria-labelledby={`catalogue-tab-${tab}`} className={s.panel}>
-        {tab === 'products' && <ProductsTab canManage={canManage} types={types.data} />}
+        {tab === 'products' && <ProductsTab canManage={canManage} canDelete={!!access.data?.can_delete} types={types.data} />}
         {tab === 'templates' && <TemplatesTab canManage={canManage} types={types.data} />}
         {tab === 'mappings' && <MappingsTab canManage={canManage} types={types.data} />}
         {tab === 'classes' && <ClassesTab canManage={canManage} types={types.data} />}
+        {tab === 'keywords' && <ImportKeywordsTab canManage={canManage} />}
       </div>
     </Page>
   );
@@ -84,9 +102,10 @@ export default function CataloguePage() {
 
 // ── Products ─────────────────────────────────────────────────
 
-function ProductsTab({ canManage, types }: { canManage: boolean; types?: CatalogueFeatureTypes }) {
+function ProductsTab({ canManage, canDelete, types }: { canManage: boolean; canDelete: boolean; types?: CatalogueFeatureTypes }) {
   const [q, setQ] = useState('');
   const [all, setAll] = useState(false);
+  const [viewing, setViewing] = useState<CatalogueProduct | null>(null);
   const [editing, setEditing] = useState<CatalogueProduct | 'new' | null>(null);
   const list = useQuery({ queryKey: keys.products(q, all), queryFn: () => catalogueApi.products({ q, includeInactive: all }) });
   const columns: Column<CatalogueProduct>[] = [
@@ -107,27 +126,79 @@ function ProductsTab({ canManage, types }: { canManage: boolean; types?: Catalog
       </div>
       <DataTable caption="Products" columns={columns} data={list.data ?? []} rowKey={r => r.id} isLoading={list.isLoading}
         emptyTitle="No products yet" emptyMessage={canManage ? 'Add the items your projects use, with their rates.' : undefined}
-        onRowClick={canManage ? r => setEditing(r) : undefined} rowLabel={r => r.product_code} />
-      {editing && <ProductDialog product={editing === 'new' ? null : editing} types={types} onClose={() => setEditing(null)} />}
+        onRowClick={r => setViewing(r)} rowLabel={r => r.product_code} />
+      {viewing && <ProductDetails product={viewing} canManage={canManage} canDelete={canDelete} onClose={() => setViewing(null)}
+        onEdit={() => { setEditing(viewing); setViewing(null); }} />}
+      {editing && <ProductDialog product={editing === 'new' ? null : editing} types={types} onClose={() => setEditing(null)}
+        onSaved={saved => { setEditing(null); setViewing(saved); }} />}
     </>
   );
 }
 
-function ProductDialog({ product, types, onClose }: { product: CatalogueProduct | null; types?: CatalogueFeatureTypes; onClose: () => void }) {
+function ProductDetails({ product, canManage, canDelete, onClose, onEdit }: {
+  product: CatalogueProduct; canManage: boolean; canDelete: boolean; onClose: () => void; onEdit: () => void;
+}) {
+  const qc = useQueryClient();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const remove = useMutation({
+    mutationFn: () => catalogueApi.deleteProduct(product.id),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: keys.allProducts }); onClose(); },
+  });
+  const details = [
+    ['Name', product.product_name],
+    ['Product class', PRODUCT_CLASSES.find(c => c.value === product.product_class)?.label ?? product.product_class ?? 'Not specified'],
+    ['Code', product.product_code],
+    ['Unit of measurement', UNITS.find(u => u.value === product.unit)?.label ?? product.unit],
+    ['Category', CATEGORY_LABEL[product.category] ?? product.category],
+    ['Rate per unit', money(product.standard_cost)],
+    ['Rate set', day(product.rate_updated_at)],
+    ['State', product.is_active ? 'In use' : 'Retired'],
+    ['Description', product.description || 'Not specified'],
+    ['Supplier', product.supplier || 'Not specified'],
+    ['Lead time (days)', product.lead_time_days == null ? 'Not specified' : String(product.lead_time_days)],
+    ['Last updated', day(product.updated_at)],
+  ];
+  return (
+    <Modal open onClose={onClose} title={`Product ${product.product_code}`} footer={<>
+      {canDelete && !confirmDelete && <Button variant="danger" className={s.actionIcon} aria-label="Delete product" title="Delete product" onClick={() => setConfirmDelete(true)}><Trash2 size={18} aria-hidden /></Button>}
+      {canDelete && confirmDelete && <>
+        <Button variant="ghost" disabled={remove.isPending} onClick={() => setConfirmDelete(false)}>Cancel deletion</Button>
+        <Button variant="danger-solid" loading={remove.isPending} onClick={() => remove.mutate()}>Confirm delete</Button>
+      </>}
+      {canManage && !confirmDelete && <Button variant="primary" className={s.actionIcon} aria-label="Edit product" title="Edit product" onClick={onEdit}><Pencil size={18} aria-hidden /></Button>}
+    </>}>
+      {confirmDelete && <p role="alert">Permanently delete {product.product_code}? This cannot be undone. Products linked to BOQs or catalogue rules must be retired instead.</p>}
+      {remove.isError && <p className={s.err} role="alert">{errorText(remove.error)}</p>}
+      <dl className={s.details}>
+        {details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      </dl>
+    </Modal>
+  );
+}
+
+function ProductDialog({ product, types, onClose, onSaved }: { product: CatalogueProduct | null; types?: CatalogueFeatureTypes; onClose: () => void; onSaved: (saved: CatalogueProduct) => void }) {
   const qc = useQueryClient();
   const [f, setF] = useState({
-    product_code: product?.product_code ?? '', product_name: product?.product_name ?? '', unit: product?.unit ?? 'each',
+    product_class: product?.product_class ?? '', product_code: product?.product_code ?? '', product_name: product?.product_name ?? '', unit: product?.unit ?? 'each',
     category: (product?.category ?? 'material') as ProductCategory, standard_cost: product?.standard_cost ?? '',
     description: product?.description ?? '', supplier: product?.supplier ?? '', is_active: product?.is_active ?? true,
   });
   const set = (k: keyof typeof f) => (v: string | boolean) => setF(x => ({ ...x, [k]: v }));
   const save = useMutation({
     mutationFn: () => {
-      const body = { ...f, standard_cost: f.standard_cost === '' ? null : f.standard_cost,
+      if (!f.product_name.trim() || !f.unit || (!product && !f.product_class)) throw new Error('Enter a product name and select a product class and unit.');
+      const body = { ...f, product_class: f.product_class || null, standard_cost: f.standard_cost === '' ? null : f.standard_cost,
                      description: f.description || null, supplier: f.supplier || null };
       return product ? catalogueApi.updateProduct(product.id, body) : catalogueApi.createProduct(body);
     },
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: keys.allProducts }); onClose(); },
+    onSuccess: async saved => {
+      await qc.cancelQueries({ queryKey: keys.allProducts });
+      qc.setQueriesData<CatalogueProduct[]>({ queryKey: keys.allProducts }, old =>
+        old?.map(item => item.id === saved.id ? saved : item));
+      await qc.invalidateQueries({ queryKey: keys.allProducts });
+      if (product) onSaved(saved);
+      else onClose();
+    },
   });
   return (
     <Modal open onClose={onClose} title={product ? `Edit ${product.product_code}` : 'New product'} footer={<>
@@ -135,19 +206,22 @@ function ProductDialog({ product, types, onClose }: { product: CatalogueProduct 
       <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>Save product</Button>
     </>}>
       <form className={s.form} aria-label={product ? 'Edit product' : 'New product'} onSubmit={e => { e.preventDefault(); save.mutate(); }}>
-        <div className={s.pair}>
-          <Input label="Code" value={f.product_code} onChange={set('product_code')} required maxLength={100} />
-          <Input label="Unit" value={f.unit} onChange={set('unit')} required maxLength={50} hint="each, m, roll, set…" />
-        </div>
         <Input label="Name" value={f.product_name} onChange={set('product_name')} required maxLength={200} />
+        <Select label="Product class" value={f.product_class} required={!product} placeholder="Choose a product class"
+          options={PRODUCT_CLASSES} onChange={value => setF(x => ({ ...x, product_class: value,
+            product_code: product ? x.product_code : `${PRODUCT_CLASSES.find(c => c.value === value)!.prefix}-${crypto.randomUUID().slice(0, 8).toUpperCase()}` }))} />
+        <div className={s.pair}>
+          <Input label="Code" value={f.product_code} onChange={set('product_code')} readOnly={!product} required maxLength={100}
+            hint={!product ? 'Automatically generated from the selected product class.' : undefined} />
+          <Select label="Unit of measurement" value={f.unit} onChange={set('unit')} required
+            options={UNITS.some(u => u.value === f.unit) ? UNITS : [...UNITS, { value: f.unit, label: f.unit }]} />
+        </div>
         <div className={s.pair}>
           <Select label="Category" value={f.category} onChange={set('category')}
             options={(types?.categories ?? Object.keys(CATEGORY_LABEL) as ProductCategory[]).map(c => ({ value: c, label: CATEGORY_LABEL[c] }))} />
           <Input label="Rate per unit" value={f.standard_cost} onChange={set('standard_cost')} inputMode="decimal"
             hint="Exact, up to 2 decimals. Changing it records today's date." />
         </div>
-        <Input label="Supplier (optional)" value={f.supplier} onChange={set('supplier')} maxLength={200} />
-        <Textarea label="Description (optional)" value={f.description} onChange={set('description')} rows={2} maxLength={2000} />
         {product && <label className={s.check}><input type="checkbox" checked={f.is_active} onChange={e => set('is_active')(e.target.checked)} /> In use (untick to retire it)</label>}
         {save.isError && <p className={s.err} role="alert">{errorText(save.error)}</p>}
         <button type="submit" hidden />
@@ -329,7 +403,7 @@ function ClassesTab({ canManage, types }: { canManage: boolean; types?: Catalogu
   const cable = (v: string) => types?.cable.find(t => t.value === v)?.label ?? v;
   return (
     <>
-      <p className={s.help}>Optional. A cable run is priced as the smallest class that fits its engineering length (route plus allowances); a run is never split. Leave the length empty for the bulk product used beyond the largest class. With no classes, cables are counted in metres.</p>
+      <p className={s.help}>A cable run uses the smallest piece that fits its actual route length plus the minimum spare allowance. Other engineering allowances are not added again. Runs are never split. Leave the length empty to configure the fallback product in meters, with its own minimum spare. Runs beyond the available sizes use that product and show a BOQ notification. Configure a fallback for each cable and fibre group. Fixed-length products must use pieces; fallback products must use meters.</p>
       <DataTable caption="Cable length classes" data={list.data ?? []} rowKey={r => r.id} isLoading={list.isLoading}
         emptyTitle="No length classes" emptyMessage="Cables are counted in metres until classes are set." columns={[
           { key: 'cable_category', header: 'Cable', render: v => cable(v) },
@@ -345,7 +419,7 @@ function ClassesTab({ canManage, types }: { canManage: boolean; types?: Catalogu
           <Select label="Cable" value={f.category} onChange={v => setF(x => ({ ...x, category: v }))} placeholder="Choose…"
             options={(types?.cable ?? []).map(t => ({ value: t.value, label: t.label }))} />
           <Input label="Fibres (optional)" value={f.fiber} onChange={v => setF(x => ({ ...x, fiber: v }))} inputMode="numeric" />
-          <Input label="Up to (m)" value={f.max} onChange={v => setF(x => ({ ...x, max: v }))} inputMode="decimal" placeholder="empty = bulk" />
+          <Input label="Up to (m)" value={f.max} onChange={v => setF(x => ({ ...x, max: v, product: '' }))} inputMode="decimal" placeholder="empty = bulk" />
           <Input label="Min. spare (m)" value={f.spare} onChange={v => setF(x => ({ ...x, spare: v }))} inputMode="decimal" />
           <Select label="Product" value={f.product} onChange={v => setF(x => ({ ...x, product: v }))} placeholder="Choose…"
             options={(products.data ?? []).map(p => ({ value: p.id, label: `${p.product_code} · ${p.product_name}` }))} />

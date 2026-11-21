@@ -1,0 +1,6 @@
+test_07_existing_legacy_source_marker_refuses_installation (test_field_collection_migrations_db.SchemaMigrationJourney.test_07_existing_legacy_source_marker_refuses_installation) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 14.902s
+
+OK

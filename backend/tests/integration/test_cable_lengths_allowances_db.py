@@ -200,6 +200,10 @@ async def test_installed_length_is_kept_apart_from_the_route(db, fx):
     north = P_FAT2[1] + 0.00027                                                    # ~30 m past FAT2
     await deployment.capture_asbuilt(db, T, admin, await load(db), "cable", S["b2b2"], {
         "type": "LineString", "coordinates": [list(P_FAT1), [X, north], list(P_FAT2)]})
+    from app.modules.deployment import submissions                              # chunk 3.2: reviewed, then applied
+    pending = [x for x in await submissions.listing(db, await load(db)) if x["status"] == "SUBMITTED"]
+    await approve_variation_if_needed(db, T, admin, await load(db), pending[0]["id"])
+    await submissions.accept(db, T, admin, await load(db), pending[0]["id"])
     c = await cable(db, S["b2b2"])
     installed = meridian_m(P_FAT1[1], north) + meridian_m(north, P_FAT2[1])
     assert abs(c.installed_length_m - installed) <= CENT, (c.installed_length_m, installed)
@@ -216,3 +220,14 @@ async def test_installed_length_is_kept_apart_from_the_route(db, fx):
 
 async def _req(db):
     return (await db.execute(text("SELECT * FROM approval_requests WHERE id = :r"), {"r": S["boq"]})).one()
+
+
+async def approve_variation_if_needed(db, tid, admin, design, sid):
+    """Chunk 3.3: a submission outside tolerance needs an approved variation before acceptance (what a reviewer does)."""
+    from app.modules.approval import service as _approval
+    from app.modules.deployment import submissions as _sub
+    s = next(x for x in await _sub.listing(db, design) if x["id"] == sid)
+    if s["needs_variation"]:
+        v = await _sub.raise_variation(db, tid, admin, design, sid, "Agreed on site with the client")
+        for _ in range(2):
+            await _approval.decide(db, tid, admin, v["variation"]["id"], "APPROVE", None)

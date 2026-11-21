@@ -1,0 +1,13 @@
+{
+  "date": "2026-11-12",
+  "ruff_version": "0.17.4",
+  "ruff_exit_code": 0,
+  "ruff_scope": "owned module, field_collection unit/integration tests and verify_bridge.py, backend/pyproject.toml configuration",
+  "python_files_ast_parsed": 35,
+  "python_trailing_whitespace_files": [],
+  "local_document_links_checked": 35,
+  "missing_local_document_links": [],
+  "execution_records_reference_current_chunk": 6,
+  "owned_redis_state_after_verification": "exited",
+  "owned_postgis_state_after_verification": "exited"
+}

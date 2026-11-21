@@ -1,0 +1,119 @@
+
+==================================== ERRORS ====================================
+_________ ERROR collecting tests/unit/test_field_collection_central.py _________
+ImportError while importing test module '/ci-backend/tests/unit/test_field_collection_central.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/local/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/unit/test_field_collection_central.py:10: in <module>
+    from test_field_collection_artifact import publication
+E   ModuleNotFoundError: No module named 'test_field_collection_artifact'
+_______ ERROR collecting tests/unit/test_field_collection_credentials.py _______
+ImportError while importing test module '/ci-backend/tests/unit/test_field_collection_credentials.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/local/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/unit/test_field_collection_credentials.py:12: in <module>
+    from test_field_collection_connections import profile
+E   ModuleNotFoundError: No module named 'test_field_collection_connections'
+________ ERROR collecting tests/unit/test_field_collection_delivery.py _________
+ImportError while importing test module '/ci-backend/tests/unit/test_field_collection_delivery.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/local/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/unit/test_field_collection_delivery.py:16: in <module>
+    from test_field_collection_artifact import publication
+E   ModuleNotFoundError: No module named 'test_field_collection_artifact'
+________ ERROR collecting tests/unit/test_field_collection_discovery.py ________
+ImportError while importing test module '/ci-backend/tests/unit/test_field_collection_discovery.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/local/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/unit/test_field_collection_discovery.py:13: in <module>
+    from test_field_collection_delivery import brief_inputs
+E   ModuleNotFoundError: No module named 'test_field_collection_delivery'
+_________ ERROR collecting tests/unit/test_field_collection_intake.py __________
+ImportError while importing test module '/ci-backend/tests/unit/test_field_collection_intake.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/local/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/unit/test_field_collection_intake.py:8: in <module>
+    from test_field_collection_receipts import receipt_inputs
+E   ModuleNotFoundError: No module named 'test_field_collection_receipts'
+________ ERROR collecting tests/unit/test_field_collection_issuance.py _________
+ImportError while importing test module '/ci-backend/tests/unit/test_field_collection_issuance.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/local/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/unit/test_field_collection_issuance.py:9: in <module>
+    from test_field_collection_central import artifact_and_validation, config
+E   ModuleNotFoundError: No module named 'test_field_collection_central'
+________ ERROR collecting tests/unit/test_field_collection_receipts.py _________
+ImportError while importing test module '/ci-backend/tests/unit/test_field_collection_receipts.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/local/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/unit/test_field_collection_receipts.py:10: in <module>
+    from test_field_collection_artifact import publication
+E   ModuleNotFoundError: No module named 'test_field_collection_artifact'
+___ ERROR collecting tests/unit/test_field_collection_validator_resources.py ___
+ImportError while importing test module '/ci-backend/tests/unit/test_field_collection_validator_resources.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/local/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/unit/test_field_collection_validator_resources.py:16: in <module>
+    from test_field_collection_artifact import publication
+E   ModuleNotFoundError: No module named 'test_field_collection_artifact'
+=============================== warnings summary ===============================
+app/modules/infrastructure/router.py:69
+  /ci-backend/app/modules/infrastructure/router.py:69: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class SiteOut(BaseModel):
+
+app/modules/infrastructure/router.py:125
+  /ci-backend/app/modules/infrastructure/router.py:125: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class NodeOut(BaseModel):
+
+app/modules/infrastructure/router.py:177
+  /ci-backend/app/modules/infrastructure/router.py:177: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class RouteOut(BaseModel):
+
+app/modules/fttx_designer/router.py:73
+  /ci-backend/app/modules/fttx_designer/router.py:73: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class RunOut(BaseModel):
+
+app/modules/fttx_designer/router.py:156
+  /ci-backend/app/modules/fttx_designer/router.py:156: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class LayerOut(BaseModel):
+
+app/modules/fttx_designer/router.py:185
+  /ci-backend/app/modules/fttx_designer/router.py:185: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class ResultsOut(BaseModel):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+ERROR tests/unit/test_field_collection_central.py
+ERROR tests/unit/test_field_collection_credentials.py
+ERROR tests/unit/test_field_collection_delivery.py
+ERROR tests/unit/test_field_collection_discovery.py
+ERROR tests/unit/test_field_collection_intake.py
+ERROR tests/unit/test_field_collection_issuance.py
+ERROR tests/unit/test_field_collection_receipts.py
+ERROR tests/unit/test_field_collection_validator_resources.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 8 errors during collection !!!!!!!!!!!!!!!!!!!!
+6 warnings, 8 errors in 46.69s

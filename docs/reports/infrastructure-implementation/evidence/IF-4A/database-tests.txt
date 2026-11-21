@@ -1,0 +1,14 @@
+test_complete_receipt_replay_is_durable_and_not_accepted (test_field_collection_inbox_db.InboxDatabaseJourney.test_complete_receipt_replay_is_durable_and_not_accepted) ... ok
+test_concurrent_replay_has_one_receipt_and_one_observation (test_field_collection_inbox_db.InboxDatabaseJourney.test_concurrent_replay_has_one_receipt_and_one_observation) ... ok
+test_conflicting_xml_and_media_are_retained_without_overwrite (test_field_collection_inbox_db.InboxDatabaseJourney.test_conflicting_xml_and_media_are_retained_without_overwrite) ... ok
+test_distinct_revision_and_malformed_xml_do_not_overwrite_original (test_field_collection_inbox_db.InboxDatabaseJourney.test_distinct_revision_and_malformed_xml_do_not_overwrite_original) ... ok
+test_evidence_is_append_only_and_no_accepted_status_exists (test_field_collection_inbox_db.InboxDatabaseJourney.test_evidence_is_append_only_and_no_accepted_status_exists) ... ok
+test_interrupted_media_write_rolls_back_and_retry_recovers (test_field_collection_inbox_db.InboxDatabaseJourney.test_interrupted_media_write_rolls_back_and_retry_recovers) ... ok
+test_missing_context_other_tenant_and_cross_tenant_fk_are_denied (test_field_collection_inbox_db.InboxDatabaseJourney.test_missing_context_other_tenant_and_cross_tenant_fk_are_denied) ... ok
+test_pending_media_can_complete_without_erasing_missing_observation (test_field_collection_inbox_db.InboxDatabaseJourney.test_pending_media_can_complete_without_erasing_missing_observation) ... ok
+test_unregistered_or_changed_publication_cannot_receive (test_field_collection_inbox_db.InboxDatabaseJourney.test_unregistered_or_changed_publication_cannot_receive) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 10.980s
+
+OK

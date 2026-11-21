@@ -3,7 +3,7 @@
 // "To be retired", not bought; validation refuses retiring an asset that still carries a cable. Each proposal survives
 // a fresh load and can be withdrawn. Real dev backend + reference fixture, on a dedicated design ("REF design C (e2e)").
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { API, REF_PROJECT, apiClient, loginUi, openLivePopup } from './helpers';
+import { API, REF_PROJECT, apiClient, loginUi, openLivePopup, settled } from './helpers';
 
 test.describe.configure({ mode: 'serial', timeout: 180_000 });
 const DESIGN = 'REF design C (e2e)';
@@ -40,7 +40,7 @@ async function liveAsset(api: APIRequestContext, id: string) {
 }
 
 function operation(page: Page, designId: string) {
-  return page.waitForResponse(r => r.url().endsWith(`/designs/${designId}/operations`) && r.request().method() === 'POST');
+  return page.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/designs/${designId}/operations`) && r.request().method() === 'POST');
 }
 
 test('an engineer proposes retiring a live pole; it stays live, the BOQ lists it, and the proposal persists and can be withdrawn',
@@ -54,6 +54,7 @@ test('an engineer proposes retiring a live pole; it stays live, the BOQ lists it
     await popup.getByRole('button', { name: 'Propose retirement' }).click();
     const form = popup.getByRole('form', { name: 'Propose retirement' });
     await form.getByLabel('Why is it to be retired?').fill('Leaning; replaced by the new route (e2e)');
+    await settled(popup); // the expanded form changes the map popup's anchor and size
     const done = operation(page, designId);
     await form.getByRole('button', { name: 'Propose retirement' }).click();
     expect((await done).status()).toBe(200);
@@ -90,6 +91,7 @@ test('retiring an asset that still carries a cable is a validation error; a prop
     let popup = await openLivePopup(page, designId, CLOSURE);
     await popup.getByRole('button', { name: 'Propose retirement' }).click();
     await popup.getByLabel('Why is it to be retired?').fill('e2e');
+    await settled(popup);
     let done = operation(page, designId);
     await popup.getByRole('form', { name: 'Propose retirement' }).getByRole('button', { name: 'Propose retirement' }).click();
     expect((await done).status()).toBe(200);
@@ -108,6 +110,7 @@ test('retiring an asset that still carries a cable is a validation error; a prop
     const form = popup.getByRole('form', { name: 'Propose a change' });
     await form.getByLabel('Name').fill('Ref closure (renamed, e2e)');
     await form.getByLabel('Note (optional)').fill('survey name');
+    await settled(popup);
     done = operation(page, designId);
     await form.getByRole('button', { name: 'Propose change' }).click();
     expect((await done).status()).toBe(200);
@@ -127,3 +130,30 @@ test('retiring an asset that still carries a cable is a validation error; a prop
     await expect.poll(() => changes(api, designId)).toEqual([]);
     await api.dispose();
   });
+
+// Chunk 4.3: a popup whose form made it taller than the room around the asset used to run off the map, its submit
+// button out of reach (found as an intermittent failure of the journeys above). In a short window that always happened.
+test.describe('in a short window', () => {
+  test.use({ viewport: { width: 1280, height: 560 } });
+
+  test('the retire form stays inside the map and can be submitted', async ({ page }) => {
+    const api = await apiClient();
+    const designId = await changeDesign(api);
+    await clear(api, designId);
+    await loginUi(page);
+    const popup = await openLivePopup(page, designId, POLE);
+    await popup.getByRole('button', { name: 'Propose retirement' }).click();
+    const form = popup.getByRole('form', { name: 'Propose retirement' });
+    await form.getByLabel('Why is it to be retired?').fill('Short window (e2e)');
+    await settled(popup);
+    const map = (await page.locator('.maplibregl-map').first().boundingBox())!;
+    const box = (await popup.boundingBox())!;
+    expect(box.y, 'popup top inside the map').toBeGreaterThanOrEqual(map.y);
+    expect(box.y + box.height, 'popup bottom inside the map').toBeLessThanOrEqual(map.y + map.height);
+    const done = operation(page, designId);
+    await form.getByRole('button', { name: 'Propose retirement' }).click();
+    expect((await done).status()).toBe(200);
+    expect((await changes(api, designId)).map(c => c.change_kind)).toEqual(['RETIRE']);
+    await clear(api, designId);
+  });
+});

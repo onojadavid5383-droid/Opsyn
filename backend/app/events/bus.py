@@ -18,6 +18,7 @@ class AsyncEventBus:
     """
     def __init__(self):
         self._handlers: dict[str, list[Callable]] = defaultdict(list)
+        self._default_handlers_registered = False
 
     def on(self, event: str, handler: Callable) -> None:
         """Register an async handler for an event."""
@@ -43,6 +44,8 @@ event_bus = AsyncEventBus()
 
 # ── Register all handlers on startup ──────────────────────────
 def register_handlers():
+    if event_bus._default_handlers_registered:
+        return
     from app.events.handlers import staff_created, role_changed, outage_logged, onboarding_approved
     from app.events.handlers.project_stage_advanced import handle_project_stage_advanced
     from app.events.handlers.project_stage_pushed_back import handle_project_stage_pushed_back
@@ -53,3 +56,4 @@ def register_handlers():
     event_bus.on("project.stage_advanced",    handle_project_stage_advanced)
     event_bus.on("project.stage_pushed_back", handle_project_stage_pushed_back)
     event_bus.on("project.pipeline_started",  handle_project_stage_advanced)  # reuse for start event
+    event_bus._default_handlers_registered = True

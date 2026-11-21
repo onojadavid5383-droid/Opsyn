@@ -1,0 +1,13 @@
+{
+  "source_files_hashed": 432,
+  "source_unchanged": true,
+  "actual_shared_factory": true,
+  "provider_requests": 0,
+  "database": "if_recovery_d77124c7d83a484a",
+  "roles": [
+    "if_inbox_app",
+    "if_inbox_raw"
+  ],
+  "testing_role_topology": true,
+  "production_startup_role_topology_proven": false
+}

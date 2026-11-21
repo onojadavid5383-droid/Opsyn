@@ -1,0 +1,34 @@
+ Container opsyn-mr-ci-test-db-1 Running 
+ Container opsyn-mr-ci-test-redis-1 Running 
+ Container opsyn-mr-ci-test-db-1 Waiting 
+ Container opsyn-mr-ci-test-redis-1 Waiting 
+ Container opsyn-mr-ci-test-redis-1 Healthy 
+ Container opsyn-mr-ci-test-db-1 Healthy 
+ Container opsyn-mr-ci-tests-run-afc99517a9cf Creating 
+ Container opsyn-mr-ci-tests-run-afc99517a9cf Created 
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-8.4.2, pluggy-1.7.0 -- /opt/venv/bin/python
+rootdir: /app
+configfile: pytest.ini
+plugins: asyncio-0.24.0, anyio-4.16.0
+asyncio: mode=Mode.AUTO, default_loop_scope=None
+collecting ... collected 15 items
+
+tests/integration/test_reference_scenario_db.py::test_01_survey_context_and_the_existing_pole_is_referenced PASSED [  6%]
+tests/integration/test_reference_scenario_db.py::test_02_auto_design_then_a_manual_route_adjustment PASSED [ 13%]
+tests/integration/test_reference_scenario_db.py::test_02_invalid_connection_and_occupied_capacity_are_refused PASSED [ 20%]
+tests/integration/test_reference_scenario_db.py::test_03_stale_design_approval_is_refused PASSED [ 26%]
+tests/integration/test_reference_scenario_db.py::test_03_revision_a_and_its_boq_are_approved_with_independent_quantities PASSED [ 33%]
+tests/integration/test_reference_scenario_db.py::test_04_release_references_exactly_the_approvals PASSED [ 40%]
+tests/integration/test_reference_scenario_db.py::test_05_field_route_change_and_substitution PASSED [ 46%]
+tests/integration/test_reference_scenario_db.py::test_06_acceptance_is_blocked_until_variations_tests_and_evidence PASSED [ 53%]
+tests/integration/test_reference_scenario_db.py::test_07_revision_b_is_accepted_and_revision_a_preserved PASSED [ 60%]
+tests/integration/test_reference_scenario_db.py::test_08_interrupted_publication_leaves_nothing_behind PASSED [ 66%]
+tests/integration/test_reference_scenario_db.py::test_08_published_once_and_the_repeat_returns_the_same_batch PASSED [ 73%]
+tests/integration/test_reference_scenario_db.py::test_09_existing_pole_keeps_its_identity_and_the_path_is_traceable PASSED [ 80%]
+tests/integration/test_reference_scenario_db.py::test_10_baseline_and_installed_quantities_reconcile PASSED [ 86%]
+tests/integration/test_reference_scenario_db.py::test_10_issued_and_returned_materials_reconcile SKIPPED [ 93%]
+tests/integration/test_reference_scenario_db.py::test_11_maintenance_change_publishes_and_conflicts_are_reconciled PASSED [100%]
+
+======================== 14 passed, 1 skipped in 20.19s ========================

@@ -1,0 +1,17 @@
+{
+  "raw_traces_private_and_ignored": true,
+  "files": {
+    "collector-trace.zip": {
+      "bytes": 1418998,
+      "sha256": "a87562e07d649355156bd02fc1738ce8031b713e93bf399c1d397dba3d387126"
+    },
+    "observer-trace.zip": {
+      "bytes": 5486668,
+      "sha256": "53191fd322fe1266622701db5a8e450a76db6b3846aa45199988ddc2de1928da"
+    },
+    "observer-visual-trace.zip": {
+      "bytes": 1501986,
+      "sha256": "80e0b8faf7aff722c912a57511840261d02cdcdbdcc747ade8509f3f7859269e"
+    }
+  }
+}

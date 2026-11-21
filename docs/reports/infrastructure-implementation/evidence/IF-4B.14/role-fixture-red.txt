@@ -1,0 +1,31 @@
+test_actual_factory_publication_capture_review_and_public_create_compatibility (test_field_collection_application_db.ApplicationJourney.test_actual_factory_publication_capture_review_and_public_create_compatibility) ... ok
+test_actual_host_failure_retry_and_shutdown_do_not_duplicate_handlers_or_leak_children (test_field_collection_application_db.ApplicationJourney.test_actual_host_failure_retry_and_shutdown_do_not_duplicate_handlers_or_leak_children) ... ok
+test_core_role_guard_access_and_explicit_binding_reject_unsafe_roles (test_field_collection_application_db.ApplicationJourney.test_core_role_guard_access_and_explicit_binding_reject_unsafe_roles) ... ERROR
+
+======================================================================
+ERROR: test_core_role_guard_access_and_explicit_binding_reject_unsafe_roles (test_field_collection_application_db.ApplicationJourney.test_core_role_guard_access_and_explicit_binding_reject_unsafe_roles)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/if_work/backend/contract_tests/field_collection/test_field_collection_application_db.py", line 154, in test_core_role_guard_access_and_explicit_binding_reject_unsafe_roles
+    sent = await self.forward()
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/if_work/backend/contract_tests/field_collection/test_field_collection_bridge_db.py", line 125, in forward
+    return await forward_position(self.db, self.scope, caller or self.engineer.id,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/if_work/backend/app/modules/field_collection/deployment_bridge.py", line 144, in forward_position
+    item, _ = await _bound(db, scope, work_item_id, receipt_id)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/if_work/backend/app/modules/field_collection/deployment_bridge.py", line 134, in _bound
+    raise _error(409, 'An active work item and complete, conflict-free matching receipt are required.')
+fastapi.exceptions.HTTPException: 409: An active work item and complete, conflict-free matching receipt are required.
+
+----------------------------------------------------------------------
+Ran 3 tests in 113.858s
+
+FAILED (errors=1)

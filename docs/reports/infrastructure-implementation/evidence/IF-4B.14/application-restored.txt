@@ -1,0 +1,6 @@
+test_disabled_collection_keeps_real_host_generic_receipt_guard (test_field_collection_application_db.ApplicationReviewJourney.test_disabled_collection_keeps_real_host_generic_receipt_guard) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 28.352s
+
+OK

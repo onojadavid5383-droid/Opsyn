@@ -30,12 +30,17 @@ const ORIGINS: { origin: PricedLine['origin']; title: string; note: string }[] =
 const qty = quantity;
 
 export function PricedBoq() {
+  // Nothing to price without an open design (and no queries are started for none)
   const designId = useDesignMapStore(st => st.designId);
+  return designId ? <PricedBoqFor designId={designId} /> : null;
+}
+
+function PricedBoqFor({ designId }: { designId: string }) {
   const setFocusIssue = useDesignMapStore(st => st.setFocusIssue);
   const design = useDesign(designId);
   const features = useDesignFeatures(designId);
   const qc = useQueryClient();
-  const id = designId ?? '';
+  const id = designId;
   const priced = useQuery({ queryKey: designKeys.boqPriced(id), queryFn: () => designApi.boqPriced(id), enabled: !!designId });
   const choices = useQuery({ queryKey: designKeys.boqChoices(id), queryFn: () => designApi.boqChoices(id), enabled: !!designId });
   const editable = !!design.data && isEditable(design.data.status);
@@ -71,7 +76,6 @@ export function PricedBoq() {
     setShown(`Showing ${n} ${n === 1 ? 'feature' : 'features'} of ${ln.code} on the map.`);
   };
 
-  if (!designId) return null;
   const p = priced.data;
   const manualId = (ln: PricedLine) => ln.key.split('|')[2];
   return (

@@ -1,0 +1,6 @@
+test_cancel_during_capture_rolls_back_progress_but_retains_raw (test_field_collection_jobs_db.JobJourney.test_cancel_during_capture_rolls_back_progress_but_retains_raw) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 75.300s
+
+OK

@@ -14,10 +14,10 @@
 // ============================================================
 
 import { create } from 'zustand';
-import type { NetTraceDirection } from '@shared';
+import type { NetPortPath, NetTraceDirection } from '@shared';
 
 export type NetworkBasemap = 'light' | 'dark' | 'none';
-export type SelectionKind = 'asset' | 'cable';
+export type SelectionKind = 'asset' | 'cable' | 'duct';
 export const BASEMAPS: { id: NetworkBasemap; label: string }[] = [
   { id: 'light', label: 'Street map' },
   { id: 'dark', label: 'Night map' },
@@ -70,6 +70,9 @@ interface NetworkMapState {
   trace:         { assetId: string; direction: NetTraceDirection } | null;
   startTrace:    (assetId: string, direction: NetTraceDirection) => void;
   clearTrace:    () => void;
+  fibrePath:     NetPortPath | null;
+  showFibrePath: (path: NetPortPath) => void;
+  hideFibrePath: (traceId?: string) => void;
   /** Capacity rings on the map (remembered) */
   showCapacity:  boolean;
   setShowCapacity: (on: boolean) => void;
@@ -104,8 +107,11 @@ export const useNetworkMapStore = create<NetworkMapState>((set, get) => {
     setPanelOpen: panelOpen => { set({ panelOpen }); persist(); },
     setSheetOpen: sheetOpen => set({ sheetOpen }),
     trace: null,
-    startTrace: (assetId, direction) => set({ trace: { assetId, direction } }),
+    startTrace: (assetId, direction) => set({ fibrePath: null, trace: { assetId, direction } }),
     clearTrace: () => set({ trace: null }),
+    fibrePath: null,
+    showFibrePath: fibrePath => set({ fibrePath, trace: null }),
+    hideFibrePath: traceId => set(state => state.fibrePath?.trace_id === traceId ? { fibrePath: null } : state),
     setShowCapacity: showCapacity => { set({ showCapacity }); persist(); },
   };
 });

@@ -1,0 +1,41 @@
+{
+  "fingerprints": {
+    "public.net_assets": {
+      "rows": 130,
+      "sha256": "fef0e4d08ff095da51988b696f8028a5658c7399f1099946d57ab5a6d6a245ad"
+    },
+    "public.field_submissions": {
+      "rows": 19,
+      "sha256": "338194498dbd833fe95b9d280aab283d564526204e67f7f38d0ee4b29a191723"
+    },
+    "public.field_evidence": {
+      "rows": 36,
+      "sha256": "920b5d3eb0102ab7a221351f66276cab5fb51d6dbf84daaa2cf5395c2bd08f7e"
+    },
+    "fc_inbox.receipts": {
+      "rows": 42,
+      "sha256": "c9ffbf60a3be2bb3053228a1edfada08adebf6a83c47ab61db7f65cb2a59b781"
+    },
+    "fc_inbox.observations": {
+      "rows": 47,
+      "sha256": "524ebcea955568d65ecce7bc65e18f255c5afbb1c1983d284c6f1b8dd2edb1f5"
+    },
+    "fc_inbox.media": {
+      "rows": 94,
+      "sha256": "803bc9fbca70e26281ec752a9b7f00ae8e5607577b1bbbfd01b911d59be67c11"
+    },
+    "fc_inbox.work_items": {
+      "rows": 43,
+      "sha256": "95ca6db05834658dfe8a5e073bbc887ad7f39dc1bc94ed3091d61f20b20b78b9"
+    },
+    "fc_inbox.work_receipts": {
+      "rows": 3,
+      "sha256": "e107a2cd0b6de2db56c955c8845f2a90163486fd8c9fdbdaee0bc3718750957c"
+    },
+    "fc_inbox.dispatches": {
+      "rows": 18,
+      "sha256": "5de9c463a932c2adf9051614a2e32ca6b944f56ed54616ff76762c7f97936d47"
+    }
+  },
+  "deliveries_for_work": 0
+}

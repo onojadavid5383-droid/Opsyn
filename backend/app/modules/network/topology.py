@@ -50,7 +50,8 @@ def _tenant(alias: str) -> str:
 
 
 def _live(alias: str) -> str:
-    return f"{alias}.deleted_at IS NULL AND {alias}.design_id IS NULL"
+    # chunk 5.5: retired plant (by a handover or a maintenance change set) feeds nothing any more
+    return f"{alias}.deleted_at IS NULL AND {alias}.design_id IS NULL AND {alias}.lifecycle_status <> 'RETIRED'"
 
 
 def _uuid_attr(alias: str, key: str) -> str:
@@ -62,15 +63,17 @@ def _uuid_attr(alias: str, key: str) -> str:
 
 # (source_table, SELECT yielding: tenant_id, source_asset_id, dest_asset_id,
 #  via_cable_id, connection_type, lifecycle_status, source_id)
+_DEFAULT_CABLE_LINK = "CASE c.cable_category WHEN 'DROP' THEN 'DROP' ELSE 'FEED' END"
+
 DERIVED_RULES: tuple[tuple[str, str], ...] = (
     ("net_cables", f"""
         SELECT c.tenant_id, c.source_asset_id, c.dest_asset_id, c.id AS via_cable_id,
-               CASE c.cable_category WHEN 'DROP' THEN 'DROP' ELSE 'FEED' END AS connection_type,
+               {_DEFAULT_CABLE_LINK} AS connection_type,
                c.lifecycle_status, c.id AS source_id
         FROM net_cables c
         JOIN net_assets s ON s.id = c.source_asset_id AND {_live('s')}
         JOIN net_assets d ON d.id = c.dest_asset_id   AND {_live('d')}
-        WHERE c.deleted_at IS NULL AND c.design_id IS NULL
+        WHERE {_live('c')}
           AND c.source_asset_id <> c.dest_asset_id
           AND {_tenant('c')}
     """),
@@ -151,7 +154,8 @@ RETIRE_DEAD_ENDPOINTS = f"""
 UPDATE net_connections n SET deleted_at = now(), updated_at = now()
 WHERE n.deleted_at IS NULL AND {_tenant('n')}
   AND EXISTS (SELECT 1 FROM net_assets a
-              WHERE a.id IN (n.source_asset_id, n.dest_asset_id) AND a.deleted_at IS NOT NULL)
+              WHERE a.id IN (n.source_asset_id, n.dest_asset_id)
+                AND (a.deleted_at IS NOT NULL OR a.lifecycle_status = 'RETIRED'))      -- retired: chunk 5.5
 """
 
 SYNC_STATEMENTS: tuple[str, ...] = (
@@ -160,14 +164,30 @@ SYNC_STATEMENTS: tuple[str, ...] = (
     RETIRE_DEAD_ENDPOINTS,
 )
 
+# Historical migrations import SYNC_STATEMENTS before the guided link type exists.
+_LIVE_CABLE_RULE = DERIVED_RULES[0][1].replace(
+    _DEFAULT_CABLE_LINK, f"coalesce(c.endpoint_link_type, {_DEFAULT_CABLE_LINK})",
+)
+_LIVE_SYNC_STATEMENTS = (
+    _upsert("net_cables", _LIVE_CABLE_RULE),
+    *SYNC_STATEMENTS[1:],
+)
 
 async def sync_derived_connections(db, tenant_id) -> None:
     """Bring a tenant's derived connections in line with its data (idempotent)."""
     from sqlalchemy import text
 
     params = {"tid": str(tenant_id)}
-    for stmt in SYNC_STATEMENTS:
+    for stmt in _LIVE_SYNC_STATEMENTS:
         await db.execute(text(stmt), params)
+
+
+async def sync_cable_connection(db, tenant_id, cable_id) -> None:
+    """Refresh the link for one live cable whose endpoints were just confirmed."""
+    from sqlalchemy import text
+
+    rule = f"SELECT * FROM ({_LIVE_CABLE_RULE}) cable_link WHERE cable_link.source_id = :cable_id"
+    await db.execute(text(_upsert("net_cables", rule)), {"tid": tenant_id, "cable_id": cable_id})
 
 
 # ── Trace ────────────────────────────────────────────────────
@@ -291,18 +311,26 @@ def fibre_colour(n: int) -> tuple[str, str]:
     return TIA_598_COLOURS[(n - 1) % len(TIA_598_COLOURS)]
 
 
-def fibres_for(fiber_count: int | None, stored: dict[int, dict[str, Any]]) -> list[dict[str, Any]]:
+def fibre_identity(n: int, fibres_per_tube: int | None = None) -> dict[str, Any]:
+    tube, position = divmod(n - 1, fibres_per_tube or FIBRES_PER_TUBE)
+    tube += 1
+    position += 1
+    colour, hex_ = fibre_colour(position)
+    tube_colour, tube_hex = fibre_colour(tube)
+    return {
+        "fiber_no": n, "tube_no": tube, "position": position,
+        "tube_group": (tube - 1) // len(TIA_598_COLOURS) + 1,
+        "colour": colour, "colour_hex": hex_, "tube_colour": tube_colour, "tube_colour_hex": tube_hex,
+    }
+
+
+def fibres_for(fiber_count: int | None, stored: dict[int, dict[str, Any]], fibres_per_tube: int | None = None) -> list[dict[str, Any]]:
     """Every fibre of a cable: stored rows where recorded, FREE otherwise."""
     out = []
     for n in range(1, (fiber_count or 0) + 1):
-        tube = (n - 1) // FIBRES_PER_TUBE + 1
-        pos = (n - 1) % FIBRES_PER_TUBE + 1
-        colour, hex_ = fibre_colour(pos)
-        tube_colour, tube_hex = fibre_colour(tube)
         rec = stored.get(n, {})
         out.append({
-            "fiber_no": n, "tube_no": tube, "position": pos,
-            "colour": colour, "colour_hex": hex_, "tube_colour": tube_colour, "tube_colour_hex": tube_hex,
+            **fibre_identity(n, fibres_per_tube),
             "status": rec.get("status", "FREE"), "recorded": n in stored,
         })
     return out

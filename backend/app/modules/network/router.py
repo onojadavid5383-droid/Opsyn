@@ -32,9 +32,9 @@
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Body, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fastapi import HTTPException
@@ -42,7 +42,7 @@ from fastapi import HTTPException
 from app.core.database import get_db
 from app.dependencies.permissions import check_permission
 from app.modules.design.audit import audited
-from app.modules.network import cable_service, service, topology_service
+from app.modules.network import cable_service, connection_work, containment, service, topology_service
 from app.modules.network.asset_types import ASSET_TYPES, CABLE_CATEGORIES
 from app.modules.network.backfill import run_backfill
 from app.modules.network.catalogue import build_catalogue
@@ -61,6 +61,17 @@ def _csv(value: Optional[str]) -> list[str] | None:
     return [v.strip().upper() for v in value.split(",") if v.strip()]
 
 
+@router.get("/network/utilisation")
+async def live_utilisation(
+    db:     AsyncSession = Depends(get_db),
+    caller: User         = Depends(check_permission("network.view")),
+):
+    """Port utilisation of each live device with serving ports, most used first (6.2: replaces the legacy
+    /infrastructure/utilisation for the dashboard): used = allocated serving ports, total = serving ports."""
+    from app.modules.network.live_metrics import device_utilisation
+    return {"success": True, "data": await device_utilisation(db, caller.tenant_id)}
+
+
 @router.get("/network/assets")
 async def list_assets(
     type:   Optional[str] = Query(None, description="Comma-separated asset types"),
@@ -69,15 +80,18 @@ async def list_assets(
     q:      Optional[str] = Query(None, max_length=100, description="Code or name contains"),
     page:   int           = Query(1, ge=1),
     size:   int           = Query(50, ge=1, le=service.MAX_PAGE_SIZE),
+    sort:   Literal["asset_code", "lifecycle_status", "installed", "occupied", "available", "utilization", "updated_at"] | None = None,
+    descending: bool = False,
     db:     AsyncSession  = Depends(get_db),
     caller: User          = Depends(check_permission("network.view")),
 ):
     items, total = await service.list_assets(
         db, caller.tenant_id, types=_csv(type), statuses=_csv(status_),
-        bbox=service.parse_bbox(bbox), page=page, size=size, q=q,
+        bbox=service.parse_bbox(bbox), page=page, size=size, q=q, sort=sort, descending=descending,
     )
     return {"success": True, "data": {
-        "items": [i.model_dump() for i in items], "total": total, "page": page, "size": size,
+        "items": [i.model_dump(exclude={"cabinet"} if i.cabinet is None else None) for i in items],
+        "total": total, "page": page, "size": size,
         "total_pages": max(1, -(-total // size)),
     }}
 
@@ -125,6 +139,269 @@ async def get_asset(
 ):
     asset = await service.get_asset(db, caller.tenant_id, asset_id)
     return {"success": True, "data": asset.model_dump()}
+
+
+@router.get("/network/{kind}s/{item_id}/timeline")
+async def item_timeline(
+    kind:    str,
+    item_id: str,
+    db:      AsyncSession = Depends(get_db),
+    caller:  User         = Depends(check_permission("network.view")),
+):
+    """Chunk 5.1: an asset's or cable's history from construction to maintenance (network/timeline.py)."""
+    from app.modules.network import timeline
+    if kind not in ("asset", "cable", "duct"):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    return {"success": True, "data": await timeline.timeline(db, caller.tenant_id, kind, item_id)}
+
+
+# ── Containment and support (chunk 5.2, DC-43): recorded, never inferred ──
+
+@router.get("/network/assets/{asset_id}/support")
+async def get_asset_support(asset_id: str, db: AsyncSession = Depends(get_db),
+                            caller: User = Depends(check_permission("network.view"))):
+    """What it is mounted on, what is mounted on it, and the ducts that end at it."""
+    return {"success": True, "data": await containment.asset_support(db, caller.tenant_id, asset_id)}
+
+
+@router.put("/network/assets/{asset_id}/mount")
+async def set_asset_mount(asset_id: str, body: dict = Body(...), db: AsyncSession = Depends(get_db),
+                          caller: User = Depends(audited("network.edit"))):
+    """Record the live pole this live box is mounted on ({"host_id": null}: not mounted)."""
+    return {"success": True, "data": await containment.set_mount(db, caller.tenant_id, caller, asset_id,
+                                                                  body.get("host_id"))}
+
+
+@router.get("/network/cables/{cable_id}/ducts")
+async def get_cable_ducts(cable_id: str, db: AsyncSession = Depends(get_db),
+                          caller: User = Depends(check_permission("network.view"))):
+    return {"success": True, "data": await containment.cable_ducts(db, caller.tenant_id, cable_id)}
+
+
+@router.put("/network/cables/{cable_id}/ducts")
+async def set_cable_ducts(cable_id: str, body: dict = Body(...), db: AsyncSession = Depends(get_db),
+                          caller: User = Depends(audited("network.edit"))):
+    """Record the live ducts this live cable runs through, in order ({"ducts": []}: in none)."""
+    return {"success": True, "data": await containment.set_cable_ducts(db, caller.tenant_id, caller, cable_id,
+                                                                        body.get("ducts"))}
+
+
+# ── Fibre and port paths (chunk 5.3): terminations, splices, trace ──
+
+@router.get("/network/assets/{asset_id}/ports")
+async def get_asset_ports(asset_id: str, db: AsyncSession = Depends(get_db),
+                          caller: User = Depends(check_permission("network.view"))):
+    """The device's ports (made from its type and capacity on first use), each with the fibre on it."""
+    from app.modules.network import fibre_paths
+    return {"success": True, "data": await fibre_paths.ports(db, caller.tenant_id, asset_id)}
+
+
+@router.put("/network/ports/{port_id}/fibre")
+async def set_port_fibre(port_id: str, body: dict = Body(...), db: AsyncSession = Depends(get_db),
+                         caller: User = Depends(audited("network.edit"))):
+    """Terminate a fibre on this port: {"cable_id", "fiber_no"}; {"cable_id": null} disconnects it."""
+    from app.modules.network import fibre_paths
+    return {"success": True, "data": await fibre_paths.set_port_fibre(db, caller.tenant_id, caller, port_id,
+                                                                       body.get("cable_id"), body.get("fiber_no"))}
+
+
+@router.get("/network/ports/{port_id}/path")
+async def get_port_path(port_id: str, direction: Literal["upstream", "downstream"] | None = None,
+                        db: AsyncSession = Depends(get_db),
+                        caller: User = Depends(check_permission("network.view"))):
+    from app.modules.network import fibre_paths
+    return {"success": True, "data": await fibre_paths.trace(db, caller.tenant_id, port_id, direction)}
+
+
+@router.put("/network/ports/{port_id}/patch")
+async def set_port_patch(port_id: str, body: dict = Body(...), db: AsyncSession = Depends(get_db),
+                         caller: User = Depends(audited("network.edit"))):
+    from app.modules.network import fibre_paths
+    if "peer_port_id" not in body:
+        # the record first (U36, as U33): another tenant's port is "not found", not "bad input"
+        from sqlalchemy import text as _sql
+        known = (await db.execute(_sql("SELECT 1 FROM net_ports WHERE id = :p AND tenant_id = :t"),
+                                  {"p": fibre_paths._id(port_id, "The port"), "t": caller.tenant_id})).scalar()
+        if not known:
+            raise HTTPException(404, "That installed port is not recorded")
+        raise HTTPException(422, "Supply the other port ID or null to disconnect")
+    return {"success": True, "data": await fibre_paths.set_patch(db, caller.tenant_id, caller, port_id, body["peer_port_id"])}
+
+
+@router.get("/network/cables/{cable_id}/fibres/{fiber_no}/path")
+async def get_core_path(cable_id: str, fiber_no: int, direction: Literal["upstream", "downstream"],
+                        db: AsyncSession = Depends(get_db),
+                        caller: User = Depends(check_permission("network.view"))):
+    from app.modules.network import fibre_paths
+    return {"success": True, "data": await fibre_paths.trace_core(db, caller.tenant_id, cable_id, fiber_no, direction)}
+
+
+@router.get("/network/assets/{asset_id}/splices")
+async def get_asset_splices(asset_id: str, db: AsyncSession = Depends(get_db),
+                            caller: User = Depends(check_permission("network.view"))):
+    from app.modules.network import fibre_paths
+    return {"success": True, "data": await fibre_paths.splices(db, caller.tenant_id, asset_id)}
+
+
+@router.post("/network/assets/{asset_id}/splices", status_code=status.HTTP_201_CREATED)
+async def add_asset_splice(asset_id: str, body: dict = Body(...), db: AsyncSession = Depends(get_db),
+                           caller: User = Depends(audited("network.edit"))):
+    """{"a": {"cable_id", "fiber_no"}, "b": {...}, "loss_db"?, "note"?}"""
+    from app.modules.network import fibre_paths
+    return {"success": True, "data": await fibre_paths.add_splice(db, caller.tenant_id, caller, asset_id, body.get("a"),
+                                                                   body.get("b"), body.get("loss_db"), body.get("note"),
+                                                                   tray_id=body.get("tray_id"), position_no=body.get("position_no"))}
+
+
+@router.post("/network/assets/{asset_id}/splice-trays", status_code=status.HTTP_201_CREATED)
+async def add_asset_splice_tray(asset_id: str, body: dict = Body(...), db: AsyncSession = Depends(get_db),
+                                caller: User = Depends(audited("network.edit"))):
+    from app.modules.network import fibre_paths
+    return {"success": True, "data": await fibre_paths.add_splice_tray(
+        db, caller.tenant_id, caller, asset_id, body.get("tray_no"), body.get("capacity"))}
+
+
+@router.delete("/network/splices/{splice_id}")
+async def remove_splice(splice_id: str, db: AsyncSession = Depends(get_db),
+                        caller: User = Depends(audited("network.edit"))):
+    from app.modules.network import fibre_paths
+    return {"success": True, "data": await fibre_paths.remove_splice(db, caller.tenant_id, caller, splice_id)}
+
+
+# ── Capacity measures and reservations (chunk 5.4) ──
+
+@router.get("/network/assets/{asset_id}/capacity")
+async def get_asset_capacity(asset_id: str, db: AsyncSession = Depends(get_db),
+                             caller: User = Depends(check_permission("network.view"))):
+    """Design, installed, reserved, allocated and observed -- each with its source."""
+    from app.modules.network import capacity
+    return {"success": True, "data": await capacity.asset_capacity(db, caller.tenant_id, asset_id)}
+
+
+@router.get("/network/cables/{cable_id}/capacity")
+async def get_cable_capacity(cable_id: str, db: AsyncSession = Depends(get_db),
+                             caller: User = Depends(check_permission("network.view"))):
+    from app.modules.network import capacity
+    return {"success": True, "data": await capacity.cable_capacity(db, caller.tenant_id, cable_id)}
+
+
+@router.get("/network/assets/{asset_id}/claims")
+async def get_port_claims(asset_id: str, db: AsyncSession = Depends(get_db),
+                          caller: User = Depends(check_permission("network.view"))):
+    from app.modules.network import capacity
+    return {"success": True, "data": await capacity.port_claims(db, caller.tenant_id, asset_id)}
+
+
+@router.get("/network/cables/{cable_id}/claims")
+async def get_fibre_claims(cable_id: str, db: AsyncSession = Depends(get_db),
+                           caller: User = Depends(check_permission("network.view"))):
+    from app.modules.network import capacity
+    return {"success": True, "data": {str(k): v for k, v in (await capacity.fibre_claims(db, caller.tenant_id, cable_id)).items()}}
+
+
+@router.post("/network/claims", status_code=status.HTTP_201_CREATED)
+async def create_claim(body: dict = Body(...), db: AsyncSession = Depends(get_db),
+                       caller: User = Depends(audited("network.edit"))):
+    """Reserve or allocate: {"port_id"} or {"cable_id", "fiber_no"}, "kind" RESERVED|ALLOCATED, "owner", "purpose"?,
+    "expires_at" (a reservation)."""
+    from app.modules.network import capacity
+    target = {k: body.get(k) for k in ("port_id", "cable_id", "fiber_no")}
+    return {"success": True, "data": await capacity.claim(db, caller.tenant_id, caller, target, body.get("kind"),
+                                                           body.get("owner"), body.get("purpose"), body.get("expires_at"))}
+
+
+@router.delete("/network/claims/{claim_id}")
+async def release_claim(claim_id: str, db: AsyncSession = Depends(get_db),
+                        caller: User = Depends(audited("network.edit"))):
+    from app.modules.network import capacity
+    await capacity.release(db, caller.tenant_id, caller, claim_id)
+    return {"success": True}
+
+
+@router.post("/network/{kind}s/{item_id}/observations", status_code=status.HTTP_201_CREATED)
+async def record_observation(kind: str, item_id: str, body: dict = Body(...), db: AsyncSession = Depends(get_db),
+                             caller: User = Depends(audited("network.edit"))):
+    """{"value", "source": field|nms|import, "observed_at"?, "note"?}: a measured / reported 'in use' figure."""
+    from app.modules.network import capacity
+    if kind not in ("asset", "cable"):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    await capacity.observe(db, caller.tenant_id, caller, {f"{kind}_id": item_id}, body.get("value"), body.get("source"),
+                           body.get("observed_at"), body.get("note"))
+    return {"success": True}
+
+
+# ── Maintenance change sets (chunk 5.5, DC-44..46) ──
+
+@router.get("/network/change-sets")
+async def list_change_sets(status_: Optional[str] = Query(None, alias="status"), task_id: Optional[str] = None,
+                           record_id: Optional[str] = None, db: AsyncSession = Depends(get_db),
+                           caller: User = Depends(check_permission("network.view"))):
+    from app.modules.network import change_sets
+    return {"success": True, "data": await change_sets.listing(db, caller.tenant_id, status_, task_id, record_id)}
+
+
+@router.post("/network/change-sets", status_code=status.HTTP_201_CREATED)
+async def open_change_set(body: dict = Body(...), db: AsyncSession = Depends(get_db),
+                          caller: User = Depends(audited("network.edit"))):
+    """{"ticket": ticket number or task id, "title"}"""
+    from app.modules.network import change_sets
+    return {"success": True, "data": await change_sets.open_set(db, caller.tenant_id, caller, body.get("ticket"),
+                                                                 body.get("title"))}
+
+
+@router.get("/network/change-sets/{set_id}")
+async def get_change_set(set_id: str, db: AsyncSession = Depends(get_db),
+                         caller: User = Depends(check_permission("network.view"))):
+    from app.modules.network import change_sets
+    return {"success": True, "data": await change_sets.get(db, caller.tenant_id, set_id)}
+
+
+@router.post("/network/change-sets/{set_id}/items", status_code=status.HTTP_201_CREATED)
+async def add_change_item(set_id: str, body: dict = Body(...), db: AsyncSession = Depends(get_db),
+                          caller: User = Depends(audited("network.edit"))):
+    """{"target": asset|cable, "id", "kind": MOVE|STATUS|CAPACITY|TYPE|RETIRE, "proposed": {...}, "reason"}"""
+    from app.modules.network import change_sets
+    return {"success": True, "data": await change_sets.add_item(
+        db, caller.tenant_id, caller, set_id, body.get("target"), body.get("id"), body.get("kind"),
+        body.get("proposed"), body.get("reason"))}
+
+
+@router.delete("/network/change-sets/{set_id}/items/{item_id}")
+async def remove_change_item(set_id: str, item_id: str, db: AsyncSession = Depends(get_db),
+                             caller: User = Depends(audited("network.edit"))):
+    from app.modules.network import change_sets
+    return {"success": True, "data": await change_sets.remove_item(db, caller.tenant_id, caller, set_id, item_id)}
+
+
+@router.post("/network/change-sets/{set_id}/{step}")
+async def change_set_step(set_id: str, step: str, body: dict = Body(default={}), db: AsyncSession = Depends(get_db),
+                          caller: User = Depends(audited("network.edit"))):
+    """submit | decide {"decision": APPROVE|REJECT, "note"} | publish | withdraw"""
+    from app.modules.network import change_sets
+    t = caller.tenant_id
+    if step == "submit":
+        out = await change_sets.submit(db, t, caller, set_id)
+    elif step == "decide":
+        out = await change_sets.decide(db, t, caller, set_id, (body or {}).get("decision"), (body or {}).get("note"))
+    elif step == "publish":
+        out = await change_sets.publish(db, t, caller, set_id)
+    elif step == "withdraw":
+        out = await change_sets.withdraw(db, t, caller, set_id)
+    else:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    return {"success": True, "data": out}
+
+
+@router.get("/network/ducts")
+async def search_ducts(q: str = Query("", max_length=100), db: AsyncSession = Depends(get_db),
+                       caller: User = Depends(check_permission("network.view"))):
+    return {"success": True, "data": await containment.search_ducts(db, caller.tenant_id, q)}
+
+
+@router.get("/network/ducts/{duct_id}")
+async def get_duct(duct_id: str, db: AsyncSession = Depends(get_db),
+                   caller: User = Depends(check_permission("network.view"))):
+    return {"success": True, "data": await containment.duct(db, caller.tenant_id, duct_id)}
 
 
 @router.patch("/network/assets/{asset_id}")
@@ -269,8 +546,28 @@ async def create_connection(
     db:     AsyncSession = Depends(get_db),
     caller: User         = Depends(audited("network.edit")),
 ):
-    result = await topology_service.create_connection(db, caller.tenant_id, caller, body)
+    result = await connection_work.validate_logical_link(db, caller.tenant_id, body)
+    if result is None:
+        result = await topology_service.create_connection(db, caller.tenant_id, caller, body)
     return {"success": True, "data": result.model_dump()}
+
+
+@router.post("/network/connections/preview")
+async def preview_connection(
+    body: connection_work.ConnectionPreviewRequest,
+    db: AsyncSession = Depends(get_db),
+    caller: User = Depends(check_permission("network.view")),
+):
+    return {"success": True, "data": await connection_work.preview(db, caller.tenant_id, body)}
+
+
+@router.post("/network/connections/confirm", status_code=status.HTTP_201_CREATED)
+async def confirm_connection(
+    body: connection_work.ConnectionConfirmation,
+    db: AsyncSession = Depends(get_db),
+    caller: User = Depends(audited("network.edit")),
+):
+    return {"success": True, "data": await connection_work.confirm(db, caller.tenant_id, caller, body)}
 
 
 @router.delete("/network/connections/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -1,0 +1,16 @@
+test_manual_assignment_brief_capture_forward_and_separate_review (test_field_collection_delivery_db.DeliveryJourney.test_manual_assignment_brief_capture_forward_and_separate_review) ... ok
+test_concurrent_delivery_retry_records_one_packet (test_field_collection_delivery_db.DeliveryJourney.test_concurrent_delivery_retry_records_one_packet) ... ok
+test_account_revocation_and_target_drift_after_io_are_rechecked (test_field_collection_delivery_db.DeliveryJourney.test_account_revocation_and_target_drift_after_io_are_rechecked) ... ok
+test_assignment_scope_request_contract_and_immutable_tenant_audit (test_field_collection_delivery_db.DeliveryJourney.test_assignment_scope_request_contract_and_immutable_tenant_audit) ... ok
+test_closed_package_and_inactive_work_do_not_issue_briefs (test_field_collection_delivery_db.DeliveryJourney.test_closed_package_and_inactive_work_do_not_issue_briefs) ... ok
+test_connection_deactivation_during_io_prevents_delivery (test_field_collection_delivery_db.DeliveryJourney.test_connection_deactivation_during_io_prevents_delivery) ... ok
+test_current_source_access_exact_form_and_outage_are_required (test_field_collection_delivery_db.DeliveryJourney.test_current_source_access_exact_form_and_outage_are_required) ... ok
+test_local_audit_failure_rolls_back_then_retry_succeeds (test_field_collection_delivery_db.DeliveryJourney.test_local_audit_failure_rolls_back_then_retry_succeeds) ... ok
+test_real_validator_prepare_publish_issue_capture_and_review (test_field_collection_publication_db.PublicationJourney.test_real_validator_prepare_publish_issue_capture_and_review) ... ok
+test_concurrent_capture_requests_link_one_receipt (test_field_collection_intake_db.IntakeJourney.test_concurrent_capture_requests_link_one_receipt) ... ok
+test_generic_and_wrapper_reviews_serialize (test_field_collection_review_guard_db.ReviewGuardJourney.test_generic_and_wrapper_reviews_serialize) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 839.648s
+
+OK

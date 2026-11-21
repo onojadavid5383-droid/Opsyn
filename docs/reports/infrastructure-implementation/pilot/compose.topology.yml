@@ -1,0 +1,36 @@
+name: opsyn-if-topology
+services:
+  tests:
+    image: opsyn-mr-ci-tests:latest
+    healthcheck:
+      disable: true
+    entrypoint: [python, /if-reports/pilot/verify_topology.py]
+    working_dir: /tmp
+    environment:
+      PYTHONDONTWRITEBYTECODE: '1'
+      REDIS_URL: redis://if-redis:6379/10
+      CELERY_BROKER_URL: redis://if-redis:6379/11
+      CELERY_RESULT_BACKEND: redis://if-redis:6379/12
+      SMTP_HOST: 127.0.0.1
+      SMTP_PORT: '9'
+      SMTP_PASSWORD: ''
+      SENTRY_DSN: ''
+    volumes:
+      - type: bind
+        source: ${IF_APPLICATION_SOURCE:?Use the verified application source snapshot}
+        target: /application-source
+        read_only: true
+      - type: bind
+        source: ${IF_APPLICATION_TOOLS}
+        target: /field-tools
+        read_only: true
+      - type: bind
+        source: ${IF_APPLICATION_REPORTS}
+        target: /if-reports
+    networks: [isolated]
+    cpus: 1.0
+    mem_limit: 1536m
+networks:
+  isolated:
+    external: true
+    name: opsyn-if-application-isolated

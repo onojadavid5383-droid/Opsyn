@@ -1,0 +1,26 @@
+
+Running 20 tests using 1 worker
+
+  ok  1 [chromium] › e2e\asset-change.e2e.ts:46:1 › an engineer proposes retiring a live pole; it stays live, the BOQ lists it, and the proposal persists and can be withdrawn (1.2m)
+  ok  2 [chromium] › e2e\asset-change.e2e.ts:83:1 › retiring an asset that still carries a cable is a validation error; a proposed change shows before and after (1.8m)
+  ok  3 [chromium] › e2e\boq-existing.e2e.ts:8:1 › the BOQ lists the reused pole as existing and not purchased, and keeps it after a reload (50.3s)
+  ok  4 [chromium] › e2e\boq-manager.e2e.ts:80:1 › a BOQ is prepared in the design, approved, and stays frozen in the BOQ Manager (1.5m)
+  ok  5 [chromium] › e2e\boq-pdf.e2e.ts:19:1 › an approved BOQ downloads as a branded PDF, identical on every download (14.4s)
+  ok  6 [chromium] › e2e\catalogue.e2e.ts:22:1 › an admin creates a product and a template linked to poles; both persist (28.5s)
+  ok  7 [chromium] › e2e\classification-acceptance.e2e.ts:14:1 › Tasks (Internal, External) and Engineering (Infrastructure, Projects → Design, BOQ, Deployment, As-built) (56.9s)
+  ok  8 [chromium] › e2e\compare-classified.e2e.ts:79:1 › compare classifies added, modified, reused and removed, including live assets; the result survives a reload (56.3s)
+  ok  9 [chromium] › e2e\construction-package.e2e.ts:39:1 › Release construction package shows exactly what is released, then the package (2.6m)
+  ok 10 [chromium] › e2e\design-runs.e2e.ts:10:1 › design runs name their project; loose runs can be attached; designs show their method (33.0s)
+  -  11 [chromium] › e2e\fttx-consistency.e2e.ts:39:1 › FTTx upload, review and FAT customer panel
+  ok 12 [chromium] › e2e\hybrid-recalc.e2e.ts:30:1 › a hand-adjusted engine cable gets its new length in the bill of quantities; undo restores it (1.4m)
+  ok 13 [chromium] › e2e\navigation.e2e.ts:10:1 › Engineering holds Infrastructure and Projects; design runs open through Projects; old links still work (16.0s)
+  ok 14 [chromium] › e2e\project-collections.e2e.ts:13:1 › engineering and task projects are listed apart; a task project leads back to Task projects (25.0s)
+  ok 15 [chromium] › e2e\project-workspace.e2e.ts:16:1 › an engineering project opens on Design and exposes both design methods, its BOQ chain, deployment and as-built (1.2m)
+  ok 16 [chromium] › e2e\reference-journey.e2e.ts:31:1 › reference journey: live plant reused, reviewed, released, changed in the field, accepted and published once (2.9m)
+  ok 17 [chromium] › e2e\reuse-manual.e2e.ts:24:1 › an engineer reuses a live pole from the map; the BOQ does not buy it; the choice persists and can be undone (50.4s)
+  ok 18 [chromium] › e2e\review-stale-step.e2e.ts:22:1 › a second reviewer on an already-decided step is refused, not applied to the next step (1.2m)
+  ok 19 [chromium] › e2e\smoke.e2e.ts:5:1 › unauthenticated user is sent to login and a rejected sign-in stays there (4.4s)
+  ok 20 [chromium] › e2e\task-scope.e2e.ts:29:1 › Internal and External views list only their own tasks, after reload too; New Task starts on the view's scope (23.6s)
+
+  1 skipped
+  19 passed (19.9m)

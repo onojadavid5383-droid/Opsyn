@@ -1,0 +1,10 @@
+{
+  "docs/reports/infrastructure-implementation/pilot/prepare_publication_browser.py": "7bb9e6378f33268f7d5633962d8ea7b799905f395e433f6d074d940ebde3e6dc",
+  "docs/reports/infrastructure-implementation/pilot/serve_publication_browser.py": "fb8d7d52963d18725fb756022c9fb30061408e317c1d5e1b871d6cbe6da21153",
+  "docs/reports/infrastructure-implementation/pilot/browser_publication.py": "a695d02d4b279671e13752a259a118f241c00a4c153bb62d770dd4a7b0c4945d",
+  "docs/reports/infrastructure-implementation/pilot/compose.publication-browser.yml": "b62c1071a1aac46744718defc28cfb2c1abea5ea7d9e644143ae5680976da048",
+  "frontend/src/features/field-collection/collection.api.ts": "205a37480622b92b07541267efb19441a106dedbee17bc27f06c41d804abff02",
+  "frontend/src/features/field-collection/CollectionPublicationsPage.tsx": "3d2ae4552c22b9229c77147d6fea4f774982a20ec60a7dee1c9b3fe177c7e0a1",
+  "frontend/src/features/field-collection/CollectionPublicationsPage.test.tsx": "9b1051330551a9edf6f798cd7b54856e84d90406e15bc8f5331faa1f452570f8",
+  "frontend/src/features/field-collection/publication.navigation.test.ts": "57fde23c79dcbbbfb5f73b2da2fa2f27acb3ca716853b2a0edfe5fd25f162280"
+}

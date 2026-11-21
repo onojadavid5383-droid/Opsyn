@@ -1,0 +1,19 @@
+{
+  "database": "if_publication_8b74d6eb6d674276",
+  "id": "8a2ec56d-a398-429b-b537-b47c0c9fa783",
+  "form_id": "opsyn_itrasc5vf4ol2y6ziznaldw2sihxvdwdo4rn6wogojjvs6rrleaq",
+  "form_version": "1",
+  "validator_sha256": "92756ea4aed195355a07e5572f025f0921a31282387a870ae63e1f5cdf37e0c3",
+  "validator_exit_code": 0,
+  "xml_sha256": "dd0fe4f49f4ee756cf2cda2dc5fd3e0bd03e5f2db45eacdc9c91f26e86683de3",
+  "stored_xml_sha256": "dd0fe4f49f4ee756cf2cda2dc5fd3e0bd03e5f2db45eacdc9c91f26e86683de3",
+  "jobs_for_version": 1,
+  "confirmations": 1,
+  "mapped_xml_sha256": "dd0fe4f49f4ee756cf2cda2dc5fd3e0bd03e5f2db45eacdc9c91f26e86683de3",
+  "artifact_xml_sha256": "dd0fe4f49f4ee756cf2cda2dc5fd3e0bd03e5f2db45eacdc9c91f26e86683de3",
+  "remote_creates": 1,
+  "remote_posts": 1,
+  "remote_and_retained_xml_hashes_match": true,
+  "domain_fingerprints_unchanged": true,
+  "publisher_permission_restored": true
+}

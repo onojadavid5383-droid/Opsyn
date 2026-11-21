@@ -1,0 +1,12 @@
+{
+  "frontend/src/features/field-collection/collection.api.ts": "21a75818b9e1d7c44bb4d205280d2b045bb7018095b94152c144f26adb03894b",
+  "frontend/src/features/field-collection/CollectionWorkspacePage.tsx": "c7dd3f00cc748c1244b2326aceb63fae61863306aa8b169647dab95ee87c4158",
+  "frontend/src/features/field-collection/CollectionDiscoveryPage.tsx": "0f4a50291ec224d7d91271794feb9d09e646051991f5194fd24f677c2b22f18b",
+  "frontend/src/features/field-collection/CollectionDiscoveryPage.test.tsx": "608de13a6047ccaa927b86e4a99cbb11e34c470b2d56f468e008481e231d077b",
+  "frontend/src/features/field-collection/collection.discovery.api.test.ts": "a15d23c52fc0a60d6a15dfd86774b056acda60f2b44456ec8f58bede7ed5c4e7",
+  "backend/app/modules/field_collection/jobs.py": "fdaf459dfd249fdd3985705c4e401e24832065cc3addddb64b9eba00378b3700",
+  "backend/app/modules/field_collection/router.py": "8ac263de92697c656a6ec236bf42e237f744baa9ab73af64cb39c2f43abd2f1a",
+  "backend/contract_tests/field_collection/test_field_collection_discovery_ui_db.py": "52b3f62b53989ea28b52a95e6a767150ad1c78ee8980ea213e0ac12853d04424",
+  "frontend/src/App.tsx": "5a6f8daeef22a247d9a2dd37d04f8ccf7e7096daf78507bab75855137560825a",
+  "frontend/src/layouts/navigation.ts": "c0deecfdf9a08b29dff70e0b96610ec616274001983b40aaf0118db8721ef348"
+}

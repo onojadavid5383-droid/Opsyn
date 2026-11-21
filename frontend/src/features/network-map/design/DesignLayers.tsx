@@ -18,21 +18,26 @@
 // ============================================================
 
 import { useEffect, useState } from 'react';
-import type { GeoJSONSource, LayerSpecification, Map as MlMap, MapMouseEvent } from 'maplibre-gl';
+import type { ExpressionSpecification, GeoJSONSource, LayerSpecification, Map as MlMap, MapMouseEvent } from 'maplibre-gl';
 import type { Design, DesignInputLayerKey, DesignIssue } from '@shared';
 import { useMapInstance } from '../mapContext';
 import { addMarkerImages } from '../markerImages';
-import type { Picked } from '../NetworkLayers';
+import { styleEquipmentFeatures } from '../equipmentStyle';
+import { toolColor } from '../toolColors';
+import { CABLE_CATEGORIES } from '../symbology';
+import { DUCT_COLOR, type Picked } from '../NetworkLayers';
 import {
-  SELECT_COLOR, assetIconExpr, assetIconSizeExpr, assetSortExpr, cableCasingWidthExpr, cableColorExpr, cableWidthExpr,
+  LABEL_FONT, SELECT_COLOR, FAULT_COLOR, assetIconExpr, assetIconSizeExpr, assetSortExpr, cableCasingWidthExpr, cableWidthExpr,
 } from '../symbology';
 import { INPUT_LAYERS, INPUT_META, SEVERITY_COLOR, geometryBounds, isPointBox } from './designFormat';
 import { useDesignFeatures, useDesignInputFeatures } from './designQueries';
+import { flattenAttributes, kindFilter, labelExpr, positionExpr, rankExpr } from './designOutputs';
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 const BOUNDARY_INK = '#0B1520';
 export const WS_ASSET_LAYER = 'design-ws-assets';
 export const WS_CABLE_LAYER = 'design-ws-cables';
+export const WS_DUCT_LAYER = 'design-ws-ducts';            // chunk 5.2
 
 function setData(map: MlMap, source: string, data: GeoJSON.FeatureCollection | GeoJSON.Feature) {
   (map.getSource(source) as GeoJSONSource | undefined)?.setData(data);
@@ -144,10 +149,15 @@ function InputLayer({ designId, layerKey, visible, count }: {
 
 // ── Working set ──────────────────────────────────────────────
 
-const WS_LAYERS = ['design-ws-casing', WS_CABLE_LAYER, WS_ASSET_LAYER];
+const WS_ASSET_LABELS = 'design-ws-asset-labels';
+const WS_CABLE_LABELS = 'design-ws-cable-labels';
+const WS_LAYERS = [WS_DUCT_LAYER, 'design-ws-casing', WS_CABLE_LAYER, WS_ASSET_LAYER, WS_CABLE_LABELS, WS_ASSET_LABELS];
 
-function WorkingSet({ designId, onPick, features }: {
-  designId: string; onPick: (p: Picked | null) => void; features?: GeoJSON.FeatureCollection;
+/** How the panel's "Design layers" list wants the working set drawn */
+export interface OutputLook { hidden: string[]; order: string[]; labels: Record<string, string> }
+
+function WorkingSet({ designId, onPick, features, look }: {
+  designId: string; onPick: (p: Picked | null) => void; features?: GeoJSON.FeatureCollection; look: OutputLook;
 }) {
   const { map } = useMapInstance();
   const ws = useDesignFeatures(designId);
@@ -160,39 +170,76 @@ function WorkingSet({ designId, onPick, features }: {
       if (cancelled || map.getSource('design-ws')) return;
       map.addSource('design-ws', { type: 'geojson', data: EMPTY });
       const before = map.getLayer('design-issue-line') ? 'design-issue-line' : undefined;
+      // the design's ducts under its cables: earth brown, dashed (as on the live map)
+      map.addLayer({ id: WS_DUCT_LAYER, type: 'line', source: 'design-ws', filter: ['==', ['get', 'kind'], 'duct'],
+        layout: { 'line-join': 'round' }, paint: { 'line-color': DUCT_COLOR, 'line-width': 3, 'line-dasharray': [2, 1.2] } }, before);
       map.addLayer({ id: 'design-ws-casing', type: 'line', source: 'design-ws', filter: ['==', ['get', 'kind'], 'cable'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': '#FFFFFF', 'line-opacity': 0.9, 'line-width': cableCasingWidthExpr } }, before);
       map.addLayer({ id: WS_CABLE_LAYER, type: 'line', source: 'design-ws', filter: ['==', ['get', 'kind'], 'cable'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': cableColorExpr, 'line-width': cableWidthExpr } }, before);
+        paint: { 'line-color': ['case', ['==', ['get', 'lifecycle_status'], 'FAULTY'], FAULT_COLOR,
+          ['match', ['get', 'cable_category'], ...CABLE_CATEGORIES.flatMap(category => [category, toolColor(category)]), '#5B6B7E']] as unknown as ExpressionSpecification, 'line-width': cableWidthExpr } }, before);
       map.addLayer({ id: WS_ASSET_LAYER, type: 'symbol', source: 'design-ws', filter: ['==', ['get', 'kind'], 'asset'],
         layout: {
-          'icon-image': assetIconExpr, 'icon-size': assetIconSizeExpr, 'icon-allow-overlap': true,
+          'icon-image': ['coalesce', ['get', 'equipment_icon'], assetIconExpr], 'icon-size': assetIconSizeExpr, 'icon-allow-overlap': true,
           'icon-ignore-placement': true, 'symbol-sort-key': assetSortExpr,
         } }, before);
+      // Labels chosen per layer in the panel (empty until one is): devices beside the plate, cables along the line
+      map.addLayer({ id: WS_CABLE_LABELS, type: 'symbol', source: 'design-ws', filter: ['==', ['get', 'kind'], 'cable'],
+        layout: { 'symbol-placement': 'line', 'text-field': '', 'text-font': LABEL_FONT, 'text-size': 11,
+          'text-max-angle': 30, 'symbol-spacing': 250 },
+        paint: { 'text-color': '#142536', 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.5 } }, before);
+      map.addLayer({ id: WS_ASSET_LABELS, type: 'symbol', source: 'design-ws', filter: ['==', ['get', 'kind'], 'asset'],
+        layout: { 'text-field': '', 'text-font': LABEL_FONT,
+          'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10, 17, 12, 20, 14],
+          'text-variable-anchor': ['top', 'bottom', 'left', 'right'], 'text-radial-offset': 1.3, 'text-padding': 3 },
+        paint: { 'text-color': '#142536', 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.5 } }, before);
       setReady(true);
     }).catch(() => { /* images failed: the live layers report tile trouble already */ });
     return () => { cancelled = true; removeAll(map, WS_LAYERS, ['design-ws']); };
   }, [map]);
 
   useEffect(() => {
-    if (ready) setData(map, 'design-ws', shown ?? EMPTY);
+    if (ready) setData(map, 'design-ws', flattenAttributes(styleEquipmentFeatures(shown ?? EMPTY)));
   }, [map, ready, shown]);
+
+  // The panel's layer list: hidden groups filtered out, the order as sort keys, the chosen labels
+  const { hidden, order, labels } = look;
+  useEffect(() => {
+    if (!ready) return;
+    const rank = rankExpr(order);
+    map.setFilter(WS_DUCT_LAYER, kindFilter('duct', hidden));
+    for (const id of ['design-ws-casing', WS_CABLE_LAYER, WS_CABLE_LABELS]) map.setFilter(id, kindFilter('cable', hidden));
+    for (const id of [WS_ASSET_LAYER, WS_ASSET_LABELS]) map.setFilter(id, kindFilter('asset', hidden));
+    for (const id of ['design-ws-casing', WS_CABLE_LAYER]) map.setLayoutProperty(id, 'line-sort-key', rank);
+    // the group first, then the usual tier order inside it (plates: lower key on top, see positionExpr)
+    map.setLayoutProperty(WS_ASSET_LAYER, 'symbol-sort-key', ['+', ['*', positionExpr(order), 10], assetSortExpr]);
+    const text = labelExpr(labels);
+    map.setLayoutProperty(WS_ASSET_LABELS, 'text-field', text);
+    map.setLayoutProperty(WS_CABLE_LABELS, 'text-field', text);
+  }, [map, ready, hidden, order, labels]);
 
   useEffect(() => {
     if (!ready) return;
-    const layers = [WS_ASSET_LAYER, WS_CABLE_LAYER];
+    const layers = [WS_ASSET_LAYER, WS_CABLE_LAYER, WS_DUCT_LAYER];
     const hit = (e: MapMouseEvent) => {
       const { x, y } = e.point;
       return map.queryRenderedFeatures([[x - 6, y - 6], [x + 6, y + 6]], { layers });
     };
     const onClick = (e: MapMouseEvent) => {
       const features = hit(e);
-      const f = features.find(ft => ft.layer.id === WS_ASSET_LAYER) ?? features[0];
+      const f = features.find(ft => ft.layer.id === WS_ASSET_LAYER) ?? features.find(ft => ft.layer.id === WS_CABLE_LAYER)
+        ?? features[0];
       if (!f) { onPick(null); return; }
       const p = f.properties as Record<string, string | number | null>;
       const click: [number, number] = [e.lngLat.lng, e.lngLat.lat];
+      if (p.kind === 'duct') {
+        onPick({ kind: 'duct', id: String(p.id), asset_code: String(p.asset_code), lifecycle_status: p.lifecycle_status as never,
+          size_mm: p.size_mm == null ? null : Number(p.size_mm), subduct_count: Number(p.subduct_count ?? 1), cables: 0,
+          length_m: p.length_m == null ? null : Number(p.length_m), lngLat: click });
+        return;
+      }
       onPick(p.kind === 'asset'
         ? { kind: 'asset', id: String(p.id), asset_code: String(p.asset_code), asset_type: p.asset_type as never,
             name: String(p.name ?? ''), lifecycle_status: p.lifecycle_status as never,
@@ -240,6 +287,28 @@ function IssueFocus({ issue }: { issue: DesignIssue | null }) {
   return null;
 }
 
+// ── Found from a table row ───────────────────────────────────
+
+/** The feature an attribute-table row took the map to: a teal ring (device) or glow (cable) */
+function FoundRing({ geometry }: { geometry: GeoJSON.Geometry | null }) {
+  const { map } = useMapInstance();
+  useEffect(() => {
+    map.addSource('design-found', { type: 'geojson', data: EMPTY });
+    map.addLayer({ id: 'design-found-line', type: 'line', source: 'design-found',
+      filter: ['match', ['geometry-type'], ['Point', 'MultiPoint'], false, true],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': SELECT_COLOR, 'line-width': 9, 'line-opacity': 0.45 } });
+    map.addLayer({ id: 'design-found-point', type: 'circle', source: 'design-found',
+      filter: ['match', ['geometry-type'], ['Point', 'MultiPoint'], true, false],
+      paint: { 'circle-radius': 20, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-width': 3.5, 'circle-stroke-color': SELECT_COLOR } });
+    return () => removeAll(map, ['design-found-line', 'design-found-point'], ['design-found']);
+  }, [map]);
+  useEffect(() => {
+    setData(map, 'design-found', geometry ? { type: 'Feature', properties: {}, geometry } : EMPTY);
+  }, [map, geometry]);
+  return null;
+}
+
 // ── All of it ────────────────────────────────────────────────
 
 interface Props {
@@ -249,9 +318,12 @@ interface Props {
   onPick:     (p: Picked | null) => void;
   /** Another version's features instead of the working set (Phase 8: view / compare) */
   features?:  GeoJSON.FeatureCollection;
+  look:       OutputLook;
+  /** Ringed: the feature an attribute-table row took the map to */
+  found?:     GeoJSON.Geometry | null;
 }
 
-export function DesignLayers({ design, hidden, focusIssue, onPick, features }: Props) {
+export function DesignLayers({ design, hidden, focusIssue, onPick, features, look, found = null }: Props) {
   return (
     <>
       <BoundaryLayer boundary={design.boundary} />
@@ -264,8 +336,9 @@ export function DesignLayers({ design, hidden, focusIssue, onPick, features }: P
           count={design.input_counts[l.key] ?? 0}
         />
       ))}
-      <WorkingSet designId={design.id} onPick={onPick} features={features} />
+      <WorkingSet designId={design.id} onPick={onPick} features={features} look={look} />
       <IssueFocus issue={focusIssue} />
+      <FoundRing geometry={found} />
     </>
   );
 }

@@ -1,0 +1,88 @@
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/alembic/script/base.py", line 207, in _catch_revision_errors
+    yield
+  File "/opt/venv/lib/python3.12/site-packages/alembic/script/base.py", line 426, in _upgrade_revs
+    for script in reversed(list(revs))
+                           ^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/alembic/script/revision.py", line 807, in iterate_revisions
+    revisions, heads = fn(
+                       ^^^
+  File "/opt/venv/lib/python3.12/site-packages/alembic/script/revision.py", line 1440, in _collect_upgrade_revisions
+    for rev in self._parse_upgrade_target(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/alembic/script/revision.py", line 1227, in _parse_upgrade_target
+    return self.get_revisions(target)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/alembic/script/revision.py", line 558, in get_revisions
+    return tuple(
+           ^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/alembic/script/revision.py", line 559, in <genexpr>
+    self._revision_for_ident(rev_id, branch_label)
+  File "/opt/venv/lib/python3.12/site-packages/alembic/script/revision.py", line 630, in _revision_for_ident
+    raise ResolutionError(
+alembic.script.revision.ResolutionError: No such revision or branch '0086'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/if_work/docs/reports/infrastructure-implementation/pilot/verify_bridge.py", line 468, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/if_work/docs/reports/infrastructure-implementation/pilot/verify_bridge.py", line 404, in main
+    bootstrap(database)
+  File "/if_work/docs/reports/infrastructure-implementation/pilot/verify_bridge.py", line 104, in bootstrap
+    command.upgrade(configuration, '0086')
+  File "/opt/venv/lib/python3.12/site-packages/alembic/command.py", line 487, in upgrade
+    script.run_env()
+  File "/opt/venv/lib/python3.12/site-packages/alembic/script/base.py", line 550, in run_env
+    util.load_python_file(self.dir, "env.py")
+  File "/opt/venv/lib/python3.12/site-packages/alembic/util/pyfiles.py", line 114, in load_python_file
+    module = load_module_py(module_id, path)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/alembic/util/pyfiles.py", line 132, in load_module_py
+    spec.loader.exec_module(module)  # type: ignore
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/lifecycle-current/alembic/env.py", line 126, in <module>
+    run_migrations_online()
+  File "/lifecycle-current/alembic/env.py", line 120, in run_migrations_online
+    asyncio.run(run_async_migrations())
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 195, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/lifecycle-current/alembic/env.py", line 115, in run_async_migrations
+    await connection.run_sync(do_run_migrations)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/engine.py", line 907, in run_sync
+    return await greenlet_spawn(
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 212, in greenlet_spawn
+    result = context.switch(value)
+             ^^^^^^^^^^^^^^^^^^^^^
+  File "/lifecycle-current/alembic/env.py", line 104, in do_run_migrations
+    context.run_migrations()
+  File "<string>", line 8, in run_migrations
+  File "/opt/venv/lib/python3.12/site-packages/alembic/runtime/environment.py", line 970, in run_migrations
+    self.get_context().run_migrations(**kw)
+  File "/opt/venv/lib/python3.12/site-packages/alembic/runtime/migration.py", line 604, in run_migrations
+    for step in self._migrations_fn(heads, self):
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/alembic/command.py", line 476, in upgrade
+    return script._upgrade_revs(revision, rev)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/alembic/script/base.py", line 414, in _upgrade_revs
+    with self._catch_revision_errors(
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/contextlib.py", line 158, in __exit__
+    self.gen.throw(value)
+  File "/opt/venv/lib/python3.12/site-packages/alembic/script/base.py", line 239, in _catch_revision_errors
+    raise util.CommandError(resolution) from re
+alembic.util.exc.CommandError: Can't locate revision identified by '0086'

@@ -1,0 +1,21 @@
+name: opsyn-if-inbox-test
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${IF_INBOX_ADMIN_PASSWORD:?Run prepare_inbox.py first}
+    ports:
+      - 127.0.0.1:55438:5432
+    volumes:
+      - inbox-test-db:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U postgres -d postgres]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    cpus: 0.35
+    mem_limit: 384m
+volumes:
+  inbox-test-db:

@@ -1,0 +1,20 @@
+test_conflict_generic_acceptance_rolls_back_then_rejection_works (test_field_collection_review_guard_db.ReviewGuardJourney.test_conflict_generic_acceptance_rolls_back_then_rejection_works) ... FAIL
+
+======================================================================
+FAIL: test_conflict_generic_acceptance_rolls_back_then_rejection_works (test_field_collection_review_guard_db.ReviewGuardJourney.test_conflict_generic_acceptance_rolls_back_then_rejection_works)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/if_work/backend/tests/integration/test_field_collection_review_guard_db.py", line 69, in test_conflict_generic_acceptance_rolls_back_then_rejection_works
+    self.assertEqual(response.status_code, 409, response.text)
+AssertionError: 200 != 409 : {"success":true,"data":{"id":"aba1ea3b-6f7b-4c39-b67b-c5aa9518cbe5","kind":"ASSET_POSITION","target_kind":"asset","measure":{"limit":2.0,"value":0.11,"measure":"moved_m"},"needs_variation":false,"variation":null,"target_id":"651848b8-c883-4c60-8ca5-e717f292b229","target_code":"FAT-0001","payload":{"geometry":{"type":"Point","coordinates":[3.417,6.438801000000001]}},"status":"ACCEPTED","note":"Field receipt cc1fb2a4-7f8e-4bc3-addb-9b24fdb5ff94","client_op_id":"if:fe0147e4a30c94920fb8e3be2af6c7cbf9c51123bd66100fbfdd1ad1eecc2cc6","submitted_at":"2026-11-11T12:55:18.556408+00:00","reviewed_at":"2026-11-11T12:55:21.165202+00:00","review_note":"Field evidence reviewed","stale":false}}
+
+----------------------------------------------------------------------
+Ran 1 test in 39.581s
+
+FAILED (failures=1)

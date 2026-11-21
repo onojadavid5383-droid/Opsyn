@@ -1,0 +1,45 @@
+name: opsyn-if-application-contract
+services:
+  tests:
+    image: opsyn-mr-ci-tests:latest
+    healthcheck:
+      disable: true
+    entrypoint: [python, /if_work/docs/reports/infrastructure-implementation/pilot/verify_bridge.py]
+    working_dir: /tmp
+    environment:
+      ENVIRONMENT: testing
+      PYTHONDONTWRITEBYTECODE: '1'
+      SECRET_KEY: ci-test-secret-key-minimum-32-characters-long
+      IF_COLLECTION_APPLICATION: '1'
+      IF_LIFECYCLE_SOURCE: /application-source
+      IF_DB_HOST: if-db
+      IF_DB_PORT: '5432'
+      REDIS_URL: redis://if-redis:6379/0
+      CELERY_BROKER_URL: redis://if-redis:6379/1
+      CELERY_RESULT_BACKEND: redis://if-redis:6379/2
+      SMTP_HOST: 127.0.0.1
+      SMTP_PORT: '9'
+      SMTP_PASSWORD: ''
+      SENTRY_DSN: ''
+    volumes:
+      - type: bind
+        source: ${IF_APPLICATION_MAIN:?Capture the application test source first}
+        target: /if_work
+        read_only: true
+      - type: bind
+        source: ${IF_APPLICATION_TOOLS}
+        target: /if_work/.if-tools
+      - type: bind
+        source: ${IF_APPLICATION_REPORTS}
+        target: /if_work/docs/reports/infrastructure-implementation
+      - type: bind
+        source: ${IF_APPLICATION_SOURCE}
+        target: /application-source
+        read_only: true
+    networks: [isolated]
+    cpus: 1.0
+    mem_limit: 1536m
+networks:
+  isolated:
+    external: true
+    name: opsyn-if-application-isolated

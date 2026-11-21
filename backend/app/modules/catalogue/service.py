@@ -4,7 +4,7 @@
 # Products, templates, design-to-product mappings and cable length classes
 # (chunk 2.3, migration 0117; DC-20, DC-21, DC-23). Reads need network.view,
 # writes catalogue.manage (router). Rates are Decimal; a product in use is
-# deactivated, never deleted (RESTRICT FKs). Every write is audited in
+# retired; admins may delete unused products (RESTRICT FKs). Every write is audited in
 # infrastructure_audit_log (asset types product / product_template /
 # product_mapping / length_class), so rate changes have a history.
 # ============================================================
@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.network.asset_types import ASSET_TYPES, CABLE_CATEGORIES
 
 CATEGORIES = ("material", "labor", "consumable", "equipment_rental", "permit", "service")
+PRODUCT_CLASSES = {"splitters": "SPL", "cables": "CAB", "core": "CORE", "distribution": "DIST", "civil": "CIV"}
 FEATURE_KINDS = {"asset": ASSET_TYPES, "cable": CABLE_CATEGORIES}
 MAX_RATE = Decimal("9999999999999.99")
 MAX_QTY = Decimal("999999999999.999")
@@ -86,7 +87,7 @@ async def _audit(db: AsyncSession, tid: uuid.UUID, caller: Any, asset_type: str,
     await db.execute(text("""
         INSERT INTO infrastructure_audit_log (tenant_id, asset_type, asset_id, asset_key, action, actor_id, actor_label,
                                               timestamp, old_data, new_data)
-        VALUES (:t, :ty, :id, :k, :a, :by, :label, now(), CAST(:o AS jsonb), CAST(:n AS jsonb))
+        VALUES (:t, :ty, :id, :k, :a, :by, :label, clock_timestamp(), CAST(:o AS jsonb), CAST(:n AS jsonb))
     """), {"t": tid, "ty": asset_type, "id": asset_id, "k": key, "a": action, "by": getattr(caller, "id", None),
            "label": actor_label(caller) if caller else "System",
            "o": json.dumps(old, default=str) if old is not None else None,
@@ -102,7 +103,7 @@ def _row(r: Any) -> dict[str, Any]:
 
 # ── Products ─────────────────────────────────────────────────
 
-PRODUCT_COLS = """id, product_code, product_name, category, description, unit, standard_cost, rate_updated_at, supplier,
+PRODUCT_COLS = """id, product_class, product_code, product_name, category, description, unit, standard_cost, rate_updated_at, supplier,
                   lead_time_days, is_active, updated_at"""
 
 
@@ -120,8 +121,16 @@ async def list_products(db: AsyncSession, tid: uuid.UUID, q: str | None = None, 
 
 def _product_fields(body: dict[str, Any], partial: bool) -> dict[str, Any]:
     f: dict[str, Any] = {}
+    if "product_class" in body:
+        product_class = body["product_class"]
+        if product_class is not None and (not isinstance(product_class, str) or product_class not in PRODUCT_CLASSES):
+            raise _bad("Unknown product class")
+        f["product_class"] = product_class
     if not partial or "product_code" in body:
-        f["product_code"] = _text(body.get("product_code"), "The code", 100)
+        code = body.get("product_code")
+        if not partial and not code and f.get("product_class"):
+            code = f"{PRODUCT_CLASSES[f['product_class']]}-{uuid.uuid4().hex[:8].upper()}"
+        f["product_code"] = _text(code, "The code", 100)
     if not partial or "product_name" in body:
         f["product_name"] = _text(body.get("product_name"), "The name", 200)
     if not partial or "unit" in body:
@@ -146,7 +155,7 @@ def _product_fields(body: dict[str, Any], partial: bool) -> dict[str, Any]:
         if not isinstance(body["is_active"], bool):
             raise _bad("is_active must be true or false")
         f["is_active"] = body["is_active"]
-    unknown = set(body) - {"product_code", "product_name", "unit", "category", "standard_cost", "description",
+    unknown = set(body) - {"product_class", "product_code", "product_name", "unit", "category", "standard_cost", "description",
                            "supplier", "lead_time_days", "is_active"}
     if unknown:
         raise _bad(f"Unknown fields: {', '.join(sorted(unknown))}")
@@ -161,19 +170,37 @@ async def _product(db: AsyncSession, tid: uuid.UUID, pid: Any) -> Any:
     return r
 
 
+async def delete_product(db: AsyncSession, tid: uuid.UUID, caller: Any, pid: str) -> None:
+    old = await _product(db, tid, pid)
+    # Keep historical BOQ links, including the legacy ON DELETE SET NULL relation.
+    linked = (await db.execute(text("SELECT 1 FROM boq_items WHERE tenant_id = :t AND product_id = :id LIMIT 1"),
+                               {"t": tid, "id": old.id})).first()
+    message = "This product is in use by a BOQ or catalogue rule. Remove catalogue links or retire the product instead."
+    if linked:
+        raise _bad(message, status.HTTP_409_CONFLICT)
+    sp = await db.begin_nested()
+    try:
+        await db.execute(text("DELETE FROM products WHERE tenant_id = :t AND id = :id"), {"t": tid, "id": old.id})
+        await sp.commit()
+    except IntegrityError:
+        await sp.rollback()
+        raise _bad(message, status.HTTP_409_CONFLICT) from None
+    await _audit(db, tid, caller, "product", old.id, old.product_code, "delete", _row(old), None)
+
+
 async def create_product(db: AsyncSession, tid: uuid.UUID, caller: Any, body: dict[str, Any]) -> dict[str, Any]:
     f = _product_fields(body, partial=False)
     sp = await db.begin_nested()
     try:
         r = (await db.execute(text(f"""
-            INSERT INTO products (tenant_id, product_code, product_name, category, description, unit, standard_cost,
+            INSERT INTO products (tenant_id, product_class, product_code, product_name, category, description, unit, standard_cost,
                                   rate_updated_at, supplier, lead_time_days, is_active, created_by)
-            VALUES (:t, :product_code, :product_name, :category, :description, :unit, :standard_cost,
+            VALUES (:t, :product_class, :product_code, :product_name, :category, :description, :unit, :standard_cost,
                     CASE WHEN CAST(:standard_cost AS numeric) IS NULL THEN NULL ELSE now() END, :supplier,
                     :lead_time_days, coalesce(CAST(:is_active AS boolean), true), :by)
             RETURNING {PRODUCT_COLS}
         """), {"t": tid, "by": getattr(caller, "id", None), "description": None, "supplier": None,
-               "lead_time_days": None, "is_active": None, **f})).one()
+               "lead_time_days": None, "is_active": None, "product_class": None, **f})).one()
         await sp.commit()
     except IntegrityError:
         await sp.rollback()
@@ -188,6 +215,14 @@ async def update_product(db: AsyncSession, tid: uuid.UUID, caller: Any, pid: str
     f = _product_fields(body, partial=True)
     if not f:
         raise _bad("Nothing to change")
+    if "unit" in f:
+        linked = (await db.execute(text("""
+            SELECT max_length_m FROM cable_length_classes WHERE tenant_id = :t AND product_id = :id
+        """), {"t": tid, "id": old.id})).all()
+        for rule in linked:
+            expected = "m" if rule.max_length_m is None else "each"
+            if f["unit"] != expected:
+                raise _bad("This product's unit is required by a cable length class: " + expected)
     sets = ", ".join(f"{k} = :{k}" for k in f)
     rate_changed = "standard_cost" in f and f["standard_cost"] != old.standard_cost
     sp = await db.begin_nested()
@@ -406,6 +441,10 @@ async def create_length_class(db: AsyncSession, tid: uuid.UUID, caller: Any, bod
     p = await _product(db, tid, body.get("product_id"))
     if not p.is_active:
         raise _bad(f"{p.product_code} is inactive", status.HTTP_409_CONFLICT)
+    expected_unit = "m" if max_m is None else "each"
+    if p.unit != expected_unit:
+        raise _bad("Bulk cable products must use meters (m)" if max_m is None
+                   else "Fixed-length cable products must use pieces (each)")
     sp = await db.begin_nested()
     try:
         cid = (await db.execute(text("""

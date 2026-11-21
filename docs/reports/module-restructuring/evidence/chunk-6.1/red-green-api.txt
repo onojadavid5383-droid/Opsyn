@@ -1,0 +1,6 @@
+=== RED: the tasks router without the tenant guard
+1 failed, 2 passed in 19.29s
+=== RED: the projects router without the tenant guard
+1 failed, 2 passed in 17.80s
+=== GREEN
+3 passed in 16.26s

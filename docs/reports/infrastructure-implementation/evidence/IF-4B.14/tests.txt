@@ -1,0 +1,9 @@
+test_actual_factory_publication_capture_review_and_public_create_compatibility (test_field_collection_application_db.ApplicationJourney.test_actual_factory_publication_capture_review_and_public_create_compatibility) ... ok
+test_actual_host_failure_retry_and_shutdown_do_not_duplicate_handlers_or_leak_children (test_field_collection_application_db.ApplicationJourney.test_actual_host_failure_retry_and_shutdown_do_not_duplicate_handlers_or_leak_children) ... ok
+test_core_role_guard_access_and_explicit_binding_reject_unsafe_roles (test_field_collection_application_db.ApplicationRoleJourney.test_core_role_guard_access_and_explicit_binding_reject_unsafe_roles) ... ok
+test_disabled_collection_keeps_real_host_generic_receipt_guard (test_field_collection_application_db.ApplicationReviewJourney.test_disabled_collection_keeps_real_host_generic_receipt_guard) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 145.457s
+
+OK

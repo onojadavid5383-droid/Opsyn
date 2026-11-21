@@ -41,6 +41,9 @@ export const INPUT_LAYERS: InputLayerMeta[] = [
   { key: 'building', label: 'Buildings', accepts: 'Polygons (GeoJSON) or points', color: '#B08968', geometry: 'area' },
   { key: 'pickup', label: 'Pickup points', accepts: 'Points', color: '#0B6E5B', geometry: 'point' },
   { key: 'existing_structure', label: 'Existing structures', accepts: 'Points', color: '#3B5B7A', geometry: 'point' },
+  // C.7: underground chambers for manual design; the tenant's import keywords (catalogue) say new or existing
+  { key: 'handhole', label: 'Handholes', accepts: 'Points (GeoJSON, or Excel longitude/latitude)', color: '#6B7A2E', geometry: 'point' },
+  { key: 'manhole', label: 'Manholes', accepts: 'Points (GeoJSON, or Excel longitude/latitude)', color: '#7A4A2E', geometry: 'point' },
 ];
 export const INPUT_META = Object.fromEntries(INPUT_LAYERS.map(l => [l.key, l])) as Record<DesignInputLayerKey, InputLayerMeta>;
 

@@ -1,0 +1,33 @@
+name: opsyn-if-bridge-test
+services:
+  redis:
+    image: redis:7-alpine
+    cpus: 0.1
+    mem_limit: 64m
+  tests:
+    image: opsyn-mr-ci-tests:latest
+    healthcheck:
+      disable: true
+    entrypoint: [python, /if_work/docs/reports/infrastructure-implementation/pilot/verify_bridge.py]
+    working_dir: /if_work
+    depends_on: [redis]
+    environment:
+      ENVIRONMENT: testing
+      PYTHONDONTWRITEBYTECODE: '1'
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+      SECRET_KEY: ci-test-secret-key-minimum-32-characters-long
+      IF_LIFECYCLE_SOURCE: /lifecycle
+      IF_DB_HOST: opsyn-if-inbox-test-db-1
+      IF_DB_PORT: '5432'
+    volumes:
+      - ../../../../:/if_work
+      - ../../../../.if-tools/lifecycle-source:/lifecycle:ro
+    networks: [default, inbox]
+    cpus: 1.0
+    mem_limit: 1536m
+networks:
+  inbox:
+    external: true
+    name: opsyn-if-inbox-test_default

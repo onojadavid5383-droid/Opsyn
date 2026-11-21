@@ -1,0 +1,13 @@
+{
+  "docs/reports/infrastructure-implementation/pilot/integrate_connections.py": "f01f9b8998a07518ea793c326c314f7d1e31b57b9f4cbf37189706d1d4092449",
+  "docs/reports/infrastructure-implementation/pilot/prepare_connections_browser.py": "699f3efda004d51292738f0e6d2152f816e1e3faa689d31afe6c5baa025e66eb",
+  "docs/reports/infrastructure-implementation/pilot/prepare_connections_regressions.py": "44b101a59de85d0b7bd0c635446a24dbce0f309be49230ee10147d95b2656d68",
+  "docs/reports/infrastructure-implementation/pilot/browser_connections.py": "659cf542368ecf6f2112c216c0b518e0d3b75792feae1384b1b26e3f3be75c97",
+  "docs/reports/infrastructure-implementation/pilot/verify_connections.py": "d4126d6a1dad980e7712ae4da314d25512fe1e8c0add6aae9d28d1b527dc854a",
+  "frontend/src/features/field-collection/collection.api.ts": "dd4b89b85449bf5a1d4125239ceef619c0871cf12e38d4028abb0c51e73d313e",
+  "frontend/src/features/field-collection/CollectionConnectionsPage.tsx": "8800a0953a4c9dedd3e79af6ba009a18ba583a9b16cb70d16054a7761b966ee3",
+  "frontend/src/features/field-collection/CollectionConnectionsPage.test.tsx": "d01243c0cce813a54a7cba39c7a7a200b6693698c19a6b01cc17ddb7c562dde6",
+  "frontend/src/features/field-collection/CollectionWorkspace.module.css": "30e0461e1aaf0b7d219dcd36b60ea8b36756e5ef5a6bddf2e213ff72f19f6852",
+  "frontend/src/App.tsx": "01f475406f1cf39f237ebfc2aadfdb1de0731750ed5baa6cdc623e354e9294ce",
+  "frontend/src/layouts/navigation.ts": "096cb2e6072b721e0eaa148485fb4458ca474015b38438b473eb2c31a45cff2f"
+}

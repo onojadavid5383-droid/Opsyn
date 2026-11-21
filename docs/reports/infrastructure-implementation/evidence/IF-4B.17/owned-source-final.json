@@ -1,0 +1,19 @@
+{
+  "backend/app/modules/field_collection/workspace.py": "1002fd30eced42d1054c01f5ab7ca728e766a468e1d82cc7d3916a93d434a100",
+  "backend/app/modules/field_collection/router.py": "01eacd8f54739e22148a15047b6ed10d12eec6ae2335d944d5c78d1a268aef83",
+  "backend/app/modules/field_collection/intake.py": "450366f1a057e7d6b78408fb9b2ee6858050dd21acef2f8753c8e1be5dd00f20",
+  "docs/reports/infrastructure-implementation/pilot/prepare_workspace_baseline.py": "ec12c833fb0654767f5743acb2253ec6289c2f190f149551faa274a541169fc2",
+  "docs/reports/infrastructure-implementation/pilot/integrate_workspace.py": "42b5eb5b42d16f439aa765be385add11f3e067cfd00ce4127fb3422a09ec4847",
+  "docs/reports/infrastructure-implementation/pilot/prepare_workspace_backend.py": "c418cc3cff682f9dd5b9f47dd03f28f963e1f5a02b01eca0473ab678060ddc6a",
+  "docs/reports/infrastructure-implementation/pilot/refresh_workspace_frontend.py": "63a41f3280fe4a140ab1c0ea6ee47f45bc520e15b655dff6fe5d436e0439aaa9",
+  "docs/reports/infrastructure-implementation/pilot/verify_workspace.py": "0cac7abb63708f858209483efe05f4f5ee101e813792fd76a1b21352e45d8ff2",
+  "docs/reports/infrastructure-implementation/pilot/prepare_workspace_browser.py": "0577b6d7b3e01ea5982a0b62bf6be6480b147fff3e6c8071bf028a056b4be434",
+  "docs/reports/infrastructure-implementation/pilot/seed_workspace_browser.py": "7057a1dff7ea69ad3224ee60a3e955814437cb703f5c98c8f46f9cef83a7b197",
+  "docs/reports/infrastructure-implementation/pilot/serve_workspace_browser.py": "e39fcdc2fc1ffb115e373e02523b5031abea7dc6292d0fa93c8ad4fea03c85ff",
+  "docs/reports/infrastructure-implementation/pilot/browser_workspace.py": "3fe19fd0c9166d9b9d8f5f07644e06b3bb5d3a3d143a023c84dadcd9d83d0922",
+  "backend/tests/integration/test_field_collection_workspace_db.py": "6f2479c6f59cb6928b098c094ecd8db2d8a032cbefe8c0bc84b90ef2a7faac79",
+  "frontend/src/features/field-collection/collection.api.ts": "d82ff8136e00f3ca14ee1d314f403d4f8f40b83ff2d791fdbc3295afec1d13e2",
+  "frontend/src/features/field-collection/CollectionWorkspace.module.css": "980ea3c7a70305b48d4aac348f427c6c23030d67656b9aaf97603ba91c146c4b",
+  "frontend/src/features/field-collection/CollectionWorkspacePage.test.tsx": "78fdd2cc0b99f669f2dd219c39eabd9fcab47ce3117b94b48d422beb1a5c2793",
+  "frontend/src/features/field-collection/CollectionWorkspacePage.tsx": "468251d01f5b84508e98cf21ed40e129d9ac2aab599771336b1f02586237c73d"
+}

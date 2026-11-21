@@ -1,0 +1,18 @@
+{
+  "pre_existing_files": 386,
+  "unrelated_frontend_inputs_unchanged_except_recorded_external_changes": true,
+  "external_changes_preserved": [
+    "e2e/.artifacts/report/index.html",
+    "e2e/helpers.ts",
+    "shared-types/index.ts",
+    "src/api/design.api.ts",
+    "src/features/network-map/design/DeploymentDrawer.tsx",
+    "src/features/network-map/design/Design.module.css",
+    "src/features/network-map/design/designQueries.ts"
+  ],
+  "shared_registration_files": [
+    "src/App.tsx",
+    "src/layouts/navigation.ts"
+  ],
+  "auth_or_dependency_files_changed": false
+}

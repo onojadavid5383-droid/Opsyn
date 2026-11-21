@@ -4,7 +4,6 @@
 # UPSERT into infra_ports (used_capacity, total_capacity, status)
 # ============================================================
 
-import asyncio
 import logging
 from datetime import datetime as _dt, timezone as _tz
 
@@ -21,11 +20,10 @@ logger = logging.getLogger(__name__)
 
 @shared_task(name="infrastructure.sync_smartolt_ports", bind=True, max_retries=2)
 def sync_smartolt_ports(self):
-    try:
-        asyncio.run(_sync_all())
-    except Exception as exc:
-        logger.exception("Infrastructure port sync failed: %s", exc)
-        raise self.retry(exc=exc, countdown=120)
+    """Retired (6.2, DC-3): this wrote SmartOLT ports into the legacy infra_ports register, which is now read-only.
+    Not scheduled any more; a stray call does nothing. _sync_all is kept for reference until 6.6."""
+    logger.info("infrastructure.sync_smartolt_ports is retired: the legacy port register is read-only")
+    return {"retired": True}
 
 
 async def _sync_all() -> None:

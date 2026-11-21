@@ -1,0 +1,23 @@
+{
+  "date": "2026-11-14",
+  "ui_and_transport_cases_passed": 29,
+  "navigation_regressions_passed": 26,
+  "browser_journeys_passed": 3,
+  "initial_harness_failure_retained": true,
+  "confirmed_state_recovered_without_new_intent": true,
+  "read_only_final_visual_check_passed": true,
+  "guard_negative_and_restored": true,
+  "backend_snapshot_files": 436,
+  "frontend_snapshot_files": 394,
+  "copied_files": 6,
+  "immutable_migration_assets_preserved": 15,
+  "actual_managed_host_and_pinned_odk_validation": true,
+  "remote_create_and_local_confirmation_each_one": true,
+  "original_domain_fingerprints_unchanged": true,
+  "credentials_absent_from_exported_evidence": true,
+  "raw_traces_exported": false,
+  "controlled_central_transport": true,
+  "schema_or_dependency_change": false,
+  "development_or_production_migration": false,
+  "physical_client_claimed": false
+}

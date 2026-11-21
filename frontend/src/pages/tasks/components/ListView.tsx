@@ -4,6 +4,7 @@
 
 import { useState } from 'react';
 import type { Task, TaskBoard } from '@shared';
+import ScopeBadge from './ScopeBadge';
 
 const PRIORITY_COLOR: Record<string, string> = {
   critical: 'var(--rose)',
@@ -150,7 +151,7 @@ export default function ListView({ board, loading, onSelect }: Props) {
                     <div>
                       <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--chalk)',
                                     lineHeight: 1.4, marginBottom: task.tags.length ? 4 : 0 }}>
-                        {task.title}
+                        {task.title} <ScopeBadge scope={task.task_scope} />
                       </div>
                       {task.tags.length > 0 && (
                         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>

@@ -1,0 +1,39 @@
+{
+  "older_snapshot_head": "0127",
+  "current_snapshot_head": "0129",
+  "both_are_uncommitted_test_inputs": true,
+  "added": [
+    "alembic/versions/0128_material_movements.py",
+    "alembic/versions/0129_inspections_defects.py",
+    "app/modules/deployment/inspections.py",
+    "app/modules/deployment/materials.py"
+  ],
+  "removed": [],
+  "changed": {
+    "app/modules/catalogue/service.py": {
+      "older_sha256": "e0d4a55876fee48add6a8364fa39e4a3976f106d06e33e7513d9348598969e3a",
+      "current_sha256": "996864c84b1cd6715405355d47a27199451bc97758ed465ea4a4be70164c88cd"
+    },
+    "app/modules/deployment/quality.py": {
+      "older_sha256": "ddd0b220af621afe3daa918d981aaeec146237b7a7fa8cfc92c2114b79b691aa",
+      "current_sha256": "30e4146ffb41ed852caa2c31f8d79f3cd337d886aecf11801bdab08a80c21ea0"
+    },
+    "app/modules/deployment/quantities.py": {
+      "older_sha256": "7534ba55c4941526f1232b7b23ade7587f8ecca0f841d1dc00f247389313f155",
+      "current_sha256": "f0c3b81f4bd7b50337bf7ce970182a9effedb6bc6d47b4e99b8e950b85a9211f"
+    },
+    "app/modules/deployment/router.py": {
+      "older_sha256": "a0258cf989a113a3eb8e16ae786271d944c112a1694e305ffe6803a2a3b6ea09",
+      "current_sha256": "b5d472c178cb13f46f51d7a14a8e8dcf3103be3e8592e23fe938a747aeb9745a"
+    },
+    "app/modules/deployment/service.py": {
+      "older_sha256": "564b2c754faf236ae5fce319eb044716ce0f7bc1b0e6bf9f133e23dfb1b93c62",
+      "current_sha256": "a7f09f02c9058772ace93853facebbcb8bbee41c7d77faf6e2d56e8f484a39a5"
+    },
+    "scripts/create_e2e_user.py": {
+      "older_sha256": "b1692b1358d0cd6cfb4bfe0143b429705409bad90ce1c4bf7e29b21236640d9f",
+      "current_sha256": "cb2a6c1a94333e464b79ce9e80f7d7abc6479b4cb9677f9039efa2d8f79ea1a9"
+    }
+  },
+  "unchanged_files": 379
+}

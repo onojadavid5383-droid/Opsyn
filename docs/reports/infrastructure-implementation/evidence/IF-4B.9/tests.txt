@@ -1,0 +1,15 @@
+test_job_prepare_capture_and_separate_review (test_field_collection_jobs_db.JobJourney.test_job_prepare_capture_and_separate_review) ... ok
+test_cancel_during_capture_rolls_back_progress_but_retains_raw (test_field_collection_jobs_db.JobJourney.test_cancel_during_capture_rolls_back_progress_but_retains_raw) ... ok
+test_job_event_failure_rolls_back_checkpoint_then_lease_retries (test_field_collection_jobs_db.JobJourney.test_job_event_failure_rolls_back_checkpoint_then_lease_retries) ... ok
+test_current_authority_strict_contracts_rls_and_immutable_audit (test_field_collection_jobs_db.JobJourney.test_current_authority_strict_contracts_rls_and_immutable_audit) ... ok
+test_exclusive_claim_expired_lease_and_duplicate_step_fencing (test_field_collection_jobs_db.JobJourney.test_exclusive_claim_expired_lease_and_duplicate_step_fencing) ... ok
+test_expiry_and_claim_budget_pause_without_provider_calls (test_field_collection_jobs_db.JobJourney.test_expiry_and_claim_budget_pause_without_provider_calls) ... ok
+test_pending_media_job_retries_same_saved_page_and_repairs (test_field_collection_jobs_db.JobJourney.test_pending_media_job_retries_same_saved_page_and_repairs) ... ok
+test_transient_retry_due_time_exhaustion_and_sanitized_events (test_field_collection_jobs_db.JobJourney.test_transient_retry_due_time_exhaustion_and_sanitized_events) ... ok
+test_raw_commit_then_checkpoint_failure_is_recoverable (test_field_collection_discovery_db.DiscoveryJourney.test_raw_commit_then_checkpoint_failure_is_recoverable) ... ok
+test_generic_and_wrapper_reviews_serialize (test_field_collection_review_guard_db.ReviewGuardJourney.test_generic_and_wrapper_reviews_serialize) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 565.285s
+
+OK

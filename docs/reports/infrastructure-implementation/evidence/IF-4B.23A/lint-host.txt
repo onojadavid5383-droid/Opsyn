@@ -1,0 +1,4 @@
+All checks passed!
+
+ Container opsyn-if-assignment-options-tests-run-e9523f254741 Creating 
+ Container opsyn-if-assignment-options-tests-run-e9523f254741 Created 

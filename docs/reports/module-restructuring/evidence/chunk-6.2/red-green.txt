@@ -1,0 +1,29 @@
+== RED (db_guard_off): the trigger lets every write through
+1 failed, 4 passed in 7.58s
+== RED (db_no_depth_rule): referential actions refused too
+3 failed, 2 passed in 33.27s
+(GIS test DB rebuilt with the real guard)
+== RED (prov_tenant): 
+1 failed, 4 passed in 7.40s
+== RED (prov_design): 
+5 passed in 3.39s
+== RED (metrics_planned): 
+1 failed, 4 passed in 5.26s
+== RED (util_reserved): 
+1 failed, 4 passed in 6.82s
+== RED (router_create): 
+3 failed, 86 passed, 1 skipped in 66.92s (0:01:06)
+== RED (settings_create): 
+1 failed, 88 passed, 1 skipped in 63.20s (0:01:03)
+== GREEN:
+94 passed, 1 skipped in 97.76s (0:01:37)
+
+[exited with code 0]
+
+== Rerun after fixing the test order (provenance near-misses made in the fixture):
+== RED (prov_design): 2 changed lines
+1 failed, 4 passed in 2.88s
+== RED (prov_tenant): 2 changed lines
+1 failed, 4 passed in 2.60s
+== GREEN:
+5 passed in 4.26s

@@ -1,0 +1,2 @@
+{"preflight_error_type": "ReadinessError", "sqlstate": null, "denied_object": null}
+{"case": "unsafe-raw", "passed": true, "environment": "production", "provider_requests": 0}

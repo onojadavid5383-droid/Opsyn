@@ -1,0 +1,11 @@
+{
+  "scope": "initial four migration-asset unit checks",
+  "tests_run": 4,
+  "failures": 1,
+  "errors": 0,
+  "skipped": 0,
+  "assertion": "AssertionError: 21 != 20",
+  "cause": "The new fixture expected twenty tables, but the frozen owned SQL bundle contains twenty-one.",
+  "correction": "Inspected all table names and corrected the fixture expectation to twenty-one; product SQL was unchanged.",
+  "final_focused_verification": "Recorded separately in focused-summary.json and focused-tests.txt."
+}

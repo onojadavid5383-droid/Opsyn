@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-13",
+  "source_files_rehashed": 432,
+  "combined_snapshot_unchanged": true,
+  "live_main_matches_combined_snapshot": true,
+  "older_snapshots_preserved": {
+    "lifecycle-source": 385,
+    "lifecycle-0129-source": 389
+  },
+  "v0001_frozen_files_preserved_in_both_checkouts": 13,
+  "copied_main_files_verified": 103,
+  "clean_ci_files_checked": 632,
+  "clean_ci_inputs_changed": [],
+  "python_files_ast_parsed": 71,
+  "local_document_links_checked": 371,
+  "private_password_values_absent_from_exported_evidence": true,
+  "shared_hook_negative_and_restored": true,
+  "combined_backend_counts": {
+    "passed": 1621,
+    "failed": 0,
+    "skipped": 4,
+    "xfailed": 1,
+    "xpassed": 0,
+    "errors": 0
+  },
+  "runtime_services_at_checkpoint": {
+    "opsyn-if-inbox-test-db-1": "exited",
+    "opsyn-if-bridge-test-redis-1": "exited"
+  },
+  "development_database_migrated": false,
+  "production_rollout": false,
+  "committed_combined_baseline": false
+}

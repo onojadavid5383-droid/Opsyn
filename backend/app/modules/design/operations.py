@@ -13,7 +13,11 @@
 #   UPDATE_ATTRS     name, code, capacity, customers, attributes, fibres
 #   DRAW_CABLE       between assets or points; route "road" (default) is
 #                    the engine's Dijkstra over the design's roads, "straight"
-#                    a direct line (DIRECT for drops, else hand-drawn). A
+#                    a direct line (DIRECT for drops, else hand-drawn).
+#                    Optional via [[lng, lat], ...]: the points it was laid
+#                    through (the manual tool's bends) — straight legs, or
+#                    each leg along the roads; hand-drawn either way, so a
+#                    moved end keeps the bends (recalc.py). A
 #                    feeding cable (box-to-box, distribution, closure-FDT,
 #                    feeder) between two assets also records the FEED
 #                    connection, and a FAT at its end takes the FDT that
@@ -46,6 +50,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import sys
 import uuid
 from typing import Any, Callable
 
@@ -61,10 +66,13 @@ from app.modules.network.codes import next_codes
 
 LIFECYCLE = "DESIGNED"
 # design_asset_refs: reuse/modify/retire of live assets (0112/0113, chunks 1.5b/1.5c) -- tracked so undo/redo restore them exactly
-TABLES = ("net_assets", "net_cables", "net_connections", "design_asset_refs")
+# Restored in this order, deleted in reverse (a duct before the cables in it; relations after both ends)
+TABLES = ("net_assets", "net_ducts", "net_cables", "net_cable_ducts", "net_supports", "net_connections",
+          "design_asset_refs")
 # Geometry goes into row images as hex EWKB: to_jsonb() would write GeoJSON,
 # which jsonb_populate_record() can't read back into a geometry column
 GEOM_COLS = {"net_assets": ("geom", "design_geom", "asbuilt_geom"), "net_cables": ("geom", "design_geom", "asbuilt_geom"),
+             "net_ducts": ("geom", "design_geom", "asbuilt_geom"), "net_cable_ducts": (), "net_supports": (),
              "net_connections": (), "design_asset_refs": ()}
 FEEDING_CABLES = ("BOX_TO_BOX", "DISTRIBUTION", "CLOSURE_FDT", "FEEDER")
 OP_LABEL = {
@@ -73,6 +81,8 @@ OP_LABEL = {
     "EXTEND_CABLE": "Extend cable", "CONNECT": "Connect", "DISCONNECT": "Disconnect", "DELETE_CABLE": "Delete cable",
     "REUSE_ASSET": "Reuse", "RELEASE_ASSET": "Withdraw", "MODIFY_ASSET": "Propose change",
     "RETIRE_ASSET": "Propose retirement",
+    "ADD_DUCT": "Add duct", "EDIT_DUCT_GEOM": "Redraw duct", "DELETE_DUCT": "Delete duct",
+    "ROUTE_IN_DUCTS": "Run through ducts", "MOUNT": "Mount", "UNMOUNT": "Unmount", "HOUSE": "House",
 }
 _columns: dict[str, list[str]] = {}
 
@@ -315,6 +325,20 @@ async def _delete_asset(db: AsyncSession, design: Design, tr: Tracker, p: dict[s
         SELECT id FROM net_assets WHERE design_id = :d AND asset_type = 'FAT'
           AND lower(attributes->>'parent_fdt_code') = lower(:code)
     """), {"d": design.id, "code": a.asset_code})).scalars()) if a.asset_type == "FDT" else []
+    ducts = list((await db.execute(text("""
+        SELECT asset_code FROM net_ducts WHERE deleted_at IS NULL AND (from_asset_id = ANY(:ids) OR to_asset_id = ANY(:ids))
+        ORDER BY asset_code
+    """), {"ids": ids})).scalars())
+    if ducts:
+        raise _bad(f"Ducts end at {a.asset_code}: {', '.join(ducts)}. Delete or redraw them first", status.HTTP_409_CONFLICT)
+    supports = list((await db.execute(text(
+        "SELECT id FROM net_supports WHERE asset_id = ANY(:ids) OR host_asset_id = ANY(:ids)"), {"ids": ids})).scalars())
+    if cables and not p.get("keep_cables"):           # their duct placements go with them: recorded for undo
+        await tr.touch("net_cable_ducts", list((await db.execute(text(
+            "SELECT id FROM net_cable_ducts WHERE cable_id = ANY(:ids)"), {"ids": cables})).scalars()))
+    await tr.touch("net_supports", supports)
+    if supports:
+        await db.execute(text("DELETE FROM net_supports WHERE id = ANY(:ids)"), {"ids": supports})
     await tr.touch("net_assets", [*ids, *orphans])
     await tr.touch("net_connections", links)
     await tr.touch("net_cables", cables)
@@ -399,17 +423,33 @@ async def _feed_link(db: AsyncSession, design: Design, tr: Tracker, src: Any, ds
             """), {"h": head, "id": dst.id})
 
 
+def _via(raw: Any) -> list[tuple[float, float]]:
+    """The points a drawn cable passes through between its ends, in order ([[lng, lat], ...]; optional)."""
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or not all(isinstance(x, (list, tuple)) and len(x) >= 2 for x in raw):
+        raise _bad("via must be a list of [lng, lat] points")
+    return [_point({"lng": x[0], "lat": x[1]}, "A point on the cable") for x in raw]
+
+
 async def _draw_cable(db: AsyncSession, design: Design, tr: Tracker, p: dict[str, Any], actor: Any) -> dict[str, Any]:
     cat = str(p.get("cable_category") or "").upper()
     if cat not in CABLE_CATEGORIES:
         raise _bad(f"Unknown cable category '{cat}'")
     a_lng, a_lat, a = await _end(db, design, p.get("from"), "start")
     b_lng, b_lat, b = await _end(db, design, p.get("to"), "end")
+    via = _via(p.get("via"))
     route = p.get("route") or ("straight" if cat == "DROP" else "road")
+    stops = [(a_lng, a_lat), *via, (b_lng, b_lat)]
     if route == "road":
-        coords, method = await _road_line(db, design, (a_lng, a_lat), (b_lng, b_lat)), "ROAD_GRAPH"
+        coords = []
+        for leg_a, leg_b in zip(stops, stops[1:]):          # each leg along the roads, joined at the points
+            leg = await _road_line(db, design, leg_a, leg_b)
+            coords.extend(leg if not coords else leg[1:])
+        method = "ROAD_GRAPH" if not via else "MANUAL_GEOMETRY"
     elif route == "straight":
-        coords, method = [[a_lng, a_lat], [b_lng, b_lat]], ("DIRECT" if cat == "DROP" else "MANUAL_GEOMETRY")
+        coords = [[x, y] for x, y in stops]
+        method = "DIRECT" if cat == "DROP" and not via else "MANUAL_GEOMETRY"
     else:
         raise _bad("route must be road or straight")
     coords = _dedupe(coords)
@@ -439,6 +479,8 @@ async def _draw_cable(db: AsyncSession, design: Design, tr: Tracker, p: dict[str
 async def _delete_cable(db: AsyncSession, design: Design, tr: Tracker, p: dict[str, Any], actor: Any) -> dict[str, Any]:
     c = await _cable(db, design, p.get("id"))
     links = list((await db.execute(text("SELECT id FROM net_connections WHERE via_cable_id = :id"), {"id": c.id})).scalars())
+    placed = list((await db.execute(text("SELECT id FROM net_cable_ducts WHERE cable_id = :id"), {"id": c.id})).scalars())
+    await tr.touch("net_cable_ducts", placed)
     await tr.touch("net_cables", [c.id])
     await tr.touch("net_connections", links)
     await db.execute(text("DELETE FROM net_cables WHERE id = :id"), {"id": c.id})
@@ -734,6 +776,12 @@ OPS: dict[str, Callable[..., Any]] = {
     "REUSE_ASSET": _reuse_asset, "RELEASE_ASSET": _release_asset,
     "MODIFY_ASSET": _modify_asset, "RETIRE_ASSET": _retire_asset,
 }
+
+
+# Chunk 5.2: ducts, cables in ducts, mounting and housing (design/containment_ops.py, built on the helpers above)
+from app.modules.design import containment_ops  # noqa: E402
+
+OPS.update(containment_ops.ops(sys.modules[__name__]))
 
 
 # ── The log ──────────────────────────────────────────────────

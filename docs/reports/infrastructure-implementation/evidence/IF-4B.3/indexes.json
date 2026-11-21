@@ -1,0 +1,83 @@
+{
+  "database": "if_bridge_0e2158944e4847e1",
+  "indexes_created_after_functional_suite": true,
+  "indexes": [
+    {
+      "indexname": "if_connection_creator",
+      "indexdef": "CREATE INDEX if_connection_creator ON fc_inbox.connections USING btree (created_by)"
+    },
+    {
+      "indexname": "if_connection_event_actor",
+      "indexdef": "CREATE INDEX if_connection_event_actor ON fc_inbox.connection_events USING btree (actor_id)"
+    },
+    {
+      "indexname": "if_work_capture",
+      "indexdef": "CREATE INDEX if_work_capture ON fc_inbox.work_items USING btree (tenant_id, assigned_user_id, id)"
+    },
+    {
+      "indexname": "if_work_connection",
+      "indexdef": "CREATE INDEX if_work_connection ON fc_inbox.work_items USING btree (tenant_id, connection_id, project_id)"
+    },
+    {
+      "indexname": "if_work_review",
+      "indexdef": "CREATE INDEX if_work_review ON fc_inbox.work_items USING btree (tenant_id, reviewer_user_id, id)"
+    }
+  ],
+  "restricted_role_assigned_query_plan": [
+    {
+      "Plan": {
+        "Node Type": "Limit",
+        "Parallel Aware": false,
+        "Async Capable": false,
+        "Startup Cost": 1.16,
+        "Total Cost": 1.16,
+        "Plan Rows": 1,
+        "Plan Width": 16,
+        "Plans": [
+          {
+            "Node Type": "Sort",
+            "Parent Relationship": "Outer",
+            "Parallel Aware": false,
+            "Async Capable": false,
+            "Startup Cost": 1.16,
+            "Total Cost": 1.16,
+            "Plan Rows": 1,
+            "Plan Width": 16,
+            "Sort Key": [
+              "id"
+            ],
+            "Plans": [
+              {
+                "Node Type": "Result",
+                "Parent Relationship": "Outer",
+                "Parallel Aware": false,
+                "Async Capable": false,
+                "Startup Cost": 0.01,
+                "Total Cost": 1.15,
+                "Plan Rows": 1,
+                "Plan Width": 16,
+                "One-Time Filter": "((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid = '00000000-0000-0000-0000-000000000001'::uuid)",
+                "Plans": [
+                  {
+                    "Node Type": "Seq Scan",
+                    "Parent Relationship": "Outer",
+                    "Parallel Aware": false,
+                    "Async Capable": false,
+                    "Relation Name": "work_items",
+                    "Alias": "work_items",
+                    "Startup Cost": 0.01,
+                    "Total Cost": 1.15,
+                    "Plan Rows": 1,
+                    "Plan Width": 16,
+                    "Filter": "((tenant_id = '00000000-0000-0000-0000-000000000001'::uuid) AND (assigned_user_id = 'f182a844-21d8-4aad-9c90-48c7858ba90e'::uuid))"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "performance_target_proven": false
+}

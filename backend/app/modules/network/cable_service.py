@@ -172,17 +172,31 @@ async def create_cable(db: AsyncSession, tid: uuid.UUID, caller: Any, body: Cabl
     return await get_cable(db, tid, str(cable.id))
 
 
-async def _load_live(db: AsyncSession, tid: uuid.UUID, cable_id: str) -> NetCable:
-    cable = await db.get(NetCable, _uuid_or_404(cable_id, "Cable"))
+async def _load_live(db: AsyncSession, tid: uuid.UUID, cable_id: str, *, lock: bool = False) -> NetCable:
+    cable = await db.get(NetCable, _uuid_or_404(cable_id, "Cable"), with_for_update=lock, populate_existing=lock)
     if cable is None or cable.tenant_id != tid or cable.deleted_at is not None or cable.design_id is not None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Cable not found")
     return cable
 
 
 async def update_cable(db: AsyncSession, tid: uuid.UUID, caller: Any, cable_id: str, body: CableUpdate) -> CableOut:
-    cable = await _load_live(db, tid, cable_id)
-    before = _snapshot(cable)
+    from app.modules.network.change_sets import PLANT_CABLE, refuse_plant_edit
     sent = body.model_fields_set
+    cable = await _load_live(db, tid, cable_id, lock=bool({"source_asset_id", "dest_asset_id"} & sent))
+    before = _snapshot(cable)
+    # chunk 5.5 (DC-45): the plant itself -- route, status, fibre count -- changes only through a change set
+    changed = []
+    if "geometry" in sent and body.geometry is not None:
+        same = (await db.execute(text(
+            "SELECT ST_Equals(geom, ST_SetSRID(ST_GeomFromGeoJSON(:g), 4326)) FROM net_cables WHERE id = :i"),
+            {"g": body.geometry.model_dump_json(), "i": cable.id})).scalar()
+        if not same:
+            changed.append(PLANT_CABLE["geometry"])
+    if "lifecycle_status" in sent and body.lifecycle_status and body.lifecycle_status != cable.lifecycle_status:
+        changed.append(PLANT_CABLE["lifecycle_status"])
+    if "fiber_count" in sent and body.fiber_count != cable.fiber_count:
+        changed.append(PLANT_CABLE["fiber_count"])
+    refuse_plant_edit(changed)
 
     if "lifecycle_status" in sent and body.lifecycle_status and body.lifecycle_status != cable.lifecycle_status:
         if not can_transition(cable.lifecycle_status, body.lifecycle_status):
@@ -194,6 +208,12 @@ async def update_cable(db: AsyncSession, tid: uuid.UUID, caller: Any, cable_id: 
     for which, field in (("source", "source_asset_id"), ("destination", "dest_asset_id")):
         if field in sent:
             ref = _uuid_or_422(getattr(body, field), field)
+            if ref != getattr(cable, field):
+                attached = (await db.execute(text("""
+                    SELECT 1 FROM net_fiber_ends WHERE tenant_id = :t AND cable_id = :c LIMIT 1
+                """), {"t": tid, "c": cable.id})).first()
+                if attached:
+                    raise HTTPException(409, "This cable has recorded fibre ends. Review and disconnect them before changing its endpoints.")
             await _check_endpoint(db, tid, ref, which)
             setattr(cable, field, ref)
     for field in ("asset_code", "name", "description", "fiber_count", "installation_type"):
@@ -204,9 +224,8 @@ async def update_cable(db: AsyncSession, tid: uuid.UUID, caller: Any, cable_id: 
             setattr(cable, field, value)
     if "attributes" in sent and body.attributes is not None:
         cable.attributes = checked_attributes(CABLE_ATTRIBUTES, body.attributes, cable.attributes)
-    if "geometry" in sent and body.geometry is not None:
-        cable.geom = _line_ewkt(body.geometry.coordinates)
-        cable.route_method = "MANUAL_GEOMETRY"
+    # A geometry that gets here is the cable's own line (a changed one was refused above, DC-45): nothing to apply, and
+    # the route stays what it was (a re-sent line is not a hand-drawn one). A new route comes from a change set.
 
     cable.updated_by = caller.id
     cable.updated_at = datetime.datetime.now(datetime.timezone.utc)
@@ -236,7 +255,9 @@ async def update_cable(db: AsyncSession, tid: uuid.UUID, caller: Any, cable_id: 
 
 
 async def delete_cable(db: AsyncSession, tid: uuid.UUID, caller: Any, cable_id: str) -> None:
+    from app.modules.network.change_sets import refuse_plant_removal
     cable = await _load_live(db, tid, cable_id)
+    refuse_plant_removal(cable.asset_code)                 # chunk 5.5 (DC-45): retiring goes through a change set
     now = datetime.datetime.now(datetime.timezone.utc)
     cable.deleted_at = now
     cable.deleted_by = caller.id

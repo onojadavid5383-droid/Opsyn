@@ -87,6 +87,11 @@ class RunOut(BaseModel):
     started_at: Optional[str]
     completed_at: Optional[str]
     uploaded_layer_keys: List[str] = []
+    # C.5 (DC-31): the design (and its engineering project) this run belongs to; None = not in a project
+    design_id: Optional[uuid.UUID] = None
+    design_name: Optional[str] = None
+    project_id: Optional[uuid.UUID] = None
+    project_name: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -272,6 +277,24 @@ async def create_run(
     return RunOut.from_orm_obj(run)
 
 
+async def _with_owner(db: AsyncSession, tid: uuid.UUID, runs: list, outs: list[RunOut]) -> list[RunOut]:
+    """C.5: fill each run's design and project (one query; tenant-scoped)."""
+    ids = {r.design_id for r in runs if r.design_id}
+    if not ids:
+        return outs
+    from sqlalchemy import text as _text
+    owner = {row.id: row for row in (await db.execute(_text("""
+        SELECT d.id, d.name AS design_name, p.id AS project_id, p.name AS project_name
+        FROM designs d JOIN projects p ON p.id = d.project_id
+        WHERE d.id = ANY(:ids) AND d.tenant_id = :tid AND d.deleted_at IS NULL
+    """), {"ids": list(ids), "tid": tid})).all()}
+    for run, out in zip(runs, outs):
+        o = owner.get(run.design_id)
+        if o:
+            out.design_id, out.design_name, out.project_id, out.project_name = o.id, o.design_name, o.project_id, o.project_name
+    return outs
+
+
 @router.get("/fttx-designer/runs", response_model=List[RunOut])
 async def list_runs(
     db: AsyncSession = Depends(get_db),
@@ -291,7 +314,7 @@ async def list_runs(
             changed = True
     if changed:
         await db.commit()
-    return [RunOut.from_orm_obj(r) for r in rows]
+    return await _with_owner(db, caller.tenant_id, list(rows), [RunOut.from_orm_obj(r) for r in rows])
 
 
 @router.get("/fttx-designer/runs/{run_id}", response_model=RunOut)
@@ -302,7 +325,7 @@ async def get_run(
 ) -> RunOut:
     run = await _get_run_or_404(db, run_id, caller.tenant_id)
     keys = await _uploaded_layer_keys(db, run_id)
-    return RunOut.from_orm_obj(run, uploaded_layer_keys=keys)
+    return (await _with_owner(db, caller.tenant_id, [run], [RunOut.from_orm_obj(run, uploaded_layer_keys=keys)]))[0]
 
 
 @router.put("/fttx-designer/runs/{run_id}/config", response_model=RunOut)

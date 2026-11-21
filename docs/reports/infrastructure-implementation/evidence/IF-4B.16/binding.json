@@ -1,0 +1,6 @@
+{
+  "revision": "if_collection_0002",
+  "application_role": "opsyn_app",
+  "inbox_role": "if_inbox_raw",
+  "explicit_owner_binding": true
+}

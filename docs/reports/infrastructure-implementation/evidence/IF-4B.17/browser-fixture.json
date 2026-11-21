@@ -1,0 +1,25 @@
+{
+  "database": "if_workspace_7c97411a1160491f",
+  "cases": [
+    {
+      "case": "acceptance",
+      "work_id": "03a1f073-5d30-48c2-abc1-fee6b1db6c27",
+      "design_id": "59560610-b9d0-49d5-9aff-30c762bffa7f",
+      "target_code": "FAT-0049",
+      "instance_id": "uuid:64fdb3a1-de03-479f-838a-0e32204862b5"
+    },
+    {
+      "case": "rejection",
+      "work_id": "c6786399-8196-4c4d-a0ec-8ddba7dc7ab7",
+      "design_id": "1e0e8aff-303e-46cc-a062-32050f3b4511",
+      "target_code": "FAT-0051",
+      "instance_id": "uuid:f1e71203-17a7-4fd8-b2f7-b506f3d2dc0a"
+    }
+  ],
+  "collector_role_level": 1,
+  "reviewer_role_level": 4,
+  "unassigned_observer_role_level": 5,
+  "controlled_provider_transport": true,
+  "original_source_databases_modified": false,
+  "credentials_exported": false
+}

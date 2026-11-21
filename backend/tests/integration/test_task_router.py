@@ -9,6 +9,13 @@ import pytest
 import uuid
 
 
+
+async def _own_task(client, token):
+    """A real task of the caller's tenant: since chunk 6.1 a task id that isn't one is "not found" before validation."""
+    r = await client.post("/api/v1/tasks", json={"title": "Validation probe"}, headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 201, r.text[:200]
+    return r.json()["data"]["id"]
+
 @pytest.mark.asyncio
 class TestTaskRouterAuth:
     """Unauthenticated requests must be rejected."""
@@ -104,7 +111,7 @@ class TestPushBackValidation:
 
     async def test_push_back_missing_reason_returns_422(self, client, admin_token):
         resp = await client.post(
-            f"/api/v1/tasks/{uuid.uuid4()}/push-back",
+            f"/api/v1/tasks/{await _own_task(client, admin_token)}/push-back",
             json={},
             headers={"Authorization": f"Bearer {admin_token}"},
         )
@@ -136,7 +143,7 @@ class TestSoftDeleteValidation:
         # must go through .request().
         resp = await client.request(
             "DELETE",
-            f"/api/v1/tasks/{uuid.uuid4()}",
+            f"/api/v1/tasks/{await _own_task(client, admin_token)}",
             json={},
             headers={"Authorization": f"Bearer {admin_token}"},
         )

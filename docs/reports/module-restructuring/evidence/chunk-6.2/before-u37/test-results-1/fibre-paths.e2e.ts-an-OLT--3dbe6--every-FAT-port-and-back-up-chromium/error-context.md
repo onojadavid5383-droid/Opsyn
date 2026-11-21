@@ -1,0 +1,221 @@
+# Instructions
+
+- Following Playwright test failed.
+- Explain why, be concise, respect Playwright best practices.
+- Provide a snippet of code with the fix, if possible.
+
+# Test info
+
+- Name: fibre-paths.e2e.ts >> an OLT port is traced through splices and a splitter to every FAT port, and back up
+- Location: e2e\fibre-paths.e2e.ts:38:1
+
+# Error details
+
+```
+Test timeout of 420000ms exceeded.
+```
+
+# Page snapshot
+
+```yaml
+- generic [ref=f1e3]:
+  - link "Skip to content" [ref=f1e4] [cursor=pointer]:
+    - /url: "#main"
+  - complementary "Primary" [ref=f1e5]:
+    - link "OpSyn — Command Center" [ref=f1e6] [cursor=pointer]:
+      - /url: /dashboard
+      - img "Opsyn logo mark" [ref=f1e7]
+    - group [ref=f1e17]:
+      - generic "Toggle app navigation" [ref=f1e18] [cursor=pointer]
+    - generic "Network equipment tools" [ref=f1e21]:
+      - button "Splitters" [ref=f1e22] [cursor=pointer]
+      - button "Cables" [ref=f1e30] [cursor=pointer]
+      - button "Core and active equipment" [ref=f1e37] [cursor=pointer]
+      - button "Distribution equipment" [ref=f1e43] [cursor=pointer]
+      - button "Civil and support structures" [ref=f1e49] [cursor=pointer]
+      - button "Customer premises" [ref=f1e57] [cursor=pointer]
+  - banner [ref=f1e63]:
+    - navigation "Breadcrumb" [ref=f1e64]:
+      - list [ref=f1e65]:
+        - listitem [ref=f1e66]:
+          - generic [ref=f1e67]: Monitor
+        - listitem [ref=f1e68]:
+          - text: /
+          - generic [ref=f1e69]: Network map
+    - button "Search pages and commands (Ctrl K)" [ref=f1e70] [cursor=pointer]:
+      - generic [ref=f1e74]: Search
+      - generic [aria-hidden] [ref=f1e75]: Ctrl K
+    - 'button "Theme: Light" [ref=f1e76] [cursor=pointer]'
+    - button "Notifications, 1 unread" [ref=f1e83] [cursor=pointer]:
+      - generic [aria-hidden] [ref=f1e87]: "1"
+    - 'button "Account: e2e.engineer" [ref=f1e88] [cursor=pointer]':
+      - generic [aria-hidden] [ref=f1e89]: E2
+      - generic [aria-hidden] [ref=f1e90]:
+        - generic [ref=f1e91]: e2e.engineer
+        - generic [ref=f1e92]: Admin
+  - region "Network health" [ref=f1e93]:
+    - link "0 critical outages open" [ref=f1e94] [cursor=pointer]:
+      - /url: /outage?severity=critical
+      - generic [ref=f1e98]: "0"
+      - generic [ref=f1e99]: Critical
+    - link "0 high outages open" [ref=f1e100] [cursor=pointer]:
+      - /url: /outage?severity=high
+      - generic [ref=f1e104]: "0"
+      - generic [ref=f1e105]: High
+    - link "0 warning outages open" [ref=f1e106] [cursor=pointer]:
+      - /url: /outage?severity=warning
+      - generic [ref=f1e110]: "0"
+      - generic [ref=f1e111]: Warning
+    - link "0 low outages open" [ref=f1e112] [cursor=pointer]:
+      - /url: /outage?severity=low
+      - generic [ref=f1e116]: "0"
+      - generic [ref=f1e117]: Low
+    - link "0 SLA at risk" [ref=f1e119] [cursor=pointer]:
+      - /url: /outage?view=sla
+      - generic [ref=f1e123]: "0"
+      - generic [ref=f1e124]: SLA at risk
+    - link "2 On call" [ref=f1e126] [cursor=pointer]:
+      - /url: /shifts
+      - generic [ref=f1e131]: "2"
+      - generic [ref=f1e132]: On call
+    - generic [ref=f1e133]: Updated 03:54 PM
+  - main [ref=f1e136]:
+    - generic [ref=f1e137]:
+      - generic [ref=f1e138]:
+        - generic [ref=f1e140]:
+          - region "Network map" [ref=f1e141]
+          - group [ref=f1e142]:
+            - generic "Toggle attribution" [ref=f1e143] [cursor=pointer]
+            - generic [ref=f1e144]:
+              - text: ©
+              - link "OpenStreetMap" [ref=f1e145] [cursor=pointer]:
+                - /url: https://www.openstreetmap.org/copyright
+              - text: contributors
+        - generic [ref=f1e146]:
+          - generic [ref=f1e147]:
+            - generic [ref=f1e148]: Search by
+            - combobox "Search by" [ref=f1e149] [cursor=pointer]:
+              - option "Code or name" [selected]
+              - option "Code"
+              - option "Name"
+            - combobox "Find an asset" [expanded] [active] [ref=f1e151]: FAT-0908
+          - listbox "Matching assets" [ref=f1e152]:
+            - option "FAT-0908 FAT In service" [selected] [ref=f1e153] [cursor=pointer]:
+              - generic [ref=f1e154]:
+                - text: FAT-0908
+                - generic [ref=f1e155]: FAT
+              - generic [ref=f1e156]: In service
+            - option "FAT-0900 FAT In service" [ref=f1e157] [cursor=pointer]:
+              - generic [ref=f1e158]:
+                - text: FAT-0900
+                - generic [ref=f1e159]: FAT
+              - generic [ref=f1e160]: In service
+            - option "FAT-0902 FAT In service" [ref=f1e161] [cursor=pointer]:
+              - generic [ref=f1e162]:
+                - text: FAT-0902
+                - generic [ref=f1e163]: FAT
+              - generic [ref=f1e164]: In service
+            - option "FAT-0907 FAT In service" [ref=f1e165] [cursor=pointer]:
+              - generic [ref=f1e166]:
+                - text: FAT-0907
+                - generic [ref=f1e167]: FAT
+              - generic [ref=f1e168]: In service
+            - option "FAT-0608 FAT In service" [ref=f1e169] [cursor=pointer]:
+              - generic [ref=f1e170]:
+                - text: FAT-0608
+                - generic [ref=f1e171]: FAT
+              - generic [ref=f1e172]: In service
+            - option "FAT-0808 FAT In service" [ref=f1e173] [cursor=pointer]:
+              - generic [ref=f1e174]:
+                - text: FAT-0808
+                - generic [ref=f1e175]: FAT
+              - generic [ref=f1e176]: In service
+            - option "FAT-0406 FAT In service" [ref=f1e177] [cursor=pointer]:
+              - generic [ref=f1e178]:
+                - text: FAT-0406
+                - generic [ref=f1e179]: FAT
+              - generic [ref=f1e180]: In service
+            - option "FAT-0412 FAT In service" [ref=f1e181] [cursor=pointer]:
+              - generic [ref=f1e182]:
+                - text: FAT-0412
+                - generic [ref=f1e183]: FAT
+              - generic [ref=f1e184]: In service
+            - option "FAT-0417 FAT In service" [ref=f1e185] [cursor=pointer]:
+              - generic [ref=f1e186]:
+                - text: FAT-0417
+                - generic [ref=f1e187]: FAT
+              - generic [ref=f1e188]: In service
+            - option "FAT-0422 FAT In service" [ref=f1e189] [cursor=pointer]:
+              - generic [ref=f1e190]:
+                - text: FAT-0422
+                - generic [ref=f1e191]: FAT
+              - generic [ref=f1e192]: In service
+            - option "FAT-0427 FAT In service" [ref=f1e193] [cursor=pointer]:
+              - generic [ref=f1e194]:
+                - text: FAT-0427
+                - generic [ref=f1e195]: FAT
+              - generic [ref=f1e196]: In service
+            - option "FAT-0432 FAT In service" [ref=f1e197] [cursor=pointer]:
+              - generic [ref=f1e198]:
+                - text: FAT-0432
+                - generic [ref=f1e199]: FAT
+              - generic [ref=f1e200]: In service
+        - complementary "Asset details" [ref=f1e201]:
+          - generic [ref=f1e202]:
+            - generic [ref=f1e203]:
+              - generic [ref=f1e204]:
+                - term [ref=f1e205]: Code
+                - definition [ref=f1e206]:
+                  - heading "FDT-0517" [level=2] [ref=f1e207]
+              - generic [ref=f1e208]:
+                - term [ref=f1e209]: Type
+                - definition [ref=f1e210]: FDT
+              - generic [ref=f1e211]:
+                - term [ref=f1e212]: Status
+                - definition [ref=f1e213]:
+                  - generic [ref=f1e214]: In service
+              - generic [ref=f1e216]:
+                - term [ref=f1e217]: Capacity
+                - definition [ref=f1e218]: Not recorded
+            - button "Close details" [ref=f1e219] [cursor=pointer]
+          - tablist "Record sections" [ref=f1e223]:
+            - tab "Connection" [ref=f1e224] [cursor=pointer]
+            - tab "Upstream" [ref=f1e230] [cursor=pointer]
+            - tab "Downstream" [ref=f1e233] [cursor=pointer]
+            - tab "Fibre layout" [selected] [ref=f1e236] [cursor=pointer]
+            - tab "Capacity measures" [ref=f1e242] [cursor=pointer]
+            - tab "Details" [ref=f1e246] [cursor=pointer]
+            - tab "Maintenance" [ref=f1e252] [cursor=pointer]
+            - tab "Timeline" [ref=f1e255] [cursor=pointer]
+          - generic [ref=f1e260]:
+            - button "Trace to OLT" [ref=f1e261] [cursor=pointer]
+            - button "Trace what it feeds" [ref=f1e266] [cursor=pointer]
+          - tabpanel "Fibre layout" [ref=f1e272]:
+            - region [ref=f1e273]:
+              - generic [ref=f1e274]:
+                - heading "Splices" [level=3] [ref=f1e275]
+                - button "Record a splice" [ref=f1e276] [cursor=pointer]
+              - generic [ref=f1e283]:
+                - heading "Splice trays" [level=4] [ref=f1e284]
+                - button "Record tray" [ref=f1e285] [cursor=pointer]
+              - paragraph [ref=f1e286]: No physical trays recorded.
+              - list "Splices in this device" [ref=f1e287]:
+                - listitem [ref=f1e288]:
+                  - text: CFD-0214 fibre 1 (Blue tube, Blue) ↔ B2B-0327 fibre 1 (Blue tube, Blue) · 0.05 dB
+                  - button "Remove the splice CFD-0214 fibre 1 (Blue tube, Blue) to B2B-0327 fibre 1 (Blue tube, Blue)" [ref=f1e289] [cursor=pointer]
+      - navigation "Map tools" [ref=f1e293]:
+        - generic [ref=f1e294]:
+          - button "Zoom in" [ref=f1e295] [cursor=pointer]
+          - button "Zoom out" [ref=f1e297] [cursor=pointer]
+        - generic [ref=f1e300]:
+          - button "Fit the whole network" [ref=f1e301] [cursor=pointer]
+          - button "Go to my location" [ref=f1e309] [cursor=pointer]
+          - button "Show capacity rings" [ref=f1e313] [cursor=pointer]
+        - generic [ref=f1e318]:
+          - button "Basemap" [ref=f1e319] [cursor=pointer]
+          - button "Full screen" [ref=f1e322] [cursor=pointer]
+      - generic "Map status" [ref=f1e328]:
+        - generic [ref=f1e329]: Point at the map for coordinates
+        - generic [ref=f1e330]: Zoom 17.0
+        - generic "Scale bar 50 m" [ref=f1e331]: 50 m
+```

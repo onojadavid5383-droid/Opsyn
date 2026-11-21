@@ -1,0 +1,7 @@
+{
+  "delivery_id": "b36ced72-991c-437c-8575-c3f0af6e077f",
+  "work_id": "c6786399-8196-4c4d-a0ec-8ddba7dc7ab7",
+  "idempotency_key": "65d6ad49-48aa-426b-b28e-6955dff92398",
+  "same_key_reused": true,
+  "same_audit_id": true
+}

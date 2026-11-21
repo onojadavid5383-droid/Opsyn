@@ -36,7 +36,7 @@ from app.modules.network.lifecycle import (
 )
 from app.modules.network.models import NetAsset
 from app.modules.network.schemas import (
-    AssetCreate, AssetOut, AssetRef, AssetSummary, AssetUpdate,
+    AssetCreate, AssetOut, AssetRef, AssetSummary, AssetUpdate, CabinetRegistrySummary,
 )
 
 MAX_PAGE_SIZE = 200
@@ -78,9 +78,17 @@ def _iso(dt: datetime.datetime | None) -> str:
 
 
 def _summary(r: Any) -> AssetSummary:
+    cabinet = None
+    if "installed" in r._mapping:
+        known = bool(r.installed or r.cabinet_module_size)
+        cabinet = CabinetRegistrySummary(
+            project=r.project_name, design=r.capacity,
+            installed=r.installed if known else None, occupied=r.occupied if known else None,
+            available=r.available if known else None, utilization=r.utilization, updated_at=_iso(r.updated_at),
+        )
     return AssetSummary(
         id=str(r.id), asset_code=r.asset_code, asset_type=r.asset_type, name=r.name,
-        lifecycle_status=r.lifecycle_status, lng=float(r.lng), lat=float(r.lat),
+        lifecycle_status=r.lifecycle_status, lng=float(r.lng), lat=float(r.lat), cabinet=cabinet,
     )
 
 
@@ -128,7 +136,7 @@ async def list_assets(
     db: AsyncSession, tid: uuid.UUID, *,
     types: list[str] | None, statuses: list[str] | None,
     bbox: tuple[float, float, float, float] | None,
-    page: int, size: int, q: str | None = None,
+    page: int, size: int, q: str | None = None, sort: str | None = None, descending: bool = False,
 ) -> tuple[list[AssetSummary], int]:
     where = [_LIVE_SCOPE]
     params: dict[str, Any] = {"tid": tid}
@@ -147,10 +155,34 @@ async def list_assets(
     clause = " AND ".join(where)
 
     total = (await db.execute(text(f"SELECT count(*) FROM net_assets a WHERE {clause}"), params)).scalar_one()
+    columns, joins, order = "", "", "a.asset_type, a.asset_code"
+    if types == ["CABINET"]:
+        columns = """, a.cabinet_module_size, p.name AS project_name, ends.*,
+            round(100.0 * ends.occupied / nullif(ends.installed, 0), 1)::float8 AS utilization"""
+        joins = """
+            LEFT JOIN projects p ON p.id = a.project_id AND p.tenant_id = a.tenant_id
+            CROSS JOIN LATERAL (
+                SELECT count(*) AS installed,
+                    count(*) FILTER (WHERE np.status = 'USED' OR f.id IS NOT NULL OR patch.port_id IS NOT NULL) AS occupied,
+                    count(*) FILTER (WHERE np.status = 'FREE' AND f.id IS NULL AND patch.port_id IS NULL
+                                     AND claim.id IS NULL) AS available
+                FROM net_ports np
+                LEFT JOIN net_fiber_ends f ON f.port_id = np.id AND f.tenant_id = np.tenant_id
+                LEFT JOIN net_patch_ends patch ON patch.port_id = np.id AND patch.tenant_id = np.tenant_id
+                LEFT JOIN net_capacity_claims claim ON claim.port_id = np.id AND claim.tenant_id = np.tenant_id
+                    AND claim.released_at IS NULL AND (claim.expires_at IS NULL OR claim.expires_at > now())
+                WHERE np.asset_id = a.id AND np.tenant_id = a.tenant_id
+            ) ends
+        """
+        sort_key = {
+            "asset_code": "a.asset_code", "lifecycle_status": "a.lifecycle_status", "installed": "installed",
+            "occupied": "occupied", "available": "available", "utilization": "utilization", "updated_at": "a.updated_at",
+        }.get(sort or "", "a.asset_code")
+        order = f"{sort_key} {'DESC' if descending else 'ASC'} NULLS LAST, a.asset_code, a.id"
     rows = (await db.execute(text(f"""
-        SELECT {_ASSET_COLUMNS} FROM net_assets a
+        SELECT {_ASSET_COLUMNS}{columns} FROM net_assets a {joins}
         WHERE {clause}
-        ORDER BY a.asset_type, a.asset_code
+        ORDER BY {order}
         LIMIT :limit OFFSET :offset
     """), {**params, "limit": size, "offset": (page - 1) * size})).all()
     return [_summary(r) for r in rows], total
@@ -317,9 +349,23 @@ async def create_asset(db: AsyncSession, tid: uuid.UUID, caller: Any, body: Asse
 
 
 async def update_asset(db: AsyncSession, tid: uuid.UUID, caller: Any, asset_id: str, body: AssetUpdate) -> AssetOut:
+    from app.modules.network.change_sets import PLANT_ASSET, refuse_plant_edit
     asset = await _load_live(db, tid, asset_id)
     before = _audit_snapshot(asset)
     sent = body.model_fields_set
+    # chunk 5.5 (DC-45): the plant itself -- position, status, capacity -- changes only through a change set
+    changed = []
+    if "geometry" in sent and body.geometry is not None:
+        lng0, lat0 = (await db.execute(text("SELECT ST_X(geom), ST_Y(geom) FROM net_assets WHERE id = :i"),
+                                       {"i": asset.id})).one()
+        lng1, lat1 = body.geometry.coordinates[0], body.geometry.coordinates[1]
+        if (round(lng0, 9), round(lat0, 9)) != (round(lng1, 9), round(lat1, 9)):
+            changed.append(PLANT_ASSET["geometry"])
+    if "lifecycle_status" in sent and body.lifecycle_status and body.lifecycle_status != asset.lifecycle_status:
+        changed.append(PLANT_ASSET["lifecycle_status"])
+    if "capacity" in sent and body.capacity != asset.capacity:
+        changed.append(PLANT_ASSET["capacity"])
+    refuse_plant_edit(changed)
 
     if "lifecycle_status" in sent and body.lifecycle_status and body.lifecycle_status != asset.lifecycle_status:
         if not can_transition(asset.lifecycle_status, body.lifecycle_status):
@@ -382,7 +428,9 @@ async def update_asset(db: AsyncSession, tid: uuid.UUID, caller: Any, asset_id: 
 
 async def delete_asset(db: AsyncSession, tid: uuid.UUID, caller: Any, asset_id: str) -> None:
     """Soft delete. Contained assets lose their parent link, never their row."""
+    from app.modules.network.change_sets import refuse_plant_removal
     asset = await _load_live(db, tid, asset_id)
+    refuse_plant_removal(asset.asset_code)                 # chunk 5.5 (DC-45): retiring goes through a change set
     now = datetime.datetime.now(datetime.timezone.utc)
     asset.deleted_at = now
     asset.deleted_by = caller.id

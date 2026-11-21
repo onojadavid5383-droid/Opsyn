@@ -1,0 +1,20 @@
+test_real_validator_prepare_publish_issue_capture_and_review (test_field_collection_publication_db.PublicationJourney.test_real_validator_prepare_publish_issue_capture_and_review) ... FAIL
+
+======================================================================
+FAIL: test_real_validator_prepare_publish_issue_capture_and_review (test_field_collection_publication_db.PublicationJourney.test_real_validator_prepare_publish_issue_capture_and_review)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/if_work/backend/tests/integration/test_field_collection_publication_db.py", line 112, in test_real_validator_prepare_publish_issue_capture_and_review
+    self.assertEqual(published.status_code, 200, published.text)
+AssertionError: 500 != 200 : {"success":false,"detail":"Internal server error."}
+
+----------------------------------------------------------------------
+Ran 1 test in 70.576s
+
+FAILED (failures=1)

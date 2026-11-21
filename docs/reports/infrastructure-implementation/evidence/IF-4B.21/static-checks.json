@@ -1,0 +1,27 @@
+{
+  "date": "2026-11-14",
+  "multi_package_cases_passed": 7,
+  "single_package_affected_cases_passed": 6,
+  "original_drift_failures_retained": 2,
+  "package_selection_guard_negative_and_restored": true,
+  "actual_jwt_restricted_postgis": true,
+  "controlled_central_transport": true,
+  "source_files": 437,
+  "reviewed_master_patch_adopted": [
+    "app/modules/field_collection/deployment_bridge.py",
+    "app/modules/field_collection/delivery.py",
+    "app/modules/field_collection/discovery.py",
+    "app/modules/field_collection/intake.py"
+  ],
+  "owned_drift_corrections": [
+    "app/modules/field_collection/delivery.py",
+    "app/modules/field_collection/deployment_bridge.py",
+    "app/modules/field_collection/intake.py"
+  ],
+  "copied_files_checked": 5,
+  "immutable_migration_assets_preserved": 15,
+  "credentials_absent_from_exported_evidence": true,
+  "schema_or_dependency_change": false,
+  "development_or_production_migration": false,
+  "browser_or_physical_client_run_this_phase": false
+}

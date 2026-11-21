@@ -8,8 +8,30 @@ import { ManualToolbar } from '../features/network-map/design/ManualToolbar';
 import { useDesignMapStore } from '../features/network-map/design/designStore';
 
 vi.mock('../features/network-map/queries', () => ({
-  useLayerRegistry: () => ({ data: { groups: [{ key: 'civil', layers: [{ key: 'POLE', label: 'Pole' }] }] }, isLoading: false, isError: false }),
+  useLayerRegistry: () => ({ data: { groups: [
+    { key: 'civil', layers: [{ key: 'POLE', label: 'Pole' }] },
+    { key: 'core', layers: [{ key: 'OLT', label: 'OLT' }] },
+  ] }, isLoading: false, isError: false }),
 }));
+
+it('starts live placement from equipment symbols and keeps visibility separate', async () => {
+  const onLiveDraw = vi.fn();
+  function Workspace() {
+    const [manualTools, setManualTools] = useState<HTMLDivElement | null>(null);
+    return <ShellSlotsContext.Provider value={{ manualTools, designToolbar: null, designTitle: null }}>
+      <div ref={setManualTools} />
+      <EquipmentTools zoom={14} onLiveDraw={onLiveDraw} />
+    </ShellSlotsContext.Provider>;
+  }
+  render(<MemoryRouter initialEntries={['/network']}><Workspace /></MemoryRouter>);
+  await userEvent.click(screen.getByRole('button', { name: 'Core and active equipment' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Show OLT' }));
+  expect(onLiveDraw).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'OLT' }));
+  expect(onLiveDraw).toHaveBeenCalledWith({ mode: 'device', type: 'OLT' });
+  await userEvent.click(screen.getByRole('button', { name: 'Core and active equipment' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Show OLT' }));
+});
 vi.mock('../features/network-map/design/designQueries', () => ({
   useDesign: () => ({ data: { status: 'DRAFT' } }),
   useOperationLog: () => ({ data: {} }),
@@ -22,7 +44,7 @@ it('toggles all tools through Manual design without a toolbar close button', asy
   function Workspace() {
     const [manualTools, setManualTools] = useState<HTMLDivElement | null>(null);
     const { manual, setManual } = useDesignMapStore();
-    return <ShellSlotsContext.Provider value={{ manualTools, designToolbar: null }}>
+    return <ShellSlotsContext.Provider value={{ manualTools, designToolbar: null, designTitle: null }}>
       <div ref={setManualTools} />
       <button onClick={() => setManual(!manual)}>Manual design</button>
       <EquipmentTools zoom={14} />

@@ -1,0 +1,33 @@
+
+Running 19 tests using 1 worker
+
+npx.cmd : (node:18904) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+At line:4 char:3
++   npx.cmd playwright test 2>&1 | Tee-Object -FilePath "../docs/report ...
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:18904) Wa... env being set.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok  1 [chromium] › e2e\asset-change.e2e.ts:46:1 › an engineer proposes retiring a live pole; it stays live, the BOQ lists it, and the proposal persists and can be withdrawn (47.0s)
+  ok  2 [chromium] › e2e\asset-change.e2e.ts:82:1 › retiring an asset that still carries a cable is a validation error; a proposed change shows before and after (53.9s)
+  ok  3 [chromium] › e2e\boq-existing.e2e.ts:8:1 › the BOQ lists the reused pole as existing and not purchased, and keeps it after a reload (32.7s)
+  ok  4 [chromium] › e2e\boq-manager.e2e.ts:80:1 › a BOQ is prepared in the design, approved, and stays frozen in the BOQ Manager (59.5s)
+  ok  5 [chromium] › e2e\boq-pdf.e2e.ts:19:1 › an approved BOQ downloads as a branded PDF, identical on every download (11.2s)
+  ok  6 [chromium] › e2e\catalogue.e2e.ts:22:1 › an admin creates a product and a template linked to poles; both persist (23.2s)
+  ok  7 [chromium] › e2e\classification-acceptance.e2e.ts:14:1 › Tasks (Internal, External) and Engineering (Infrastructure, Projects → Design, BOQ, Deployment, As-built) (33.9s)
+  ok  8 [chromium] › e2e\compare-classified.e2e.ts:79:1 › compare classifies added, modified, reused and removed, including live assets; the result survives a reload (45.3s)
+  ok  9 [chromium] › e2e\construction-package.e2e.ts:38:1 › Release construction package shows exactly what is released, then the package (1.7m)
+  ok 10 [chromium] › e2e\design-runs.e2e.ts:10:1 › design runs name their project; loose runs can be attached; designs show their method (22.9s)
+  -  11 [chromium] › e2e\fttx-consistency.e2e.ts:39:1 › FTTx upload, review and FAT customer panel
+  ok 12 [chromium] › e2e\hybrid-recalc.e2e.ts:30:1 › a hand-adjusted engine cable gets its new length in the bill of quantities; undo restores it (38.7s)
+  ok 13 [chromium] › e2e\navigation.e2e.ts:10:1 › Engineering holds Infrastructure and Projects; design runs open through Projects; old links still work (12.6s)
+  ok 14 [chromium] › e2e\project-collections.e2e.ts:13:1 › engineering and task projects are listed apart; a task project leads back to Task projects (16.5s)
+  ok 15 [chromium] › e2e\project-workspace.e2e.ts:16:1 › an engineering project opens on Design and exposes both design methods, its BOQ chain, deployment and as-built (47.3s)
+  ok 16 [chromium] › e2e\reuse-manual.e2e.ts:24:1 › an engineer reuses a live pole from the map; the BOQ does not buy it; the choice persists and can be undone (36.3s)
+  ok 17 [chromium] › e2e\review-stale-step.e2e.ts:22:1 › a second reviewer on an already-decided step is refused, not applied to the next step (58.9s)
+  ok 18 [chromium] › e2e\smoke.e2e.ts:5:1 › unauthenticated user is sent to login and a rejected sign-in stays there (5.2s)
+  ok 19 [chromium] › e2e\task-scope.e2e.ts:29:1 › Internal and External views list only their own tasks, after reload too; New Task starts on the view's scope (23.8s)
+
+  1 skipped
+  18 passed (11.3m)

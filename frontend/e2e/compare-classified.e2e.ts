@@ -52,7 +52,7 @@ async function reset(api: APIRequestContext, id: string) {
 
 async function reusePoleFromMap(page: Page, designId: string) {
   const popup = await openLivePopup(page, designId, POLE);
-  const done = page.waitForResponse(r => r.url().endsWith(`/designs/${designId}/operations`) && r.request().method() === 'POST');
+  const done = page.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/designs/${designId}/operations`) && r.request().method() === 'POST');
   await popup.getByRole('button', { name: 'Reuse in this design' }).click();
   expect((await done).status()).toBe(200);
   await popup.getByRole('button', { name: 'Close' }).click();

@@ -1,0 +1,20 @@
+{
+  "journeys": [
+    {
+      "journey": "explicit audited manual brief, interrupted response and same-key retry",
+      "passed": true
+    },
+    {
+      "journey": "current source grant denial clears prior instructions; reload does not auto-deliver",
+      "passed": true
+    },
+    {
+      "journey": "separate reviewer has no collector control and direct API denies delivery",
+      "passed": true
+    }
+  ],
+  "failures": [],
+  "controlled_central_transport": true,
+  "raw_traces_private": true,
+  "physical_client_claimed": false
+}

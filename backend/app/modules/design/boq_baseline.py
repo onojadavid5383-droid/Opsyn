@@ -31,7 +31,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.design import boq_lines, boq_pricing
+from app.modules.design import boq_lines, boq_numbering, boq_pricing
 from app.modules.design.models import DesignVersion
 from app.modules.design.versions import unpack
 
@@ -64,11 +64,32 @@ def _digest(eng_hash: str, priced: boq_pricing.Priced) -> str:
     return hashlib.sha256((eng_hash + json.dumps(canon, separators=(",", ":"), default=str)).encode()).hexdigest()
 
 
+async def _number(db: AsyncSession, tid: uuid.UUID, project_id: Any) -> boq_numbering.Numbered:
+    """The next BOQ number of the project (DC-17, DC-19, DC-27). The project row is locked, so two submissions in one
+    project are numbered one after the other, never twice the same."""
+    proj = (await db.execute(text("SELECT id, ticket_number FROM projects WHERE id = :p AND tenant_id = :t FOR UPDATE"),
+                             {"p": project_id, "t": tid})).one()
+    last = (await db.execute(text("SELECT max(sequence) FROM project_boq WHERE project_id = :p"), {"p": proj.id})).scalar_one()
+    head = (await db.execute(text("""
+        SELECT id FROM project_boq WHERE project_id = :p AND boq_status = 'approved' AND approval_request_id IS NOT NULL
+        ORDER BY approved_at DESC NULLS LAST, sequence DESC LIMIT 1
+    """), {"p": proj.id})).scalar_one_or_none()
+    return boq_numbering.next_number(boq_numbering.project_prefix(proj.ticket_number, proj.id), last, head)
+
+
 async def write(db: AsyncSession, tid: uuid.UUID, request: Any, project_id: Any) -> dict[str, Any]:
     """Create or regenerate the baseline of a BOQ approval request: the engineering lines and the priced lines of
     the request's frozen version, with today's catalogue rates. Idempotent; a decided baseline never changes."""
     payload = await snapshot_payload(db, request.subject_id)
+    ask = getattr(request, "payload", None) or {}
+    package = str(ask["deployment_id"]) if ask.get("as_built") and ask.get("deployment_id") else None
+    if package and any("deployment_id" in r for r in (payload.get("assets") or []) + (payload.get("cables") or [])):
+        # chunk 4.4: an as-built BOQ counts its own package's items. Snapshots from before 0130 carry no package on
+        # their rows: they are of designs with a single package, and are counted whole.
+        payload = {**payload, **{k: [r for r in payload.get(k) or [] if str(r.get("deployment_id")) == package]
+                                 for k in ("assets", "cables", "design_asset_refs")}}
     rows = await boq_lines.rows_from_snapshot(db, payload)
+    rows.installed = bool(ask.get("as_built"))      # chunk 3.5
     lines = rows.lines()
     loaded, adj = boq_pricing.snapshot_inputs(payload)
     priced = boq_pricing.price(rows, lines, await boq_pricing.load_catalogue(db, tid, loaded, adj), loaded, adj)
@@ -88,16 +109,17 @@ async def write(db: AsyncSession, tid: uuid.UUID, request: Any, project_id: Any)
     boq_id = existing.id if existing is not None else None
     head = {"rules": boq_lines.RULE_VERSION, "h": digest, "params": params, "cur": cur, "amount": amount, "warn": warnings}
     if boq_id is None:
+        num = await _number(db, tid, project_id)
         boq_id = (await db.execute(text("""
             INSERT INTO project_boq (tenant_id, project_id, design_id, design_version_id, approval_request_id, revision,
                                      boq_number, boq_status, submitted_by, submitted_at, rule_version, content_hash, origin,
-                                     rule_params, currency, total_cost, warnings)
+                                     rule_params, currency, total_cost, warnings, role, sequence, parent_boq_id)
             VALUES (:tid, :proj, :d, :v, :r, :rev, :no, :st, :by, :at, :rules, :h, 'submitted', CAST(:params AS jsonb),
-                    :cur, :amount, CAST(:warn AS jsonb))
+                    :cur, :amount, CAST(:warn AS jsonb), :role, :seq, :parent)
             RETURNING id
         """), {**p, **head, "proj": project_id, "d": request.design_id, "v": request.subject_id, "rev": request.revision,
-               "no": f"BOQ-R{request.revision}", "st": STATUS.get(request.status, "submitted"), "by": request.submitted_by,
-               "at": request.submitted_at})).scalar_one()
+               "no": num.number, "st": STATUS.get(request.status, "submitted"), "by": request.submitted_by,
+               "at": request.submitted_at, "role": num.role, "seq": num.seq, "parent": num.parent})).scalar_one()
     elif existing.boq_status == "submitted":
         await db.execute(text("""
             UPDATE project_boq SET rule_version = :rules, content_hash = :h, rule_params = CAST(:params AS jsonb),
@@ -162,7 +184,10 @@ async def set_status(db: AsyncSession, request_id: Any, request_status: str, by:
     await db.execute(text("""
         UPDATE project_boq SET boq_status = CAST(:s AS varchar), updated_at = now(),
                approved_by = CASE WHEN :approved THEN CAST(:by AS uuid) ELSE approved_by END,
-               approved_at = CASE WHEN :approved THEN clock_timestamp() ELSE approved_at END
+               approved_at = CASE WHEN :approved THEN clock_timestamp() ELSE approved_at END,
+               -- approved = released to finance, stores, audit and deployment (DC-18)
+               released_by = CASE WHEN :approved THEN CAST(:by AS uuid) ELSE released_by END,
+               released_at = CASE WHEN :approved THEN clock_timestamp() ELSE released_at END
         WHERE approval_request_id = :r
     """), {"s": st, "approved": st == "approved", "by": by, "r": request_id})
 
@@ -171,7 +196,7 @@ async def baseline(db: AsyncSession, tid: uuid.UUID, request_id: Any) -> dict[st
     """The baseline of a request: header, lines (Decimal quantities as strings) and each line's sources."""
     b = (await db.execute(text("""
         SELECT id, design_id, design_version_id, approval_request_id, revision, boq_number, boq_status, rule_version,
-               content_hash, origin, rule_params, currency, total_cost, warnings
+               content_hash, origin, rule_params, currency, total_cost, warnings, role, sequence, released_at
         FROM project_boq WHERE approval_request_id = :r AND tenant_id = :tid
     """), {"r": request_id, "tid": tid})).first()
     if b is None:
@@ -191,7 +216,8 @@ async def baseline(db: AsyncSession, tid: uuid.UUID, request_id: Any) -> dict[st
     return {"id": str(b.id), "design_id": str(b.design_id), "design_version_id": str(b.design_version_id),
             "approval_request_id": str(b.approval_request_id), "revision": b.revision, "boq_number": b.boq_number,
             "status": b.boq_status, "rule_version": b.rule_version, "content_hash": b.content_hash, "origin": b.origin,
-            "allowances": b.rule_params, "currency": b.currency,
+            "allowances": b.rule_params, "currency": b.currency, "role": b.role, "sequence": b.sequence,
+            "released_at": b.released_at.isoformat() if b.released_at else None,
             "amount": None if b.total_cost is None else str(b.total_cost), "warnings": b.warnings or [],
             "rules": boq_lines.RULES,
             "lines": [{"id": str(i.id), "key": i.line_key, "group": i.group_name, "item": i.item_name, "code": i.item_code,
@@ -212,7 +238,9 @@ async def list_baselines(db: AsyncSession, tid: uuid.UUID, status_: str | None =
     rows = (await db.execute(text("""
         SELECT b.approval_request_id::text AS request_id, b.id::text AS id, b.boq_number, b.revision, b.boq_status AS status,
                b.total_cost AS amount, b.currency, coalesce(jsonb_array_length(b.warnings), 0) AS warnings, b.origin,
-               b.submitted_at, b.approved_at, d.id::text AS design_id, d.name AS design_name, p.id::text AS project_id,
+               b.submitted_at, b.approved_at, b.role, b.sequence, b.released_at,
+               (SELECT pb.boq_number FROM project_boq pb WHERE pb.id = b.parent_boq_id) AS parent_number,
+               d.id::text AS design_id, d.name AS design_name, p.id::text AS project_id,
                p.name AS project_name, v.version_no
         FROM project_boq b
         JOIN designs d ON d.id = b.design_id
@@ -231,7 +259,81 @@ async def list_baselines(db: AsyncSession, tid: uuid.UUID, status_: str | None =
     for r in rows:
         d = dict(r._mapping)
         d["amount"] = None if d["amount"] is None else str(d["amount"])
-        for k in ("submitted_at", "approved_at"):
+        for k in ("submitted_at", "approved_at", "released_at"):
             d[k] = d[k].isoformat() if d[k] else None
         out.append(d)
+    return out
+
+
+async def chain(db: AsyncSession, tid: uuid.UUID, baseline_id: Any) -> dict[str, Any]:
+    """A BOQ's place in its project's chain (chunk 2.6): every BOQ of the project in order, its parent, and the
+    changes against that parent (complete BOQs compared line by line: priced by product, engineering by line)."""
+    me = (await db.execute(text("""
+        SELECT id, project_id, parent_boq_id, role, sequence FROM project_boq WHERE id = :b AND tenant_id = :t
+    """), {"b": baseline_id, "t": tid})).one()
+    members = [dict(r._mapping) for r in (await db.execute(text("""
+        SELECT id::text AS id, approval_request_id::text AS request_id, boq_number, role, sequence, boq_status AS status,
+               parent_boq_id::text AS parent_id, total_cost AS amount, currency, released_at
+        FROM project_boq WHERE project_id = :p AND tenant_id = :t AND approval_request_id IS NOT NULL
+        ORDER BY sequence NULLS LAST, created_at
+    """), {"p": me.project_id, "t": tid})).all()]
+    for m in members:
+        m["amount"] = None if m["amount"] is None else str(m["amount"])
+        m["released_at"] = m["released_at"].isoformat() if m["released_at"] else None
+    out: dict[str, Any] = {"role": me.role, "sequence": me.sequence, "members": members, "parent": None, "changes": None}
+    if me.parent_boq_id is None:
+        return out
+    parent = next((m for m in members if m["id"] == str(me.parent_boq_id)), None)
+    out["parent"] = parent
+
+    async def lines(bid: Any) -> list[Any]:
+        return (await db.execute(text("""
+            SELECT line_key, item_source, item_code, item_name, product_id, quantity, unit, unit_cost, total_cost
+            FROM boq_items WHERE boq_id = :b
+        """), {"b": bid})).all()
+    mine, theirs = await lines(me.id), await lines(me.parent_boq_id)
+
+    def keyed(rows: list[Any], source: str) -> dict[str, Any]:
+        if source == "product":   # a product may come from the design, a template and by hand: compare per product
+            agg: dict[str, dict[str, Any]] = {}
+            for r in rows:
+                if r.item_source != "product":
+                    continue
+                a = agg.setdefault(str(r.product_id), {"code": r.item_code, "item": r.item_name, "unit": r.unit,
+                                                        "quantity": 0, "total": 0, "rate": r.unit_cost})
+                a["quantity"] += r.quantity
+                a["total"] += r.total_cost or 0
+            return agg
+        return {r.line_key: {"code": r.item_code, "item": r.item_name, "unit": r.unit, "quantity": r.quantity}
+                for r in rows if r.item_source == "design"}
+
+    def diff(before: dict[str, Any], after: dict[str, Any], money: bool) -> list[dict[str, Any]]:
+        rows = []
+        for k in sorted(set(before) | set(after), key=lambda k: (after.get(k) or before.get(k))["item"]):
+            b, a = before.get(k), after.get(k)
+            qb, qa = (b or {}).get("quantity", 0), (a or {}).get("quantity", 0)
+            tb, ta = (b or {}).get("total", 0), (a or {}).get("total", 0)
+            if qb == qa and (not money or tb == ta):
+                continue
+            ref = a or b
+            row = {"code": ref["code"], "item": ref["item"], "unit": ref["unit"],
+                   "kind": "added" if b is None else "removed" if a is None else "changed",
+                   "before": str(qb), "after": str(qa), "change": str(qa - qb)}
+            if money:
+                row |= {"total_before": str(tb), "total_after": str(ta), "total_change": str(ta - tb),
+                        "rate_before": None if b is None or b["rate"] is None else str(b["rate"]),
+                        "rate_after": None if a is None or a["rate"] is None else str(a["rate"])}
+            rows.append(row)
+        return rows
+
+    priced = diff(keyed(theirs, "product"), keyed(mine, "product"), True)
+    eng = diff(keyed(theirs, "design"), keyed(mine, "design"), False)
+    amounts = (await db.execute(text("SELECT (SELECT total_cost FROM project_boq WHERE id = :p) AS before, "
+                                     "(SELECT total_cost FROM project_boq WHERE id = :m) AS after"),
+                                {"p": me.parent_boq_id, "m": me.id})).one()
+    out["changes"] = {"priced": priced, "engineering": eng,
+                      "amount_before": None if amounts.before is None else str(amounts.before),
+                      "amount_after": None if amounts.after is None else str(amounts.after),
+                      "amount_change": None if amounts.before is None or amounts.after is None
+                      else str(amounts.after - amounts.before)}
     return out

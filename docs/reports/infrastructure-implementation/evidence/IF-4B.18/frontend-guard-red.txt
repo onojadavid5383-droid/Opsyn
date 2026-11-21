@@ -1,0 +1,123 @@
+
+ RUN  v5.0.5 C:/Users/David/Desktop/Devop/gis/.worktrees/opsyn-infra-field-collection/.if-tools/workspace/b565ecbef3a245cf/frontend
+
+ ❯ src/features/field-collection/CollectionConnectionsPage.test.tsx (7 tests | 1 failed) 3906ms
+   ❯ approved collection connection administration (7)
+     × hides metadata immediately after a mutation denial and does not report success 500ms
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 11 passed (12)
+   Start at  08:42:36
+   Duration  15.98s (tests 42%, environment 21%, import 16%, transform 12%, setup 9%)
+
+    Isolate  2 workers spawned · ~1.95s startup each (spawn + environment, per file)
+             at least ~1.95s faster with isolate: false — reuses workers across files instead of one per file
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/field-collection/CollectionConnectionsPage.test.tsx > approved collection connection administration > hides metadata immediately after a mutation denial and does not report success
+Error: expect(element).not.toBeInTheDocument()
+
+expected document not to contain element, found <div
+  aria-labelledby=":r15:"
+  class="liquid-glass liquid-glass--modal _panel_f1265b _md_f1265b"
+  data-floating-ui-focusable=""
+  data-status="open"
+  id=":r17:"
+  role="dialog"
+  tabindex="-1"
+>
+  <header
+    class="_header_f1265b"
+  >
+    <div
+      class="_headings_f1265b"
+    >
+      <h2
+        class="_title_f1265b"
+        id=":r15:"
+      >
+        Pause collection transfer?
+      </h2>
+    </div>
+    <button
+      aria-label="Close"
+      class="liquid-glass-item _close_f1265b"
+      type="button"
+    >
+      <svg
+        aria-hidden="true"
+        class="lucide lucide-x"
+        fill="none"
+        height="18"
+        stroke="currentColor"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        stroke-width="2"
+        viewBox="0 0 24 24"
+        width="18"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <path
+          d="M18 6 6 18"
+        />
+        <path
+          d="m6 6 12 12"
+        />
+      </svg>
+    </button>
+  </header>
+  <div
+    class="_body_f1265b"
+  >
+    <div
+      class="_evidence_12f9b4"
+    >
+      <p
+        class="_reference_12f9b4"
+      >
+        central-approved
+         · 
+        https://central.test
+         · project 
+        7
+      </p>
+      <p>
+        New capture and forwarding will stop. Assigned staff can still view and review retained evidence.
+      </p>
+      <p
+        role="alert"
+      >
+        Administration is no longer granted.
+      </p>
+      <div
+        class="_actions_12f9b4"
+      >
+        <button
+          class="_btn_947cf7 _secondary_947cf7 _md_947cf7"
+        >
+          Cancel
+        </button>
+        <button
+          class="_btn_947cf7 _ghost_947cf7 _md_947cf7"
+        >
+          Confirm pause
+        </button>
+      </div>
+    </div>
+  </div>
+</div> instead
+ ❯ src/features/field-collection/CollectionConnectionsPage.test.tsx:92:46
+     90|     await user.click(screen.getByRole('button', { name: 'Confirm pause…
+     91|     expect(await screen.findByText('Administration is no longer grante…
+     92|     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+       |                                              ^
+     93|     expect(screen.queryByText('Engineering field server')).not.toBeInT…
+     94|     expect(screen.queryByText('Collection transfer paused. Retained ev…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

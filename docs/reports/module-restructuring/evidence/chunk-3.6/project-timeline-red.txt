@@ -1,0 +1,223 @@
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+ RUN  v5.0.5 C:/Users/David/Desktop/Devop/new/OpSyn-V1.1-main/frontend
+
+Error: Uncaught [TypeError: rawEntries.filter is not a function]
+    at reportException (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\helpers\runtime-script-errors.js:66:24)
+    at innerInvokeEventListeners (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:353:9)
+    at invokeEventListeners (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:286:3)
+    at HTMLUnknownElementImpl._dispatch (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:233:9)
+    at HTMLUnknownElementImpl.dispatchEvent (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:104:17)
+    at HTMLUnknownElement.dispatchEvent (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\generated\EventTarget.js:241:34)
+    at Object.invokeGuardedCallbackDev (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:4213:16)
+    at invokeGuardedCallback (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:4277:31)
+    at beginWork$1 (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:27490:7)
+    at performUnitOfWork (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:26599:12) TypeError: rawEntries.filter is not a function
+    at C:/Users/David/Desktop/Devop/new/OpSyn-V1.1-main/frontend/src/components/timeline/ActivityTimeline.tsx:63:33
+    at updateMemo (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:16427:19)
+    at Object.useMemo (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:17067:16)
+    at Object.useMemo (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react\cjs\react.development.js:1650:21)
+    at ActivityTimeline (C:/Users/David/Desktop/Devop/new/OpSyn-V1.1-main/frontend/src/components/timeline/ActivityTimeline.tsx:62:25)
+    at renderWithHooks (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:15486:18)
+    at updateFunctionComponent (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:19617:20)
+    at beginWork (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:21640:16)
+    at HTMLUnknownElement.callCallback (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:4164:14)
+    at HTMLUnknownElement.callTheUserObjectsOperation (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\generated\EventListener.js:26:30)
+Error: Uncaught [TypeError: rawEntries.filter is not a function]
+    at reportException (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\helpers\runtime-script-errors.js:66:24)
+    at innerInvokeEventListeners (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:353:9)
+    at invokeEventListeners (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:286:3)
+    at HTMLUnknownElementImpl._dispatch (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:233:9)
+    at HTMLUnknownElementImpl.dispatchEvent (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:104:17)
+    at HTMLUnknownElement.dispatchEvent (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\generated\EventTarget.js:241:34)
+    at Object.invokeGuardedCallbackDev (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:4213:16)
+    at invokeGuardedCallback (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:4277:31)
+    at beginWork$1 (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:27490:7)
+    at performUnitOfWork (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:26599:12) TypeError: rawEntries.filter is not a function
+    at C:/Users/David/Desktop/Devop/new/OpSyn-V1.1-main/frontend/src/components/timeline/ActivityTimeline.tsx:63:33
+    at updateMemo (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:16427:19)
+    at Object.useMemo (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:17067:16)
+    at Object.useMemo (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react\cjs\react.development.js:1650:21)
+    at ActivityTimeline (C:/Users/David/Desktop/Devop/new/OpSyn-V1.1-main/frontend/src/components/timeline/ActivityTimeline.tsx:62:25)
+    at renderWithHooks (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:15486:18)
+    at updateFunctionComponent (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:19617:20)
+    at beginWork (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:21640:16)
+    at HTMLUnknownElement.callCallback (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:4164:14)
+    at HTMLUnknownElement.callTheUserObjectsOperation (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\generated\EventListener.js:26:30)
+Error: Uncaught [TypeError: rawEntries.filter is not a function]
+    at reportException (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\helpers\runtime-script-errors.js:66:24)
+    at innerInvokeEventListeners (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:353:9)
+    at invokeEventListeners (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:286:3)
+    at HTMLUnknownElementImpl._dispatch (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:233:9)
+    at HTMLUnknownElementImpl.dispatchEvent (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:104:17)
+    at HTMLUnknownElement.dispatchEvent (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\generated\EventTarget.js:241:34)
+    at Object.invokeGuardedCallbackDev (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:4213:16)
+    at invokeGuardedCallback (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:4277:31)
+    at beginWork$1 (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:27490:7)
+    at performUnitOfWork (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:26599:12) TypeError: rawEntries.filter is not a function
+    at C:/Users/David/Desktop/Devop/new/OpSyn-V1.1-main/frontend/src/components/timeline/ActivityTimeline.tsx:63:33
+    at updateMemo (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:16427:19)
+    at Object.useMemo (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:17067:16)
+    at Object.useMemo (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react\cjs\react.development.js:1650:21)
+    at ActivityTimeline (C:/Users/David/Desktop/Devop/new/OpSyn-V1.1-main/frontend/src/components/timeline/ActivityTimeline.tsx:62:25)
+    at renderWithHooks (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:15486:18)
+    at updateFunctionComponent (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:19617:20)
+    at beginWork (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:21640:16)
+    at HTMLUnknownElement.callCallback (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:4164:14)
+    at HTMLUnknownElement.callTheUserObjectsOperation (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\generated\EventListener.js:26:30)
+Error: Uncaught [TypeError: rawEntries.filter is not a function]
+    at reportException (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\helpers\runtime-script-errors.js:66:24)
+    at innerInvokeEventListeners (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:353:9)
+    at invokeEventListeners (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:286:3)
+    at HTMLUnknownElementImpl._dispatch (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:233:9)
+    at HTMLUnknownElementImpl.dispatchEvent (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\events\EventTarget-impl.js:104:17)
+    at HTMLUnknownElement.dispatchEvent (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\generated\EventTarget.js:241:34)
+    at Object.invokeGuardedCallbackDev (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:4213:16)
+    at invokeGuardedCallback (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:4277:31)
+    at beginWork$1 (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:27490:7)
+    at performUnitOfWork (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:26599:12) TypeError: rawEntries.filter is not a function
+    at C:/Users/David/Desktop/Devop/new/OpSyn-V1.1-main/frontend/src/components/timeline/ActivityTimeline.tsx:63:33
+    at updateMemo (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:16427:19)
+    at Object.useMemo (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:17067:16)
+    at Object.useMemo (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react\cjs\react.development.js:1650:21)
+    at ActivityTimeline (C:/Users/David/Desktop/Devop/new/OpSyn-V1.1-main/frontend/src/components/timeline/ActivityTimeline.tsx:62:25)
+    at renderWithHooks (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:15486:18)
+    at updateFunctionComponent (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:19617:20)
+    at beginWork (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:21640:16)
+    at HTMLUnknownElement.callCallback (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\react-dom\cjs\react-dom.development.js:4164:14)
+    at HTMLUnknownElement.callTheUserObjectsOperation (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\node_modules\jsdom\lib\jsdom\living\generated\EventListener.js:26:30)
+stderr | src/__tests__/project-timeline.test.tsx > the project feed reads the items of the page the API returns
+The above error occurred in the <ActivityTimeline> component:
+
+    at ActivityTimeline (C:/Users/David/Desktop/Devop/new/OpSyn-V1.1-main/frontend/src/components/timeline/ActivityTimeline.tsx:41:29)
+    at QueryClientProvider (file:///C:/Users/David/Desktop/Devop/new/OpSyn-V1.1-main/frontend/node_modules/@tanstack/react-query/build/modern/QueryClientProvider.js:20:3)
+
+Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://reactjs.org/link/error-boundaries to learn more about error boundaries.
+
+stderr | src/__tests__/project-timeline.test.tsx > an empty project page shows the empty feed, not a crash
+The above error occurred in the <ActivityTimeline> component:
+
+    at ActivityTimeline (C:/Users/David/Desktop/Devop/new/OpSyn-V1.1-main/frontend/src/components/timeline/ActivityTimeline.tsx:41:29)
+    at QueryClientProvider (file:///C:/Users/David/Desktop/Devop/new/OpSyn-V1.1-main/frontend/node_modules/@tanstack/react-query/build/modern/QueryClientProvider.js:20:3)
+
+Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://reactjs.org/link/error-boundaries to learn more about error boundaries.
+
+ ❯ src/__tests__/project-timeline.test.tsx (2 tests | 2 failed) 2114ms
+   × the project feed reads the items of the page the API returns 1092ms
+   × an empty project page shows the empty feed, not a crash 1016ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/__tests__/project-timeline.test.tsx > the project feed reads the items of the page the API returns
+TestingLibraryElementError: Unable to find an element with the text: Survey booked for Monday. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/__tests__/project-timeline.test.tsx:25:23
+     23|   const qc = new QueryClient({ defaultOptions: { queries: { retry: fal…
+     24|   render(<QueryClientProvider client={qc}><ActivityTimeline entityType…
+     25|   expect(await screen.findByText('Survey booked for Monday')).toBeInTh…
+       |                       ^
+     26|   expect(get).toHaveBeenCalledWith('/projects/p1/timeline', expect.any…
+     27| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/__tests__/project-timeline.test.tsx > an empty project page shows the empty feed, not a crash
+TestingLibraryElementError: Unable to find an element with the text: /no activity/i. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+[36m</body>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/__tests__/project-timeline.test.tsx:33:23
+     31|   const qc = new QueryClient({ defaultOptions: { queries: { retry: fal…
+     32|   render(<QueryClientProvider client={qc}><ActivityTimeline entityType…
+     33|   expect(await screen.findByText(/no activity/i)).toBeInTheDocument();
+       |                       ^
+     34| });
+     35|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 2 unhandled errors during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯ Uncaught Exception ⎯⎯⎯⎯⎯
+TypeError: rawEntries.filter is not a function
+ ❯ src/components/timeline/ActivityTimeline.tsx:63:33
+     61|   // Group threaded replies under their parent
+     62|   const entries = React.useMemo(() => {
+     63|     const topLevel = rawEntries.filter(e => !e.parent_id);
+       |                                 ^
+     64|     const byParent: Record<string, typeof rawEntries> = {};
+     65|     rawEntries.filter(e => e.parent_id).forEach(r => {
+ ❯ updateMemo node_modules/react-dom/cjs/react-dom.development.js:16427:19
+ ❯ Object.useMemo node_modules/react-dom/cjs/react-dom.development.js:17067:16
+ ❯ Object.useMemo node_modules/react/cjs/react.development.js:1650:21
+ ❯ ActivityTimeline src/components/timeline/ActivityTimeline.tsx:62:25
+ ❯ renderWithHooks node_modules/react-dom/cjs/react-dom.development.js:15486:18
+ ❯ updateFunctionComponent node_modules/react-dom/cjs/react-dom.development.js:19617:20
+ ❯ beginWork node_modules/react-dom/cjs/react-dom.development.js:21640:16
+ ❯ beginWork$1 node_modules/react-dom/cjs/react-dom.development.js:27465:14
+ ❯ performUnitOfWork node_modules/react-dom/cjs/react-dom.development.js:26599:12
+
+This error originated in "src/__tests__/project-timeline.test.tsx" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+The last test to run before this error was "the project feed reads the items of the page the API returns". This means either:
+- the error was thrown while Vitest was running this test, or
+- the error was thrown after the test completed, and this was the most recent test at that point.
+
+⎯⎯⎯⎯⎯ Uncaught Exception ⎯⎯⎯⎯⎯
+TypeError: rawEntries.filter is not a function
+ ❯ src/components/timeline/ActivityTimeline.tsx:63:33
+     61|   // Group threaded replies under their parent
+     62|   const entries = React.useMemo(() => {
+     63|     const topLevel = rawEntries.filter(e => !e.parent_id);
+       |                                 ^
+     64|     const byParent: Record<string, typeof rawEntries> = {};
+     65|     rawEntries.filter(e => e.parent_id).forEach(r => {
+ ❯ updateMemo node_modules/react-dom/cjs/react-dom.development.js:16427:19
+ ❯ Object.useMemo node_modules/react-dom/cjs/react-dom.development.js:17067:16
+ ❯ Object.useMemo node_modules/react/cjs/react.development.js:1650:21
+ ❯ ActivityTimeline src/components/timeline/ActivityTimeline.tsx:62:25
+ ❯ renderWithHooks node_modules/react-dom/cjs/react-dom.development.js:15486:18
+ ❯ updateFunctionComponent node_modules/react-dom/cjs/react-dom.development.js:19617:20
+ ❯ beginWork node_modules/react-dom/cjs/react-dom.development.js:21640:16
+ ❯ beginWork$1 node_modules/react-dom/cjs/react-dom.development.js:27465:14
+ ❯ performUnitOfWork node_modules/react-dom/cjs/react-dom.development.js:26599:12
+
+This error originated in "src/__tests__/project-timeline.test.tsx" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+The last test to run before this error was "an empty project page shows the empty feed, not a crash". This means either:
+- the error was thrown while Vitest was running this test, or
+- the error was thrown after the test completed, and this was the most recent test at that point.
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+     Errors  2 errors
+   Start at  08:48:01
+   Duration  6.29s (tests 36%, environment 34%, setup 13%, import 11%, transform 6%)
+

@@ -1,0 +1,20 @@
+{
+  "date": "2026-11-14",
+  "ui_cases_passed": 33,
+  "browser_journeys_passed": 3,
+  "retry_key_guard_negative_and_restored": true,
+  "desktop_phone_screenshots_inspected": true,
+  "new_delivery_audit_rows": 1,
+  "unchanged_domain_and_raw_tables": 9,
+  "backend_files": 437,
+  "frontend_files": 396,
+  "integrated_frontend_files": 5,
+  "new_backend_product_or_schema_changes": false,
+  "controlled_central_transport": true,
+  "actual_shared_factory_jwt_rbac_database": true,
+  "raw_traces_exported": false,
+  "credentials_absent_from_exported_evidence": true,
+  "development_or_production_migration": false,
+  "physical_client_claimed": false,
+  "windows_harness_failures_retained": true
+}

@@ -1,0 +1,10 @@
+{
+  "negative_failed": 1,
+  "negative_passed": 3,
+  "restored_passed": 33,
+  "restored_exit_code": 0,
+  "retry_key_replacement_guard_sensitive": true,
+  "scratch_source_restored": true,
+  "source_sha256": "2d76366c5f8b64e8922711c2f240278485f29693033e4a7afca774ea21d5cd53",
+  "original_snapshot_changed": false
+}

@@ -1,0 +1,20 @@
+ Container opsyn-mr-ci-test-db-1 Running 
+ Container opsyn-mr-ci-test-redis-1 Running 
+ Container opsyn-mr-ci-test-db-1 Waiting 
+ Container opsyn-mr-ci-test-redis-1 Waiting 
+ Container opsyn-mr-ci-test-db-1 Healthy 
+ Container opsyn-mr-ci-test-redis-1 Healthy 
+ Container opsyn-mr-ci-tests-run-cdce1984017f Creating 
+ Container opsyn-mr-ci-tests-run-cdce1984017f Created 
+mutation 1: reopen no longer withdraws
+/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:840: sqlalchemy.exc.IntegrityError: (sqlalchemy.dialects.postgresql.asyncpg.UniqueViolationError) duplicate key value violates unique constraint "uq_approval_requests_pending_subject"
+FAILED tests/integration/test_reference_scenario_db.py::test_03_stale_design_approval_is_refused
+FAILED tests/integration/test_reference_scenario_db.py::test_03_revision_a_and_its_boq_are_approved_with_independent_quantities
+2 failed, 3 passed, 10 skipped in 8.23s
+mutation 2: database at 0126
+INFO  [alembic.runtime.migration] Running downgrade 0127 -> 0126, One pending variation per field submission, not per design (chunk 3.7).
+/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:840: sqlalchemy.exc.IntegrityError: (sqlalchemy.dialects.postgresql.asyncpg.UniqueViolationError) duplicate key value violates unique constraint "uq_approval_requests_pending"
+FAILED tests/integration/test_reference_scenario_db.py::test_06_acceptance_is_blocked_until_variations_tests_and_evidence
+1 failed, 7 passed, 7 skipped in 10.81s
+INFO  [alembic.runtime.migration] Running upgrade 0126 -> 0127, One pending variation per field submission, not per design (chunk 3.7).
+0127 (head)

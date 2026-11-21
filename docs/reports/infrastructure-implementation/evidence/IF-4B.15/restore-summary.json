@@ -1,0 +1,25 @@
+{
+  "source_database": "if_bridge_e7e0e0db03234d04",
+  "restored_database": "if_recovery_d77124c7d83a484a",
+  "archive_sha256": "f88dd495e54993953081f23382e63f2be944c08415a6c606aa76d9ad93fe0237",
+  "archive_bytes": 919557,
+  "backup_seconds": 2.573,
+  "restore_and_compare_seconds": 24.113,
+  "prepare_seconds": 43.877,
+  "tables_compared": 144,
+  "rows_compared": 1704,
+  "source_unchanged": true,
+  "restored_data_and_security_match": true,
+  "unsafe_targets_refused": [
+    "if_bridge_e7e0e0db03234d04",
+    "opsyn",
+    "postgres",
+    "if_recovery_not-generated"
+  ],
+  "existing_target_refused": true,
+  "corrupt_archive_refused_before_restore": true,
+  "global_roles_restored": false,
+  "existing_same_cluster_roles_reused": true,
+  "production_rpo_rto_proven": false,
+  "wal_pitr_implemented": false
+}

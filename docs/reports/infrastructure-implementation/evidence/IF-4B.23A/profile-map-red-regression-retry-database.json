@@ -1,0 +1,8 @@
+{
+  "database": "if_bridge_5fa8de260d6245d7",
+  "source_database": "if_discovery_c4a163563de847ce",
+  "initial_failed_clone_retained": "if_bridge_cc1bc68372494a74",
+  "application_source_unchanged": true,
+  "original_negative_control_case_ast_unchanged": true,
+  "compiler_scope_policy_not_relaxed": true
+}

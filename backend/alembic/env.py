@@ -75,6 +75,19 @@ from app.modules.form_builder.models import (
 
 # ── Alembic config ────────────────────────────────────────────
 config = context.config
+# Optional explicit operator role binding. Schema-only installation remains
+# supported; v0002 grants the core application only receipt-review access.
+collection_args = context.get_x_argument(as_dictionary=True)
+collection_application = collection_args.get('collection_application_role')
+collection_inbox = collection_args.get('collection_inbox_role')
+if collection_inbox and not collection_application:
+    raise ValueError('Collection inbox role binding also requires the application role.')
+if collection_application:
+    config.attributes['field_collection_application_role'] = collection_application
+    if collection_inbox:
+        config.attributes['field_collection_roles'] = {
+            'application': collection_application, 'inbox': collection_inbox,
+        }
 # Migrations run as the owner/system role: the application role in
 # DATABASE_URL deliberately has no DDL rights.
 config.set_main_option("sqlalchemy.url", settings.SYSTEM_DB_URL)
@@ -101,6 +114,13 @@ def run_migrations_offline() -> None:
 def do_run_migrations(connection) -> None:
     context.configure(connection=connection, target_metadata=target_metadata)
     with context.begin_transaction():
+        roles = config.attributes.get('field_collection_roles')
+        if roles is not None:
+            from app.modules.field_collection.installation_v0002 import validate_role
+            if roles['application'] == roles['inbox']:
+                raise ValueError('Application and raw inbox roles must be distinct.')
+            for role in roles.values():
+                validate_role(connection, role, require_login=True)
         context.run_migrations()
 
 

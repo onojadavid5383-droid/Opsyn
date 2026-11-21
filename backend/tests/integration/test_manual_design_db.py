@@ -254,3 +254,30 @@ async def test_snap(db, design):
     assert not (await snap.snap(db, TENANT, design, X0 + 0.05, Y0 + 0.05, 10))["snapped"]
     # Mid-block, ~55 m from every road: stays where clicked (a 2.5x road reach used to drag it onto a street)
     assert not (await snap.snap(db, TENANT, design, X0 + 0.0015, Y0 + 0.0005, 30, ["road"]))["snapped"]
+
+
+async def test_draw_a_cable_through_bend_points(db, design):
+    """The manual tool lays a cable point by point: via holds the bends, kept exactly and in order."""
+    start, end = {"lng": X0 + 0.0002, "lat": Y0 + 0.0002}, {"lng": X0 + 2 * D, "lat": Y0 + 0.0002}
+    bends = [[X0 + D, Y0 + 0.0004], [X0 + D + 0.0004, Y0 + 0.0004]]
+    r = await op(db, design, op="DRAW_CABLE", cable_category="BOX_TO_BOX", route="straight", to=end, via=bends,
+                 **{"from": start})
+    c = (await db.execute(text("SELECT route_method, ST_AsGeoJSON(geom) AS g FROM net_cables WHERE id = :id"),
+                          {"id": uuid.UUID(r["operation"]["cable_id"])})).one()
+    assert json.loads(c.g)["coordinates"] == [[start["lng"], start["lat"]], *bends, [end["lng"], end["lat"]]]
+    assert c.route_method == "MANUAL_GEOMETRY"                       # hand-laid: a moved end keeps the bends
+    # Along the roads, each leg is routed and the line still passes through every bend
+    mid = [X0 + D, Y0 + 0.0005]                                      # on Hand Avenue 1
+    r = await op(db, design, op="DRAW_CABLE", cable_category="BOX_TO_BOX", route="road", via=[mid],
+                 to={"lng": X0 + 2 * D, "lat": Y0 + 0.0005}, **{"from": {"lng": X0, "lat": Y0 + 0.0005}})
+    g = (await db.execute(text("SELECT ST_AsGeoJSON(geom) FROM net_cables WHERE id = :id"),
+                          {"id": uuid.UUID(r["operation"]["cable_id"])})).scalar_one()
+    assert mid in json.loads(g)["coordinates"]
+    # Undo takes the whole cable back in one step
+    await operations.undo(db, TENANT, CALLER, design)
+    assert await row(db, "net_cables", r["operation"]["cable_id"]) is None
+    # A malformed bend is refused, nothing drawn
+    with pytest.raises(HTTPException) as exc:
+        await op(db, design, op="DRAW_CABLE", cable_category="BOX_TO_BOX", route="straight", to=end, via=[[X0]],
+                 **{"from": start})
+    assert "via must be" in exc.value.detail

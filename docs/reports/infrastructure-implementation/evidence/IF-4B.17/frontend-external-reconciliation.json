@@ -1,0 +1,34 @@
+{
+  "preserved_external_changes": {
+    "e2e/helpers.ts": {
+      "baseline_sha256": "6034c55c2185f7566000cad458d118333fd1843504a7eb227e9135fdf9a63d9f",
+      "current_sha256": "5cd8a8fc6b7a8145213a12c4322a5f2c9073d4feafe3b963f261dc823793ac33"
+    },
+    "e2e/.artifacts/report/index.html": {
+      "baseline_sha256": "b1e4d40b237ab5cb08a6d896a11d71c76b52d2e50aeae68d659e791b8fcedbc4",
+      "current_sha256": "588f50f746058ef6daa08dcf8ada7ef4526491ca9a94da92956f2d8c8055db81"
+    },
+    "shared-types/index.ts": {
+      "baseline_sha256": "c3a0d9a2db76e53adab49d61d62c900f2e4dc5d70f574ba7a1028f0f16ee1e28",
+      "current_sha256": "82f40bc400c10e48475ecce10b223a0d7067747781c22a29349af05e6c1e862d"
+    },
+    "src/api/design.api.ts": {
+      "baseline_sha256": "3ce2f6806ec0f13a89e2d52fc5e6ad1464be47ef87ac4ccc4f06a1cd1e0b2a6c",
+      "current_sha256": "1a1466117a3189e4a7c6abaa47b75ecc3c731b35a1e6947f6ee7c6605c6221a5"
+    },
+    "src/features/network-map/design/DeploymentDrawer.tsx": {
+      "baseline_sha256": "9d26de2116196e83110a70214a8ca9f837b2fefa08081f06ebf691e3d0c84125",
+      "current_sha256": "b9450088b2af249830a91ab74cfeb1ff6360685533c61afc1d31614c9861130a"
+    },
+    "src/features/network-map/design/Design.module.css": {
+      "baseline_sha256": "e490f5dfbbe58d918d8c14b0d9e144a8deee9d187e6e0e681111375f0be52674",
+      "current_sha256": "1ab804f8561af58f0b5bed4a8cf9109c9104fdd5adecb685e926b09d2e4be5b4"
+    },
+    "src/features/network-map/design/designQueries.ts": {
+      "baseline_sha256": "27538f0e4e6d85e936dbf356912cc6417e8408dadc9dcabea76b62617b6bae2c",
+      "current_sha256": "911478770f23edf78dd77e0175ec38c2da61a00943fdb062f9c58bd3e48bbde2"
+    }
+  },
+  "other_workstream_files_overwritten": false,
+  "generated_artifacts_excluded_from_next_capture": true
+}

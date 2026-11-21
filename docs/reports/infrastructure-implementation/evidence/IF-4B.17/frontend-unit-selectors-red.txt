@@ -1,0 +1,925 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.5 C:/Users/David/Desktop/Devop/gis/.worktrees/opsyn-infra-field-collection/.if-tools/workspace/ec76c9577c614505/frontend
+
+ ❯ src/features/field-collection/CollectionWorkspacePage.test.tsx (5 tests | 2 failed) 2632ms
+   ❯ assigned collection workspace (5)
+     × allows a server-authorized reviewer at staff level and waits for persisted acceptance 503ms
+     × does not report successful capture after provider failure 1021ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/field-collection/CollectionWorkspacePage.test.tsx > assigned collection workspace > allows a server-authorized reviewer at staff level and waits for persisted acceptance
+TestingLibraryElementError: Unable to find an accessible element with the role "combobox" and name "Review decision"
+
+Here are the accessible roles:
+
+  button:
+
+  Name "":
+  [36m<span[39m
+    [33mdata-floating-ui-focus-guard[39m=[32m""[39m
+    [33mdata-type[39m=[32m"inside"[39m
+    [33mrole[39m=[32m"button"[39m
+    [33mstyle[39m=[32m"border: 0px; height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: fixed; white-space: nowrap; width: 1px; top: 0px; left: 0px;"[39m
+    [33mtabindex[39m=[32m"0"[39m
+  [36m/>[39m
+
+  Name "Close":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Close"[39m
+    [33mclass[39m=[32m"liquid-glass-item _close_f1265b"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Confirm review":
+  [36m<button[39m
+    [33mclass[39m=[32m"_btn_947cf7 _primary_947cf7 _md_947cf7"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mtype[39m=[32m"submit"[39m
+  [36m/>[39m
+
+  Name "Refresh evidence":
+  [36m<button[39m
+    [33mclass[39m=[32m"_btn_947cf7 _secondary_947cf7 _md_947cf7"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<span[39m
+    [33mdata-floating-ui-focus-guard[39m=[32m""[39m
+    [33mdata-type[39m=[32m"inside"[39m
+    [33mrole[39m=[32m"button"[39m
+    [33mstyle[39m=[32m"border: 0px; height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: fixed; white-space: nowrap; width: 1px; top: 0px; left: 0px;"[39m
+    [33mtabindex[39m=[32m"0"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  dialog:
+
+  Name "Field evidence for FAT-042":
+  [36m<div[39m
+    [33maria-labelledby[39m=[32m":r8:"[39m
+    [33mclass[39m=[32m"liquid-glass liquid-glass--modal _panel_f1265b _lg_f1265b"[39m
+    [33mdata-floating-ui-focusable[39m=[32m""[39m
+    [33mdata-status[39m=[32m"open"[39m
+    [33mid[39m=[32m":ra:"[39m
+    [33mrole[39m=[32m"dialog"[39m
+    [33mtabindex[39m=[32m"-1"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  banner:
+
+  Name "":
+  [36m<header[39m
+    [33mclass[39m=[32m"_header_f1265b"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  heading:
+
+  Name "Field evidence for FAT-042":
+  [36m<h2[39m
+    [33mclass[39m=[32m"_title_f1265b"[39m
+    [33mid[39m=[32m":r8:"[39m
+  [36m/>[39m
+
+  Name "Attachments":
+  [36m<h3 />[39m
+
+  Name "Review field position":
+  [36m<h3 />[39m
+
+  --------------------------------------------------
+  term:
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  Name "":
+  [36m<dt />[39m
+
+  --------------------------------------------------
+  definition:
+
+  Name "":
+  [36m<dd[39m
+    [33mclass[39m=[32m"_reference_12f9b4"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  Name "":
+  [36m<dd />[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p />[39m
+
+  Name "":
+  [36m<p />[39m
+
+  --------------------------------------------------
+  combobox:
+
+  Name "Review decision Choose a decision":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"listbox"[39m
+    [33maria-labelledby[39m=[32m"review-decision-label review-decision-value"[39m
+    [33mclass[39m=[32m"_trigger_ac74d2"[39m
+    [33mid[39m=[32m"review-decision"[39m
+    [33mrole[39m=[32m"combobox"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "Review note":
+  [36m<textarea[39m
+    [33mclass[39m=[32m"_input_c49ef1"[39m
+    [33mid[39m=[32m"review-note"[39m
+    [33mmaxlength[39m=[32m"2000"[39m
+    [33mname[39m=[32m"review-note"[39m
+    [33mrows[39m=[32m"3"[39m
+    [33mstyle[39m=[32m"min-height: 72px;"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body[39m
+  [33mstyle[39m=[32m"overflow: hidden; --floating-ui-scrollbar-width: 1024px; padding-right: 1024px;"[39m
+[36m>[39m
+  [36m<div[39m
+    [33maria-hidden[39m=[32m"true"[39m
+    [33mdata-floating-ui-inert[39m=[32m""[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"_page_cbe703"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"_inner_cbe703 _default_cbe703"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"_header_cbe703"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_headings_cbe703"[39m
+          [36m>[39m
+            [36m<h1[39m
+              [33mclass[39m=[32m"_h1_cbe703"[39m
+            [36m>[39m
+              [0mField collection: FAT-042[0m
+            [36m</h1>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"_lede_cbe703"[39m
+            [36m>[39m
+              [0mPCC migration: Market Street[0m
+            [36m</p>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_actions_cbe703"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"_btn_947cf7 _secondary_947cf7 _md_947cf7"[39m
+            [36m>[39m
+              [0mRefresh work[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</header>[39m
+        [36m<a[39m
+          [33mdata-discover[39m=[32m"true"[39m
+          [33mhref[39m=[32m"/field-collection"[39m
+        [36m>[39m
+          [0mBack to assignments[0m
+        [36m</a>[39m
+        [36m<dl[39m
+          [33mclass[39m=[32m"_facts_12f9b4"[39m
+        [36m>[39m
+          [36m<div>[39m
+            [36m<dt>[39m
+              [0mForm[0m
+            [36m</dt>[39m
+            [36m<dd[39m
+              [33mclass[39m=[32m"_reference_12f9b4"[39m
+            [36m>[39m
+              [0mpublished-position-form[0m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<dt>[39m
+              [0mVersion[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [0m1[0m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<dt>[39m
+              [0mCollection[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [0mActive[0m
+            [36m</dd>[39m
+          [36m</div>[39m
+        [36m</dl>[39m
+        [36m<h2>[39m
+          [0mReceived evidence[0m
+        [36m</h2>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"_wrap_28b1fa"[39m
+        [36m>[39m
+          [36m<ul[39m
+            [33maria-label[39m=[32m"Received field evidence"[39m
+            [33mclass[39m=[32m"_cards_28b1fa"[39m
+          [36m>[39m
+            [36m<li[39m
+              [33mclass[39m=[32m"_card_28b1fa "[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"_cardHead_28b1fa"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"_cardTitle_28b1fa"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"_reference_12f9b4"[39m
+                  [36m>[39m
+                    [0muuid:00000000-0000-4000-8000-000000000001[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"_cardFields_28b1fa"[39m
+              [36m>[39m
+                [36m<dt>[39m
+                  [0mEvidence[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mReady to forward[0m
+                [36m</dd>[39m
+                [36m<dt>[39m
+                  [0mSeparate review[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mAwaiting separate review[0m
+                [36m</dd>[39m
+                [36m<dt>[39m
+                  [0mActions[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"_actions_12f9b4"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"_btn_947cf7 _secondary_947cf7 _md_947cf7"[39m
+                    [36m>[39m
+                      [0mView evidence[0m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</dd>[39m
+              [36m</dl>[39m
+            [36m</li>[39m
+          [36m</ul>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mdata-floating-ui-portal[39m=[32m""[39m
+    [33mid[39m=[32m":rc:"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"liquid-glass-scrim _scrim_f1265b"[39m
+      [33mdata-align[39m=[32m"center"[39m
+      [33mdata-status[39m=[32m"open"[39m
+      [33mstyle[39m=[32m"position: fixed; overflow: auto; top: 0px; right: 0px; bottom: 0px; left: 0px;"[39m
+    [36m>[39m
+      [36m<span[39m
+        [33mdata-floating-ui-focus-guard[39m=[32m""[39m
+        [33mdata-type[39m=[32m"inside"[39m
+        [33mrole[39m=[32m"button"[39m
+        [33mstyle[39m=[32m"border: 0px; height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: fixed; white-space: nowrap; width: 1px; top: 0px; left: 0px;"[39m
+        [33mtabindex[39m=[32m"0"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33maria-labelledby[39m=[32m":r8:"[39m
+        [33mclass[39m=[32m"liquid-glass liquid-glass--modal _panel_f1265b _lg_f1265b"[39m
+        [33mdata-floating-ui-focusable[39m=[32m""[39m
+        [33mdata-status[39m=[32m"open"[39m
+        [33mid[39m=[32m":ra:"[39m
+        [33mrole[39m=[32m"dialog"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"_header_f1265b"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_headings_f1265b"[39m
+          [36m>[39m
+            [36m<h2[39m
+              [33mclass[39m=[32m"_title_f1265b"[39m
+              [33mid[39m=[32m":r8:"[39m
+            [36m>[39m
+              [0mField evidence for FAT-042[0m
+            [36m</h2>[39m
+          [36m</div>[39m
+          [36m<button[39m
+            [33maria-label[39m=[32m"Close"[39m
+            [33mclass[39m=[32m"liquid-glass-item _close_f1265b"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-x"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"18"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"18"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M18 6 6 18"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m6 6 12 12"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</button>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"_body_f1265b"[39m
+        [36m>[39m
+          [36m<dl[39m
+            [33mclass[39m=[32m"_facts_12f9b4"[39m
+          [36m>[39m
+            [36m<div>[39m
+              [36m<dt>[39m
+                [0mSubmission[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"_reference_12f9b4"[39m
+              [36m>[39m
+                [0muuid:00000000-0000-4000-8000-000000000001[0m
+              [36m</dd>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<dt>[39m
+                [0mEvidence[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mReady to forward[0m
+              [36m</dd>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<dt>[39m
+                [0mCurrent position[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0m6.500000, 3.400000 (latitude, longitude)[0m
+              [36m</dd>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<dt>[39m
+                [0mReported position[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0m6.500010, 3.400010 (latitude, longitude)[0m
+              [36m</dd>[39m
+            [36m</div>[39m
+          [36m</dl>[39m
+          [36m<h3>[39m
+            [0mAttachments[0m
+          [36m</h3>[39m
+          [36m<p>[39m
+            [0m0[0m
+            [0m of [0m
+            [0m0[0m
+            [0m expected attachments retained.[0m
+          [36m</p>[39m
+          [36m<form[39m
+            [33mclass[39m=[32m"_review_12f9b4"[39m
+          [36m>[39m
+            [36m<h3>[39m
+              [0mReview field position[0m
+            [36m</h3>[39m
+            [36m<p>[39m
+              [0mConfirm whether this evidence should update the assigned asset.[0m
+            [36m</p>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"_field_ac74d2"[39m
+            [36m>[39m
+              [36m<label[39m
+                [33mclass[39m=[32m"_label_ac74d2"[39m
+                [33mfor[39m=[32m"review-decision"[39m
+                [33mid[39m=[32m"review-decision-label"[39m
+              [36m>[39m
+                [0mReview decision[0m
+              [36m</label>[39m
+              [36m<button[39m
+                [33maria-expanded[39m=[32m"false"[39m
+                [33maria-haspopup[39m=[32m"listbox"[39m
+                [33maria-labelledby[39m=[32m"review-decision-label review-decision-value"[39m
+                [33mclass[39m=[32m"_trigger_ac74d2"[39m
+                [33mid[39m=[32m"review-decision"[39m
+                [33mrole[39m=[32m"combobox"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"_value_ac74d2 _placeholder_ac74d2"[39m
+                  [33mid[39m=[32m"review-decision-value"[39m
+                [36m>[39m
+                  [0mChoose a decision[0m
+                [36m</span>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-chevron-down _chevron_ac74d2"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"16"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"16"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"m6 9 6 6 6-6"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+              [36m</button>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"_field_c49ef1"[39m
+            [36m>[39m
+              [36m<label[39m
+                [33mclass[39m=[32m"_label_c49ef1"[39m
+                [33mfor[39m=[32m"review-note"[39m
+              [36m>[39m
+                [0mReview note[0m
+              [36m</label>[39m
+              [36m<textarea[39m
+                [33mclass[39m=[32m"_input_c49ef1"[39m
+                [33mid[39m=[32m"review-note"[39m
+                [33mmaxlength[39m=[32m"2000"[39m
+                [33mname[39m=[32m"review-note"[39m
+                [33mrows[39m=[32m"3"[39m
+                [33mstyle[39m=[32m"min-height: 72px;"[39m
+              [36m/>[39m
+            [36m</div>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"_btn_947cf7 _primary_947cf7 _md_947cf7"[39m
+              [33mdisabled[39m=[32m""[39m
+              [33mtype[39m=[32m"submit"[39m
+            [36m>[39m
+              [0mConfirm review[0m
+            [36m</button>[39m
+          [36m</form>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"_btn_947cf7 _secondary_947cf7 _md_947cf7"[39m
+          [36m>[39m
+            [0mRefresh evidence[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<span[39m
+        [33mdata-floating-ui-focus-guard[39m=[32m""[39m
+        [33mdata-type[39m=[32m"inside"[39m
+        [33mrole[39m=[32m"button"[39m
+        [33mstyle[39m=[32m"border: 0px; height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: fixed; white-space: nowrap; width: 1px; top: 0px; left: 0px;"[39m
+        [33mtabindex[39m=[32m"0"[39m
+      [36m/>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/features/field-collection/CollectionWorkspacePage.test.tsx:68:29
+     66|     const confirm = await screen.findByRole('button', { name: 'Confirm…
+     67|     expect(confirm).toBeDisabled();
+     68|     await user.click(screen.getByRole('combobox', { name: 'Review deci…
+       |                             ^
+     69|     await user.click(await screen.findByRole('option', { name: 'Accept…
+     70|     await user.click(confirm);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/features/field-collection/CollectionWorkspacePage.test.tsx > assigned collection workspace > does not report successful capture after provider failure
+TestingLibraryElementError: Unable to find a label with the text of: Source submission ID
+
+Ignored nodes: comments, script, style
+[36m<body[39m
+  [33mstyle[39m=[32m""[39m
+[36m>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"_page_cbe703"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"_inner_cbe703 _default_cbe703"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"_header_cbe703"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_headings_cbe703"[39m
+          [36m>[39m
+            [36m<h1[39m
+              [33mclass[39m=[32m"_h1_cbe703"[39m
+            [36m>[39m
+              [0mField collection: FAT-042[0m
+            [36m</h1>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"_lede_cbe703"[39m
+            [36m>[39m
+              [0mPCC migration: Market Street[0m
+            [36m</p>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_actions_cbe703"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"_btn_947cf7 _secondary_947cf7 _md_947cf7"[39m
+            [36m>[39m
+              [0mRefresh work[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</header>[39m
+        [36m<a[39m
+          [33mdata-discover[39m=[32m"true"[39m
+          [33mhref[39m=[32m"/field-collection"[39m
+        [36m>[39m
+          [0mBack to assignments[0m
+        [36m</a>[39m
+        [36m<dl[39m
+          [33mclass[39m=[32m"_facts_12f9b4"[39m
+        [36m>[39m
+          [36m<div>[39m
+            [36m<dt>[39m
+              [0mForm[0m
+            [36m</dt>[39m
+            [36m<dd[39m
+              [33mclass[39m=[32m"_reference_12f9b4"[39m
+            [36m>[39m
+              [0mpublished-position-form[0m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<dt>[39m
+              [0mVersion[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [0m1[0m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<dt>[39m
+              [0mCollection[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [0mActive[0m
+            [36m</dd>[39m
+          [36m</div>[39m
+        [36m</dl>[39m
+        [36m<form[39m
+          [33mclass[39m=[32m"_capture_12f9b4"[39m
+        [36m>[39m
+          [36m<h2>[39m
+            [0mRetrieve a field submission[0m
+          [36m</h2>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_field_c49ef1"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"_label_c49ef1"[39m
+              [33mfor[39m=[32m"source-submission-id"[39m
+            [36m>[39m
+              [0mSource submission ID[0m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"_required_c49ef1"[39m
+              [36m>[39m
+                [0m*[0m
+              [36m</span>[39m
+            [36m</label>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"_control_c49ef1"[39m
+            [36m>[39m
+              [36m<input[39m
+                [33maria-describedby[39m=[32m"source-submission-id-message"[39m
+                [33mclass[39m=[32m"_input_c49ef1"[39m
+                [33mid[39m=[32m"source-submission-id"[39m
+                [33mmaxlength[39m=[32m"128"[39m
+                [33mname[39m=[32m"source-submission-id"[39m
+                [33mrequired[39m=[32m""[39m
+                [33mtype[39m=[32m"text"[39m
+                [33mvalue[39m=[32m""[39m
+              [36m/>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"_message_c49ef1 "[39m
+              [33mid[39m=[32m"source-submission-id-message"[39m
+            [36m>[39m
+              [0mCopy the submission instance ID from your collection server. Attachments must finish uploading before evidence can be forwarded.[0m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"_btn_947cf7 _primary_947cf7 _md_947cf7"[39m
+            [33mdisabled[39m=[32m""[39m
+            [33mtype[39m=[32m"submit"[39m
+          [36m>[39m
+            [0mRetrieve submission[0m
+          [36m</button>[39m
+        [36m</form>[39m
+        [36m<h2>[39m
+          [0mReceived evidence[0m
+        [36m</h2>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"_wrap_28b1fa"[39m
+        [36m>[39m
+          [36m<ul[39m
+            [33maria-label[39m=[32m"Received field evidence"[39m
+            [33mclass[39m=[32m"_cards_28b1fa"[39m
+          [36m>[39m
+            [36m<li[39m
+              [33mclass[39m=[32m"_card_28b1fa "[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"_cardHead_28b1fa"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"_cardTitle_28b1fa"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"_reference_12f9b4"[39m
+                  [36m>[39m
+                    [0muuid:00000000-0000-4000-8000-000000000001[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"_cardFields_28b1fa"[39m
+              [36m>[39m
+                [36m<dt>[39m
+                  [0mEvidence[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mReady to forward[0m
+                [36m</dd>[39m
+                [36m<dt>[39m
+                  [0mSeparate review[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mAwaiting separate review[0m
+                [36m</dd>[39m
+                [36m<dt>[39m
+                  [0mActions[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"_actions_12f9b4"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"_btn_947cf7 _secondary_947cf7 _md_947cf7"[39m
+                    [36m>[39m
+                      [0mView evidence[0m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</dd>[39m
+              [36m</dl>[39m
+            [36m</li>[39m
+          [36m</ul>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body[39m
+  [33mstyle[39m=[32m""[39m
+[36m>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"_page_cbe703"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"_inner_cbe703 _default_cbe703"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"_header_cbe703"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_headings_cbe703"[39m
+          [36m>[39m
+            [36m<h1[39m
+              [33mclass[39m=[32m"_h1_cbe703"[39m
+            [36m>[39m
+              [0mField collection: FAT-042[0m
+            [36m</h1>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"_lede_cbe703"[39m
+            [36m>[39m
+              [0mPCC migration: Market Street[0m
+            [36m</p>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_actions_cbe703"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"_btn_947cf7 _secondary_947cf7 _md_947cf7"[39m
+            [36m>[39m
+              [0mRefresh work[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</header>[39m
+        [36m<a[39m
+          [33mdata-discover[39m=[32m"true"[39m
+          [33mhref[39m=[32m"/field-collection"[39m
+        [36m>[39m
+          [0mBack to assignments[0m
+        [36m</a>[39m
+        [36m<dl[39m
+          [33mclass[39m=[32m"_facts_12f9b4"[39m
+        [36m>[39m
+          [36m<div>[39m
+            [36m<dt>[39m
+              [0mForm[0m
+            [36m</dt>[39m
+            [36m<dd[39m
+              [33mclass[39m=[32m"_reference_12f9b4"[39m
+            [36m>[39m
+              [0mpublished-position-form[0m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<dt>[39m
+              [0mVersion[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [0m1[0m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<dt>[39m
+              [0mCollection[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [0mActive[0m
+            [36m</dd>[39m
+          [36m</div>[39m
+        [36m</dl>[39m
+        [36m<form[39m
+          [33mclass[39m=[32m"_capture_12f9b4"[39m
+        [36m>[39m
+          [36m<h2>[39m
+            [0mRetrieve a field submission[0m
+          [36m</h2>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_field_c49ef1"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"_label_c49ef1"[39m
+              [33mfor[39m=[32m"source-submission-id"[39m
+            [36m>[39m
+              [0mSource submission ID[0m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"_required_c49ef1"[39m
+              [36m>[39m
+                [0m*[0m
+              [36m</span>[39m
+            [36m</label>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"_control_c49ef1"[39m
+            [36m>[39m
+              [36m<input[39m
+                [33maria-describedby[39m=[32m"source-submission-id-message"[39m
+                [33mclass[39m=[32m"_input_c49ef1"[39m
+                [33mid[39m=[32m"source-submission-id"[39m
+                [33mmaxlength[39m=[32m"128"[39m
+                [33mname[39m=[32m"source-submission-id"[39m
+                [33mrequired[39m=[32m""[39m
+                [33mtype[39m=[32m"text"[39m
+                [33mvalue[39m=[32m""[39m
+              [36m/>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"_message_c49ef1 "[39m
+              [33mid[39m=[32m"source-submission-id-message"[39m
+            [36m>[39m
+              [0mCopy the submission instance ID from your collection server. Attachments must finish uploading before evidence can be forwarded.[0m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"_btn_947cf7 _primary_947cf7 _md_947cf7"[39m
+            [33mdisabled[39m=[32m""[39m
+            [33mtype[39m=[32m"submit"[39m
+          [36m>[39m
+            [0mRetrieve submission[0m
+          [36m</button>[39m
+        [36m</form>[39m
+        [36m<h2>[39m
+          [0mReceived evidence[0m
+        [36m</h2>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"_wrap_28b1fa"[39m
+        [36m>[39m
+          [36m<ul[39m
+            [33maria-label[39m=[32m"Received field evidence"[39m
+            [33mclass[39m=[32m"_cards_28b1fa"[39m
+          [36m>[39m
+            [36m<li[39m
+              [33mclass[39m=[32m"_card_28b1fa "[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"_cardHead_28b1fa"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"_cardTitle_28b1fa"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"_reference_12f9b4"[39m
+                  [36m>[39m
+                    [0muuid:00000000-0000-4000-8000-000000000001[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+              [36m<dl[39m
+                [33mclass[39m=[32m"_cardFields_28b1fa"[39m
+              [36m>[39m
+                [36m<dt>[39m
+                  [0mEvidence[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mReady to forward[0m
+                [36m</dd>[39m
+                [36m<dt>[39m
+                  [0mSeparate review[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [0mAwaiting separate review[0m
+                [36m</dd>[39m
+                [36m<dt>[39m
+                  [0mActions[0m
+                [36m</dt>[39m
+                [36m<dd>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"_actions_12f9b4"[39m
+                  [36m>[39m
+                    [36m<button[39m
+                      [33mclass[39m=[32m"_btn_947cf7 _secondary_947cf7 _md_947cf7"[39m
+                    [36m>[39m
+                      [0mView evidence[0m
+                    [36m</button>[39m
+                  [36m</div>[39m
+                [36m</dd>[39m
+              [36m</dl>[39m
+            [36m</li>[39m
+          [36m</ul>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/features/field-collection/CollectionWorkspacePage.test.tsx:103:32
+    101|     api.capture.mockRejectedValue(new Error('Collection provider is un…
+    102|     const user = userEvent.setup(); mount();
+    103|     const input = await screen.findByLabelText('Source submission ID');
+       |                                ^
+    104|     await user.type(input, 'uuid:00000000-0000-4000-8000-000000000009'…
+    105|     await user.click(screen.getByRole('button', { name: 'Retrieve subm…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 3 passed (5)
+   Start at  19:30:42
+   Duration  9.68s (environment 30%, tests 29%, transform 16%, import 14%, setup 10%)
+

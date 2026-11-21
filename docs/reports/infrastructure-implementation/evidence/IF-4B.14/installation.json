@@ -1,0 +1,7 @@
+{
+  "default_graph_head": "if_collection_0002",
+  "core_review_access_before_activation": true,
+  "raw_write_before_activation": false,
+  "explicit_restricted_roles_bound": true,
+  "immutable_v0001_rewritten": false
+}

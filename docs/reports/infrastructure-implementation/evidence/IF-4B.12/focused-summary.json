@@ -1,0 +1,9 @@
+{
+  "tests_run": 82,
+  "skipped": 0,
+  "python": "3.14.4 (tags/v3.14.4:23116f9, Apr  7 2026, 14:10:54) [MSC v.1944 64 bit (AMD64)]",
+  "semantic_red_detected": true,
+  "xml_sha256": "55ef6721f1df637ecb5227a2729e4fcfa15f03ddb0ae196286a7c0d9951bae64",
+  "odk_valid": true,
+  "odk_jar_sha256": "92756ea4aed195355a07e5572f025f0921a31282387a870ae63e1f5cdf37e0c3"
+}

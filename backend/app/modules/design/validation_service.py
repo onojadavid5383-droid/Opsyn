@@ -69,7 +69,7 @@ SELECT a.id AS asset_id, a.asset_code, r.change_kind,
        CASE WHEN a.deleted_at IS NOT NULL THEN 'deleted'
             WHEN a.lifecycle_status = 'RETIRED' THEN 'retired'
             WHEN a.design_id IS NOT NULL THEN 'no longer in the live network' END AS gone,
-       (r.change_kind <> 'REUSE' AND a.updated_at > r.base_updated_at) AS stale,
+       (r.change_kind <> 'REUSE' AND a.updated_at IS DISTINCT FROM r.base_updated_at) AS stale,
        CASE WHEN r.change_kind = 'RETIRE' AND a.lifecycle_status NOT IN ('ACTIVE', 'FAULTY', 'RETIRED')
             THEN a.lifecycle_status END AS not_retirable,
        CASE WHEN r.change_kind = 'MODIFY' AND (r.proposed->>'capacity') IS NOT NULL AND a.used_capacity IS NOT NULL

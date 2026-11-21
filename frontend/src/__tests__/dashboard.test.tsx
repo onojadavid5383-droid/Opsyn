@@ -91,7 +91,6 @@ vi.mock('../api/index', () => {
     ]) },
     dashboardApi: { getSummary: vi.fn().mockResolvedValue({ tasks: { open: 57, overdue: 7, today: 5 }, infrastructure: { total_nodes: 0, active_nodes: 0 } }) },
     infrastructureApi: {
-      getUtilisation: vi.fn().mockResolvedValue([{ site_id: 's', name: 'Lekki POP', used: 482, total: 512, utilisation_pct: 94 }]),
       // The Command Center map uses the lightweight dashboard endpoint (sites + OLTs only).
       getDashboardMap: vi.fn().mockResolvedValue({ sites: [], olts: [{ id: 'l1', name: 'OLT-A', latitude: 6.4, longitude: 3.4 }] }),
     },
@@ -104,6 +103,10 @@ vi.mock('../api/index', () => {
     activityApi: { getGlobalFeed: vi.fn().mockResolvedValue({ items: [] }) },
   };
 });
+// Port utilisation comes from the live network since 6.2 (the legacy site register is retired)
+vi.mock('../api/network.api', () => ({ networkApi: { liveUtilisation: vi.fn().mockResolvedValue([
+  { id: 'a', asset_code: 'OLT-LEKKI', asset_type: 'OLT', name: 'Lekki OLT', status: 'ACTIVE', used: 482, total: 512, utilisation_pct: 94 },
+]) } }));
 vi.mock('../api/tasks.api', () => ({ tasksApi: { getBoard: vi.fn().mockResolvedValue({ overdue: [], today: [], this_week: [], backlog: [] }) } }));
 
 describe('Command Center', { timeout: 20_000 }, () => {
@@ -129,9 +132,9 @@ describe('Command Center', { timeout: 20_000 }, () => {
     expect(sla[1]).toMatch(/^1h 3[45]m left$/);
   });
 
-  it('never reports a made-up availability when there are no nodes', async () => {
+  it('never reports a made-up availability when there are no live devices', async () => {
     await renderPage();
-    await waitFor(() => expect(screen.getByText('No nodes registered yet')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('No live network devices yet')).toBeInTheDocument());
     expect(screen.queryByText(/100(\.0)?/)).not.toBeInTheDocument();
   });
 
@@ -145,5 +148,20 @@ describe('Command Center', { timeout: 20_000 }, () => {
     await renderPage();
     await waitFor(() => expect(screen.getByTestId('mini-map')).toBeInTheDocument());
     expect(screen.getByText(/1 critical/)).toBeInTheDocument();
+  });
+});
+
+describe('Command Center on the live network (6.2)', { timeout: 20_000 }, () => {
+  it('shows live device port utilisation, by asset code', async () => {
+    const { default: DashboardPage } = await import('../pages/dashboard/DashboardPage');
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter><DashboardPage /></MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('Device capacity')).toBeInTheDocument());
+    // the KPI: 482 allocated of 512 serving ports
+    const kpi = await screen.findByText('Port utilisation');
+    await waitFor(() => expect(within(kpi.closest('a, article, div[class]')!.parentElement!).getByText('94')).toBeInTheDocument());
   });
 });

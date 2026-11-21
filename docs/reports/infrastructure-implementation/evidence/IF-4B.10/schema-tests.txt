@@ -1,0 +1,12 @@
+test_01_empty_round_trip_preserves_existing_public_schema_and_data (test_field_collection_migrations_db.SchemaMigrationJourney.test_01_empty_round_trip_preserves_existing_public_schema_and_data) ... ok
+test_02_existing_namespace_and_mid_upgrade_failure_leave_no_partial_installation (test_field_collection_migrations_db.SchemaMigrationJourney.test_02_existing_namespace_and_mid_upgrade_failure_leave_no_partial_installation) ... ok
+test_03_cross_tenant_actor_fk_and_rls (test_field_collection_migrations_db.SchemaMigrationJourney.test_03_cross_tenant_actor_fk_and_rls) ... ok
+test_04_nonempty_evidence_namespace_refuses_downgrade (test_field_collection_migrations_db.SchemaMigrationJourney.test_04_nonempty_evidence_namespace_refuses_downgrade) ... ok
+test_05_distinct_role_grants_preserve_immutable_evidence_and_events (test_field_collection_migrations_db.SchemaMigrationJourney.test_05_distinct_role_grants_preserve_immutable_evidence_and_events) ... ok
+test_06_unsafe_role_configuration_rolls_back_entire_upgrade (test_field_collection_migrations_db.SchemaMigrationJourney.test_06_unsafe_role_configuration_rolls_back_entire_upgrade) ... ok
+test_07_existing_legacy_source_marker_refuses_installation (test_field_collection_migrations_db.SchemaMigrationJourney.test_07_existing_legacy_source_marker_refuses_installation) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 130.197s
+
+OK

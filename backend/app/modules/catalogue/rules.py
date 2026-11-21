@@ -11,7 +11,7 @@
 #                     add specificity), then the higher priority, then the
 #                     oldest rule (stable). No match -> None ("unmapped").
 #   classify_length   DC-23: the smallest length class that fits a run's
-#                     ENGINEERING length (+ the class's min spare); a run is
+#                     actual route length (+ the class's min spare); a run is
 #                     never split; beyond the largest class -> the bulk
 #                     (per metre) class if one exists, else None. Classes for
 #                     the run's exact fibre count take precedence over
@@ -77,7 +77,7 @@ class Classified:
     reason: str
 
 
-def classify_length(cable_category: str, fiber_count: int | None, engineering_m: Decimal,
+def classify_length(cable_category: str, fiber_count: int | None, route_m: Decimal,
                     classes: Iterable[LengthClass]) -> Classified:
     pool = [c for c in classes if c.cable_category == cable_category]
     exact = [c for c in pool if c.fiber_count is not None and c.fiber_count == fiber_count]
@@ -86,12 +86,12 @@ def classify_length(cable_category: str, fiber_count: int | None, engineering_m:
         return Classified(None, False, "no length classes for this cable")
     sized = sorted((c for c in pool if c.max_length_m is not None), key=lambda c: c.max_length_m)
     for c in sized:
-        if engineering_m + c.min_spare_m <= c.max_length_m:
-            return Classified(c, False, f"{engineering_m} m -> {c.max_length_m} m class")
+        if route_m + c.min_spare_m <= c.max_length_m:
+            return Classified(c, False, f"{route_m} m -> {c.max_length_m} m class")
     bulk = next((c for c in pool if c.max_length_m is None), None)
     if bulk is not None:
-        return Classified(bulk, True, f"{engineering_m} m is beyond the largest class: bulk cable per metre")
-    return Classified(None, False, f"{engineering_m} m is beyond the largest class and no bulk product is set")
+        return Classified(bulk, True, f"{route_m} m is beyond the largest class: bulk cable per metre")
+    return Classified(None, False, f"{route_m} m is beyond the largest class and no bulk product is set")
 
 
 @dataclass(frozen=True)

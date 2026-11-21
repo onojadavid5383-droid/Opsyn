@@ -5,6 +5,9 @@
 #     connections): exactly one decision lands, the other gets 409
 #   - a decision on a request whose design version is no longer current
 #     (the design was reopened) is refused (409) and changes nothing
+#   - reopening withdraws the superseded version's pending BOQ request, so the
+#     next approved version's BOQ can be submitted (chunk 3.7: it used to stay
+#     PENDING forever and the resubmission failed with a unique-constraint 500)
 # The concurrency case needs committed data visible to both connections:
 # it builds its own project and design and deletes them afterwards.
 # ============================================================
@@ -110,10 +113,22 @@ async def test_a_request_for_an_earlier_version_is_refused(engine):
             await approval.reopen(db, T, eng, await service.load_design(db, T, str(design_id)))   # a new current version
             with pytest.raises(HTTPException) as exc:
                 await approval.decide(db, T, admin, boq["id"], "APPROVE", None)
-            assert exc.value.status_code == 409 and "earlier version" in exc.value.detail
+            assert exc.value.status_code == 409, exc.value.detail
             status_ = (await db.execute(text("SELECT status FROM approval_requests WHERE id = :r"),
                                         {"r": uuid.UUID(boq["id"])})).scalar_one()
-            assert status_ == "PENDING"
+            assert status_ == "WITHDRAWN"                                  # superseded by the reopen, never approved
+            baseline = (await db.execute(text("SELECT boq_status FROM project_boq WHERE approval_request_id = :r"),
+                                         {"r": uuid.UUID(boq["id"])})).scalar_one()
+            assert baseline == "withdrawn"
+            # the next approved version's BOQ can be submitted and decided
+            d = await service.load_design(db, T, str(design_id))
+            again = await approval.submit_design(db, T, eng, d, "after reopening")
+            for _ in range(2):
+                await approval.decide(db, T, admin, again["id"], "APPROVE", None)
+            boq2 = await approval.submit_boq(db, T, eng, await service.load_design(db, T, str(design_id)), None)
+            for _ in range(2):
+                await approval.decide(db, T, admin, boq2["id"], "APPROVE", None)
+            assert (await approval.gate(db, T, await service.load_design(db, T, str(design_id))))["boq"] == "APPROVED"
         finally:
             await db.close()
             await trans.rollback()

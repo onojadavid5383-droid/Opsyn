@@ -1,0 +1,32 @@
+ Container opsyn-mr-ci-test-redis-1 Running 
+ Container opsyn-mr-ci-test-db-1 Running 
+ Container opsyn-mr-ci-test-db-1 Waiting 
+ Container opsyn-mr-ci-test-redis-1 Waiting 
+ Container opsyn-mr-ci-test-redis-1 Healthy 
+ Container opsyn-mr-ci-test-db-1 Healthy 
+ Container opsyn-mr-ci-tests-run-7f2ae437a7e3 Creating 
+ Container opsyn-mr-ci-tests-run-7f2ae437a7e3 Created 
+== mutation 1: no over-return check
+FAILED tests/integration/test_material_movements_db.py::test_a_return_cannot_exceed_what_is_out
+FAILED tests/integration/test_material_movements_db.py::test_installed_excludes_the_spare_and_unaccounted_reconciles
+FAILED tests/integration/test_material_movements_db.py::test_after_acceptance_only_returns_and_the_spare_shows_against_the_baseline
+3 failed, 3 passed in 3.20s
+== mutation 2: retry not deduplicated
+FAILED tests/integration/test_material_movements_db.py::test_issue_is_checked_and_a_retry_returns_the_first_record
+FAILED tests/integration/test_material_movements_db.py::test_a_return_cannot_exceed_what_is_out
+FAILED tests/integration/test_material_movements_db.py::test_installed_excludes_the_spare_and_unaccounted_reconciles
+FAILED tests/integration/test_material_movements_db.py::test_after_acceptance_only_returns_and_the_spare_shows_against_the_baseline
+== mutation 3: issue allowed after acceptance
+FAILED tests/integration/test_material_movements_db.py::test_after_acceptance_only_returns_and_the_spare_shows_against_the_baseline
+1 failed, 5 passed in 2.80s
+== mutation 4: bulk spare counted as installed (DC-37 undone)
+FAILED tests/integration/test_material_movements_db.py::test_installed_excludes_the_spare_and_unaccounted_reconciles
+FAILED tests/integration/test_material_movements_db.py::test_after_acceptance_only_returns_and_the_spare_shows_against_the_baseline
+2 failed, 4 passed in 3.26s
+== green
+11 passed in 7.98s
+== migration 0128 down/up
+INFO  [alembic.runtime.migration] Running downgrade 0128 -> 0127, Material issue and return records per construction package line (chunk 4.2, DC-36).
+0127
+INFO  [alembic.runtime.migration] Running upgrade 0127 -> 0128, Material issue and return records per construction package line (chunk 4.2, DC-36).
+0128 (head)

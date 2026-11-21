@@ -7,6 +7,7 @@
 #   GET    /catalogue/products?q=&include_inactive=&category=
 #   POST   /catalogue/products
 #   PATCH  /catalogue/products/{id}            (is_active=false to retire one)
+#   DELETE /catalogue/products/{id}           admin only; unused products
 #   GET    /catalogue/templates?include_inactive=
 #   GET    /catalogue/templates/{id}           with its items
 #   POST   /catalogue/templates                name, feature link, items
@@ -28,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.dependencies.permissions import check_permission
+from app.dependencies.auth import require_admin
 from app.modules.catalogue import service
 from app.modules.staff.models import User
 
@@ -48,7 +50,8 @@ async def feature_types(caller: User = Depends(VIEW)):
 async def access(db: AsyncSession = Depends(get_db), caller: User = Depends(VIEW)):
     """Whether the caller may change the catalogue (a UI hint; every write is checked again)."""
     from app.modules.approval.service import can
-    return _ok({"can_manage": await can(db, caller, "catalogue.manage")})
+    return _ok({"can_manage": await can(db, caller, "catalogue.manage"),
+                "can_delete": bool(caller.role and caller.role.level >= 5)})
 
 
 @router.get("/catalogue/products")
@@ -67,7 +70,17 @@ async def create_product(body: dict[str, Any] = Body(...), db: AsyncSession = De
 @router.patch("/catalogue/products/{product_id}")
 async def update_product(product_id: str, body: dict[str, Any] = Body(...), db: AsyncSession = Depends(get_db),
                          caller: User = Depends(MANAGE)):
-    return _ok(await service.update_product(db, caller.tenant_id, caller, product_id, body))
+    product = await service.update_product(db, caller.tenant_id, caller, product_id, body)
+    # Persist the edit and audit before the client refreshes the catalogue.
+    await db.commit()
+    return _ok(product)
+
+
+@router.delete("/catalogue/products/{product_id}")
+async def delete_product(product_id: str, db: AsyncSession = Depends(get_db),
+                         caller: User = Depends(require_admin())):
+    await service.delete_product(db, caller.tenant_id, caller, product_id)
+    return _ok({"deleted": product_id})
 
 
 @router.get("/catalogue/templates")

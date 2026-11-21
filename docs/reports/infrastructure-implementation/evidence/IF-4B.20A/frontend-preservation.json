@@ -1,0 +1,11 @@
+{
+  "external_changes_preserved": {
+    "playwright.config.ts": {
+      "prior": "0628b91ec4f726e463d841477a897598baebda47722b02fdbd8318a6f1857ab4",
+      "current": "b03b96554f10af01b1ab28ecd1b50b266efb165b046634c5157611659924038f"
+    }
+  },
+  "reviewed_change": "Other workstream adds explicit IPv4 API proxy target to its Playwright configuration (chunk 4.4/U22).",
+  "frontend_inputs_modified_by_this_increment": 0,
+  "other_workstream_overwritten": false
+}

@@ -1,0 +1,6 @@
+test_conflict_generic_acceptance_rolls_back_then_rejection_works (test_field_collection_review_guard_db.ReviewGuardJourney.test_conflict_generic_acceptance_rolls_back_then_rejection_works) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 44.225s
+
+OK

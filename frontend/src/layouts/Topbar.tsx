@@ -1,6 +1,6 @@
 // ============================================================
 // OPSYN — TopBar
-// Breadcrumbs + page title · command palette · theme · notifications ·
+// Breadcrumbs + page title (+ a page's own title slot) · command palette · theme · notifications ·
 // profile. Every menu here is a glass surface rendered in #overlay-root.
 // ============================================================
 
@@ -22,12 +22,14 @@ export interface TopBarProps {
   onOpenNav:          () => void;
   onOpenPalette:      () => void;
   sectionMenu?:       { open: boolean; onToggle: () => void };
+  /** A page's own title beside the breadcrumb (design mode: the design's name, version, status) */
+  titleSlot?:         (el: HTMLDivElement | null) => void;
 }
 
 const THEME_ICON = { light: Sun, dark: Moon, system: Monitor } as const;
 const THEME_LABEL: Record<ThemePreference, string> = { light: 'Light', dark: 'Dark', system: 'Match system' };
 
-export default function TopBar({ active, layout, unreadCount, onOpenNav, onOpenPalette, sectionMenu }: TopBarProps) {
+export default function TopBar({ active, layout, unreadCount, onOpenNav, onOpenPalette, sectionMenu, titleSlot }: TopBarProps) {
   const navigate = useNavigate();
   const { user, clearAuth } = useAuthStore();
   const { userName, userInitials } = usePermissions();
@@ -75,7 +77,7 @@ export default function TopBar({ active, layout, unreadCount, onOpenNav, onOpenP
         </button>
       )}
 
-      <nav aria-label="Breadcrumb" className={styles.crumbs}>
+      <nav aria-label="Breadcrumb" className={styles.crumbs} data-with-title={titleSlot ? true : undefined}>
         <ol className={styles.crumbList}>
           {!compact && trail.map((c, i) => (
             <li key={i}>
@@ -87,6 +89,7 @@ export default function TopBar({ active, layout, unreadCount, onOpenNav, onOpenP
           </li>
         </ol>
       </nav>
+      {titleSlot && <div ref={titleSlot} className={styles.titleSlot} />}
 
       {layout === 'desktop' ? (
         <button type="button" className={styles.search} onClick={onOpenPalette} aria-label="Search pages and commands (Ctrl K)">

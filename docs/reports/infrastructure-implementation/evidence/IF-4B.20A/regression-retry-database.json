@@ -1,0 +1,6 @@
+{
+  "database": "if_bridge_d7db91bde6c14dc6",
+  "source_database": "if_discovery_c4a163563de847ce",
+  "initial_failed_clone_retained": "if_bridge_8580a4edb5ce4b58",
+  "backend_source_unchanged": true
+}

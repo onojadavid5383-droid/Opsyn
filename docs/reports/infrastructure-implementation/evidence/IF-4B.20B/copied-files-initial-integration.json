@@ -1,0 +1,7 @@
+{
+  "frontend/src/features/field-collection/collection.api.ts": "205a37480622b92b07541267efb19441a106dedbee17bc27f06c41d804abff02",
+  "frontend/src/features/field-collection/CollectionPublicationsPage.tsx": "3d2ae4552c22b9229c77147d6fea4f774982a20ec60a7dee1c9b3fe177c7e0a1",
+  "frontend/src/features/field-collection/CollectionPublicationsPage.test.tsx": "9b1051330551a9edf6f798cd7b54856e84d90406e15bc8f5331faa1f452570f8",
+  "frontend/src/App.tsx": "62a9eb0fcae36d78ba27e42916077eb7a02d878e018726b30eb7dadf791f5b18",
+  "frontend/src/layouts/navigation.ts": "ed231ff2a70c9f0f48c17ac053ccb3372bd58300ed89fc226c3ca1f3cb7a4832"
+}

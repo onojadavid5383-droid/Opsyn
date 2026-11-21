@@ -1,0 +1,29 @@
+{
+  "journeys": [
+    {
+      "journey": "retained initial real pinned prepare/uncertain write/retry proof; resumed confirmed UI after harness failure, without duplicate create",
+      "passed": true
+    },
+    {
+      "journey": "other authorized preparer sees no private intent; unauthorized collector read/publish denied",
+      "passed": true
+    },
+    {
+      "journey": "actual role grant revocation removes previously displayed publication metadata; permission restored",
+      "passed": true
+    }
+  ],
+  "failures": 0,
+  "skipped": 0,
+  "publication_id": "8a2ec56d-a398-429b-b537-b47c0c9fa783",
+  "resumed_after_peer_fixture_failure": true,
+  "database": "if_publication_8b74d6eb6d674276",
+  "remote_creates": 1,
+  "remote_posts": 1,
+  "browser": "156.0.8078.4",
+  "real_login_and_managed_host": true,
+  "actual_pinned_validator": true,
+  "controlled_provider_transport": true,
+  "narrow_overflow": false,
+  "physical_client_or_live_central_claimed": false
+}

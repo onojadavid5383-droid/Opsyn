@@ -1,0 +1,23 @@
+ Container opsyn-mr-ci-test-redis-1 Running 
+ Container opsyn-mr-ci-test-db-1 Running 
+ Container opsyn-mr-ci-test-db-1 Waiting 
+ Container opsyn-mr-ci-test-redis-1 Waiting 
+ Container opsyn-mr-ci-test-db-1 Healthy 
+ Container opsyn-mr-ci-test-redis-1 Healthy 
+ Container opsyn-mr-ci-tests-run-02a64e349169 Creating 
+ Container opsyn-mr-ci-tests-run-02a64e349169 Created 
+== mutation 1: installed length ignored
+FAILED tests/integration/test_progress_quantities_db.py::test_installing_reports_and_verifying_verifies
+FAILED tests/integration/test_progress_quantities_db.py::test_accepted_quantities_are_the_as_built_boq_with_differences
+FAILED tests/integration/test_progress_quantities_db.py::test_after_handover_the_numbers_hold_and_totals_add_up
+3 failed, 2 passed in 2.03s
+== mutation 2: installed counted as verified
+FAILED tests/integration/test_progress_quantities_db.py::test_installing_reports_and_verifying_verifies
+FAILED tests/integration/test_progress_quantities_db.py::test_accepted_quantities_are_the_as_built_boq_with_differences
+FAILED tests/integration/test_progress_quantities_db.py::test_after_handover_the_numbers_hold_and_totals_add_up
+3 failed, 2 passed in 1.97s
+== mutation 3: accepted not read from the as-built BOQ
+FAILED tests/integration/test_progress_quantities_db.py::test_accepted_quantities_are_the_as_built_boq_with_differences
+1 failed, 4 passed in 2.40s
+== green
+5 passed in 3.88s

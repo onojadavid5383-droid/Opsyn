@@ -6,7 +6,7 @@
 // ============================================================
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -18,7 +18,7 @@ vi.mock('../api/design.api', () => ({
 
 import { designApi } from '../api/design.api';
 import {
-  INITIAL, hint, pathLength, reduce, snapTargets, wantFor, type EditState, type EditTarget,
+  INITIAL, drawingPath, hint, pathLength, pathOf, pickRank, reduce, snapTargets, wantFor, type EditState, type EditTarget,
 } from '../features/network-map/design/editMachine';
 import { useDesignMapStore } from '../features/network-map/design/designStore';
 import { ManualToolbar } from '../features/network-map/design/ManualToolbar';
@@ -72,11 +72,58 @@ describe('edit state machine', () => {
     });
     const drop = tool('cable', 'DROP');
     expect(drop.route).toBe('straight');
-    expect(run(drop, FAT, SPOT).op).toMatchObject({ cable_category: 'DROP', route: 'straight', to: { lng: 3.392, lat: 6.632 } });
+    // a spot is a point on the way: Finish (Enter / double-click) ends the drop there
+    const toSpot = run(drop, FAT, SPOT);
+    expect(toSpot.op).toBeUndefined();
+    expect(reduce(toSpot.state, { type: 'FINISH' }).op).toEqual({
+      op: 'DRAW_CABLE', cable_category: 'DROP', route: 'straight', from: { asset_id: 'fat1' }, to: { lng: 3.392, lat: 6.632 },
+    });
     expect(run(tool('cable'), FDT, FDT).error).toMatch(/two different ends/);
     expect(run(tool('cable'), CABLE).error).toMatch(/not on a cable/);
     const straight = reduce(tool('cable'), { type: 'ROUTE', route: 'straight' }).state;
     expect(run(straight, LIVE, FAT).op).toMatchObject({ route: 'straight', from: { asset_id: 'olt' } });
+  });
+
+  it('lays a cable point by point: spots and poles bend it, a box ends it', () => {
+    const POLE: EditTarget = { kind: 'asset', id: 'p1', code: 'NP-01', assetType: 'POLE', lng: 3.3912, lat: 6.6305 };
+    const A: EditTarget = { kind: 'point', lng: 3.3905, lat: 6.6302 };
+    const laid = run(tool('cable'), FDT, A, POLE);
+    expect(laid.op).toBeUndefined();
+    expect(laid.state.points).toEqual([[3.3905, 6.6302], [3.3912, 6.6305]]);
+    expect(pathOf(laid.state)).toEqual([[3.39, 6.63], [3.3905, 6.6302], [3.3912, 6.6305]]);
+    expect(drawingPath(laid.state)).toBe(true);
+    expect(hint(laid.state)).toMatch(/2 points.*click a box to end there/);
+    // the box ends it, through every point placed
+    expect(reduce(laid.state, { type: 'CLICK', target: FAT }).op).toEqual({
+      op: 'DRAW_CABLE', cable_category: 'BOX_TO_BOX', route: 'straight', from: { asset_id: 'fdt1' }, to: { asset_id: 'fat1' },
+      via: [[3.3905, 6.6302], [3.3912, 6.6305]],                                    // exactly as laid: straight through the points
+    });
+    // or Finish ends it at the last point
+    expect(reduce(laid.state, { type: 'FINISH' }).op).toMatchObject({ to: { lng: 3.3912, lat: 6.6305 }, via: [[3.3905, 6.6302]] });
+    expect(reduce(run(tool('cable'), FDT).state, { type: 'FINISH' }).error).toMatch(/Click where the cable goes/);
+    // a double-click lands its two clicks on one spot: one point
+    expect(run(tool('cable'), FDT, A, A).state.points).toHaveLength(1);
+  });
+
+  it('takes the last point back and puts it again; a new point ends the redo list', () => {
+    const B: EditTarget = { kind: 'point', lng: 3.391, lat: 6.631 };
+    let s = run(tool('cable'), FDT, SPOT, B).state;
+    s = reduce(s, { type: 'UNDO_POINT' }).state;
+    expect(s.points).toEqual([[3.392, 6.632]]);
+    expect(s.redo).toEqual([[3.391, 6.631]]);
+    s = reduce(s, { type: 'REDO_POINT' }).state;
+    expect(s.points).toEqual([[3.392, 6.632], [3.391, 6.631]]);
+    s = reduce(reduce(s, { type: 'UNDO_POINT' }).state, { type: 'CLICK', target: { kind: 'point', lng: 3.3915, lat: 6.6315 } }).state;
+    expect(s.redo).toEqual([]);
+    // with no point left, undo takes back the start
+    s = reduce(reduce(s, { type: 'UNDO_POINT' }).state, { type: 'UNDO_POINT' }).state;
+    expect(s.points).toEqual([]);
+    s = reduce(s, { type: 'UNDO_POINT' }).state;
+    expect(s).toMatchObject({ tool: 'cable', picks: [], points: [] });
+    expect(drawingPath(s)).toBe(false);
+    // measure and redraw too
+    const m = reduce(run(tool('measure'), SPOT, B).state, { type: 'UNDO_POINT' }).state;
+    expect(m.points).toEqual([[3.392, 6.632]]);
   });
 
   it('deletes devices and cables', () => {
@@ -124,6 +171,18 @@ describe('edit state machine', () => {
     expect(snapTargets(tool('add'))).toEqual(['pole_input', 'road', 'boundary']);
     expect(snapTargets(tool('cable', 'DROP'))).toContain('homepass');
     expect(snapTargets(tool('measure'))).toBeNull();
+  });
+
+  it('picks the box, not the pole it stands on, unless the tool wants the pole', () => {
+    // An engine design puts every FDT, FAT and closure within a few metres of a pole
+    const order = (s: EditState, types: string[]) => [...types].sort((a, b) => pickRank(s, a) - pickRank(s, b));
+    const stack = ['POLE', 'SPLITTER', 'FAT'];
+    for (const t of ['move', 'delete', 'connect', 'cable'] as const) expect(order(tool(t), stack)[0]).toBe('FAT');
+    expect(order(tool('move'), ['POLE', 'FDT'])[0]).toBe('FDT');
+    expect(order(tool('move'), ['MANHOLE', 'CLOSURE'])[0]).toBe('CLOSURE');
+    expect(order(INITIAL, stack)).toEqual(['FAT', 'POLE', 'SPLITTER']);          // the right-click menu
+    expect(order(run(tool('mount'), FAT).state, ['FAT', 'POLE'])[0]).toBe('POLE');  // mount: then the pole
+    expect(order(tool('duct'), ['SPLITTER', 'POLE'])[0]).toBe('POLE');
   });
 });
 
@@ -187,7 +246,7 @@ describe('ManualToolbar', () => {
     api.operations.mockResolvedValue({ can_undo: false, can_redo: false, undo_label: null, redo_label: null, applied: 0, operations: [] });
     function Workspace() {
       const [manualTools, setManualTools] = useState<HTMLDivElement | null>(null);
-      return <ShellSlotsContext.Provider value={{ manualTools, designToolbar: null }}>
+      return <ShellSlotsContext.Provider value={{ manualTools, designToolbar: null, designTitle: null }}>
         <aside aria-label="Design sidebar"><div ref={setManualTools} /></aside>
         <main><ManualToolbar designId="d1" busy={false} /></main>
       </ShellSlotsContext.Provider>;
@@ -199,6 +258,23 @@ describe('ManualToolbar', () => {
     expect(screen.queryByRole('button', { name: 'Draw a cable' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Move' }));
     expect(useDesignMapStore.getState().edit.tool).toBe('move');
+  });
+
+  it('shows the draw bar while a cable is laid; undo / redo act on its points, not the saved design', async () => {
+    api.operations.mockResolvedValue({ can_undo: true, can_redo: false, undo_label: 'Add FAT-0003', redo_label: null, applied: 1, operations: [] });
+    useDesignMapStore.setState({ edit: { ...INITIAL, tool: 'cable', subtype: 'BOX_TO_BOX', picks: [FDT], points: [[3.391, 6.631], [3.392, 6.632]], redo: [] } });
+    wrap(<ManualToolbar designId="d1" busy={false} />);
+    const bar = within(screen.getByRole('toolbar', { name: 'Drawing' }));
+    expect(bar.getByText('2 points', { exact: false })).toBeInTheDocument();
+    await userEvent.click(bar.getByRole('button', { name: 'Undo point' }));
+    expect(useDesignMapStore.getState().edit.points).toHaveLength(1);
+    await userEvent.keyboard('{Control>}y{/Control}');
+    expect(useDesignMapStore.getState().edit.points).toHaveLength(2);
+    await userEvent.keyboard('{Control>}z{/Control}');
+    expect(useDesignMapStore.getState().edit.points).toHaveLength(1);
+    expect(api.undo).not.toHaveBeenCalled();
+    await userEvent.click(bar.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('toolbar', { name: 'Drawing' })).not.toBeInTheDocument();
   });
 
   it('undoes and redoes on the server, labelled with what they undo', async () => {

@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\docs\reports\infrastructure-implementation\pilot\browser_publication.py", line 185, in <module>
+    main()
+    ~~~~^^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\docs\reports\infrastructure-implementation\pilot\browser_publication.py", line 137, in main
+    peer,peer_token=login(browser,'peer')
+                    ~~~~~^^^^^^^^^^^^^^^^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\docs\reports\infrastructure-implementation\pilot\browser_publication.py", line 72, in login
+    assert result.value.status==200,'Real synthetic UI login was refused.'
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Real synthetic UI login was refused.

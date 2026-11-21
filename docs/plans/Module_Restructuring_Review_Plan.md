@@ -5,6 +5,8 @@
 **Status:** Proposed architecture and delivery plan for review  
 **Scope:** Design, BOQ, construction, as-built acceptance, infrastructure management, and their integration with work management.
 
+**Scope correction reviewed 2026-11-07 (Africa/Lagos):** Read [Module classification addendum](Module_Restructuring_Classification_Addendum.md) alongside this plan. It restores Tasks (Internal and External) and Engineering (Infrastructure and Projects), with Auto and Manual design methods inside project Design. Its classification requirements supersede conflicting task-unification exclusions in reconciliation/DC-4; existing lifecycle controls remain applicable. This is a planning correction, not evidence of implementation.
+
 Related documents:
 - [Original module restructuring plan](Module_Restructuring_Plan.md)
 - [Existing phased implementation plan](Module_Restructuring_Implementation_Phases.md)

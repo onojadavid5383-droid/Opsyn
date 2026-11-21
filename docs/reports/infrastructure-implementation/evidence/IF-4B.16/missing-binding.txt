@@ -1,0 +1,2 @@
+{"preflight_error_type": "ReadinessError", "sqlstate": null, "denied_object": null}
+{"case": "missing-binding", "passed": true, "environment": "production", "provider_requests": 0}

@@ -17,6 +17,7 @@ import type { ProjectPipelineResponse } from '@shared';
 import type { ApiError } from '../../api/client';
 import { GlassModal, GlassSelect } from '../../components/glass';
 import { ProjectDesigns } from '../../features/network-map/design/ProjectDesigns';
+import { ProjectAsBuilt, ProjectBoqs, ProjectDeployment, WORKSPACE_LABEL, WORKSPACE_TABS } from '../../features/projects/ProjectWorkspace';
 import { useUrlTab } from '../../hooks/useUrlTab';
 
 function useToast() {
@@ -60,7 +61,9 @@ export default function ProjectDetailPage() {
   const qc       = useQueryClient();
   const [showAdvance,        setShowAdvance]        = useState(false);
   const [showPushBack,       setShowPushBack]       = useState(false);
-  const [activeTab,          setActiveTab]          = useUrlTab(['timeline', 'pipeline', 'designs'] as const, 'timeline');
+  // C.4: engineering projects open on Design; 'designs' (old links) is an alias. 'default' = no tab in the URL.
+  const [urlTab,             setActiveTab]          = useUrlTab(
+    ['default', 'timeline', 'pipeline', 'designs', ...WORKSPACE_TABS] as const, 'default');
   const [showStartPipeline,  setShowStartPipeline]  = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
 
@@ -87,6 +90,12 @@ export default function ProjectDetailPage() {
     },
     onError: (e: ApiError) => toast.error('Failed to start pipeline', e?.detail ?? e?.message),
   });
+
+  const engineeringProject = project?.engineering !== false;
+  const tabs = engineeringProject ? [...WORKSPACE_TABS, 'timeline', 'pipeline'] as const : ['timeline', 'pipeline'] as const;
+  const wanted = urlTab === 'designs' ? 'design' : urlTab === 'default' ? (engineeringProject ? 'design' : 'timeline') : urlTab;
+  const activeTab = (tabs as readonly string[]).includes(wanted) ? wanted : tabs[0];
+  const tabLabel = (t: string) => t === 'pipeline' ? 'Stage comments' : t === 'timeline' ? 'Timeline' : WORKSPACE_LABEL[t as keyof typeof WORKSPACE_LABEL];
 
   if (projLoading) {
     return (
@@ -145,12 +154,14 @@ export default function ProjectDetailPage() {
         flexShrink: 0,
       }}>
         {/* Back link */}
-        <div
-          onClick={() => navigate('/projects')}
-          style={{ fontSize: 11, color: 'var(--color-text-muted)', cursor: 'pointer', marginBottom: 8, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+        {/* C.3: back to the collection the project belongs to (DC-28) */}
+        <button
+          type="button"
+          onClick={() => navigate(project.engineering === false ? '/tasks/projects' : '/projects')}
+          style={{ fontSize: 11, color: 'var(--color-text-muted)', cursor: 'pointer', marginBottom: 8, display: 'inline-flex', alignItems: 'center', gap: 4, background: 'none', border: 0, padding: 0 }}
         >
-          ← Projects
-        </div>
+          ← {project.engineering === false ? 'Task projects' : 'Engineering projects'}
+        </button>
 
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
           <div style={{ flex: 1 }}>
@@ -251,21 +262,24 @@ export default function ProjectDetailPage() {
         </div>
       )}
 
-      {/* ── Tabs ── */}
-      <div style={{ display: 'flex', borderBottom: '1px solid var(--color-border)', padding: '0 24px', background: 'var(--surface)', flexShrink: 0 }}>
-        {(['timeline', 'pipeline', 'designs'] as const).map(tab => (
-          <div
+      {/* ── Tabs ── (C.4: an engineering project's workspace) */}
+      <div role="tablist" aria-label={engineeringProject ? 'Project workspace' : 'Project'} style={{ display: 'flex', borderBottom: '1px solid var(--color-border)', padding: '0 24px', background: 'var(--surface)', flexShrink: 0 }}>
+        {tabs.map(tab => (
+          <button
             key={tab}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab}
             onClick={() => setActiveTab(tab)}
             style={{
               padding: '10px 14px', fontSize: 11, fontWeight: activeTab === tab ? 700 : 400,
               color: activeTab === tab ? 'var(--color-teal)' : 'var(--color-text-muted)',
               borderBottom: activeTab === tab ? '2px solid var(--color-teal)' : '2px solid transparent',
-              cursor: 'pointer', marginBottom: -1, textTransform: 'capitalize',
+              cursor: 'pointer', marginBottom: -1, background: 'none', borderTop: 0, borderLeft: 0, borderRight: 0,
             }}
           >
-            {tab === 'pipeline' ? 'Stage Comments' : tab === 'designs' ? 'Network designs' : 'Timeline'}
-          </div>
+            {tabLabel(tab)}
+          </button>
         ))}
       </div>
 
@@ -277,7 +291,10 @@ export default function ProjectDetailPage() {
           {activeTab === 'timeline' && (
             <ActivityTimeline entityType="project" entityId={id!} canComment />
           )}
-          {activeTab === 'designs' && <ProjectDesigns projectId={id!} />}
+          {activeTab === 'design' && <ProjectDesigns projectId={id!} />}
+          {activeTab === 'boq' && <ProjectBoqs projectId={id!} />}
+          {activeTab === 'deployment' && <ProjectDeployment projectId={id!} />}
+          {activeTab === 'as-built' && <ProjectAsBuilt projectId={id!} />}
           {activeTab === 'pipeline' && currentStage && (
             <div>
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '.1em', marginBottom: 12 }}>
@@ -325,7 +342,7 @@ export default function ProjectDetailPage() {
 
           <div style={{ marginTop: 20 }}>
             <button
-              onClick={() => navigate(`/projects/${id}/pipeline`)}
+              onClick={() => navigate(project.engineering === false ? `/tasks/projects/${id}/pipeline` : `/projects/${id}/pipeline`)}
               style={{
                 width: '100%', padding: '7px 0', borderRadius: 7,
                 border: '1px solid var(--color-border)', background: 'transparent',

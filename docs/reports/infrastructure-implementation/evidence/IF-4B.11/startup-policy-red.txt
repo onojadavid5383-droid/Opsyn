@@ -1,0 +1,21 @@
+test_extra_permissive_policy_refuses_startup_and_recovers (test_field_collection_startup_db.StartupJourney.test_extra_permissive_policy_refuses_startup_and_recovers) ... FAIL
+
+======================================================================
+FAIL: test_extra_permissive_policy_refuses_startup_and_recovers (test_field_collection_startup_db.StartupJourney.test_extra_permissive_policy_refuses_startup_and_recovers)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/if_work/backend/tests/integration/test_field_collection_startup_db.py", line 192, in test_extra_permissive_policy_refuses_startup_and_recovers
+    with self.assertRaises(startup.InstallationError) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: InstallationError not raised
+
+----------------------------------------------------------------------
+Ran 1 test in 82.735s
+
+FAILED (failures=1)

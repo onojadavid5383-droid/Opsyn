@@ -38,6 +38,11 @@ export default defineConfig({
   server: {
     port: 5173,
 
+    // Browser-test output (traces, screenshots, the HTML report) is written under e2e/.artifacts while the dev server
+    // runs. Watching it made the server send a full page reload to every open page each time the report was rewritten,
+    // and added thousands of files to the polling watcher.
+    watch: { ignored: ['**/e2e/.artifacts/**'] },
+
     // Allow Cloudflare Quick Tunnel URLs
     allowedHosts: ['.trycloudflare.com'],
 
@@ -48,6 +53,16 @@ export default defineConfig({
         target: process.env.VITE_API_PROXY_TARGET || 'http://localhost:8000',
         changeOrigin: true,
       },
+    },
+  },
+
+  // `vite preview` serves the production build (dist/). The browser tests run against it (playwright.config.ts): no
+  // live reload, no on-demand compiling, no file watcher -- the dev server froze and reloaded pages mid-test.
+  preview: {
+    port: 4173,
+    strictPort: true,
+    proxy: {
+      '/api': { target: process.env.VITE_API_PROXY_TARGET || 'http://localhost:8000', changeOrigin: true },
     },
   },
 

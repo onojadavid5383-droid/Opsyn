@@ -1,0 +1,49 @@
+test_01_empty_round_trip_preserves_existing_public_schema_and_data (test_field_collection_migrations_db.SchemaMigrationJourney.test_01_empty_round_trip_preserves_existing_public_schema_and_data) ... ok
+test_02_existing_namespace_and_mid_upgrade_failure_leave_no_partial_installation (test_field_collection_migrations_db.SchemaMigrationJourney.test_02_existing_namespace_and_mid_upgrade_failure_leave_no_partial_installation) ... ok
+test_03_cross_tenant_actor_fk_and_rls (test_field_collection_migrations_db.SchemaMigrationJourney.test_03_cross_tenant_actor_fk_and_rls) ... ok
+test_04_nonempty_evidence_namespace_refuses_downgrade (test_field_collection_migrations_db.SchemaMigrationJourney.test_04_nonempty_evidence_namespace_refuses_downgrade) ... ok
+test_05_distinct_role_grants_preserve_immutable_evidence_and_events (test_field_collection_migrations_db.SchemaMigrationJourney.test_05_distinct_role_grants_preserve_immutable_evidence_and_events) ... ok
+test_06_unsafe_role_configuration_rolls_back_entire_upgrade (test_field_collection_migrations_db.SchemaMigrationJourney.test_06_unsafe_role_configuration_rolls_back_entire_upgrade) ... ok
+test_07_existing_legacy_source_marker_refuses_installation (test_field_collection_migrations_db.SchemaMigrationJourney.test_07_existing_legacy_source_marker_refuses_installation) ... ERROR
+
+======================================================================
+ERROR: test_07_existing_legacy_source_marker_refuses_installation (test_field_collection_migrations_db.SchemaMigrationJourney.test_07_existing_legacy_source_marker_refuses_installation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/if_work/backend/tests/integration/test_field_collection_migrations_db.py", line 189, in test_07_existing_legacy_source_marker_refuses_installation
+    self.query('INSERT INTO deployments (id,tenant_id,design_id) VALUES ($1,$2,$3)', package, TENANT, design)
+  File "/if_work/backend/tests/integration/test_field_collection_migrations_db.py", line 38, in query
+    return asyncio.run(self._query(sql, *args, role=role))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 195, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/if_work/backend/tests/integration/test_field_collection_migrations_db.py", line 33, in _query
+    return [tuple(row) for row in await connection.fetch(sql, *args)]
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 691, in fetch
+    return await self._execute(
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 1794, in _execute
+    result, _ = await self.__execute(
+                ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 1892, in __execute
+    result, stmt = await self._do_execute(
+                   ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 1945, in _do_execute
+    result = await executor(stmt, None)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "asyncpg/protocol/protocol.pyx", line 207, in bind_execute
+asyncpg.exceptions.NotNullViolationError: null value in column "package_number" of relation "deployments" violates not-null constraint
+DETAIL:  Failing row contains (a79c5d10-cda6-4828-8534-4b36a357a3a8, 00000000-0000-0000-0000-000000000001, 5816638a-5074-4b76-a4e8-3abaaa43b10d, null, IN_PROGRESS, null, null, 2026-11-12 14:15:32.284945+00, null, null, null, null, null, null, null, null, null, null).
+
+----------------------------------------------------------------------
+Ran 7 tests in 132.899s
+
+FAILED (errors=1)

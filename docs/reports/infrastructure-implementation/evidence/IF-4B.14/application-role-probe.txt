@@ -1,0 +1,6 @@
+test_core_role_guard_access_and_explicit_binding_reject_unsafe_roles (test_field_collection_application_db.ApplicationRoleJourney.test_core_role_guard_access_and_explicit_binding_reject_unsafe_roles) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 23.426s
+
+OK

@@ -1,0 +1,13 @@
+=== RED: name lookup with unqualified outer columns
+/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:840: sqlalchemy.exc.DBAPIError: (sqlalchemy.dialects.postgresql.asyncpg.Error) more than one row returned by a subquery used as an expression
+/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:840: sqlalchemy.exc.DBAPIError: (sqlalchemy.dialects.postgresql.asyncpg.Error) current transaction is aborted, commands ignored until end of transaction block
+/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:840: sqlalchemy.exc.DBAPIError: (sqlalchemy.dialects.postgresql.asyncpg.Error) current transaction is aborted, commands ignored until end of transaction block
+3 failed in 4.39s
+=== RED: handover rows not told apart from live edits (no xmin rule)
+/tmp/m/tests/integration/test_asset_timeline_db.py:138: AssertionError: ['designed', 'released', 'installed', 'tested', 'defect', 'defect', ...]
+1 failed, 2 passed in 4.26s
+=== RED: ordered by time only (no lifecycle phase)
+/tmp/m/tests/integration/test_asset_timeline_db.py:138: AssertionError: ['installed', 'verified', 'designed', 'released', 'tested', 'defect', ...]
+1 failed, 2 passed in 4.21s
+=== GREEN
+3 passed in 5.90s

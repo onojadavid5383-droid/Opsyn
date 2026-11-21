@@ -67,7 +67,7 @@ export function LiveAssetChange({ canReuse, current, live, pending, error, onReu
       )}
 
       {form === null && (
-        <div className={s.popupActions} style={{ flexWrap: 'wrap' }}>
+        <div className={s.popupActionsStack}>
           {kind === null && canReuse && (
             <button type="button" className={s.primaryBtn} disabled={pending} onClick={onReuse}>Reuse in this design</button>
           )}

@@ -1,0 +1,19 @@
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-4, 16px); margin: 20px 0; }
+.facts div { min-width: 0; }
+.facts dt { color: var(--text-secondary); font-size: var(--text-sm); }
+.facts dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+.reference { overflow-wrap: anywhere; font-family: var(--font-mono); font-size: var(--text-sm); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.capture { max-width: 44rem; padding: 20px; margin: 20px 0; border: 1px solid var(--border); border-radius: var(--radius-md, 8px); background: var(--surface); }
+.review { padding: 20px 0; margin: 20px 0; border-top: 1px solid var(--border); }
+.evidence { padding: 20px; border-radius: var(--radius-md, 8px); background: var(--surface); }
+.capture h2, .review h3 { margin-top: 0; }
+.error { padding: 16px; border-inline-start: 3px solid var(--status-critical-fg); background: var(--status-critical-bg); overflow-wrap: anywhere; }
+.success { color: var(--status-ok-fg); }
+.muted { color: var(--text-secondary); }
+.attachment { padding: 16px 0; border-bottom: 1px solid var(--border); }
+.fileName { overflow-wrap: anywhere; }
+.photo { display: block; max-width: 100%; max-height: 420px; object-fit: contain; margin: 12px 0; }
+.connectionText { display: block; white-space: normal; overflow-wrap: anywhere; max-width: 18rem; min-width: 7rem; }
+.connectionAction { white-space: normal; overflow-wrap: anywhere; min-width: 9rem; max-width: 13rem; padding: 8px 0; }
+@media (max-width: 600px) { .capture, .evidence { padding: 12px; } .actions { flex-direction: column; align-items: stretch; } }

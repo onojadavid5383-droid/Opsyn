@@ -1,0 +1,15 @@
+Traceback (most recent call last):
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\docs\reports\infrastructure-implementation\pilot\browser_workspace.py", line 235, in <module>
+    main()
+    ~~~~^^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\docs\reports\infrastructure-implementation\pilot\browser_workspace.py", line 108, in main
+    collector, collector_token = login(browser, 'collector')
+                                 ~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\docs\reports\infrastructure-implementation\pilot\browser_workspace.py", line 79, in login
+    with page.expect_response(lambda response: response.url.endswith('/auth/login') and response.request.method == 'POST') as response:
+         ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\.if-tools\python-browser\playwright\_impl\_sync_base.py", line 82, in __exit__
+    self._event.value
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\.if-tools\python-browser\playwright\_impl\_sync_base.py", line 56, in value
+    raise exception
+playwright._impl._errors.TimeoutError: Timeout 30000ms exceeded while waiting for event "response"

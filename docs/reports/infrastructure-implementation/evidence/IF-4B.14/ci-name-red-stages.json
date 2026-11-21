@@ -1,0 +1,17 @@
+[
+  {
+    "stage": "ruff",
+    "exit_code": 0,
+    "duration_seconds": 7.99
+  },
+  {
+    "stage": "migrate",
+    "exit_code": 0,
+    "duration_seconds": 32.959
+  },
+  {
+    "stage": "prepare-gis",
+    "exit_code": 1,
+    "duration_seconds": 3.607
+  }
+]

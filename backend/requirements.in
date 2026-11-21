@@ -31,6 +31,9 @@ matplotlib>=3.9,<4.0
 geopandas>=1.0,<2.0
 contextily>=1.6,<2.0
 
+# ── BOQ PDF (chunk 2.7, DC-25): tenant-branded, byte-identical downloads (invariant mode) ──
+reportlab>=4.2,<5.0
+
 # ── Validation ────────────────────────────────────────────────
 pydantic[email]>=2.9,<3.0
 pydantic-settings>=2.5,<3.0
@@ -57,3 +60,6 @@ jinja2>=3.1,<4.0
 # ── Logging & Monitoring ──────────────────────────────────────
 structlog>=24.4,<25.0
 sentry-sdk[fastapi]>=2.0,<3.0
+
+# ── Field collection onboarding (IF-4B.26C): ODK Collect setup code as PNG ──
+segno>=1.6,<2.0

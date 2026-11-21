@@ -7,12 +7,17 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { formatDistanceToNow } from 'date-fns';
-import { Map as MapIcon, Plus } from 'lucide-react';
-import type { Design } from '@shared';
+import { Map as MapIcon, PencilRuler, Plus, Sparkles } from 'lucide-react';
+import type { Design, DesignMethod } from '@shared';
 import { Badge } from '../../../components/ui';
 import { useCreateDesign, useProjectDesigns } from './designQueries';
-import { DESIGN_STATUS_LABEL, DESIGN_STATUS_TONE, designError, designHref } from './designFormat';
+import { DESIGN_STATUS_LABEL, DESIGN_STATUS_TONE, designError, designHref, isEditable } from './designFormat';
 import d from './Design.module.css';
+
+const panelHref = (id: string, panel: 'auto' | 'manual' | 'boq') => `${designHref(id)}&panel=${panel}`;
+const openHref = (design: Design) => isEditable(design.status)
+  ? panelHref(design.id, design.method === 'auto' ? 'auto' : 'manual')
+  : designHref(design.id);
 
 function inputsLine(design: Design): string {
   const c = design.input_counts;
@@ -33,11 +38,14 @@ export function ProjectDesigns({ projectId }: { projectId: string }) {
   const create = useCreateDesign(projectId);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
+  const [method, setMethod] = useState<DesignMethod | null>(null);
+
+  const closeForm = () => { setAdding(false); setName(''); setMethod(null); create.reset(); };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    create.mutate({ name: name.trim() }, { onSuccess: () => { setName(''); setAdding(false); } });
+    if (!name.trim() || !method || create.isPending) return;
+    create.mutate({ name: name.trim(), method }, { onSuccess: closeForm });
   };
 
   return (
@@ -72,10 +80,25 @@ export function ProjectDesigns({ projectId }: { projectId: string }) {
               maxLength={200}
               autoFocus
             />
-            <button type="submit" className={d.solidBtn} disabled={!name.trim() || create.isPending}>
+          </div>
+          <fieldset className={d.designMethods} disabled={create.isPending}>
+            <legend>Design method</legend>
+            <label>
+              <input type="radio" name="design-method" checked={method === 'manual'} onChange={() => setMethod('manual')} />
+              <PencilRuler size={16} aria-hidden />
+              <span><strong>Manual</strong><small>Place equipment and route cables on the map.</small></span>
+            </label>
+            <label>
+              <input type="radio" name="design-method" checked={method === 'auto'} onChange={() => setMethod('auto')} />
+              <Sparkles size={16} aria-hidden />
+              <span><strong>Hybrid</strong><small>Generate a design from inputs and refine it by hand.</small></span>
+            </label>
+          </fieldset>
+          <div className={d.newDesignRow}>
+            <button type="submit" className={d.solidBtn} disabled={!name.trim() || !method || create.isPending}>
               {create.isPending ? 'Creating…' : 'Create design'}
             </button>
-            <button type="button" className={d.ghostBtn} onClick={() => { setAdding(false); create.reset(); }}>Cancel</button>
+            <button type="button" className={d.ghostBtn} onClick={closeForm} disabled={create.isPending}>Cancel</button>
           </div>
           {create.isError && <p className={d.err} role="alert">{designError(create.error, 'The design could not be created.')}</p>}
         </form>
@@ -100,7 +123,7 @@ export function ProjectDesigns({ projectId }: { projectId: string }) {
             <li key={design.id} className={d.designItem}>
               <div className={d.designMain}>
                 <p className={d.designName}>
-                  <Link to={designHref(design.id)}>{design.name}</Link>
+                  <Link to={openHref(design)}>{design.name}</Link>
                 </p>
                 <p className={d.designMeta}>
                   {design.current_version ? `Version ${design.current_version.version_no}` : 'No version'}
@@ -109,8 +132,11 @@ export function ProjectDesigns({ projectId }: { projectId: string }) {
                 <p className={d.designMeta}>{inputsLine(design)}</p>
               </div>
               <Badge tone={DESIGN_STATUS_TONE[design.status]} dot>{DESIGN_STATUS_LABEL[design.status]}</Badge>
-              <Link className={d.ghostBtn} to={designHref(design.id)} aria-label={`Open ${design.name} on the map`}>
-                Open on map
+              <Link className={d.ghostBtn} to={openHref(design)} aria-label={`Open design: ${design.name}`}>
+                Open design
+              </Link>
+              <Link className={d.ghostBtn} to={panelHref(design.id, 'boq')} aria-label={`BOQ: ${design.name}`}>
+                BOQ
               </Link>
             </li>
           ))}

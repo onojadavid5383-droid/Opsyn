@@ -7,7 +7,7 @@
 #   derived   each design device / cable -> the product it IS
 #             (catalogue mappings, most specific rule wins). A cable whose
 #             type has length classes is priced per run: the smallest class
-#             that fits its ENGINEERING length (route + its allowances), or
+#             that fits its actual route length plus the class minimum spare, or
 #             the bulk product per metre beyond the largest class (DC-23);
 #             without classes, a mapped cable product is counted in
 #             engineering metres. Live assets the design reuses, changes or
@@ -180,12 +180,22 @@ def price(rows: boq_lines.Rows, eng_lines: list[boq_lines.Line], cat: Catalogue,
     for c in rows.cables:
         cat_, fibres = c["cable_category"], c.get("fiber_count")
         counts.setdefault(("cable", cat_), []).append(c)
-        eng = boq_lines.route_m(c) + allowance.get(str(c["id"]), Decimal(0))
         src_lineage = str(c["lineage_id"]) if c.get("lineage_id") else None
-        cls = classify_length(cat_, fibres, eng, cat.classes)
+        route = (Decimal(str(c["installed_length_m"])) if rows.installed and c.get("installed_length_m") is not None
+                 else boq_lines.route_m(c))
+        eng = route + allowance.get(str(c["id"]), Decimal(0))
+        cls = classify_length(cat_, fibres, route, cat.classes)
         if cls.length_class is not None and product(cls.length_class.product_id) is not None:
             p = product(cls.length_class.product_id)
-            qty = eng if cls.bulk else Decimal(1)
+            expected_unit = "m" if cls.bulk else "each"
+            if p.unit != expected_unit:
+                warnings.append({"code": "INVALID_CABLE_UNIT", "feature_id": str(c["id"]),
+                                 "message": f"{p.code} must use {'meters' if cls.bulk else 'pieces'}; this cable is not priced."})
+                continue
+            qty = route + (Decimal(0) if rows.installed else cls.length_class.min_spare_m) if cls.bulk else Decimal(1)
+            if cls.bulk:
+                warnings.append({"code": "CABLE_BULK_FALLBACK", "feature_id": str(c["id"]),
+                                 "message": f"Cable run of {route} m uses bulk product {p.code}, priced per meter for {qty} m including minimum spare."})
             rule = "length_class:bulk" if cls.bulk else f"length_class:{cls.length_class.max_length_m}"
             ln = line(f"price|derived|{p.id}", "derived", p, rule)
             ln.quantity += qty
@@ -193,7 +203,7 @@ def price(rows: boq_lines.Rows, eng_lines: list[boq_lines.Line], cat: Catalogue,
             continue
         if cls.length_class is None and "no bulk product" in cls.reason:
             warnings.append({"code": "BEYOND_LENGTH_CLASSES", "feature_id": str(c["id"]),
-                             "message": f"A {CABLE_CATEGORIES[cat_].label.lower()} cable run of {eng} m is longer than its "
+                             "message": f"A {CABLE_CATEGORIES[cat_].label.lower()} cable run of {route} m plus minimum spare exceeds its "
                                         "largest length class and no bulk product is set."})
             continue
         m = resolve_mapping("cable", cat_, fibres, {}, cat.mappings)
@@ -342,8 +352,10 @@ async def currency(db: AsyncSession, tid: Any) -> str:
     return (cur or "NGN").upper()[:3]
 
 
-async def priced_working_set(db: AsyncSession, tid: Any, design_id: Any) -> dict[str, Any]:
-    rows = await boq_lines.load_working_rows(db, tid, design_id)
+async def priced_working_set(db: AsyncSession, tid: Any, design_id: Any, *, installed: bool = False,
+                             deployment_id: Any = None) -> dict[str, Any]:
+    rows = await boq_lines.load_working_rows(db, tid, design_id, deployment_id)
+    rows.installed = installed
     loaded, adj = await design_inputs(db, tid, design_id)
     cat = await load_catalogue(db, tid, loaded, adj)
     return price(rows, rows.lines(), cat, loaded, adj).as_dict(await currency(db, tid))

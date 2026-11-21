@@ -1,0 +1,12 @@
+{
+  "database": "if_brief_89a853560b204b53",
+  "original_domain_and_raw_fingerprints_unchanged": true,
+  "tables_compared": 9,
+  "new_delivery_audits": 1,
+  "one_row_for_retry_key": true,
+  "audit_id_matches_browser": true,
+  "packet_sha256_verified": true,
+  "source_grant_restored": true,
+  "submission_or_acceptance_writes": false,
+  "physical_client_claimed": false
+}

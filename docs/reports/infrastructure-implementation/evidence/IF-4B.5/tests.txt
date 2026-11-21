@@ -1,0 +1,18 @@
+test_issued_assignment_capture_forward_and_separate_review (test_field_collection_issuance_db.IssuanceJourney.test_issued_assignment_capture_forward_and_separate_review) ... ok
+test_concurrent_issuance_replay_is_single_and_different_payload_conflicts (test_field_collection_issuance_db.IssuanceJourney.test_concurrent_issuance_replay_is_single_and_different_payload_conflicts) ... ok
+test_capability_requires_project_assignment_and_replay_rechecks_owner (test_field_collection_issuance_db.IssuanceJourney.test_capability_requires_project_assignment_and_replay_rechecks_owner) ... ok
+test_closed_package_refuses_new_work_but_preserves_original_replay (test_field_collection_issuance_db.IssuanceJourney.test_closed_package_refuses_new_work_but_preserves_original_replay) ... ok
+test_connection_deactivation_during_remote_preflight_is_rechecked (test_field_collection_issuance_db.IssuanceJourney.test_connection_deactivation_during_remote_preflight_is_rechecked) ... ok
+test_identity_scope_separation_and_immutable_audit (test_field_collection_issuance_db.IssuanceJourney.test_identity_scope_separation_and_immutable_audit) ... ok
+test_invalid_binding_and_injected_failure_roll_back_entire_issuance (test_field_collection_issuance_db.IssuanceJourney.test_invalid_binding_and_injected_failure_roll_back_entire_issuance) ... ok
+test_project_ownership_revoked_during_preflight_is_rechecked (test_field_collection_issuance_db.IssuanceJourney.test_project_ownership_revoked_during_preflight_is_rechecked) ... ok
+test_provider_drift_failure_and_revoked_collector_issue_nothing (test_field_collection_issuance_db.IssuanceJourney.test_provider_drift_failure_and_revoked_collector_issue_nothing) ... ok
+test_binding_contract_requires_reviewer_required_reference_and_exact_artifact (test_field_collection_intake_db.IntakeJourney.test_binding_contract_requires_reviewer_required_reference_and_exact_artifact) ... ok
+test_concurrent_capture_requests_link_one_receipt (test_field_collection_intake_db.IntakeJourney.test_concurrent_capture_requests_link_one_receipt) ... ok
+test_generic_and_wrapper_reviews_serialize (test_field_collection_review_guard_db.ReviewGuardJourney.test_generic_and_wrapper_reviews_serialize) ... ok
+test_failed_evidence_upload_rolls_back_submission_and_link (test_field_collection_bridge_db.BridgeDatabaseJourney.test_failed_evidence_upload_rolls_back_submission_and_link) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 570.481s
+
+OK

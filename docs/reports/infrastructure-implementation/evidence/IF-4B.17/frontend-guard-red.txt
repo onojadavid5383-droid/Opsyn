@@ -1,0 +1,38 @@
+
+ RUN  v5.0.5 C:/Users/David/Desktop/Devop/gis/.worktrees/opsyn-infra-field-collection/.if-tools/workspace/e36a458243694632/frontend
+
+ ❯ src/features/field-collection/CollectionWorkspacePage.test.tsx (5 tests | 1 failed) 2454ms
+   ❯ assigned collection workspace (5)
+     × shows evidence without granting review to a collector even at admin role level 610ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  08:13:24
+   Duration  6.71s (tests 39%, environment 24%, import 18%, setup 11%, transform 8%)
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/field-collection/CollectionWorkspacePage.test.tsx > assigned collection workspace > shows evidence without granting review to a collector even at admin role level
+Error: expect(element).not.toBeInTheDocument()
+
+expected document not to contain element, found <button
+  class="_btn_947cf7 _primary_947cf7 _md_947cf7"
+  disabled=""
+  type="submit"
+>
+  Confirm review
+</button> instead
+ ❯ src/features/field-collection/CollectionWorkspacePage.test.tsx:52:74
+     50|     await user.click(await screen.findByRole('button', { name: 'View e…
+     51|     await screen.findByText('6.500010, 3.400010 (latitude, longitude)'…
+     52|     expect(screen.queryByRole('button', { name: 'Confirm review' })).n…
+       |                                                                          ^
+     53|     expect(screen.queryByText('Review field position')).not.toBeInTheD…
+     54|     expect(api.review).not.toHaveBeenCalled();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

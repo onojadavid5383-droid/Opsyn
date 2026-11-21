@@ -1,0 +1,10 @@
+{
+  "publication_id": "8a2ec56d-a398-429b-b537-b47c0c9fa783",
+  "initial_primary_flow_confirmed_before_peer_fixture_failure": true,
+  "initial_uncertain_and_recovered_publish_http_statuses": [
+    503,
+    200
+  ],
+  "peer_email_fixture_corrected": true,
+  "no_new_preparation_or_remote_form_requested": true
+}

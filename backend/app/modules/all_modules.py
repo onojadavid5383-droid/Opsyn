@@ -732,15 +732,25 @@ async def _generate_project_ticket_number(db: AsyncSession) -> str:
     return f"{prefix}{(max_seq or 0) + 1:04d}"
 
 
-router_projects = APIRouter()
+from app.dependencies.tenant_guard import owned as _owned  # noqa: E402 (chunk 6.1)
+# chunk 6.1: a project named in the path ({id}) must belong to the caller's tenant (else 404)
+router_projects = APIRouter(dependencies=[Depends(_owned(id="projects"))])
 
 @router_projects.get("")
 async def list_projects(status: Optional[str] = Query(None),
-                         db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)):
-    q = select(Project).order_by(Project.created_at.desc())
+                         category: Optional[str] = Query(None, description="engineering | tasks (DC-28); omitted = all"),
+                         db: AsyncSession = Depends(get_db), caller: User = Depends(get_current_user)):
+    from app.modules.projects import classification
+    if category is not None and category not in classification.CATEGORIES:
+        raise HTTPException(status_code=422, detail=f"category must be one of {list(classification.CATEGORIES)}")
+    q = (select(Project, classification.is_engineering().label("engineering"))
+         .where(Project.tenant_id == caller.tenant_id)          # explicit, as well as RLS
+         .order_by(Project.created_at.desc()))
     if status: q = q.where(Project.status == status)
-    rows = (await db.execute(q)).scalars().all()
-    return {"success": True, "data": {"items": [_proj(p) for p in rows], "total": len(rows)}}
+    if category: q = q.where(classification.category_filter(category))
+    rows = (await db.execute(q)).all()
+    items = [{**_proj(p), "engineering": bool(eng)} for p, eng in rows]
+    return {"success": True, "data": {"items": items, "total": len(items)}}
 
 @router_projects.post("", status_code=201)
 async def create_project(p: CreateProjectRequest, db: AsyncSession = Depends(get_db),
@@ -794,10 +804,12 @@ def _proj(p: Project) -> dict:
 @router_projects.get("/{id}")
 async def get_project(id: uuid.UUID, db: AsyncSession = Depends(get_db),
                        _: User = Depends(get_current_user)):
-    proj = (await db.execute(select(Project).where(Project.id == id))).scalar_one_or_none()
-    if not proj:
+    from app.modules.projects import classification
+    row = (await db.execute(select(Project, classification.is_engineering().label("engineering"))
+                            .where(Project.id == id))).first()
+    if not row:
         raise HTTPException(status_code=404, detail="Project not found.")
-    return {"success": True, "data": _proj(proj)}
+    return {"success": True, "data": {**_proj(row[0]), "engineering": bool(row[1])}}
 
 
 @router_projects.get("/{id}/progress")
@@ -828,8 +840,10 @@ async def get_project_pipeline(id: uuid.UUID, db: AsyncSession = Depends(get_db)
 async def start_project_pipeline(id: uuid.UUID, body: dict, db: AsyncSession = Depends(get_db), caller: User = Depends(check_permission("pipeline.advance"))):
     if "workflow_id" in body and body["workflow_id"]:
         stage = await start_graph_pipeline(id, uuid.UUID(body["workflow_id"]), db, caller)
-    else:
+    elif body.get("template_id"):
         stage = await start_pipeline(id, uuid.UUID(body["template_id"]), db, caller)
+    else:                                               # chunk 6.1: was a KeyError (500)
+        raise HTTPException(status_code=422, detail="Give a template_id or a workflow_id")
     return {"success": True, "data": {"stage_id": str(stage.id)}}
 
 @router_projects.post("/{id}/pipeline/advance")
@@ -956,15 +970,10 @@ async def get_summary(
     task_rate   = round(tasks_done / tasks_total, 4) if tasks_total else 0.0
 
     # ── Infrastructure metrics ──
-    from app.modules.infrastructure.models import InfrastructureSite, InfrastructureNode
-    infra_sites = (await db.execute(select(func.count()).select_from(InfrastructureSite).where(
-        InfrastructureSite.tenant_id == caller.tenant_id,
-        InfrastructureSite.status == "active",
-    ))).scalar_one()
-    infra_nodes = (await db.execute(select(func.count()).select_from(InfrastructureNode).where(
-        InfrastructureNode.tenant_id == caller.tenant_id,
-        InfrastructureNode.status == "active",
-    ))).scalar_one()
+    # Live network (6.2: the legacy sites / nodes registers are retired); see network/live_metrics.py
+    from app.modules.network.live_metrics import node_counts
+    live = await node_counts(db, caller.tenant_id)
+    infra_sites, infra_nodes = live["active_sites"], live["active_nodes"]
 
     return {"success": True, "data": {
         "period": {"from": date_from, "to": date_to},
@@ -1340,9 +1349,15 @@ async def get_infrastructure_report(
         {"tid": str(caller.tenant_id)},
     )).fetchall()
 
+    from app.modules.network.live_metrics import device_utilisation
+    devices = await device_utilisation(db, caller.tenant_id, limit=50)
+
     return {
         "success": True,
         "data": {
+            # Live network devices by port utilisation (6.2). The legacy sites and alerts below are read-only history.
+            "devices": devices,
+            "legacy_retired": True,
             "sites": [
                 {
                     "id": str(r[0]), "name": r[1], "site_type": r[2], "status": r[3],

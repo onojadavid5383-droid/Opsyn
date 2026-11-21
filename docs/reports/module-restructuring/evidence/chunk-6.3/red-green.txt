@@ -1,0 +1,13 @@
+All checks passed!
+== RED (down_leaves_function)
+4 failed, 3 passed in 104.81s (0:01:44)
+== RED (down_loses_rows)
+2 failed, 5 passed in 93.53s (0:01:33)
+== RED (up_infers)
+1 failed, 6 passed in 102.14s (0:01:42)
+== RED (per_migration_tx)
+2 failed, 5 passed in 86.69s (0:01:26)
+== RED (no_refusal)
+1 failed, 6 passed in 89.95s (0:01:29)
+== GREEN
+7 passed in 141.74s (0:02:21)

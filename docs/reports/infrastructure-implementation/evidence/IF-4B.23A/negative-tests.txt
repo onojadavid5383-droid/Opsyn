@@ -1,0 +1,30 @@
+test_current_capability_and_project_owner_are_both_required (test_field_collection_assignment_options_db.AssignmentOptionsJourney.test_current_capability_and_project_owner_are_both_required) ... Executing <Task pending name='Task-1' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:19> wait_for=<Future pending cb=[_chain_future.<locals>._call_check_cancel() at /usr/local/lib/python3.12/asyncio/futures.py:389, Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.177 seconds
+Executing <Task pending name='Task-1' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:19> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.348 seconds
+13:59:55 [INFO] Run log: /tmp/fttx_run_20261114_135955.log
+[FTTx] Run log: /tmp/fttx_run_20261114_135955.log
+13:59:55 [INFO] BOQ cable audit: 2 b2b cables for 1 FDTs (PCC wing-runs), street_cable_segments_counted=2
+Executing <Task pending name='Task-1' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:19> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.103 seconds
+Executing <Task pending name='Task-1' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:19> wait_for=<Future pending cb=[_chain_future.<locals>._call_check_cancel() at /usr/local/lib/python3.12/asyncio/futures.py:389, Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.112 seconds
+Executing <Task pending name='Task-1' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:19> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.253 seconds
+Executing <Task pending name='Task-1' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:19> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.102 seconds
+FAIL
+Executing <Task pending name='Task-18' coro=<AssignmentOptionsJourney.asyncTearDown() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:28> wait_for=<_GatheringFuture pending cb=[Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/tasks.py:712> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.101 seconds
+
+======================================================================
+FAIL: test_current_capability_and_project_owner_are_both_required (test_field_collection_assignment_options_db.AssignmentOptionsJourney.test_current_capability_and_project_owner_are_both_required)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/if_work/backend/tests/integration/test_field_collection_assignment_options_db.py", line 87, in test_current_capability_and_project_owner_are_both_required
+    self.assertEqual((await self.choices('targets',actor=self.engineer)).status_code,403)
+AssertionError: 200 != 403
+
+----------------------------------------------------------------------
+Ran 1 test in 42.707s
+
+FAILED (failures=1)

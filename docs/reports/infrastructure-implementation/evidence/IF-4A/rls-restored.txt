@@ -1,0 +1,6 @@
+test_missing_context_other_tenant_and_cross_tenant_fk_are_denied (test_field_collection_inbox_db.InboxDatabaseJourney.test_missing_context_other_tenant_and_cross_tenant_fk_are_denied) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.686s
+
+OK

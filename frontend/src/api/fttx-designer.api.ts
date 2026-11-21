@@ -49,6 +49,11 @@ export interface FttxDesignRun {
   started_at: string | null;
   completed_at: string | null;
   uploaded_layer_keys: FttxLayerKey[];
+  /** C.5 (DC-31): the design and engineering project the run belongs to; null = not in a project */
+  design_id?: string | null;
+  design_name?: string | null;
+  project_id?: string | null;
+  project_name?: string | null;
 }
 
 export interface FttxRunStatus {

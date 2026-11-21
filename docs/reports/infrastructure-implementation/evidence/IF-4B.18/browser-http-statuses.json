@@ -1,0 +1,410 @@
+[
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 401
+  },
+  {
+    "path": "/api/v1/auth/login",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/notifications/unread-count",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/reports/intel-strip",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/profiles",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/connections",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/connections",
+    "method": "POST",
+    "status": 201
+  },
+  {
+    "path": "/api/v1/field-collection/profiles",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/connections",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/connections",
+    "method": "POST",
+    "status": 201,
+    "direct": true
+  },
+  {
+    "path": "/api/v1/field-collection/connections",
+    "method": "GET",
+    "status": 200,
+    "direct": true
+  },
+  {
+    "path": "/api/v1/field-collection/connections",
+    "method": "GET",
+    "status": 200,
+    "direct": true
+  },
+  {
+    "path": "/api/v1/field-collection/connections/9dfa8c0f-5144-4d10-9fca-8668fcc69253",
+    "method": "PATCH",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/connections",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/profiles",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/notifications/unread-count",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/reports/intel-strip",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/profiles",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/connections",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/connections",
+    "method": "POST",
+    "status": 201
+  },
+  {
+    "path": "/api/v1/field-collection/profiles",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/connections",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/connections",
+    "method": "POST",
+    "status": 201,
+    "direct": true
+  },
+  {
+    "path": "/api/v1/field-collection/connections/9dfa8c0f-5144-4d10-9fca-8668fcc69253",
+    "method": "PATCH",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/profiles",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/connections",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/reports/intel-strip",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/notifications/unread-count",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/connections",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/profiles",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/connections/be9de805-49d1-4213-bfd0-1d08b7d4fbc7",
+    "method": "PATCH",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/profiles",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/connections",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/connections/be9de805-49d1-4213-bfd0-1d08b7d4fbc7",
+    "method": "PATCH",
+    "status": 404,
+    "direct": true
+  },
+  {
+    "path": "/api/v1/field-collection/connections",
+    "method": "POST",
+    "status": 404,
+    "direct": true
+  },
+  {
+    "path": "/api/v1/field-collection/connections",
+    "method": "POST",
+    "status": 422,
+    "direct": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27",
+    "method": "GET",
+    "status": 404,
+    "direct": true
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 401
+  },
+  {
+    "path": "/api/v1/auth/login",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/reports/intel-strip",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403
+  },
+  {
+    "path": "/api/v1/notifications/unread-count",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/profiles",
+    "method": "GET",
+    "status": 403
+  },
+  {
+    "path": "/api/v1/field-collection/connections",
+    "method": "GET",
+    "status": 403
+  },
+  {
+    "path": "/api/v1/field-collection/profiles",
+    "method": "GET",
+    "status": 403,
+    "direct": true
+  },
+  {
+    "path": "/api/v1/field-collection/connections",
+    "method": "GET",
+    "status": 403,
+    "direct": true
+  },
+  {
+    "path": "/api/v1/field-collection/connections",
+    "method": "POST",
+    "status": 403,
+    "direct": true
+  },
+  {
+    "path": "/api/v1/field-collection/connections/9dfa8c0f-5144-4d10-9fca-8668fcc69253",
+    "method": "PATCH",
+    "status": 403,
+    "direct": true
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403
+  },
+  {
+    "path": "/api/v1/field-collection/connections",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/profiles",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/profiles",
+    "method": "GET",
+    "status": 200,
+    "direct": true
+  },
+  {
+    "path": "/api/v1/field-collection/profiles",
+    "method": "GET",
+    "status": 403
+  },
+  {
+    "path": "/api/v1/field-collection/connections",
+    "method": "GET",
+    "status": 403
+  }
+]

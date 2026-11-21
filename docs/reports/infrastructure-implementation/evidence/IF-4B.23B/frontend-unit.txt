@@ -1,0 +1,15 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.5 C:/Users/David/Desktop/Devop/gis/.worktrees/opsyn-infra-field-collection/.if-tools/assignment-ui/460551f33ab341c6/frontend
+
+
+ Test Files  9 passed (9)
+      Tests  43 passed (43)
+   Start at  08:02:23
+   Duration  102.28s (tests 46%, environment 22%, import 17%, setup 13%, transform 2%)
+
+    Isolate  9 workers spawned · ~2.90s startup each (spawn + environment, per file)
+             at least ~23.19s faster with isolate: false — reuses workers across files instead of one per file
+

@@ -44,6 +44,9 @@ from app.modules.network.lifecycle import LIFECYCLE_STATES, can_transition
 DESIGN_STEPS = (("ENGINEERING_REVIEW", "design.review", "Engineering review"),
                 ("LINE_MANAGER_APPROVAL", "design.approve", "Line manager approval"))
 BOQ_STEPS = (("BOQ_REVIEW", "boq.review", "BOQ review"), ("BOQ_APPROVAL", "boq.approve", "BOQ approval"))
+# chunk 3.3: a change after release outside tolerance (its subject is the field submission)
+VARIATION_STEPS = (("VARIATION_REVIEW", "design.review", "Engineering review of the variation"),
+                   ("VARIATION_APPROVAL", "design.approve", "Variation approval"))
 SUBMITTABLE = ("DRAFT", "GENERATED", "MODIFIED", "REJECTED")
 
 
@@ -90,7 +93,7 @@ async def _notify(db: AsyncSession, tid: uuid.UUID, recipients: list[uuid.UUID],
                                       related_project_id=str(design.project_id))
 
 
-WORKING_SET_TABLES = ("net_assets", "net_cables", "net_connections")
+WORKING_SET_TABLES = ("net_assets", "net_ducts", "net_cables", "net_connections")       # ducts: chunk 5.2
 
 
 async def set_lifecycle(db: AsyncSession, design_id: uuid.UUID, target: str,
@@ -191,8 +194,40 @@ async def gate(db: AsyncSession, tid: uuid.UUID, design: Design) -> dict[str, An
         reasons.append("The design version is not approved" + (" (it is under review)" if latest.get("DESIGN_VERSION") == "PENDING" else ""))
     if not boq_ok:
         reasons.append("Its BOQ is not approved" + (" (it is under review)" if latest.get("BOQ") == "PENDING" else ""))
+
+    # Chunk 2.8: release needs the approved BOQ *baseline* (the frozen relational record the BOQ Manager, the PDF and
+    # procurement read) bound to this exact design version -- not only an approved request.
+    baseline = None
+    if boq_ok:
+        baseline = (await db.execute(text("""
+            SELECT b.id, b.boq_number, b.boq_status, b.content_hash, b.design_version_id, v.version_no, b.total_cost,
+                   b.currency
+            FROM approval_requests r
+            JOIN project_boq b ON b.approval_request_id = r.id AND b.tenant_id = r.tenant_id
+            LEFT JOIN design_versions v ON v.id = b.design_version_id
+            WHERE r.design_id = :d AND r.tenant_id = :tid AND r.subject_type = 'BOQ' AND r.subject_id = :v
+              AND r.status = 'APPROVED'
+            ORDER BY r.revision DESC, r.submitted_at DESC LIMIT 1
+        """), {"d": design.id, "tid": tid, "v": design.current_version_id})).first()
+        if baseline is None:
+            boq_ok = False
+            reasons.append("Its approved BOQ has no frozen baseline")
+        elif baseline.boq_status != "approved":
+            boq_ok = False
+            reasons.append(f"Its BOQ baseline {baseline.boq_number} is {baseline.boq_status}, not approved")
+        elif baseline.design_version_id != design.current_version_id:
+            boq_ok = False
+            cur = (await db.execute(text("SELECT version_no FROM design_versions WHERE id = :v"),
+                                    {"v": design.current_version_id})).scalar_one_or_none()
+            reasons.append(f"Its approved BOQ {baseline.boq_number} is for version {baseline.version_no}, "
+                           f"not the current version {cur}")
     return {"design": latest.get("DESIGN_VERSION"), "boq": latest.get("BOQ"), "design_approved": design_ok,
-            "boq_approved": boq_ok, "can_deploy": design_ok and boq_ok, "reasons": reasons}
+            "boq_approved": boq_ok, "can_deploy": design_ok and boq_ok, "reasons": reasons,
+            "baseline": None if baseline is None else {"id": str(baseline.id), "boq_number": baseline.boq_number,
+                                                        "content_hash": baseline.content_hash,
+                                                        "version_no": baseline.version_no,
+                                                        "amount": None if baseline.total_cost is None else str(baseline.total_cost),
+                                                        "currency": baseline.currency}}
 
 
 async def list_for_design(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design) -> dict[str, Any]:
@@ -281,6 +316,37 @@ async def submit_boq(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Desi
     return await request_out(db, req, caller)
 
 
+async def submit_asbuilt_boq(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design, deployment: Any,
+                             note: str | None) -> dict[str, Any]:
+    """The as-built child BOQ (chunk 3.5, DC-17, DC-22): raised by as-built acceptance for the as-built revision B. It is a
+    complete BOQ of what was installed -- cables at their installed length, every line at today's catalogue price --
+    a child of the project's latest approved BOQ, naming the package it closes. It needs approval like any BOQ."""
+    from app.modules.design import boq_service
+    # chunk 4.4: what THIS package installed (a design can have several packages)
+    boq = await boq_service.compute_boq(db, tid, design, installed=True, deployment_id=deployment.id)
+    priced = boq["priced"]
+    revision = (await db.execute(text("""
+        SELECT coalesce(max(revision), 0) + 1 FROM approval_requests WHERE design_id = :d AND subject_type = 'BOQ'
+    """), {"d": design.id})).scalar_one()
+    version_no = (await versions.current(db, design)).version_no
+    req = await _create(db, tid, caller, design, "BOQ", design.current_version_id, revision, note,
+                        {"version_no": version_no, "as_built": True, "deployment_id": str(deployment.id),
+                         "package_number": deployment.package_number, "quantities": boq["quantities"],
+                         "streets": boq["streets"], "notes": boq["notes"], "frozen_at": _now().isoformat(),
+                         "priced": priced["lines"], "amount": priced["amount"], "currency": priced["currency"],
+                         "warnings": priced["warnings"]}, BOQ_STEPS)
+    base = await boq_baseline.write(db, tid, req, design.project_id)
+    await db.execute(text("UPDATE project_boq SET as_built_deployment_id = :dep WHERE id = :b"),
+                     {"dep": deployment.id, "b": base["id"]})
+    await audit.summary(db, tid, design.id, "asbuilt_boq_submitted", caller, None,
+                        {"revision": revision, "version_no": version_no, "baseline": base["id"],
+                         "package": deployment.package_number, "content_hash": base["content_hash"]})
+    await _notify(db, tid, await holders(db, tid, "boq.review"), f"As-built BOQ to review: {design.name}",
+                  f"The as-built BOQ of {deployment.package_number} ({design.name}, version {version_no}) waits for review.",
+                  design, caller)
+    return await request_out(db, req, caller)
+
+
 # ── Deciding ─────────────────────────────────────────────────
 
 async def decide(db: AsyncSession, tid: uuid.UUID, caller: Any, request_id: str, decision: str,
@@ -305,7 +371,10 @@ async def decide(db: AsyncSession, tid: uuid.UUID, caller: Any, request_id: str,
                    status.HTTP_409_CONFLICT)
     current_version = (await db.execute(text("SELECT current_version_id FROM designs WHERE id = :d"),
                                         {"d": r.design_id})).scalar_one()
-    if r.subject_id != current_version:
+    # a variation's subject is a field submission; an as-built BOQ belongs to its package's as-built revision, which
+    # stops being the current one as soon as another package of the design is accepted (chunk 4.4)
+    as_built = r.subject_type == "BOQ" and bool((r.payload or {}).get("as_built"))
+    if r.subject_type != "VARIATION" and not as_built and r.subject_id != current_version:
         raise _bad("This request is for an earlier version of the design; it can no longer be decided",
                    status.HTTP_409_CONFLICT)
     if not await can(db, caller, step.feature_key):
@@ -324,7 +393,8 @@ async def decide(db: AsyncSession, tid: uuid.UUID, caller: Any, request_id: str,
     await db.execute(text("""
         UPDATE approval_steps SET status = :s, decided_by = :by, decided_at = clock_timestamp(), comment = :c WHERE id = :id
     """), {"s": "APPROVED" if decision == "APPROVE" else "REJECTED", "by": caller.id, "c": comment, "id": step.id})
-    what = "Design" if r.subject_type == "DESIGN_VERSION" else f"BOQ revision {r.revision}"
+    what = ("Design" if r.subject_type == "DESIGN_VERSION" else f"BOQ revision {r.revision}" if r.subject_type == "BOQ"
+            else f"Variation {r.revision}")
 
     if decision == "REJECT":
         await db.execute(text("UPDATE approval_steps SET status = 'CANCELLED' WHERE request_id = :r AND status = 'WAITING'"),
@@ -353,6 +423,12 @@ async def decide(db: AsyncSession, tid: uuid.UUID, caller: Any, request_id: str,
                              {"r": r.id})
             if r.subject_type == "BOQ":
                 await boq_baseline.set_status(db, r.id, "APPROVED", caller.id)
+                # Released: whoever the admin granted boq.receive (finance, stores, audit, deployment) is told (DC-18)
+                number = (await db.execute(text("SELECT boq_number FROM project_boq WHERE approval_request_id = :r"),
+                                           {"r": r.id})).scalar_one_or_none()
+                await _notify(db, tid, await holders(db, tid, "boq.receive"), f"BOQ released: {number or design.name}",
+                              f"{number or 'The BOQ'} of {design.name} is approved and released for finance, stores, "
+                              "audit and deployment.", design, caller)
             if r.subject_type == "DESIGN_VERSION":
                 design.status = "APPROVED"
                 await set_lifecycle(db, design.id, "APPROVED")
@@ -387,16 +463,38 @@ async def withdraw(db: AsyncSession, tid: uuid.UUID, caller: Any, request_id: st
 
 
 async def reopen(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design) -> dict[str, Any]:
+    await db.execute(text("SELECT id FROM designs WHERE id = :d AND tenant_id = :t FOR UPDATE"),
+                     {"d": design.id, "t": tid})
     if design.status != "APPROVED":
         raise _bad("Only an approved design can be reopened", status.HTTP_409_CONFLICT)
-    if (await db.execute(text("SELECT 1 FROM deployments WHERE design_id = :d AND status = 'IN_PROGRESS'"),
+    if (await db.execute(text("SELECT 1 FROM deployments WHERE design_id = :d AND status IN ('IN_PROGRESS', 'ACCEPTED')"),
                          {"d": design.id})).first():
         raise _bad("This design is being deployed; it can't be reopened", status.HTTP_409_CONFLICT)
+    # chunk 4.4: a design partly in service stays APPROVED while items are still to be released; its packages were
+    # released against the approved version and baseline, so it can't go back to editing
+    if (await db.execute(text("SELECT 1 FROM deployments WHERE design_id = :d"), {"d": design.id})).first():
+        raise _bad("Packages of this design are already released; it can't be reopened", status.HTTP_409_CONFLICT)
     design.status = "MODIFIED"
     await set_lifecycle(db, design.id, "DESIGNED")
     v = await versions.start(db, tid, design, "MANUAL", None, await versions.current(db, design), caller)
+    # A BOQ still in review counts the version being left behind: it can never be decided now (decide refuses an
+    # earlier version), so it is withdrawn as superseded. Left pending it would also hold the design's one pending-BOQ
+    # slot, and the next approved version's BOQ could not be submitted (chunk 3.7).
+    superseded = (await db.execute(text("""
+        SELECT id FROM approval_requests
+        WHERE design_id = :d AND tenant_id = :t AND subject_type = 'BOQ' AND status = 'PENDING' FOR UPDATE
+    """), {"d": design.id, "t": tid})).scalars().all()
+    for rid in superseded:
+        await db.execute(text("UPDATE approval_steps SET status = 'CANCELLED' WHERE request_id = :r AND status IN ('WAITING', 'PENDING')"),
+                         {"r": rid})
+        await db.execute(text("UPDATE approval_requests SET status = 'WITHDRAWN', decided_at = clock_timestamp() WHERE id = :r"),
+                         {"r": rid})
+        await boq_baseline.set_status(db, rid, "WITHDRAWN", caller.id)
+        await audit.summary(db, tid, design.id, "withdrawn", caller, None,
+                            {"request": str(rid), "subject": "BOQ", "reason": "superseded: the design was reopened"})
     await db.flush()
-    await audit.summary(db, tid, design.id, "reopened", caller, None, {"version_no": v.version_no})
+    await audit.summary(db, tid, design.id, "reopened", caller, None,
+                        {"version_no": v.version_no, "withdrawn_boq_requests": [str(r) for r in superseded]})
     return {"status": design.status, "version_no": v.version_no}
 
 

@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\docs\reports\infrastructure-implementation\pilot\browser_connections.py", line 209, in <module>
+    main()
+    ~~~~^^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\docs\reports\infrastructure-implementation\pilot\browser_connections.py", line 110, in main
+    fixture.verify()
+    ~~~~~~~~~~~~~~^^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\docs\reports\infrastructure-implementation\pilot\prepare_connections_browser.py", line 81, in verify
+    assert retained() == row['retained_before'], 'Retained work/evidence/domain submissions changed.'
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Retained work/evidence/domain submissions changed.

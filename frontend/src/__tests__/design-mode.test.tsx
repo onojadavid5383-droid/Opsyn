@@ -9,19 +9,20 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import type { Design, DesignBoq, DesignInputLayer, DesignIssue, DesignSummary } from '@shared';
 
 vi.mock('../api/design.api', () => ({
   designApi: {
     list: vi.fn(), create: vi.fn(), get: vi.fn(), update: vi.fn(), remove: vi.fn(), boundaryFromInputs: vi.fn(),
-    inputs: vi.fn(), inputFeatures: vi.fn(), uploadInputs: vi.fn(), removeInputs: vi.fn(), features: vi.fn(),
+    inputs: vi.fn(), inputFeatures: vi.fn(), uploadInputs: vi.fn(), removeInputs: vi.fn(), features: vi.fn(), exportKmz: vi.fn(),
     summary: vi.fn(), boq: vi.fn(), validate: vi.fn(), validation: vi.fn(), route: vi.fn(),
   },
 }));
 
 import { designApi } from '../api/design.api';
+import * as downloads from '../utils';
 import {
   DESIGN_STATUS_LABEL, EDITABLE, INPUT_LAYERS, boundaryProblem, designHref, draftFeatures, formatKm,
   geometryBounds, groupIssues, isEditable, isPointBox,
@@ -29,6 +30,9 @@ import {
 import { useDesignMapStore } from '../features/network-map/design/designStore';
 import { ProjectDesigns } from '../features/network-map/design/ProjectDesigns';
 import { DesignPanel } from '../features/network-map/design/DesignPanel';
+import { DesignFileTools } from '../features/network-map/design/DesignFileTools';
+import { DesignStanding, DesignTitle } from '../features/network-map/design/DesignTitle';
+import { ShellSlotsContext } from '../layouts/ShellSlots';
 import { BoqDrawer, ValidationPanel } from '../features/network-map/design/DesignDrawers';
 import { DesignToolbar, SummaryStrip } from '../features/network-map/design/DesignToolbar';
 
@@ -39,7 +43,7 @@ function wrap(ui: ReactNode) {
   return render(<QueryClientProvider client={qc}><MemoryRouter>{ui}</MemoryRouter></QueryClientProvider>);
 }
 
-const COUNTS = { road: 8, homepass: 0, pole: 0, building: 0, pickup: 0, existing_structure: 0 };
+const COUNTS = { road: 8, homepass: 0, pole: 0, building: 0, pickup: 0, existing_structure: 0, handhole: 0, manhole: 0 };
 
 const DESIGN: Design = {
   id: 'd1', project_id: 'p1', project_name: 'Allen Avenue FTTH', name: 'Phase 1', description: null, status: 'DRAFT',
@@ -131,19 +135,30 @@ describe('ProjectDesigns', () => {
     api.list.mockResolvedValue([DESIGN]);
     wrap(<ProjectDesigns projectId="p1" />);
     const link = await screen.findByRole('link', { name: 'Phase 1' });
-    expect(link).toHaveAttribute('href', '/network?mode=design&design=d1');
+    expect(link).toHaveAttribute('href', '/network?mode=design&design=d1&panel=manual');
+    expect(screen.getByRole('link', { name: 'Open design: Phase 1' })).toHaveAttribute('href', link.getAttribute('href'));
+    expect(screen.queryByRole('link', { name: /^(Auto|Manual) design:/ })).not.toBeInTheDocument();
     expect(screen.getByText('Draft')).toBeInTheDocument();
     expect(screen.getByText('8 road segments')).toBeInTheDocument();
   });
 
-  it('creates a design by name', async () => {
+  it('requires a method and creates a hybrid design', async () => {
     api.list.mockResolvedValue([]);
     api.create.mockResolvedValue(DESIGN);
     wrap(<ProjectDesigns projectId="p1" />);
     await userEvent.click(await screen.findByRole('button', { name: /New design/ }));
     await userEvent.type(screen.getByLabelText('Design name'), '  Phase 1 ');
+    expect(screen.getByRole('button', { name: 'Create design' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('radio', { name: /^Hybrid/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Create design' }));
-    await waitFor(() => expect(api.create).toHaveBeenCalledWith('p1', { name: 'Phase 1' }));
+    await waitFor(() => expect(api.create).toHaveBeenCalledWith('p1', { name: 'Phase 1', method: 'auto' }));
+  });
+
+  it('opens a hybrid draft in the generation workflow', async () => {
+    api.list.mockResolvedValue([{ ...DESIGN, method: 'auto', selected_method: 'auto' }]);
+    wrap(<ProjectDesigns projectId="p1" />);
+    expect(await screen.findByRole('link', { name: 'Open design: Phase 1' }))
+      .toHaveAttribute('href', '/network?mode=design&design=d1&panel=auto');
   });
 });
 
@@ -152,23 +167,29 @@ describe('ProjectDesigns', () => {
 describe('DesignPanel', () => {
   const file = new File(['{}'], 'hp.geojson', { type: 'application/geo+json' });
 
-  it('shows the header and every input with its count', async () => {
+  it('opens on the map mode and shows only populated input layers', async () => {
     api.inputs.mockResolvedValue(INPUTS);
-    wrap(<DesignPanel design={DESIGN} onHide={() => {}} onFit={() => {}} />);
-    expect(screen.getByRole('heading', { name: 'Phase 1' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Allen Avenue FTTH/ })).toHaveAttribute('href', '/projects/p1');
-    expect(screen.getByText('Version 1')).toBeInTheDocument();
+    const onHide = vi.fn();
+    wrap(<DesignPanel design={DESIGN} onHide={onHide} onFit={() => {}} />);
+    expect(screen.queryByRole('heading', { name: 'Phase 1' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Allen Avenue FTTH' })).toHaveAttribute('href', '/projects/p1');
+    await userEvent.click(screen.getByRole('button', { name: 'Hide design panel' }));
+    expect(onHide).toHaveBeenCalled();
     expect(await screen.findByText('roads.geojson')).toBeInTheDocument();
     expect(screen.getByLabelText('8 features')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Show homepasses on the map' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Upload roads' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Design' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('uploads into an empty layer straight away', async () => {
     api.inputs.mockResolvedValue(INPUTS);
     api.uploadInputs.mockResolvedValue({ status: 'saved', layer_key: 'homepass', feature_count: 6, errors: [], warnings: ['1 homepasses had no customer count and were counted as 1'], upload_id: 'u' });
-    const { container } = wrap(<DesignPanel design={DESIGN} onHide={() => {}} onFit={() => {}} />);
-    const inputs = container.querySelectorAll('input[type=file]');
-    await userEvent.upload(inputs[1] as HTMLInputElement, file);                  // homepass row
+    wrap(<DesignFileTools design={DESIGN} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }));
+    const dialog = screen.getByRole('dialog', { name: 'Import input layers' });
+    const row = within(dialog).getByRole('button', { name: 'Upload homepasses' }).closest('li')!;
+    await userEvent.upload(row.querySelector('input[type=file]')!, file);
     await waitFor(() => expect(api.uploadInputs).toHaveBeenCalledWith('d1', 'homepass', file, 'replace'));
     expect(await screen.findByText('Saved 6 features.')).toBeInTheDocument();
     expect(screen.getByText(/counted as 1/)).toBeInTheDocument();
@@ -178,8 +199,11 @@ describe('DesignPanel', () => {
     api.inputs.mockResolvedValue(INPUTS);
     api.uploadInputs.mockResolvedValue({ status: 'rejected', layer_key: 'road', feature_count: 0,
       errors: [{ row: 2, field: 'geometry', error: 'Roads must be LineString or MultiLineString (got Point)' }], warnings: [], upload_id: null });
-    const { container } = wrap(<DesignPanel design={DESIGN} onHide={() => {}} onFit={() => {}} />);
-    await userEvent.upload(container.querySelectorAll('input[type=file]')[0] as HTMLInputElement, file);
+    wrap(<DesignFileTools design={DESIGN} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }));
+    const dialog = screen.getByRole('dialog', { name: 'Import input layers' });
+    const row = within(dialog).getByRole('button', { name: 'Upload roads' }).closest('li')!;
+    await userEvent.upload(row.querySelector('input[type=file]')!, file);
     const choice = screen.getByRole('group', { name: /What to do with hp.geojson/ });
     expect(api.uploadInputs).not.toHaveBeenCalled();
     await userEvent.click(within(choice).getByRole('button', { name: 'Add to them' }));
@@ -214,6 +238,56 @@ describe('DesignPanel', () => {
     expect(screen.queryByRole('button', { name: /Upload/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Draw$/ })).not.toBeInTheDocument();
     expect(screen.getByText('Read only')).toBeInTheDocument();
+  });
+
+  it('downloads a named KMZ and keeps import disabled for a design in review', async () => {
+    const blob = new Blob(['archive'], { type: 'application/vnd.google-earth.kmz' });
+    api.exportKmz.mockResolvedValue(blob);
+    const download = vi.spyOn(downloads, 'triggerDownload').mockImplementation(() => {});
+    try {
+      wrap(<DesignFileTools design={{ ...DESIGN, status: 'UNDER_REVIEW' }} />);
+      expect(screen.getByRole('button', { name: 'Import' })).toBeDisabled();
+      await userEvent.click(screen.getByRole('button', { name: 'Export KMZ' }));
+      await waitFor(() => expect(download).toHaveBeenCalledWith(blob, 'Phase-1.kmz'));
+      expect(api.exportKmz).toHaveBeenCalledWith('d1');
+    } finally {
+      download.mockRestore();
+    }
+  });
+});
+
+// ── Title in the top bar ─────────────────────────────────────
+
+describe('DesignTitle', () => {
+  function Shell({ children }: { children: ReactNode }) {
+    const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+    return (
+      <ShellSlotsContext.Provider value={{ manualTools: null, designToolbar: null, designTitle: slot }}>
+        <header><div ref={setSlot} data-testid="top-bar-slot" /></header>
+        {children}
+      </ShellSlotsContext.Provider>
+    );
+  }
+
+  it('puts the project and the name in the top bar', () => {
+    wrap(<Shell><DesignTitle design={DESIGN} /></Shell>);
+    const bar = within(screen.getByTestId('top-bar-slot'));
+    expect(bar.getByRole('heading', { level: 1, name: 'Phase 1' })).toBeInTheDocument();
+    expect(bar.getByRole('link', { name: /Allen Avenue FTTH/ })).toHaveAttribute('href', '/projects/p1');
+    expect(bar.queryByText(/Version/)).not.toBeInTheDocument();                       // that is in the toolbar now
+  });
+
+  it('shows the version and status for the toolbar; the version opens Versions', async () => {
+    const onVersions = vi.fn();
+    wrap(<DesignStanding design={{ ...DESIGN, status: 'APPROVED' }} onVersions={onVersions} />);
+    expect(screen.getByText('Approved')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Version 1/ }));
+    expect(onVersions).toHaveBeenCalled();
+  });
+
+  it('renders nothing without a top bar to sit in', () => {
+    const { container } = wrap(<DesignTitle design={DESIGN} />);
+    expect(container).toBeEmptyDOMElement();
   });
 });
 

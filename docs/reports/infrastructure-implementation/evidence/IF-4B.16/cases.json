@@ -1,0 +1,27 @@
+[
+  {
+    "case": "good",
+    "exit_code": 0,
+    "duration_seconds": 76.896
+  },
+  {
+    "case": "unsafe-app",
+    "exit_code": 0,
+    "duration_seconds": 50.4
+  },
+  {
+    "case": "unsafe-system",
+    "exit_code": 0,
+    "duration_seconds": 37.5
+  },
+  {
+    "case": "unsafe-raw",
+    "exit_code": 0,
+    "duration_seconds": 24.684
+  },
+  {
+    "case": "missing-binding",
+    "exit_code": 0,
+    "duration_seconds": 23.357
+  }
+]

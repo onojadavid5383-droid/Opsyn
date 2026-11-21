@@ -54,6 +54,7 @@ RULES = {
     "count": "one per device in the design",
     "count:surveyed": "one per surveyed existing pole in the design (already standing, not bought)",
     "route_length": "sum of the cables' designed route length (route_length_m: geodesic metres from the geometry)",
+    "installed_length": "as-built BOQ: sum of the cables' installed length (installed_length_m) where captured, else the route",
     "slack_per_end": "allowance: the set metres for each end of a non-drop cable at a device of the type",
     "drop_service_loop": "allowance: the set metres for each drop cable",
     "aerial_sag": "allowance: the set percentage of each aerial cable's route length",
@@ -195,7 +196,8 @@ def _cable_item(cat: str, fibres: Any) -> str:
 
 
 def aggregate(assets: Iterable[dict[str, Any]], cables: Iterable[dict[str, Any]], refs: Iterable[dict[str, Any]],
-              allowances: Allowances | None = None, end_types: dict[str, str] | None = None) -> list[Line]:
+              allowances: Allowances | None = None, end_types: dict[str, str] | None = None,
+              installed: bool = False) -> list[Line]:
     """Pure: feature rows -> BOQ lines with lineage. Rows need: assets {id, lineage_id, asset_type, attributes};
     cables {id, lineage_id, cable_category, fiber_count, route_length_m|length_m, installation_type,
     source_asset_id, dest_asset_id}; refs {asset_id, lineage_id, asset_type, change_kind}. end_types maps a cable
@@ -227,11 +229,16 @@ def aggregate(assets: Iterable[dict[str, Any]], cables: Iterable[dict[str, Any]]
         cat, fibres = c["cable_category"], c.get("fiber_count")
         fk = fibres if fibres is not None else ""
         item = _cable_item(cat, fibres)
-        route = route_m(c)
-        ln = line(f"cable|{cat}|{fk}", group=CABLE, item=item, code=cat, unit="m", purchase=True, rule="route_length",
-                  fiber_count=fibres)
+        # an as-built BOQ (chunk 3.5) counts what was installed: the as-built length where captured, else the route
+        built = installed and c.get("installed_length_m") is not None
+        route = _dec(c["installed_length_m"]) if built else route_m(c)
+        ln = line(f"cable|{cat}|{fk}", group=CABLE, item=item, code=cat, unit="m", purchase=True,
+                  rule="installed_length" if installed else "route_length", fiber_count=fibres)
         ln.add(src("cable", c, "id", route))
         ln.pieces = (ln.pieces or 0) + 1
+
+        if installed:
+            continue  # actual installed quantity already includes slack, loops and sag
 
         # Allowances: each its own line, each applied once (per end / per cable), never on another allowance
         if cat == "DROP":
@@ -316,9 +323,10 @@ class Rows:
     refs: list[dict[str, Any]]
     allowances: Allowances
     end_types: dict[str, str]
+    installed: bool = False          # chunk 3.5: the as-built BOQ counts installed cable lengths
 
     def lines(self) -> list[Line]:
-        return aggregate(self.assets, self.cables, self.refs, self.allowances, self.end_types)
+        return aggregate(self.assets, self.cables, self.refs, self.allowances, self.end_types, self.installed)
 
 
 async def _ref_rows(db: AsyncSession, refs: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -347,23 +355,26 @@ async def _end_types(db: AsyncSession, assets: list[dict[str, Any]], cables: lis
         "SELECT id::text AS id, asset_type FROM net_assets WHERE id = ANY(CAST(:ids AS uuid[]))"), {"ids": ids})).all()}
 
 
-async def load_working_rows(db: AsyncSession, tid: Any, design_id: Any) -> Rows:
-    """The design's working set, only the columns the rules read (cheap enough for every edit)."""
-    p = {"d": design_id, "tid": tid}
+async def load_working_rows(db: AsyncSession, tid: Any, design_id: Any, deployment_id: Any = None) -> Rows:
+    """The design's working set, only the columns the rules read (cheap enough for every edit). With `deployment_id`
+    (chunk 4.4) only the items released in that construction package."""
+    p = {"d": design_id, "tid": tid, "dep": deployment_id}
     assets = [dict(r._mapping) for r in (await db.execute(text("""
         SELECT id::text AS id, lineage_id::text AS lineage_id, asset_type, attributes FROM net_assets
         WHERE design_id = :d AND tenant_id = :tid AND deleted_at IS NULL
+          AND (CAST(:dep AS uuid) IS NULL OR deployment_id = :dep)
     """), p)).all()]
     cables = [dict(r._mapping) for r in (await db.execute(text("""
         SELECT id::text AS id, lineage_id::text AS lineage_id, cable_category, fiber_count, length_m, route_length_m,
                installed_length_m, installation_type, source_asset_id::text AS source_asset_id,
                dest_asset_id::text AS dest_asset_id
         FROM net_cables WHERE design_id = :d AND tenant_id = :tid AND deleted_at IS NULL
+          AND (CAST(:dep AS uuid) IS NULL OR deployment_id = :dep)
     """), p)).all()]
     refs = [dict(r._mapping) for r in (await db.execute(text(
-        "SELECT asset_id::text AS asset_id, change_kind FROM design_asset_refs WHERE design_id = :d AND tenant_id = :tid"),
-        p)).all()]
-    raw = (await db.execute(text("SELECT boq_allowances FROM designs WHERE id = :d"), p)).scalar_one_or_none()
+        "SELECT asset_id::text AS asset_id, change_kind FROM design_asset_refs WHERE design_id = :d AND tenant_id = :tid "
+        "AND (CAST(:dep AS uuid) IS NULL OR deployment_id = :dep)"), p)).all()]
+    raw = (await db.execute(text("SELECT boq_allowances FROM designs WHERE id = :d"), {"d": design_id})).scalar_one_or_none()
     return Rows(assets, cables, await _ref_rows(db, refs), parse_allowances(raw), await _end_types(db, assets, cables))
 
 

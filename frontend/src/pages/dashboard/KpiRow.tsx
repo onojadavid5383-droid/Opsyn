@@ -9,8 +9,9 @@ import { useQuery } from '@tanstack/react-query';
 import { format, subDays } from 'date-fns';
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import type { InfraUtilisationPoint, OutageIncident, TrendMetric } from '@shared';
-import { dashboardApi, infrastructureApi, outageApi, reportsApi } from '../../api/index';
+import type { OutageIncident, TrendMetric } from '@shared';
+import { dashboardApi, outageApi, reportsApi } from '../../api/index';
+import { networkApi, type LiveUtilisationPoint } from '../../api/network.api';
 import { Sparkline } from '../../components/charts';
 import { summariseOutages } from '../../layouts/useShellData';
 import { bucketFor, seriesChange, toArr, type Period } from './dashboardData';
@@ -82,7 +83,7 @@ function delta(series: (number | null)[] | null, unit: string, higherIsBetter: b
 export default function KpiRow({ days }: { days: Period }) {
   const summary = useQuery({ queryKey: ['dashboard', 'summary'], queryFn: () => dashboardApi.getSummary(), refetchInterval: 30_000 });
   const outages = useQuery({ queryKey: ['outages', 'live'], queryFn: () => outageApi.getLive(), refetchInterval: 30_000 });
-  const util = useQuery({ queryKey: ['infrastructure', 'utilisation'], queryFn: () => infrastructureApi.getUtilisation(), refetchInterval: 60_000 });
+  const util = useQuery({ queryKey: ['network', 'live-utilisation'], queryFn: () => networkApi.liveUtilisation(), refetchInterval: 60_000 });
   const dateFrom = format(subDays(new Date(), days), 'yyyy-MM-dd');
   const mttr = useQuery({ queryKey: ['reports', 'mttr', days], queryFn: () => reportsApi.getOutageMttr({ date_from: dateFrom }) });
 
@@ -95,7 +96,7 @@ export default function KpiRow({ days }: { days: Period }) {
     infrastructure?: { total_nodes: number; active_nodes: number };
   } | undefined;
 
-  // Node availability — active / total nodes, right now (not historical uptime)
+  // Node availability — active / total live network devices, right now (not historical uptime)
   const nodes = k?.infrastructure;
   const availPct = nodes && nodes.total_nodes > 0 ? (nodes.active_nodes / nodes.total_nodes) * 100 : null;
   const availSeries = values(availTrend.data);
@@ -105,8 +106,8 @@ export default function KpiRow({ days }: { days: Period }) {
   const mttrForbidden = (mttr.error as { status?: number } | null)?.status === 403;
   const mttrSeries = values(mttrTrend.data);
 
-  // PON / port utilisation across all sites
-  const points = toArr<InfraUtilisationPoint>(util.data);
+  // Port utilisation across the live network: allocated serving ports / serving ports
+  const points = toArr<LiveUtilisationPoint>(util.data);
   const used = points.reduce((n, p) => n + (p.used ?? 0), 0);
   const total = points.reduce((n, p) => n + (p.total ?? 0), 0);
   const utilPct = total > 0 ? (used / total) * 100 : null;
@@ -122,11 +123,11 @@ export default function KpiRow({ days }: { days: Period }) {
         loading={summary.isPending}
         value={availPct === null ? null : availPct.toFixed(1)}
         unit="%"
-        context={nodes && nodes.total_nodes > 0 ? `${nodes.active_nodes} of ${nodes.total_nodes} nodes active now` : 'No nodes registered yet'}
+        context={nodes && nodes.total_nodes > 0 ? `${nodes.active_nodes} of ${nodes.total_nodes} live devices active now` : 'No live network devices yet'}
         spark={availSeries}
         sparkMinSpan={5}
         delta={delta(availSeries, ' pts', true, days)}
-        to="/infrastructure?tab=nodes"
+        to="/infrastructure?tab=network"
       />
       <KpiCard
         label="Mean time to resolve"

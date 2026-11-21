@@ -1,0 +1,10 @@
+{
+  "stage": "unit",
+  "exit_code": 0,
+  "duration_seconds": 55401.46,
+  "verification_test_timeout_ms": 15000,
+  "isolated_source": true,
+  "private_dotenv_loaded": false,
+  "api_base_url": "/api/v1",
+  "inherited_vite_configuration_ignored": true
+}

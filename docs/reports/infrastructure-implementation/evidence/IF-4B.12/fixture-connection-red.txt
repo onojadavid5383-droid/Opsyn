@@ -1,0 +1,43 @@
+test_admission_failure_has_no_intent_and_retry_uses_real_validator (test_field_collection_validator_resources_db.ResourcePublicationJourney.test_admission_failure_has_no_intent_and_retry_uses_real_validator) ... ok
+test_cancelled_http_and_shutdown_reap_children_without_intent (test_field_collection_validator_resources_db.ResourcePublicationJourney.test_cancelled_http_and_shutdown_reap_children_without_intent) ... ok
+test_cancellation_concurrent_startup_restart_and_host_failure_close_resources (test_field_collection_startup_db.StartupJourney.test_cancellation_concurrent_startup_restart_and_host_failure_close_resources) ... ok
+test_close_timeout_terminates_only_owned_inbox_pool (test_field_collection_startup_db.StartupJourney.test_close_timeout_terminates_only_owned_inbox_pool) ... ok
+test_validator_unavailable_rejection_and_export_policy_drift_do_not_publish (test_field_collection_publication_db.PublicationJourney.test_validator_unavailable_rejection_and_export_policy_drift_do_not_publish) ... ok
+test_generic_and_wrapper_reviews_serialize (test_field_collection_review_guard_db.ReviewGuardJourney.test_generic_and_wrapper_reviews_serialize) ... ERROR
+
+======================================================================
+ERROR: test_generic_and_wrapper_reviews_serialize (test_field_collection_review_guard_db.ReviewGuardJourney.test_generic_and_wrapper_reviews_serialize)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/if_work/backend/tests/integration/test_field_collection_review_guard_db.py", line 29, in asyncSetUp
+    await super().asyncSetUp()
+  File "/if_work/backend/tests/integration/test_field_collection_bridge_db.py", line 87, in asyncSetUp
+    await self.inbox.register_publication(self.scope, self.artifact)
+  File "/if_work/backend/app/modules/field_collection/inbox.py", line 45, in register_publication
+    await connection.execute('''
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 353, in execute
+    _, status, _ = await self._execute(
+                   ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 1794, in _execute
+    result, _ = await self.__execute(
+                ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 1892, in __execute
+    result, stmt = await self._do_execute(
+                   ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 1945, in _do_execute
+    result = await executor(stmt, None)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "asyncpg/protocol/protocol.pyx", line 207, in bind_execute
+asyncpg.exceptions.ForeignKeyViolationError: insert or update on table "publications" violates foreign key constraint "if_publication_connection"
+DETAIL:  Key is not present in table "connections".
+
+----------------------------------------------------------------------
+Ran 6 tests in 227.041s
+
+FAILED (errors=1)

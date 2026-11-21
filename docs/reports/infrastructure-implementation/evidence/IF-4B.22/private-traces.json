@@ -1,0 +1,13 @@
+{
+  "raw_traces_private": true,
+  "artifacts": {
+    "collector-brief-trace.zip": {
+      "sha256": "9b48e45bea8d9b872249f9c7dd33e0bfd99a3f1c00f42f77a46b54ea0718febe",
+      "bytes": 3218093
+    },
+    "reviewer-brief-trace.zip": {
+      "sha256": "36ed86afe6178d0daf02d8a94ee84f97251f5253c50482a22d60cafbeedac40b",
+      "bytes": 612649
+    }
+  }
+}

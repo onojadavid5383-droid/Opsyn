@@ -57,7 +57,9 @@ AREA_REACH_M = 30
 
 NOUNS = {"road": ("road", "roads"), "homepass": ("homepass", "homepasses"), "pole": ("pole", "poles"),
          "building": ("building", "buildings"), "pickup": ("pickup point", "pickup points"),
-         "existing_structure": ("existing structure", "existing structures")}
+         "existing_structure": ("existing structure", "existing structures"),
+         "handhole": ("handhole", "handholes"), "manhole": ("manhole", "manholes")}
+UNDERGROUND = ("handhole", "manhole")      # C.7: imported for manual design; the engine designs aerial routes
 
 
 def _count(n: int, one: str, many: str) -> str:
@@ -108,7 +110,11 @@ async def build_run_inputs(db: AsyncSession, tid: uuid.UUID, design: Design) -> 
 
     fcs: dict[str, list[dict[str, Any]]] = {}
     left_out: dict[str, int] = {}
+    underground: dict[str, int] = {}
     for r in rows:
+        if r.layer_key in UNDERGROUND:
+            underground[r.layer_key] = underground.get(r.layer_key, 0) + 1
+            continue
         if not r.inside:
             left_out[r.layer_key] = left_out.get(r.layer_key, 0) + 1
             continue
@@ -120,6 +126,8 @@ async def build_run_inputs(db: AsyncSession, tid: uuid.UUID, design: Design) -> 
 
     notes = [f"{_count(n, *NOUNS[k])} outside the boundary {'was' if n == 1 else 'were'} left out"
              for k, n in sorted(left_out.items())]
+    notes += [f"{_count(n, *NOUNS[k])} {'is' if n == 1 else 'are'} for manual design: the auto design routes "
+              "aerial cables on poles" for k, n in sorted(underground.items())]
     if not fcs.get("road"):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
                             "Upload the design's roads first: every cable is routed along them.")
@@ -199,12 +207,19 @@ async def _refuse_if_busy_or_full(db: AsyncSession, tid: uuid.UUID, design: Desi
                             "the current state is kept as its own version.")
 
 
-async def queue_generate(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design,
-                         overrides: dict[str, Any] | None, replace: bool) -> dict[str, Any]:
+def _ensure_hybrid_editable(design: Design) -> None:
     from app.modules.design.service import ensure_editable
-    from app.tasks.fttx_design_run import run_fttx_design_task
 
     ensure_editable(design)
+    if design.selected_method == "manual":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Engine runs require a Hybrid design.")
+
+
+async def queue_generate(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design,
+                         overrides: dict[str, Any] | None, replace: bool) -> dict[str, Any]:
+    from app.tasks.fttx_design_run import run_fttx_design_task
+
+    _ensure_hybrid_editable(design)
     await _refuse_if_busy_or_full(db, tid, design, replace)
     cfg = run_config(design.engine_config, overrides)
     if overrides:
@@ -464,9 +479,9 @@ async def importable_runs(db: AsyncSession, tid: uuid.UUID, design: Design) -> l
 
 async def import_run(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design, run_id: str,
                      replace: bool) -> dict[str, Any]:
-    from app.modules.design.service import ensure_editable, save_inputs
+    from app.modules.design.service import save_inputs
 
-    ensure_editable(design)
+    _ensure_hybrid_editable(design)
     try:
         rid = uuid.UUID(run_id)
     except ValueError:

@@ -1,0 +1,9 @@
+{
+  "work_id": "62e470db-37f3-48ad-a7e3-a432e8b2207d",
+  "idempotency_key": "789427a1-3dae-4ce5-83de-99131ca765bd",
+  "same_body_key_reused": true,
+  "instance_id": "uuid:eeb59d38-3f65-417b-954b-e20a9b555cfd",
+  "delivery_id": "593e1d52-d8fd-4a54-a191-9302a728cbed",
+  "receipt_id": "8971ab48-8396-4dd5-9949-df0840aa4930",
+  "submission_id": "fa161f8d-298e-49cf-8085-54d8bbcf8307"
+}

@@ -1,0 +1,33 @@
+ Container opsyn-mr-ci-test-db-1 Running 
+ Container opsyn-mr-ci-test-redis-1 Running 
+ Container opsyn-mr-ci-test-db-1 Waiting 
+ Container opsyn-mr-ci-test-redis-1 Waiting 
+ Container opsyn-mr-ci-test-redis-1 Healthy 
+ Container opsyn-mr-ci-test-db-1 Healthy 
+ Container opsyn-mr-ci-tests-run-8a3e32434fdd Creating 
+ Container opsyn-mr-ci-tests-run-8a3e32434fdd Created 
+== mutation 1: a fixed (unverified) defect no longer blocks
+FAILED tests/integration/test_inspections_defects_db.py::test_a_blocking_defect_blocks_until_its_fix_is_verified_by_someone_else
+1 failed, 8 passed in 3.79s
+== mutation 2: the acceptor may inspect
+FAILED tests/integration/test_inspections_defects_db.py::test_the_acceptors_own_inspection_does_not_count
+1 failed, 8 passed in 6.07s
+== mutation 3: an inspection needs no evidence
+FAILED tests/integration/test_inspections_defects_db.py::test_a_pass_counts_only_with_complete_evidence
+FAILED tests/integration/test_inspections_defects_db.py::test_tenant_b_sees_nothing_and_cannot_link_evidence_across
+2 failed, 7 passed in 3.44s
+== mutation 4: a fix needs no evidence
+FAILED tests/integration/test_inspections_defects_db.py::test_a_blocking_defect_blocks_until_its_fix_is_verified_by_someone_else
+FAILED tests/integration/test_inspections_defects_db.py::test_accepted_then_field_work_is_closed
+2 failed, 7 passed in 2.87s
+== mutation 5: the fixer may verify
+FAILED tests/integration/test_inspections_defects_db.py::test_a_blocking_defect_blocks_until_its_fix_is_verified_by_someone_else
+FAILED tests/integration/test_inspections_defects_db.py::test_accepted_then_field_work_is_closed
+2 failed, 7 passed in 3.27s
+== green
+9 passed in 5.22s
+== migration 0129 down/up
+INFO  [alembic.runtime.migration] Running downgrade 0129 -> 0128, Inspections and defects on construction packages (chunk 4.3, DC-38, DC-39).
+0128
+INFO  [alembic.runtime.migration] Running upgrade 0128 -> 0129, Inspections and defects on construction packages (chunk 4.3, DC-38, DC-39).
+0129 (head)

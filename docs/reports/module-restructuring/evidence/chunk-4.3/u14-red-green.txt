@@ -1,0 +1,28 @@
+ Container opsyn-mr-ci-test-db-1 Running 
+ Container opsyn-mr-ci-test-redis-1 Running 
+ Container opsyn-mr-ci-test-db-1 Waiting 
+ Container opsyn-mr-ci-test-redis-1 Waiting 
+ Container opsyn-mr-ci-test-db-1 Healthy 
+ Container opsyn-mr-ci-test-redis-1 Healthy 
+ Container opsyn-mr-ci-tests-run-cb474186052a Creating 
+ Container opsyn-mr-ci-tests-run-cb474186052a Created 
+== mutation 1
+FAILED tests/integration/test_evidence_download_db.py::test_anyone_else_is_refused[outsider]
+FAILED tests/integration/test_evidence_download_db.py::test_anyone_else_is_refused[no_profile]
+2 failed, 11 passed in 3.62s
+== mutation 2
+FAILED tests/integration/test_evidence_download_db.py::test_the_assigned_department_and_people_can_download[member]
+FAILED tests/integration/test_evidence_download_db.py::test_every_download_is_audited
+FAILED tests/integration/test_evidence_download_db.py::test_the_screen_lists_each_complete_file
+FAILED tests/integration/test_evidence_download_db.py::test_files_stay_listed_and_downloadable_after_handover
+== mutation 3
+FAILED tests/integration/test_evidence_download_db.py::test_every_download_is_audited
+1 failed, 12 passed in 3.01s
+== mutation 4
+FAILED tests/integration/test_evidence_download_db.py::test_only_complete_files_of_this_design
+1 failed, 12 passed in 3.20s
+== mutation 5
+FAILED tests/integration/test_evidence_download_db.py::test_files_stay_listed_and_downloadable_after_handover
+1 failed, 12 passed in 2.77s
+== green
+13 passed in 7.98s

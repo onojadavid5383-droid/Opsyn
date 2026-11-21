@@ -1,0 +1,14 @@
+{
+  "connection_count": 1,
+  "active": true,
+  "events": [
+    "CREATED",
+    "TRANSFER_DISABLED",
+    "TRANSFER_ENABLED"
+  ],
+  "override": null,
+  "legacy_active": false,
+  "retained_browser_records_unchanged": true,
+  "synthetic_permission_restored": true,
+  "database": "if_workspace_7c97411a1160491f"
+}

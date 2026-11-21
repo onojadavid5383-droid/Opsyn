@@ -30,8 +30,13 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 TENANT = uuid.UUID(os.environ.get("OPSYN_E2E_TENANT", "00000000-0000-0000-0000-000000000001"))
-USERNAME = "e2e.engineer"
-EMAIL = "e2e.engineer@opsyn.ng"          # a reserved domain (.local) fails the API's email validation
+# A second account (chunk 4.3, DC-38: the FINAL inspection must be recorded by someone other than the acceptor) is the
+# same script with OPSYN_E2E_USERNAME / OPSYN_E2E_EMAIL / OPSYN_E2E_NAME / OPSYN_E2E_CODE / OPSYN_E2E_CREDENTIALS set,
+# e.g. e2e.inspector, written to .e2e-inspector-credentials.json (gitignored).
+USERNAME = os.environ.get("OPSYN_E2E_USERNAME", "e2e.engineer")
+EMAIL = os.environ.get("OPSYN_E2E_EMAIL", "e2e.engineer@opsyn.ng")   # a reserved domain (.local) fails the API's email validation
+LAST_NAME = os.environ.get("OPSYN_E2E_NAME", "Engineer")
+STAFF_CODE = os.environ.get("OPSYN_E2E_CODE", "E2E-001")
 DEPARTMENT = "E2E Engineering"
 CREDENTIALS = Path(os.environ.get("OPSYN_E2E_CREDENTIALS", Path(__file__).resolve().parent.parent / ".e2e-credentials.json"))
 
@@ -72,8 +77,8 @@ async def main() -> None:
                         role_id=role.id, is_active=True)
             db.add(user)
             await db.flush()
-            db.add(StaffProfile(user_id=user.id, tenant_id=TENANT, staff_code="E2E-001", first_name="E2E",
-                                last_name="Engineer", job_title="Browser test account", department_id=dept.id,
+            db.add(StaffProfile(user_id=user.id, tenant_id=TENANT, staff_code=STAFF_CODE, first_name="E2E",
+                                last_name=LAST_NAME, job_title="Browser test account", department_id=dept.id,
                                 status="active", employment_type="permanent", joined_at=date.today(),
                                 created_by=user.id))
             state = "created"

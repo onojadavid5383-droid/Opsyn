@@ -1,0 +1,45 @@
+
+Running 1 test using 1 worker
+
+  x  1 [chromium] › e2e\reference-journey.e2e.ts:31:1 › reference journey: live plant reused, reviewed, released, changed in the field, accepted and published once (2.8m)
+
+
+  1) [chromium] › e2e\reference-journey.e2e.ts:31:1 › reference journey: live plant reused, reviewed, released, changed in the field, accepted and published once 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Inspections and defects' })
+    Expected substring: "Still needed: no FINAL inspection."
+    Timeout: 15000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Inspections and defects' }) with timeout 15000ms
+      - waiting for getByRole('region', { name: 'Inspections and defects' })
+
+
+      191 |   await showDeployment(() => page.reload());
+      192 |   const checks = page.getByRole('region', { name: 'Inspections and defects' });
+    > 193 |   await expect(checks).toContainText('Still needed: no FINAL inspection.');
+          |                        ^
+      194 |   // a blocking defect: raised and fixed (with evidence) by the engineer, verified by the inspector
+      195 |   const what = `FDT door does not lock (${RUN})`;
+      196 |   await checks.getByRole('button', { name: 'Raise a defect…' }).click();
+        at C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\e2e\reference-journey.e2e.ts:193:24
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    e2e\.artifacts\test-results\reference-journey.e2e.ts-r-68e4d-accepted-and-published-once-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: e2e\.artifacts\test-results\reference-journey.e2e.ts-r-68e4d-accepted-and-published-once-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    e2e\.artifacts\test-results\reference-journey.e2e.ts-r-68e4d-accepted-and-published-once-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace e2e\.artifacts\test-results\reference-journey.e2e.ts-r-68e4d-accepted-and-published-once-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chromium] › e2e\reference-journey.e2e.ts:31:1 › reference journey: live plant reused, reviewed, released, changed in the field, accepted and published once 

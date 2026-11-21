@@ -9,7 +9,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import type { BaselineLine, BoqDetail } from '@shared';
+import type { BaselineLine, BoqDetail, BoqParentChange } from '@shared';
 import { boqApi } from '../../api/boq.api';
 import { Tabs } from '../../components/ui';
 import { Page, PageHeader } from '../../components/layout/Page';
@@ -24,6 +24,36 @@ const day = (v: string | null) => (v ? new Date(v).toLocaleDateString('en-GB', {
 function mapHref(designId: string, line: BaselineLine): string | null {
   const ids = line.sources.filter(src => src.kind !== 'live_asset').map(src => src.feature_id).slice(0, MAX_FOCUS);
   return ids.length ? `/network?mode=design&design=${designId}&focus=${ids.join(',')}` : null;
+}
+
+/** Chunk 2.7: download the BOQ as a PDF (fetched with the user's session, then saved) */
+function DownloadPdf({ requestId, number }: { requestId: string; number: string }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'error'>('idle');
+  const download = async () => {
+    setState('busy');
+    try {
+      const blob = await boqApi.pdf(requestId);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${number}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setState('idle');
+    } catch {
+      setState('error');
+    }
+  };
+  return (
+    <span className={s.pdfAction}>
+      <button type="button" className={s.ghostBtn} onClick={download} disabled={state === 'busy'}>
+        {state === 'busy' ? 'Preparing PDF…' : 'Download PDF'}
+      </button>
+      {state === 'error' && <span role="alert" className={s.err}>Couldn't prepare the PDF.</span>}
+    </span>
+  );
 }
 
 export default function BoqDetailPage() {
@@ -41,7 +71,11 @@ export default function BoqDetailPage() {
       <p className={s.crumbs}><Link to="/boqs">BOQs</Link> / {b.boq_number}</p>
       <PageHeader title={b.boq_number}
         lede={<>{design.project_name} · {design.name}{design.version_no != null && ` · version ${design.version_no}`}</>}
-        primary={<Link className={s.linkBtn} to={`/network?mode=design&design=${design.id}`}>Open the design</Link>} />
+        primary={<span className={s.headerActions}>
+          <DownloadPdf requestId={requestId} number={b.boq_number} />
+          <Link className={s.linkBtn} to={`/network?mode=design&design=${design.id}`}>Open the design</Link>
+        </span>} />
+      <Chain detail={q.data} />
       <dl className={s.facts} aria-label="BOQ summary">
         <div><dt>Status</dt><dd><span className={s.status} data-status={b.status}>{BOQ_STATUS[b.status] ?? b.status}</span></dd></div>
         <div><dt>Amount</dt><dd className={s.big}>{money(b.amount, b.currency)}</dd></div>
@@ -50,14 +84,18 @@ export default function BoqDetailPage() {
         <div><dt>Approved</dt><dd>{approver ? `${approver.decided_by ?? '—'} · ${day(approver.decided_at)}` : '—'}</dd></div>
         <div><dt>Counted with</dt><dd>{b.rule_version ?? '—'}</dd></div>
       </dl>
-      {b.status === 'approved' && <p className={s.note}>Approved: quantities and rates are frozen. Later catalogue changes don't alter this BOQ.</p>}
+      {b.status === 'approved' && (
+        <p className={s.note}>Approved and released to finance, stores, audit and deployment{b.released_at ? ` on ${day(b.released_at)}` : ''}.
+          Quantities and rates are frozen: later catalogue changes don't alter this BOQ.</p>
+      )}
       {b.warnings.length > 0 && (
         <ul className={s.warnings} aria-label="BOQ warnings">{b.warnings.map((w, i) => <li key={i}>{w.message}</li>)}</ul>
       )}
       <Tabs<Tab> label="BOQ sections" idPrefix="boq" value={tab} onChange={setTab} items={[
         { value: 'products', label: 'Products', count: priced.length },
         { value: 'engineering', label: 'Engineering', count: engineering.length },
-        { value: 'changes', label: 'Changes', count: diff.changes.length },
+        { value: 'changes', label: q.data.chain.parent ? 'Changes vs parent' : 'Changes',
+          count: q.data.chain.changes ? q.data.chain.changes.priced.length + q.data.chain.changes.engineering.length : diff.changes.length },
         { value: 'approval', label: 'Approval' },
       ]} />
       <div id="boq-panel" role="tabpanel" aria-labelledby={`boq-tab-${tab}`} className={s.panel}>
@@ -123,9 +161,69 @@ function Engineering({ detail, lines }: { detail: BoqDetail; lines: BaselineLine
   </>);
 }
 
+function Chain({ detail }: { detail: BoqDetail }) {
+  const c = detail.chain;
+  if (!c.members.length) return null;
+  return (
+    <nav className={s.chain} aria-label="BOQ chain">
+      <span className={s.muted}>{c.role === 'master' ? 'Master BOQ of the project' : c.role === 'child' ? 'Child BOQ' : 'BOQ'} · chain:</span>
+      <ol>
+        {c.members.map(m => (
+          <li key={m.id}>
+            {m.id === detail.baseline.id
+              ? <strong aria-current="page">{m.boq_number}</strong>
+              : <Link to={`/boqs/${m.request_id}`}>{m.boq_number}</Link>}
+            <span className={s.muted}> · {BOQ_STATUS[m.status] ?? m.status}</span>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+function ParentChanges({ detail }: { detail: BoqDetail }) {
+  const c = detail.chain;
+  const ch = c.changes!;
+  const cur = detail.baseline.currency;
+  const sign = (v: string) => (Number(v) > 0 ? `+${quantity(v)}` : quantity(v));
+  const label = (r: BoqParentChange) => (r.kind === 'added' ? 'New' : r.kind === 'removed' ? 'Gone' : 'Changed');
+  return (<>
+    <p className={s.muted}>
+      Compared with its parent <Link to={`/boqs/${c.parent!.request_id}`}>{c.parent!.boq_number}</Link>. A child is a complete BOQ,
+      priced at the catalogue rates of its submission. Amount {money(ch.amount_before, cur)} → {money(ch.amount_after, cur)}
+      {ch.amount_change != null && <> ({Number(ch.amount_change) >= 0 ? '+' : ''}{money(ch.amount_change)})</>}.
+    </p>
+    {ch.priced.length === 0 && ch.engineering.length === 0 && <p className={s.muted}>Nothing changed against the parent.</p>}
+    {ch.priced.length > 0 && (
+      <table className={s.table} aria-label="Priced changes vs parent">
+        <thead><tr><th scope="col">Product</th><th scope="col">What</th><th scope="col" className={s.num}>Quantity</th>
+          <th scope="col" className={s.num}>Rate</th><th scope="col" className={s.num}>Total</th></tr></thead>
+        <tbody>{ch.priced.map(r => (
+          <tr key={`p-${r.code}-${r.item}`} aria-label={`${r.code} ${r.item}`}>
+            <td><code>{r.code}</code> {r.item}</td><td>{label(r)}</td>
+            <td className={s.num}>{quantity(r.before)} → {quantity(r.after)} {r.unit} ({sign(r.change)})</td>
+            <td className={s.num}>{money(r.rate_before)} → {money(r.rate_after)}</td>
+            <td className={s.num}>{money(r.total_before)} → {money(r.total_after)}</td>
+          </tr>))}</tbody>
+      </table>
+    )}
+    {ch.engineering.length > 0 && (
+      <table className={s.table} aria-label="Engineering changes vs parent">
+        <thead><tr><th scope="col">Measured</th><th scope="col">What</th><th scope="col" className={s.num}>Quantity</th></tr></thead>
+        <tbody>{ch.engineering.map(r => (
+          <tr key={`e-${r.code}-${r.item}`}><td>{r.item}</td><td>{label(r)}</td>
+            <td className={s.num}>{quantity(r.before)} → {quantity(r.after)} {r.unit} ({sign(r.change)})</td></tr>))}</tbody>
+      </table>
+    )}
+  </>);
+}
+
 function Changes({ detail }: { detail: BoqDetail }) {
+  if (detail.chain.parent && detail.chain.changes) return <ParentChanges detail={detail} />;
   const d = detail.diff;
-  if (d.previous_revision == null) return <p className={s.muted}>This is the first revision of this design's BOQ: nothing to compare with yet.</p>;
+  if (d.previous_revision == null) return <p className={s.muted}>{detail.chain.role === 'master'
+    ? 'This is the master BOQ of the project: it has no parent to compare with.'
+    : "This is the first revision of this design's BOQ: nothing to compare with yet."}</p>;
   if (!d.changes.length) return <p className={s.muted}>No quantity changed since revision {d.previous_revision}.</p>;
   return (
     <table className={s.table} aria-label={`Changes since revision ${d.previous_revision}`}>

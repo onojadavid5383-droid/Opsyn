@@ -1,15 +1,14 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { GeoJSONSource, LayerSpecification } from 'maplibre-gl';
 import type { MapLayerMouseEvent } from 'maplibre-gl';
-import type { PointerEvent as ReactPointerEvent } from 'react';
-import { Grip, Maximize2, Minimize2, Minus, X } from 'lucide-react';
 import { fttxDesignerApi, type FttxDesignRunLayer, type FttxDesignRunResults, type FttxLayerKey } from '../../api/fttx-designer.api';
-import { DataTable, Input, Pagination, type Column } from '../../components/ui';
+import { AttributeTable } from './AttributeTable';
 import { useMapInstance } from './mapContext';
 import { designError, geometryBounds } from './design/designFormat';
 import s from './NetworkMap.module.css';
 import { addFttxMarkerImages, FTTX_ICON_COLORS, fttxIconName } from './markerImages';
+import { LABEL_FONT } from './symbology';
 import { aggregateCustomers, deviceId, fatLocalCustomers, reach } from './fttxCustomerCounts';
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -113,27 +112,9 @@ export function FttxRunPreviewPanel({ runId, results, error, inputLayers = [], v
   );
 }
 
-type AttributeRow = Record<string, unknown> & { __rowId: number; __geometry: string };
-
-function displayValue(value: unknown): string {
-  if (value === null || value === undefined || value === '') return '—';
-  if (typeof value === 'object') {
-    try { return JSON.stringify(value); } catch { return String(value); }
-  }
-  return String(value);
-}
-
 export function FttxAttributeTable({ runId, layerKey, results, inputLayers = [], onClose }: {
   runId: string; layerKey: string; results?: FttxDesignRunResults; inputLayers?: FttxDesignRunLayer[]; onClose: () => void;
 }) {
-  const [filter, setFilter] = useState('');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(50);
-  const [minimized, setMinimized] = useState(false);
-  const [maximized, setMaximized] = useState(false);
-  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
-  const panelRef = useRef<HTMLElement>(null);
-  const resizeStart = useRef<{ pointerId: number; x: number; y: number; width: number; height: number } | null>(null);
   const inputLayer = inputLayers.find(layer => layer.layer_key === layerKey);
   const inputQuery = useQuery({
     queryKey: ['fttx-designer', 'run', runId, 'input-geojson', layerKey],
@@ -141,99 +122,15 @@ export function FttxAttributeTable({ runId, layerKey, results, inputLayers = [],
     enabled: !!inputLayer,
   });
   const collection = results?.output_layers[layerKey] ?? inputQuery.data;
-  const features = collection?.features ?? [];
-  const fields = useMemo(() => [...new Set(features.flatMap(f => Object.keys(f.properties ?? {})))], [features]);
-  const rows = useMemo<AttributeRow[]>(() => features.map((feature, index) => ({
-    ...(feature.properties ?? {}),
-    __rowId: index + 1,
-    __geometry: (feature.geometry as { type?: string } | null)?.type ?? 'No geometry',
-  })), [features]);
-  const columns = useMemo<Column<AttributeRow>[]>(() => [
-    { key: '__rowId', header: 'FID', width: 80, numeric: true, sortable: true, mono: true, hideable: false },
-    { key: '__geometry', header: 'Geometry', width: 120, sortable: true },
-    ...fields.map(key => ({
-      key, header: key, sortable: true, width: 160,
-      render: (value: unknown) => displayValue(value),
-      sortValue: (row: AttributeRow) => displayValue(row[key]),
-    })),
-  ], [fields]);
-  const filtered = useMemo(() => {
-    const q = filter.trim().toLocaleLowerCase();
-    if (!q) return rows;
-    return rows.filter(row => fields.some(field => displayValue(row[field]).toLocaleLowerCase().includes(q))
-      || String(row.__rowId).includes(q) || row.__geometry.toLocaleLowerCase().includes(q));
-  }, [rows, fields, filter]);
-  const visibleRows = filtered.slice((page - 1) * pageSize, page * pageSize);
-  const label = META[layerKey]?.label ?? layerKey.replaceAll('_', ' ');
-
-  const beginResize = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (maximized) return;
-    event.preventDefault();
-    const bounds = panelRef.current?.getBoundingClientRect();
-    if (!bounds) return;
-    resizeStart.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, width: bounds.width, height: bounds.height };
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-  const resize = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    const start = resizeStart.current;
-    if (!start || start.pointerId !== event.pointerId) return;
-    const workspace = panelRef.current?.parentElement;
-    const maxWidth = Math.max(320, (workspace?.clientWidth ?? window.innerWidth) - 16);
-    const maxHeight = Math.max(190, (workspace?.clientHeight ?? window.innerHeight) - 16);
-    setSize({
-      width: Math.max(320, Math.min(maxWidth, start.width + event.clientX - start.x)),
-      height: Math.max(190, Math.min(maxHeight, start.height + start.y - event.clientY)),
-    });
-  };
-  const endResize = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (resizeStart.current?.pointerId === event.pointerId) resizeStart.current = null;
-  };
-
-  useEffect(() => { setPage(1); }, [layerKey, filter]);
-
   return (
-    <section ref={panelRef} className={s.attributeTable} data-minimized={minimized} data-maximized={maximized}
-      aria-label={`${label} attribute table`}
-      style={!maximized ? { width: size?.width, height: minimized ? undefined : size?.height } : undefined}>
-      <header className={s.attributeHead}>
-        <div>
-          <strong>{label} — Attribute Table</strong>
-          <span>{filtered.length.toLocaleString()} of {rows.length.toLocaleString()} features</span>
-        </div>
-        <div className={s.attributeActions}>
-          <button type="button" onClick={() => { setMinimized(value => !value); setMaximized(false); }} className={s.attributeClose}
-            aria-label={minimized ? 'Restore attribute table' : 'Minimize attribute table'} title={minimized ? 'Restore' : 'Minimize'}>
-            {minimized ? <Maximize2 size={16} /> : <Minus size={18} />}
-          </button>
-          <button type="button" onClick={() => { setMaximized(value => !value); setMinimized(false); }} className={s.attributeClose}
-            aria-label={maximized ? 'Restore attribute table size' : 'Maximize attribute table'} title={maximized ? 'Restore size' : 'Maximize'}>
-            {maximized ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-          </button>
-          <button type="button" onClick={onClose} className={s.attributeClose} aria-label="Close attribute table" title="Close"><X size={18} /></button>
-        </div>
-      </header>
-      {!minimized && <>
-        <div className={s.attributeGrid}>
-          <DataTable<AttributeRow>
-            columns={columns} data={visibleRows} rowKey={row => row.__rowId}
-            isLoading={inputQuery.isLoading}
-            caption={`${label} attributes`} columnChooser densityToggle density="compact"
-            toolbar={<Input ariaLabel="Search attributes" value={filter} onChange={setFilter} placeholder="Search any field…" inputStyle={{ height: 32, paddingLeft: 10, paddingRight: 10 }} style={{ margin: 0, width: 250 }} />}
-            viewKey={`fttx-attributes-${layerKey}`} maxHeight="calc(100% - 40px)"
-            emptyTitle={inputQuery.isError ? 'Could not load layer' : 'No features'}
-            emptyMessage={inputQuery.isError ? (designError(inputQuery.error, 'The input layer could not be loaded.') ?? 'The input layer could not be loaded.') : filter ? 'No features match this search.' : 'This layer has no features.'}
-            responsive={false}
-          />
-        </div>
-        <Pagination page={page} pageSize={pageSize} total={filtered.length}
-          onPage={setPage} onPageSize={setPageSize} pageSizes={[25, 50, 100]} />
-      </>}
-      {!minimized && !maximized && <button type="button" className={s.attributeResizeHandle}
-        aria-label="Resize attribute table" title="Drag to resize"
-        onPointerDown={beginResize} onPointerMove={resize} onPointerUp={endResize} onLostPointerCapture={endResize}>
-        <Grip size={17} aria-hidden="true" />
-      </button>}
-    </section>
+    <AttributeTable
+      label={META[layerKey]?.label ?? layerKey.replaceAll('_', ' ')}
+      features={collection?.features ?? []}
+      viewKey={`fttx-attributes-${layerKey}`}
+      isLoading={inputQuery.isLoading}
+      error={inputQuery.isError ? (designError(inputQuery.error, 'The input layer could not be loaded.') ?? 'The input layer could not be loaded.') : null}
+      onClose={onClose}
+    />
   );
 }
 
@@ -255,7 +152,7 @@ function previewLayers(key: string, source: string, labelField?: string): LayerS
   }];
   if (labelField) layers.push({
     id:`${source}-label`, type:'symbol', source,
-    layout:{ 'text-field':['to-string',['get',labelField]], 'text-font':['Open Sans Regular'], 'text-size':['interpolate',['linear'],['zoom'],8,10,13,12,16,14,19,16,21,18], 'text-offset':[0,1.2], 'text-anchor':'top', 'text-allow-overlap':false, 'text-ignore-placement':false, 'text-variable-anchor':['top','bottom','left','right','top-left','top-right','bottom-left','bottom-right'], 'text-padding':3 },
+    layout:{ 'text-field':['to-string',['get',labelField]], 'text-font':LABEL_FONT, 'text-size':['interpolate',['linear'],['zoom'],8,10,13,12,16,14,19,16,21,18], 'text-offset':[0,1.2], 'text-anchor':'top', 'text-allow-overlap':false, 'text-ignore-placement':false, 'text-variable-anchor':['top','bottom','left','right','top-left','top-right','bottom-left','bottom-right'], 'text-padding':3 },
     paint:{'text-color':'#142536','text-halo-color':'#FFFFFF','text-halo-width':1.5,'text-halo-blur':0.2},
   });
   return layers;

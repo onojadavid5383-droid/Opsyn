@@ -183,6 +183,7 @@ export function ReviewDrawer({ design, onClose, onIssues }: {
   const data = approvals.data;
   const designReqs = data?.requests.filter(r => r.subject_type === 'DESIGN_VERSION') ?? [];
   const boqReqs = data?.requests.filter(r => r.subject_type === 'BOQ') ?? [];
+  const varReqs = data?.requests.filter(r => r.subject_type === 'VARIATION') ?? [];      // chunk 3.3
   const checked = validate.data?.summary;
 
   return (
@@ -228,6 +229,29 @@ export function ReviewDrawer({ design, onClose, onIssues }: {
               </button>
             </>)}
             {submitDesign.isError && <p className={d.err} role="alert">{designError(submitDesign.error)}</p>}
+          </section>
+        )}
+
+        {varReqs.length > 0 && (
+          <section className={d.boqGroup} aria-label="Variations">
+            <h3>Variations</h3>
+            {varReqs.map(r => {
+              const p = r.payload as unknown as { target_code?: string; kind?: string; reason?: string; cost_impact?: string | null;
+                schedule_impact_days?: number | null; measure?: { measure: string; value?: number; limit?: number } };
+              return (
+                <section key={r.id} className={d.request} data-status={r.status} aria-label={`Variation ${r.revision}${p.target_code ? ` for ${p.target_code}` : ''}`}>
+                  <h4>{p.target_code ?? p.kind} · variation {r.revision} <span className={d.reqStatus} data-status={r.status}>{r.status.toLowerCase()}</span></h4>
+                  <p className={d.historyMeta}>
+                    {p.reason}
+                    {p.measure?.value != null && ` · ${p.measure.value} m against ${p.measure.limit} m`}
+                    {p.cost_impact && ` · cost ${p.cost_impact}`}
+                    {p.schedule_impact_days != null && ` · ${p.schedule_impact_days} days`}
+                  </p>
+                  <Timeline req={r} />
+                  <Decide designId={design.id} req={r} />
+                </section>
+              );
+            })}
           </section>
         )}
 

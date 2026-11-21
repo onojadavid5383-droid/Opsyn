@@ -1,0 +1,16 @@
+=== RED: a splitter's input doesn't feed its outputs
+/tmp/m/tests/integration/test_fibre_paths_db.py:131: AssertionError: assert (1 == 8)
+1 failed, 7 passed in 1.97s
+=== RED: a fibre is followed to the same end it started from
+/tmp/m/tests/integration/test_fibre_paths_db.py:131: AssertionError: assert (1 == 8)
+/tmp/m/tests/integration/test_fibre_paths_db.py:146: AssertionError: assert (1 == 1 and False)
+/tmp/m/tests/integration/test_fibre_paths_db.py:158: AssertionError: assert ('loop' == 'open'
+=== RED: ports are added beside the ports a device already has
+/tmp/m/tests/integration/test_fibre_paths_db.py:111: AssertionError: assert ['PON 1', 'PO... 'PON-3', ...] == ['PON-1', 'PO...N-3', 'PON-4']
+/tmp/m/tests/integration/test_fibre_paths_db.py:118: KeyError: 'olt_ports'
+/tmp/m/tests/integration/test_fibre_paths_db.py:130: KeyError: 'olt_ports'
+=== RED: a fibre can be connected where its cable doesn't end
+/tmp/m/tests/integration/test_fibre_paths_db.py:77: Failed: DID NOT RAISE <class 'fastapi.exceptions.HTTPException'>
+1 failed, 7 passed in 1.66s
+=== GREEN
+8 passed in 3.00s

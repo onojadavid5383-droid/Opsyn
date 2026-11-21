@@ -13,6 +13,7 @@ import { useDesign } from './design/designQueries';
 import { isEditable } from './design/designFormat';
 import d from './design/Design.module.css';
 import { toolColor } from './toolColors';
+import type { LiveDrawSelection } from './LiveMapDraw';
 
 const SPLITTERS = [
   { label: '1x2 FDT', type: 'FDT', outputs: 2, dual: false },
@@ -42,7 +43,7 @@ const POLES = [
   { label: 'Wooden pole', material: 'WOOD' },
 ] as const;
 
-export function EquipmentTools({ zoom: _zoom }: { zoom: number }) {
+export function EquipmentTools({ zoom: _zoom, onLiveDraw }: { zoom: number; onLiveDraw?: (selection: LiveDrawSelection) => void }) {
   const { manualTools } = useShellSlots();
   const registry = useLayerRegistry();
   const { send, edit, manual } = useDesignMapStore();
@@ -51,34 +52,45 @@ export function EquipmentTools({ zoom: _zoom }: { zoom: number }) {
   const design = useDesign(designId);
   const { hidden, toggleLayer } = useNetworkMapStore();
   const [cores, setCores] = useState(12);
-  const editable = !!design.data && isEditable(design.data.status);
+  const editable = !!designId && !!design.data && isEditable(design.data.status);
+  const canPlace = editable || !!onLiveDraw;
   if (!manualTools || (designId && !manual)) return null;
-  const asset = (type: NetAssetType) => send({ type: 'TOOL', tool: 'add', subtype: type });
+  const asset = (type: NetAssetType) => {
+    if (onLiveDraw) onLiveDraw({ mode: 'device', type });
+    else send({ type: 'TOOL', tool: 'add', subtype: type });
+  };
   return createPortal(<div className={d.equipmentRail} aria-label="Network equipment tools">
     <ToolDropdown label="Splitters" active={edit.tool === 'add' && SPLITTER_TYPES.has(edit.subtype ?? '')} icon={<Split size={18} aria-hidden />}>
       <strong>Splitters</strong>
-      <div className={d.equipmentChoices}>{SPLITTERS.map(item => <button type="button" key={item.label} disabled={!editable}
+      <div className={d.equipmentChoices}>{SPLITTERS.map(item => <button type="button" key={item.label} disabled={!canPlace}
         aria-pressed={edit.tool === 'add' && edit.preset?.attributes?.equipment_variant === item.label}
-        onClick={() => send({ type: 'TOOL', tool: 'add', subtype: item.type,
+        onClick={() => onLiveDraw ? onLiveDraw({
+          mode: 'device', type: item.type, capacity: item.outputs * (item.dual ? 2 : 1),
+          attributes: item.type === 'SPLITTER' ? { split_ratio: `1:${item.outputs}`, output_ports: item.outputs } : {
+            splitter_ratio: `1:${item.outputs}`,
+            ...(item.type === 'FDT' ? { pon_architecture: item.dual ? 'DUAL' : 'SINGLE' } : {}),
+          },
+        }) : send({ type: 'TOOL', tool: 'add', subtype: item.type,
           preset: { capacity: item.outputs * (item.dual ? 2 : 1), attributes: { splitter_ratio: `1:${item.outputs}`, dual: item.dual, equipment_variant: item.label } } })}>
         <img src={markerDataUrl(item.type, 'ok', toolColor(item.label))} alt="" />{item.label}
       </button>)}</div>
-      {!editable && <p>Open an editable design to place equipment.</p>}
+      {!canPlace && <p>Open an editable design to place equipment.</p>}
     </ToolDropdown>
     <ToolDropdown label="Cables" active={edit.tool === 'cable'} icon={<Cable size={18} aria-hidden />}>
       <strong>Cables</strong>
-      <label className={d.coreSelector}>Cable cores<select aria-label="Cable cores" value={cores} onChange={event => {
+      {editable && <label className={d.coreSelector}>Cable cores<select aria-label="Cable cores" value={cores} onChange={event => {
         const count = Number(event.target.value); setCores(count);
         if (edit.tool === 'cable') send({ type: 'TOOL', tool: 'cable', subtype: edit.subtype, preset: { fiber_count: count } });
-      }}>{[1,4,8,12,24,48,96].map(count => <option key={count} value={count}>{count} {count === 1 ? 'core' : 'cores'}</option>)}</select></label>
-      <div className={d.equipmentChoices}>{CABLES.map(item => <button type="button" key={item.category} disabled={!editable}
+      }}>{[1,4,8,12,24,48,96].map(count => <option key={count} value={count}>{count} {count === 1 ? 'core' : 'cores'}</option>)}</select></label>}
+      <div className={d.equipmentChoices}>{CABLES.map(item => <button type="button" key={item.category} disabled={!canPlace}
         aria-pressed={edit.tool === 'cable' && edit.subtype === item.category}
-        onClick={() => send({ type: 'TOOL', tool: 'cable', subtype: item.category, preset: { fiber_count: cores } })}>
+        onClick={() => onLiveDraw ? onLiveDraw({ mode: 'cable', type: item.category }) : send({ type: 'TOOL', tool: 'cable', subtype: item.category, preset: { fiber_count: cores } })}>
         <Cable size={20} color={toolColor(item.category)} aria-hidden />{item.label}
       </button>)}</div>
       {editable && <label className={d.routeToggle}><input type="checkbox" checked={edit.route === 'road'}
         onChange={event => send({ type: 'ROUTE', route: event.target.checked ? 'road' : 'straight' })} />Follow the roads</label>}
-      {!editable && <p>Open an editable design to draw cables.</p>}
+      {onLiveDraw && <p>Select a cable to draw a planned route.</p>}
+      {!canPlace && <p>Open an editable design to draw cables.</p>}
     </ToolDropdown>
     {GROUPS.filter(group => registry.isLoading || registry.isError || registry.data?.groups.some(g => g.key === group.key && g.layers.some(layer => !SPLITTER_TYPES.has(layer.key)))).map(group => <ToolDropdown key={group.key} label={group.label} icon={<group.icon size={18} aria-hidden />}>
       <strong>{group.label}</strong>
@@ -86,20 +98,23 @@ export function EquipmentTools({ zoom: _zoom }: { zoom: number }) {
       {registry.isError && <button type="button" onClick={() => registry.refetch()}>Retry equipment list</button>}
       <div className={d.equipmentChoices}>{registry.data?.groups.filter(g => g.key === (group.key as NetTier)).flatMap(g => g.layers).filter(layer => !SPLITTER_TYPES.has(layer.key)).map(layer => layer.key === 'POLE' ? <div key={layer.key}>
         <label className={d.coreSelector}>Poles<input type="checkbox" aria-label="Show poles" checked={!hidden.includes('POLE')} onChange={() => toggleLayer('POLE')} /></label>
-        {POLES.map(pole => <button type="button" key={pole.label} disabled={!editable}
+        {POLES.map(pole => <button type="button" key={pole.label} disabled={!canPlace}
           aria-pressed={edit.tool === 'add' && edit.subtype === 'POLE' && edit.preset?.attributes?.equipment_variant === pole.label}
-          onClick={() => send({ type: 'TOOL', tool: 'add', subtype: 'POLE', preset: { attributes: {
+          onClick={() => onLiveDraw ? onLiveDraw({ mode: 'device', type: 'POLE', attributes: {
+            material: pole.material, ...('finish' in pole ? { finish: pole.finish } : {}),
+          } }) : send({ type: 'TOOL', tool: 'add', subtype: 'POLE', preset: { attributes: {
             material: pole.material, ...('finish' in pole ? { finish: pole.finish } : {}), equipment_variant: pole.label,
           } } })}>
           <img src={markerDataUrl('POLE', 'ok', toolColor(pole.label))} alt="" />{pole.label}
         </button>)}
       </div> : <div key={layer.key} className={d.equipmentRow}>
-        <button type="button" disabled={!editable} aria-pressed={edit.tool === 'add' && edit.subtype === layer.key} onClick={() => asset(layer.key as NetAssetType)}>
+        <button type="button" disabled={!canPlace} aria-pressed={edit.tool === 'add' && edit.subtype === layer.key} onClick={() => asset(layer.key as NetAssetType)}>
           <img src={markerDataUrl(layer.key as NetAssetType, 'ok', toolColor(layer.key))} alt="" />{layer.label}
         </button>
         <input type="checkbox" aria-label={`Show ${layer.label}`} checked={!hidden.includes(layer.key)} onChange={() => toggleLayer(layer.key)} />
       </div>)}</div>
-      {!editable && <p>Open an editable design to place equipment. Checkboxes control visibility.</p>}
+      {onLiveDraw && <p>Select an equipment symbol to place it. Checkboxes control visibility.</p>}
+      {!canPlace && <p>Open an editable design to place equipment. Checkboxes control visibility.</p>}
     </ToolDropdown>)}
   </div>, manualTools);
 }

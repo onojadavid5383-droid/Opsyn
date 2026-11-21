@@ -1,0 +1,4 @@
+{"tests_run": 1, "failures": 1, "errors": 0, "skipped": 0, "database": "if_bridge_e2d6561b851d4a19", "source_files": 437, "controlled_central_transport": true, "actual_jwt_and_restricted_postgis": true}
+
+ Container opsyn-if-package-compatibility-tests-run-9ce4f4701ca7 Creating 
+ Container opsyn-if-package-compatibility-tests-run-9ce4f4701ca7 Created 

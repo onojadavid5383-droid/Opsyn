@@ -1,0 +1,4 @@
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/features/field-collection/CollectionAssignmentsPage.test.tsx > coordinator collection assignments > requires an explicit confirmation and shows retained server identity
+ Test Files  1 failed | 49 passed (50)
+      Tests  1 failed | 452 passed (453)

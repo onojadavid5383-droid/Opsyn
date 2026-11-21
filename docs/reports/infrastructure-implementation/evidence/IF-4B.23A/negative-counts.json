@@ -1,0 +1,10 @@
+{
+  "tests_run": 1,
+  "failures": 1,
+  "errors": 0,
+  "skipped": 0,
+  "database": "if_bridge_cc1bc68372494a74",
+  "source_files": 438,
+  "actual_jwt_restricted_postgis": true,
+  "controlled_central_transport": true
+}

@@ -1,0 +1,23 @@
+{
+  "observed_outside_workstream": {
+    "docs/reports/module-restructuring/evidence/chunk-4.3/browser-run-13.txt": {
+      "IF-4B.14_baseline_sha256": "f823cdb493fdcf7395270ffb6fa16c84ce9f97fe7d67fed4bbe7120b6102ef4f",
+      "current_sha256": null
+    },
+    "docs/reports/module-restructuring/evidence/chunk-4.3/browser-run-14.txt": {
+      "IF-4B.14_baseline_sha256": "df90ea80ded283dcddb212413c1aaf002afaf3c8969efb176ebe5f3ce78a2b9c",
+      "current_sha256": null
+    },
+    "docs/reports/module-restructuring/evidence/chunk-4.3/browser-run-15.txt": {
+      "IF-4B.14_baseline_sha256": "981877933dea92a120126768d8523ae21fb9961190ac62742cb9b78f80e1163c",
+      "current_sha256": null
+    },
+    "docs/reports/module-restructuring/unfixed-issues.md": {
+      "IF-4B.14_baseline_sha256": "4e788e0149a8f63874abda50b1a19a36603f29d00b9bb62c523a2e8ad8bfd04a",
+      "current_sha256": "86ee1288eb5e9c531cb9246bc28d5b8a6655255969761bee85c5790b7d1d2606"
+    }
+  },
+  "files_overwritten_or_restored_by_this_workstream": false,
+  "author_attribution": "not asserted",
+  "all_other_baseline_files_preserved": true
+}

@@ -1,0 +1,652 @@
+[
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 401
+  },
+  {
+    "path": "/api/v1/auth/login",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403
+  },
+  {
+    "path": "/api/v1/reports/intel-strip",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/notifications/unread-count",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27/receipts",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27/capture",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27/receipts",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27/capture",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27/receipts",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27/capture",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27/receipts",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27/receipts/dc598318-7e28-4d26-8169-d181e2768611/forward",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27/receipts",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27/receipts/dc598318-7e28-4d26-8169-d181e2768611",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27/receipts/dc598318-7e28-4d26-8169-d181e2768611/media/cf369b02-cd43-4d3e-974f-dc45d312113e/field-photo-1.png",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/reports/intel-strip",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/notifications/unread-count",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27/receipts",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 401
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403
+  },
+  {
+    "path": "/api/v1/auth/login",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/reports/intel-strip",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/reports/intel-strip",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/notifications/unread-count",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/reports/intel-strip",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/notifications/unread-count",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27",
+    "method": "GET",
+    "status": 404
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 401
+  },
+  {
+    "path": "/api/v1/auth/login",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/reports/intel-strip",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/notifications/unread-count",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27/receipts",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27/receipts/dc598318-7e28-4d26-8169-d181e2768611",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27/receipts/dc598318-7e28-4d26-8169-d181e2768611/review",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27/receipts",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/notifications/unread-count",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/reports/intel-strip",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/03a1f073-5d30-48c2-abc1-fee6b1db6c27/receipts",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/notifications/unread-count",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/reports/intel-strip",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/c6786399-8196-4c4d-a0ec-8ddba7dc7ab7",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/c6786399-8196-4c4d-a0ec-8ddba7dc7ab7/receipts",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/c6786399-8196-4c4d-a0ec-8ddba7dc7ab7/capture",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/c6786399-8196-4c4d-a0ec-8ddba7dc7ab7",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/c6786399-8196-4c4d-a0ec-8ddba7dc7ab7/receipts",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/c6786399-8196-4c4d-a0ec-8ddba7dc7ab7/receipts/3a6370c0-826f-49b9-af4a-6f90fc10d944/forward",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/c6786399-8196-4c4d-a0ec-8ddba7dc7ab7",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/c6786399-8196-4c4d-a0ec-8ddba7dc7ab7/receipts",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/reports/intel-strip",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403
+  },
+  {
+    "path": "/api/v1/notifications/unread-count",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/c6786399-8196-4c4d-a0ec-8ddba7dc7ab7",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/c6786399-8196-4c4d-a0ec-8ddba7dc7ab7/receipts",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/c6786399-8196-4c4d-a0ec-8ddba7dc7ab7/receipts/3a6370c0-826f-49b9-af4a-6f90fc10d944",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/c6786399-8196-4c4d-a0ec-8ddba7dc7ab7/receipts/3a6370c0-826f-49b9-af4a-6f90fc10d944/review",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/reports/intel-strip",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/notifications/unread-count",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/c6786399-8196-4c4d-a0ec-8ddba7dc7ab7",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/c6786399-8196-4c4d-a0ec-8ddba7dc7ab7/receipts",
+    "method": "GET",
+    "status": 200
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403
+  }
+]

@@ -1,0 +1,26 @@
+{
+  "journeys": [
+    {
+      "journey": "role-4 owner selects/confirms; uncertain write retries exact body/key; retained reload; unassigned evidence denial",
+      "passed": true
+    },
+    {
+      "journey": "current project-owner loss hides retained metadata; restoration returns the same assignment",
+      "passed": true
+    },
+    {
+      "journey": "role-1 assigned collector obtains manual instructions, retains/forwards evidence and cannot approve",
+      "passed": true
+    },
+    {
+      "journey": "separately assigned reviewer accepts field position and reload confirms persisted review",
+      "passed": true
+    }
+  ],
+  "failures": [],
+  "actual_shared_factory_jwt_rbac": true,
+  "controlled_central_transport": true,
+  "manual_source_entry_simulated": true,
+  "raw_traces_private": true,
+  "physical_client_claimed": false
+}

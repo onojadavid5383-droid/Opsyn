@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\docs\reports\infrastructure-implementation\pilot\browser_connections.py", line 209, in <module>
+    main()
+    ~~~~^^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\docs\reports\infrastructure-implementation\pilot\browser_connections.py", line 95, in main
+    admin,admin_token=login(browser,'observer')
+                      ~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\docs\reports\infrastructure-implementation\pilot\browser_connections.py", line 64, in login
+    assert response.value.status==200, 'Real synthetic UI login was denied.'
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Real synthetic UI login was denied.

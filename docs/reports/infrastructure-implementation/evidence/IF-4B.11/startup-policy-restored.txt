@@ -1,0 +1,6 @@
+test_extra_permissive_policy_refuses_startup_and_recovers (test_field_collection_startup_db.StartupJourney.test_extra_permissive_policy_refuses_startup_and_recovers) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 81.563s
+
+OK

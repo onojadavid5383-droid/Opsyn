@@ -246,6 +246,8 @@ export interface Task {
   ticket_number?: string;
   block_reason?: string;
   estimated_hours?: number;
+  /** Stored classification (tasks.task_scope; the API always returns it). Shown under Tasks › Internal / External (C.2) */
+  task_scope?: 'internal' | 'external';
   created_at: string;
   updated_at: string;
 }
@@ -333,6 +335,8 @@ export interface Project {
   description?: string;
   status: ProjectStatus;
   project_type: ProjectType;
+  /** C.3 (DC-28): engineering type or owns a design; computed by the API */
+  engineering?: boolean;
   ticket_number?: string;
   owner_id?: string;
   department_id?: string;
@@ -991,6 +995,15 @@ export interface NetAssetSummary {
   lifecycle_status: NetLifecycleStatus;
   lng:              number;
   lat:              number;
+  cabinet?: {
+    project: string | null;
+    design: number | null;
+    installed: number | null;
+    occupied: number | null;
+    available: number | null;
+    utilization: number | null;
+    updated_at: string;
+  } | null;
 }
 
 export interface NetAssetRef {
@@ -1067,7 +1080,9 @@ export interface GisLayerRegistry {
     url_template:  string;
     min_zoom:      number;
     max_zoom:      number;
-    source_layers: { assets: string; cables: string };
+    /** ducts: chunk 5.2 (a server older than that sends none) */
+    source_layers: { assets: string; cables: string; ducts?: string };
+    ducts_min_zoom?: number;
   };
   contained_min_zoom: number;
   live_states:        NetLifecycleStatus[];
@@ -1205,6 +1220,69 @@ export interface UploadTypeSpec {
 
 export type NetConnectionType = 'FEED' | 'SPLIT' | 'SPLICE' | 'PATCH' | 'DROP' | 'UPLINK';
 
+export interface NetConnectionSelection {
+  source_asset_id: string;
+  dest_asset_id: string;
+  cable_id?: string;
+}
+
+export interface NetEndpointAssignment {
+  port_id?: string;
+  patch_port_id?: string;
+  tray_id?: string;
+  position_no?: number;
+  splice_cable_id?: string;
+  splice_fiber_no?: number;
+  preconnectorized?: boolean;
+}
+
+export interface NetCoreAssignment {
+  fiber_no: number;
+  source: NetEndpointAssignment;
+  destination: NetEndpointAssignment;
+}
+
+export interface NetConnectionConfirmation extends NetConnectionSelection {
+  operation_id: string;
+  connection_type: NetConnectionType;
+  assignments: NetCoreAssignment[];
+  confirmed: true;
+}
+
+export interface NetConnectionPreviewRequest extends NetConnectionSelection {
+  fiber_nos?: number[];
+  preferred_source_tray?: string;
+  preferred_destination_tray?: string;
+}
+
+export interface NetConnectionInventory {
+  asset_code: string;
+  asset_type: NetAssetType;
+  ports: (NetPortList['ports'][number] & { eligible: boolean; reason: string | null })[];
+  trays: { id: string; no: number; capacity: number; positions: number[] }[];
+  continuations: NetPortList['cables'];
+}
+
+export interface NetConnectionPreview {
+  source: NetConnectionInventory;
+  destination: NetConnectionInventory;
+  cores: (Omit<NetFibreRef, 'cable_id' | 'cable_code' | 'side' | 'label'> & {
+    tube_colour_hex: string;
+    state: 'used' | 'reserved' | 'available' | 'unavailable'; reason: string | null;
+    ends: Partial<Record<'A' | 'B', string | null>>; reusable: boolean;
+  })[];
+  usage: { total: number; used: number; reserved: number; available: number; unavailable: number } | null;
+  cable_required: boolean;
+  default_category: NetCableCategory | null;
+  cable_problem: string | null;
+  cable_link_type: NetConnectionType | null;
+  cable_endpoints: { source: string | null; destination: string | null } | null;
+  proposals: { fiber_no: number; source: NetTrayPosition | null; destination: NetTrayPosition | null;
+    source_port_id: string | null; destination_port_id: string | null }[];
+}
+
+export interface NetTrayPosition { tray_id: string; tray_no: number; position_no: number }
+
 export interface NetCableRef {
   id:             string;
   asset_code:     string;
@@ -1247,7 +1325,7 @@ export interface NetTraceHop {
   via_cable:       NetCableRef | null;
 }
 
-export type NetTraceDirection = 'upstream' | 'downstream';
+export type NetPortTraceDirection = 'upstream' | 'downstream';
 
 /** GET /network/assets/{id}/trace */
 export interface NetTrace {
@@ -1269,6 +1347,160 @@ export type NetUtilisationState = 'ok' | 'warning' | 'critical' | 'full' | 'unkn
 export type NetUtilisationBasis = 'ports' | 'fat_ports' | 'connections' | 'recorded' | 'none';
 
 /** GET /network/assets/{id}/utilisation */
+// ── Containment and support (chunk 5.2, DC-43): recorded, never inferred ──
+
+export interface NetRelationRef { id: string; code: string; type: string }
+
+/** GET /network/assets/{id}/support */
+export interface NetAssetSupport {
+  mounted_on: NetRelationRef | null;
+  carries:    (NetRelationRef & { live: boolean })[];
+  /** live ducts that end at this structure */
+  ducts:      { id: string; code: string; side: 'from' | 'to' }[];
+}
+
+/** GET /network/cables/{id}/ducts: the ducts a cable runs through, in order */
+export interface NetCableDuct {
+  seq: number; subduct: number | null; duct_id: string; code: string; size_mm: number | null;
+  subduct_count: number; status: NetLifecycleStatus; live: boolean;
+}
+
+/** GET /network/ducts/{id} */
+export interface NetDuct {
+  id: string; code: string; name: string | null; size_mm: number | null; subduct_count: number;
+  ownership: 'OWNED' | 'LEASED' | 'SHARED' | null; status: NetLifecycleStatus; length_m: number | null;
+  created_at: string; updated_at: string; bbox: [number, number, number, number];
+  from: NetRelationRef | null; to: NetRelationRef | null;
+  cables: { id: string; code: string; category: string; fibres: number | null; subduct: number | null; live: boolean }[];
+}
+
+/** GET /network/ducts?q= */
+export interface NetDuctHit { id: string; code: string; size_mm: number | null; subduct_count: number }
+
+// ── Fibre and port paths (chunk 5.3) ──
+
+export interface NetFibreRef {
+  cable_id: string; cable_code: string; side: 'A' | 'B'; fiber_no: number; colour: string; colour_hex: string;
+  tube_no: number; tube_colour: string; tube_group?: number; position?: number; label: string;
+}
+
+/** GET /network/assets/{id}/ports */
+export interface NetPortList {
+  ports: { id: string; label: string; no: number | null; type: string; direction: 'IN' | 'OUT' | 'BIDI'; status: string;
+           fibre: NetFibreRef | null; patch?: { port_id: string; label: string } | null; connector?: string | null }[];
+  /** cables that end at this device or at one it is housed in: what can be connected to its ports */
+  cables: { id: string; code: string; fiber_count: number | null }[];
+  cabinet?: {
+    design_capacity: number | null;
+    module_size: number | null;
+    layout_recorded?: boolean;
+    modules: { label: string; positions: { id: string; label: string; no: number }[] }[];
+  };
+}
+
+/** GET /network/assets/{id}/splices */
+export interface NetSpliceList {
+  splices: { id: string; loss_db: number | null; note: string | null; ends: NetFibreRef[];
+    tray_id?: string | null; position_no?: number | null }[];
+  cables:  { id: string; code: string; fiber_count: number | null }[];
+  trays?: { id: string; no: number; capacity: number; occupied: number }[];
+}
+
+export type NetPathHop =
+  | { kind: 'port'; asset_id: string; asset_code: string; asset_type: string; port_id: string; port: string; port_type: string;
+      tray_no?: number; position_no?: number }
+  | ({ kind: 'fibre'; cable_id: string; cable_code: string; from_side: 'A' | 'B'; to: string | null } & Omit<NetFibreRef, 'cable_id' | 'cable_code' | 'side'>)
+  | { kind: 'splice'; asset_code: string; splice_id: string; loss_db: number | null; tray_no?: number | null; position_no?: number | null }
+  | { kind: 'splitter'; asset_code: string; detail: string }
+  | { kind: 'patch'; asset_code: string; patch_id: string }
+  | { kind: 'open' | 'free' | 'loop' | 'limit'; detail: string };
+
+export type NetTraceDirection = 'upstream' | 'downstream';
+
+/** GET /network/ports/{id}/path: every path from a port, hop by hop */
+export interface NetPortPath {
+  port_id: string | null;
+  start_core?: { cable_id: string; fiber_no: number } | null;
+  trace_id?: string;
+  direction?: NetPortTraceDirection | null;
+  completion?: 'complete' | 'partial' | 'disconnected' | 'invalid_topology';
+  routes?: Record<string, GeoJSON.LineString | GeoJSON.MultiLineString>;
+  paths: NetPathHop[][];
+  complete: boolean;
+  loss_db: number[];
+}
+
+// ── Capacity measures and reservations (chunk 5.4) ──
+
+export type NetCapacityMeasureKey = 'design' | 'installed' | 'reserved' | 'allocated' | 'observed';
+/** GET /network/{assets|cables}/{id}/capacity: five measures, each with where it comes from */
+export interface NetCapacity {
+  unit: 'ports' | 'fibres';
+  measures: { measure: NetCapacityMeasureKey; value: number | null; source: string; kind?: string; observed_at?: string }[];
+}
+
+/** An active reservation / allocation of a port or a fibre */
+export interface NetClaim {
+  id: string; kind: 'RESERVED' | 'ALLOCATED'; owner: string; purpose: string | null; expires_at: string | null;
+  source: string; by: string | null; at: string;
+}
+
+export type NetClaimTarget = { port_id: string } | { cable_id: string; fiber_no: number };
+
+// ── Maintenance change sets (chunk 5.5, DC-44..46) ──
+
+export type NetChangeKind = 'MOVE' | 'STATUS' | 'CAPACITY' | 'TYPE' | 'RETIRE';
+export type NetChangeSetStatus = 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'PUBLISHED' | 'REJECTED' | 'WITHDRAWN';
+
+export interface NetChangeSetSummary {
+  id: string; status: NetChangeSetStatus; title: string; ticket: string | null; author: string | null;
+  created_at: string; items: number;
+}
+
+export interface NetChangeItem {
+  id: string; kind: NetChangeKind; target: 'asset' | 'cable'; target_id: string; code: string; type: string;
+  state: NetLifecycleStatus; proposed: Record<string, unknown>; reason: string; by: string | null;
+  /** the record changed since this was proposed: publishing would be refused */
+  stale: boolean;
+}
+
+export interface NetChangeSet {
+  id: string; status: NetChangeSetStatus; title: string; task_id: string; ticket: string | null; task_title: string;
+  author: string | null; author_id: string | null; created_at: string;
+  submitted: { by: string | null; at: string } | null;
+  decided: { by: string | null; at: string; note: string | null } | null;
+  published: { by: string | null; at: string; result: unknown } | null;
+  items: NetChangeItem[];
+}
+
+/** One step in a live asset's or cable's life (chunk 5.1): GET /network/{assets|cables}/{id}/timeline */
+export type NetTimelineKind =
+  | 'designed' | 'released' | 'installed' | 'tested' | 'defect' | 'field_change' | 'verified' | 'accepted'
+  | 'handover' | 'maintenance' | 'edit';
+
+export interface NetTimelineEvent {
+  at:              string | null;
+  kind:            NetTimelineKind;
+  title:           string;
+  actor:           string | null;
+  detail:          string | null;
+  design_id?:      string;
+  project_id?:     string;
+  package_id?:     string;
+  package_number?: string;
+  batch_id?:       string;
+}
+
+export interface NetTimeline {
+  kind:   'asset' | 'cable' | 'duct';
+  id:     string;
+  code:   string;
+  type:   string;
+  status: string;
+  live:   boolean;
+  events: NetTimelineEvent[];
+}
+
 export interface NetUtilisation {
   capacity:       number | null;
   used:           number | null;
@@ -1285,6 +1517,7 @@ export type NetFibreStatus = 'FREE' | 'USED' | 'RESERVED' | 'FAULTY' | 'DARK';
 export interface NetFibre {
   fiber_no:        number;
   tube_no:         number;
+  tube_group?:     number;
   position:        number;
   colour:          string;
   colour_hex:      string;
@@ -1292,6 +1525,7 @@ export interface NetFibre {
   tube_colour_hex: string;
   status:          NetFibreStatus;
   recorded:        boolean;
+  ends?:           { side: 'A' | 'B'; asset_code: string; port: string | null }[];
 }
 
 // ── Network GIS (Phase 4) — designs ────────────────────────────
@@ -1301,7 +1535,8 @@ export type DesignStatus =
   | 'DRAFT' | 'GENERATED' | 'MODIFIED' | 'VALIDATING' | 'UNDER_REVIEW' | 'APPROVED'
   | 'REJECTED' | 'SUPERSEDED' | 'DEPLOYED';
 
-export type DesignInputLayerKey = 'road' | 'homepass' | 'pole' | 'building' | 'pickup' | 'existing_structure';
+export type DesignInputLayerKey = 'road' | 'homepass' | 'pole' | 'building' | 'pickup' | 'existing_structure'
+  | 'handhole' | 'manhole';
 
 export interface DesignVersionRef {
   id:              string;
@@ -1312,6 +1547,8 @@ export interface DesignVersionRef {
 }
 
 /** GET /designs/{id}, GET /projects/{id}/designs items */
+export type DesignMethod = 'auto' | 'manual';
+
 export interface Design {
   id:              string;
   project_id:      string;
@@ -1324,6 +1561,9 @@ export interface Design {
   bbox:            [number, number, number, number] | null;
   engine_config:   Record<string, unknown>;
   current_version: DesignVersionRef | null;
+  /** Effective method. Legacy designs infer it from the version history. */
+  method?:         DesignMethod;
+  selected_method?: DesignMethod | null;
   input_counts:    Record<DesignInputLayerKey, number>;
   created_at:      string;
   updated_at:      string;
@@ -1475,7 +1715,8 @@ export interface EngineFinding { severity: string; category: string; message: st
 export type DesignOpKind =
   | 'ADD_ASSET' | 'MOVE_ASSET' | 'DELETE_ASSET' | 'UPDATE_ATTRS' | 'DRAW_CABLE' | 'DELETE_CABLE'
   | 'EDIT_CABLE_GEOM' | 'SPLIT_CABLE' | 'EXTEND_CABLE' | 'CONNECT' | 'DISCONNECT'
-  | 'REUSE_ASSET' | 'RELEASE_ASSET' | 'MODIFY_ASSET' | 'RETIRE_ASSET';
+  | 'REUSE_ASSET' | 'RELEASE_ASSET' | 'MODIFY_ASSET' | 'RETIRE_ASSET'
+  | 'ADD_DUCT' | 'EDIT_DUCT_GEOM' | 'DELETE_DUCT' | 'ROUTE_IN_DUCTS' | 'MOUNT' | 'UNMOUNT' | 'HOUSE';      // chunk 5.2
 
 /** One end of a drawn / extended cable */
 export type DesignCableEnd = { asset_id: string } | { lng: number; lat: number };
@@ -1532,7 +1773,7 @@ export interface DesignDelta {
   boq:      DesignBoqChange[];
   issues:   { new: { severity: string; code: string; message: string }[]; resolved: { severity: string; code: string; message: string }[] };
   features: GeoJSON.Feature[];
-  removed:  { assets: string[]; cables: string[] };
+  removed:  { assets: string[]; cables: string[]; ducts?: string[] };     // ducts: chunk 5.2
 }
 
 /** Every operation, undo and redo answers with this */
@@ -1631,7 +1872,7 @@ export interface AuditEntry {
 // ── Network GIS (Phase 9) — design and BOQ approval ──────────
 // Mirrors app/modules/approval/service.py.
 
-export type ApprovalSubject = 'DESIGN_VERSION' | 'BOQ';
+export type ApprovalSubject = 'DESIGN_VERSION' | 'BOQ' | 'VARIATION';
 export type DesignApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
 
 export interface ApprovalStep {
@@ -1660,6 +1901,9 @@ export interface ApprovalRequest {
 export interface ApprovalGate {
   design: DesignApprovalStatus | null; boq: DesignApprovalStatus | null;
   design_approved: boolean; boq_approved: boolean; can_deploy: boolean; reasons: string[];
+  /** chunk 2.8: the approved BOQ baseline bound to the current version, i.e. what release hands to construction */
+  baseline?: { id: string; boq_number: string; content_hash: string; version_no: number | null;
+                amount?: string | null; currency?: string | null } | null;
 }
 
 /** GET /designs/{id}/approvals */
@@ -1678,8 +1922,41 @@ export type DeploymentAction = 'install' | 'test' | 'verify' | 'fail';
 export interface DeploymentItem { kind: 'asset' | 'cable'; id: string }
 
 export interface DeploymentRecord {
-  status: 'IN_PROGRESS' | 'PROMOTED'; started_at: string; note: string | null; promoted_at: string | null;
+  handover?: HandoverRecord | null;
+  status: 'IN_PROGRESS' | 'ACCEPTED' | 'PROMOTED'; started_at: string; note: string | null; promoted_at: string | null;
+  accepted_at?: string | null; asbuilt_version_no?: number | null;
+  asbuilt_boq?: { boq_number: string; status: string; request_id: string; amount: string | null; currency: string } | null;
+  /** chunk 3.1: the construction package -- exactly what was released */
+  package_number?: string; boq_number?: string | null; boq_content_hash?: string | null; version_no?: number | null;
   summary: { assets: number; cables: number; cable_m: number; version_no: number } | null;
+  /** chunk 4.4: this package's id and name, and the packages it still waits for before it can be handed over */
+  id?: string; label?: string | null; waiting_for?: string[];
+}
+
+/** Chunk 4.4 (DC-40..42): one of a design's construction packages */
+export interface PackageSummary {
+  id: string; package_number: string; label: string | null; status: 'IN_PROGRESS' | 'ACCEPTED' | 'PROMOTED'; items: number;
+  depends_on: { package_id: string; package_number: string; label: string | null; status: string; in_service: boolean;
+                origin: 'connectivity' | 'manual'; reason: string | null }[];
+  waiting_for: string[];
+}
+/** What a release would be made against, and how much of the design is not released yet */
+export interface ReleaseState {
+  can_release: boolean; unreleased: number; unreleased_changes: number; reasons: string[]; version_id: string | null;
+  baseline: { id: string; boq_number: string; content_hash: string; version_no: number | null; amount?: string | null;
+              currency?: string | null } | null;
+}
+/** GET /designs/{id}/deployment/proposals: a suggested package (the feeder side, or an FDT area) */
+export interface PackageProposal {
+  label: string;
+  items: { kind: 'asset' | 'cable' | 'change'; id: string; code: string; type: string }[];
+  counts: { asset: number; cable: number; change: number };
+}
+
+export interface HandoverRecord {
+  id: string; package_number: string; version_no: number; published_at: string;
+  id_map: { kind: 'asset' | 'cable' | 'connection'; proposed_id: string; operational_id: string;
+            change_kind: 'ADD' | 'REUSE' | 'MODIFY' | 'RETIRE' }[];
 }
 
 /** Design length vs as-built (cables), or how far a device moved from its designed spot */
@@ -1699,7 +1976,45 @@ export interface DeploymentProgress {
   cable_m: { planned: number; installed: number };
   per_fdt: { fdt: string; state: NetLifecycleStatus; fats: number; installed: number; verified: number }[];
   variance: DeploymentVariance[];
-  ready_to_promote: boolean; not_verified: number;
+  ready_to_accept?: boolean; ready_to_promote: boolean; not_verified: number;
+  /** chunk 3.2: what the field submitted, pending review first */
+  submissions?: FieldSubmission[];
+  /** chunk 3.4: per item needing tests -- required kinds, tests recorded (with complete evidence count), what's missing */
+  quality?: ItemQuality[];
+  /** chunk 4.3: required inspections (DC-38) and defects (DC-39); null before a package is released */
+  inspections?: InspectionOverview | null;
+  /** U14: whether this person may download evidence files (the project's assigned department and people) */
+  can_download_evidence?: boolean;
+  /** chunk 4.4: all the design's packages (the one shown is `deployment`) and what can still be released */
+  packages?: PackageSummary[];
+  release?: ReleaseState;
+}
+
+/** chunk 3.4 */
+/** A completely uploaded evidence file (U14): downloadable by the project's assigned department and people */
+export interface EvidenceFile { id: string; filename: string; size_bytes: number }
+
+export interface ItemQuality {
+  kind: 'asset' | 'cable'; id: string; code: string; type: string; state: NetLifecycleStatus;
+  required: string[];
+  tests: { id: string; test_kind: string; result: 'PASS' | 'FAIL'; reading: Record<string, unknown>; tested_at: string; evidence: number;
+           files?: EvidenceFile[] }[];
+  missing: string[]; verify_override_reason: string | null;
+}
+
+/** chunk 3.2: a field submission -- recorded, then reviewed; nothing changes before acceptance */
+export interface FieldSubmission {
+  id: string;
+  kind: 'ASSET_POSITION' | 'CABLE_ROUTE' | 'SUBSTITUTION' | 'CONNECTION';
+  target_kind: 'asset' | 'cable' | null; target_id: string | null; target_code: string | null;
+  payload: Record<string, unknown>;
+  status: 'SUBMITTED' | 'ACCEPTED' | 'REJECTED';
+  note: string | null; client_op_id: string | null; submitted_at: string; reviewed_at: string | null;
+  review_note: string | null; stale: boolean;
+  /** chunk 3.3: how it compares with the released design, and its variation */
+  measure?: { measure: 'moved_m' | 'length_change_m' | 'scope'; value?: number; limit?: number; designed_m?: number; captured_m?: number } | null;
+  needs_variation?: boolean;
+  variation?: { id: string; status: DesignApprovalStatus; revision: number; payload: Record<string, unknown> } | null;
 }
 
 /** POST /designs/{id}/deployment/progress */
@@ -1709,8 +2024,64 @@ export interface DeploymentAdvanceResult {
   progress: DeploymentProgress;
 }
 
+/** Chunk 4.3: inspections and defects of a construction package (DC-38, DC-39). */
+export interface FieldInspection {
+  id: string; kind: string; result: 'PASS' | 'FAIL'; note: string | null; inspected_at: string;
+  inspected_by: string | null; inspected_by_id: string | null; evidence: number; files?: EvidenceFile[];
+}
+export interface FieldDefect {
+  id: string; severity: 'BLOCKING' | 'MINOR'; status: 'OPEN' | 'FIXED' | 'VERIFIED' | 'WAIVED'; description: string;
+  target_kind: 'package' | 'asset' | 'cable'; target_code: string | null; raised_at: string; raised_by: string | null;
+  fix_note: string | null; fixed_at: string | null; fixed_by: string | null; fixed_by_id: string | null;
+  verified_at: string | null; verified_by: string | null; waive_reason: string | null; waived_at: string | null;
+  waived_by: string | null; evidence: number; files?: EvidenceFile[];
+}
+export interface InspectionOverview {
+  required: string[]; inspections: FieldInspection[]; defects: FieldDefect[];
+  /** what still stops acceptance on inspections (the acceptor's own inspection is refused at acceptance) */
+  missing: string[];
+  /** blocking defects open or fixed-but-unverified */
+  open_blocking: number;
+}
+
+/** GET /designs/{id}/deployment/quantities (chunk 4.1). Quantities are exact decimals, sent as strings. */
+export interface QuantityLine {
+  line_key: string; kind: 'engineering' | 'priced'; item: string; code: string | null; group: string | null;
+  unit: string; rule: string | null; origin: string;
+  /** a reused live asset: existing plant, not construction progress */
+  existing: boolean;
+  sources: number; removed_sources: number;
+  baseline: string;
+  /** the part of the baseline no feature accounts for (manual lines): not measurable from the field */
+  unattributed: string | null;
+  reported: string | null; verified: string | null;
+  /** null until the package is accepted as built */
+  accepted: string | null; difference: string | null;
+  /** a line that exists only as built (scope added by variation) */
+  added?: boolean;
+  /** the baseline line's id (null for a line that exists only as built) */
+  id: string | null;
+  purchase: boolean;
+  /** chunk 4.2: material movements against a purchased line; unaccounted = issued − returned − installed */
+  materials: { issued: string; returned: string; installed: string; unaccounted: string } | null;
+}
+
+/** POST /designs/{id}/deployment/materials (chunk 4.2, DC-36) */
+export interface MaterialMovement {
+  id: string; boq_item_id: string; kind: 'ISSUE' | 'RETURN'; quantity: string; unit: string; note: string | null;
+  client_op_id: string | null; recorded_by: string | null; recorded_at: string;
+}
+export interface DeploymentQuantities {
+  package_number: string | null; status?: string;
+  baseline: { id: string; boq_number: string } | null;
+  as_built: { id: string; boq_number: string; status: string } | null;
+  lines: QuantityLine[];
+  totals: { group: string; unit: string; baseline: string; reported: string; verified: string; accepted: string }[];
+}
+
 /** POST /designs/{id}/promote */
 export interface PromoteResult {
+  handover: HandoverRecord | null;
   promoted: { assets: number; cables: number; cable_m: number; version_no: number };
   design_status: DesignStatus;
 }
@@ -1722,6 +2093,7 @@ export type ProductCategory = 'material' | 'labor' | 'consumable' | 'equipment_r
 export type FeatureKind = 'asset' | 'cable';
 
 export interface CatalogueProduct {
+  product_class?: string | null;
   id: string; product_code: string; product_name: string; category: ProductCategory; description: string | null;
   unit: string; standard_cost: string | null; rate_updated_at: string | null; supplier: string | null;
   lead_time_days: number | null; is_active: boolean; updated_at: string;
@@ -1783,6 +2155,27 @@ export interface BoqListRow {
   currency: string | null; warnings: number; origin: 'submitted' | 'backfill'; submitted_at: string | null;
   approved_at: string | null; design_id: string; design_name: string; project_id: string; project_name: string;
   version_no: number | null;
+  /** chunk 2.6: the project's chain */
+  role: BoqRole | null; sequence: number | null; parent_number: string | null; released_at: string | null;
+}
+
+export type BoqRole = 'master' | 'child';
+
+export interface BoqChainMember {
+  id: string; request_id: string; boq_number: string; role: BoqRole | null; sequence: number | null; status: string;
+  parent_id: string | null; amount: string | null; currency: string | null; released_at: string | null;
+}
+
+export interface BoqParentChange {
+  code: string | null; item: string; unit: string; kind: 'added' | 'removed' | 'changed';
+  before: string; after: string; change: string;
+  total_before?: string; total_after?: string; total_change?: string; rate_before?: string | null; rate_after?: string | null;
+}
+
+export interface BoqChain {
+  role: BoqRole | null; sequence: number | null; members: BoqChainMember[]; parent: BoqChainMember | null;
+  changes: { priced: BoqParentChange[]; engineering: BoqParentChange[]; amount_before: string | null;
+             amount_after: string | null; amount_change: string | null } | null;
 }
 
 export interface BaselineSource { kind: string; feature_id: string; lineage_id: string | null; quantity: string }
@@ -1799,6 +2192,7 @@ export interface BoqBaseline {
   id: string; design_id: string; design_version_id: string; approval_request_id: string; revision: number;
   boq_number: string; status: string; rule_version: string | null; content_hash: string | null; origin: string;
   allowances: Record<string, unknown> | null; currency: string | null; amount: string | null; warnings: BoqWarning[];
+  role: BoqRole | null; sequence: number | null; released_at: string | null;
   rules: Record<string, string>; lines: BaselineLine[];
 }
 
@@ -1807,4 +2201,5 @@ export interface BoqDetail {
   request: ApprovalRequest;
   design: { id: string; name: string; status: string; project_id: string; project_name: string; version_no: number | null };
   diff: BoqDiff;
+  chain: BoqChain;
 }

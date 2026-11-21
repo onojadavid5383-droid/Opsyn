@@ -1,0 +1,10 @@
+ Container opsyn-mr-ci-test-redis-1 Running 
+ Container opsyn-mr-ci-test-db-1 Running 
+ Container opsyn-mr-ci-test-redis-1 Waiting 
+ Container opsyn-mr-ci-test-db-1 Waiting 
+ Container opsyn-mr-ci-test-redis-1 Healthy 
+ Container opsyn-mr-ci-test-db-1 Healthy 
+ Container opsyn-mr-ci-tests-run-106391bf8be1 Creating 
+ Container opsyn-mr-ci-tests-run-106391bf8be1 Created 
+..........                                                               [100%]
+10 passed in 8.58s

@@ -1,0 +1,7 @@
+services:
+  tests:
+    environment:
+      IF_COLLECTION_MIGRATION: '1'
+      IF_LIFECYCLE_SOURCE: /lifecycle-current
+    volumes:
+      - ../../../../.if-tools/lifecycle-0129-source:/lifecycle-current:ro

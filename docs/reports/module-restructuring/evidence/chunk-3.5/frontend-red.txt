@@ -1,0 +1,124 @@
+
+> opsyn-frontend@2.0.0 test
+> vitest run --run src/__tests__/project-workspace.test.tsx
+
+npm.cmd : (!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to 
+become the default in a future major version of Vite:
+At line:10 char:9
++   try { npm.cmd test -- --run src/__tests__/project-workspace.test.ts ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((!) Your Vite c...ersion of Vite::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.5 C:/Users/David/Desktop/Devop/new/OpSyn-V1.1-main/frontend
+
+ ❯ src/__tests__/project-workspace.test.tsx (3 tests | 1 failed) 446ms
+   ❯ project workspace (C.4) (3)
+     × As-built links the accepted revision to its child BOQ; designs open on a named panel 25ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/__tests__/project-workspace.test.tsx > project workspace (C.4) > As-built links the accepted revision to 
+its child BOQ; designs open on a named panel
+TestingLibraryElementError: Unable to find an element with the text: Version 3. This could be because the text is 
+broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher 
+more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-labelledby[39m=[32m"pw-ab"[39m
+      [33mclass[39m=[32m"_designs_fcbd98"[39m
+    [36m>[39m
+      [36m<header[39m
+        [33mclass[39m=[32m"_designsHead_fcbd98"[39m
+      [36m>[39m
+        [36m<div>[39m
+          [36m<h2[39m
+            [33mclass[39m=[32m"_designsTitle_fcbd98"[39m
+            [33mid[39m=[32m"pw-ab"[39m
+          [36m>[39m
+            [0mAs-built[0m
+          [36m</h2>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"_designsLede_fcbd98"[39m
+          [36m>[39m
+            [0mAccepted as-built revisions and their child BOQs. Open a design to review verified work and accept its 
+as-built.[0m
+          [36m</p>[39m
+        [36m</div>[39m
+      [36m</header>[39m
+      [36m<table[39m
+        [33maria-label[39m=[32m"As-built by design"[39m
+        [33mclass[39m=[32m"_table_55d113"[39m
+      [36m>[39m
+        [36m<thead>[39m
+          [36m<tr>[39m
+            [36m<th>[39m
+              [0mDesign[0m
+            [36m</th>[39m
+            [36m<th>[39m
+              [0mAccepted revision[0m
+            [36m</th>[39m
+            [36m<th>[39m
+              [0mAs-built BOQ[0m
+            [36m</th>[39m
+            [36m<th>[39m
+              [0mBOQ status[0m
+            [36m</th>[39m
+          [36m</tr>[39m
+        [36m</thead>[39m
+        [36m<tbody>[39m
+          [36m<tr>[39m
+            [36m<td>[39m
+              [36m<a[39m
+                [33mdata-discover[39m=[32m"true"[39m
+                [33mhref[39m=[32m"/network?mode=design&design=d1&panel=deployment"[39m
+              [36m>[39m
+                [0mDesign A[0m
+              [36m</a>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [0mRevision missing[0m
+            [36m</td>[39m
+            [36m<td>[39m
+              [36m<a[39m
+                [33mdata-discover[39m=[32m"true"[39m
+                [33mhref[39m=[32m"/boqs/ab1"[39m
+              [36m>[39m
+                [0mP-BOQ-0002[0m
+              [36m</a>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [0msubmitted[0m
+            [36m</td>[39m
+          [36m</tr>[39m
+        [36m</tbody>[39m
+      [36m</table>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/__tests__/project-workspace.test.tsx:50:19
+     48|     } } } });
+     49|     render(<MemoryRouter><ProjectAsBuilt projectId="p1" /></MemoryRout…
+     50|     expect(screen.getByText('Version 3')).toBeInTheDocument();
+       |                   ^
+     51|     expect(screen.getByRole('link', { name: 'P-BOQ-0002' })).toHaveAtt…
+     52|     expect(designPanelHref('d1', 'auto')).toBe('/network?mode=design&d…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  15:06:26
+   Duration  4.66s (environment 40%, import 20%, setup 17%, transform 12%, tests 11%, worker 1%)
+

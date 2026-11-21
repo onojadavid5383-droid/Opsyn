@@ -1,0 +1,486 @@
+
+ RUN  v5.0.5 C:/Users/David/Desktop/Devop/gis/.worktrees/opsyn-infra-field-collection/.if-tools/workspace/84acf06f029f4aa9/frontend
+
+ ❯ src/features/field-collection/CollectionPublicationsPage.test.tsx (7 tests | 1 failed) 3432ms
+   ❯ approved collection publication administration (7)
+     × prioritizes a publish permission denial over an unrelated policy outage and hides retained metadata 1292ms
+
+ Test Files  1 failed | 5 passed (6)
+      Tests  1 failed | 28 passed (29)
+   Start at  13:08:25
+   Duration  35.69s (tests 35%, environment 30%, import 17%, setup 13%, transform 5%, worker 1%)
+
+Environment  jsdom was created 6 times · 9.87s total, 30% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/field-collection/CollectionPublicationsPage.test.tsx > approved collection publication administration > prioritizes a publish permission denial over an unrelated policy outage and hides retained metadata
+TestingLibraryElementError: Unable to find an element with the text: Publication permission revoked.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+<body
+  style="overflow: hidden; --floating-ui-scrollbar-width: 1024px; padding-right: 1024px;"
+>
+  <div
+    aria-hidden="true"
+    data-floating-ui-inert=""
+  >
+    <div
+      class="_page_cbe703"
+    >
+      <div
+        class="_inner_cbe703 _default_cbe703"
+      >
+        <header
+          class="_header_cbe703"
+        >
+          <div
+            class="_headings_cbe703"
+          >
+            <h1
+              class="_h1_cbe703"
+            >
+              Collection form publications
+            </h1>
+            <p
+              class="_lede_cbe703"
+            >
+              Prepare an approved form export, then confirm its publication separately.
+            </p>
+          </div>
+          <div
+            class="_actions_cbe703"
+          >
+            <button
+              class="_btn_947cf7 _secondary_947cf7 _md_947cf7"
+            >
+              Refresh publications
+            </button>
+          </div>
+        </header>
+        <a
+          data-discover="true"
+          href="/field-collection"
+        >
+          Back to assigned work
+        </a>
+        <p
+          class="_error_12f9b4"
+          role="alert"
+        >
+          Publication permission revoked.
+           Refresh this publication and retry the same prepared attempt if its outcome is unconfirmed.
+        </p>
+        <a
+          data-discover="true"
+          href="/field-collection/publications"
+        >
+          All publication attempts
+        </a>
+        <h2>
+          Prepared; awaiting publication
+        </h2>
+        <dl
+          class="_facts_12f9b4"
+        >
+          <div>
+            <dt>
+              Form
+            </dt>
+            <dd
+              class="_reference_12f9b4"
+            >
+              published-pcc-form
+            </dd>
+          </div>
+          <div>
+            <dt>
+              Version
+            </dt>
+            <dd>
+              1
+            </dd>
+          </div>
+          <div>
+            <dt>
+              Attempt ID
+            </dt>
+            <dd
+              class="_reference_12f9b4"
+            >
+              attempt
+            </dd>
+          </div>
+          <div>
+            <dt>
+              Prepared
+            </dt>
+            <dd>
+              11/14/2026, 11:00:00 AM
+            </dd>
+          </div>
+        </dl>
+        <p>
+          This exact validated form is retained. Publish this attempt to make it available on the approved collection server.
+        </p>
+        <button
+          class="_btn_947cf7 _primary_947cf7 _md_947cf7"
+        >
+          Publish prepared form
+        </button>
+      </div>
+    </div>
+  </div>
+  <div
+    data-floating-ui-portal=""
+    id=":rv:"
+  >
+    <div
+      class="liquid-glass-scrim _scrim_f1265b"
+      data-align="center"
+      data-status="open"
+      style="position: fixed; overflow: auto; top: 0px; right: 0px; bottom: 0px; left: 0px;"
+    >
+      <span
+        data-floating-ui-focus-guard=""
+        data-type="inside"
+        role="button"
+        style="border: 0px; height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: fixed; white-space: nowrap; width: 1px; top: 0px; left: 0px;"
+        tabindex="0"
+      />
+      <div
+        aria-labelledby=":rr:"
+        class="liquid-glass liquid-glass--modal _panel_f1265b _md_f1265b"
+        data-floating-ui-focusable=""
+        data-status="open"
+        id=":rt:"
+        role="dialog"
+        tabindex="-1"
+      >
+        <header
+          class="_header_f1265b"
+        >
+          <div
+            class="_headings_f1265b"
+          >
+            <h2
+              class="_title_f1265b"
+              id=":rr:"
+            >
+              Publish this prepared form?
+            </h2>
+          </div>
+          <button
+            aria-label="Close"
+            class="liquid-glass-item _close_f1265b"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-x"
+              fill="none"
+              height="18"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="18"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M18 6 6 18"
+              />
+              <path
+                d="m6 6 12 12"
+              />
+            </svg>
+          </button>
+        </header>
+        <div
+          class="_body_f1265b"
+        >
+          <div
+            class="_evidence_12f9b4"
+          >
+            <p>
+              Publish form version 
+              1
+               to its approved server. If an earlier response was lost, this same attempt will reconcile the existing publication.
+            </p>
+            <p
+              role="alert"
+            >
+              Publication permission revoked.
+               Retry this same prepared attempt to reconcile its outcome.
+            </p>
+            <div
+              class="_actions_12f9b4"
+            >
+              <button
+                class="_btn_947cf7 _secondary_947cf7 _md_947cf7"
+              >
+                Keep prepared
+              </button>
+              <button
+                class="_btn_947cf7 _primary_947cf7 _md_947cf7"
+              >
+                Confirm publication
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <span
+        data-floating-ui-focus-guard=""
+        data-type="inside"
+        role="button"
+        style="border: 0px; height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: fixed; white-space: nowrap; width: 1px; top: 0px; left: 0px;"
+        tabindex="0"
+      />
+    </div>
+  </div>
+</body>
+
+Ignored nodes: comments, script, style
+<body
+  style="overflow: hidden; --floating-ui-scrollbar-width: 1024px; padding-right: 1024px;"
+>
+  <div
+    aria-hidden="true"
+    data-floating-ui-inert=""
+  >
+    <div
+      class="_page_cbe703"
+    >
+      <div
+        class="_inner_cbe703 _default_cbe703"
+      >
+        <header
+          class="_header_cbe703"
+        >
+          <div
+            class="_headings_cbe703"
+          >
+            <h1
+              class="_h1_cbe703"
+            >
+              Collection form publications
+            </h1>
+            <p
+              class="_lede_cbe703"
+            >
+              Prepare an approved form export, then confirm its publication separately.
+            </p>
+          </div>
+          <div
+            class="_actions_cbe703"
+          >
+            <button
+              class="_btn_947cf7 _secondary_947cf7 _md_947cf7"
+            >
+              Refresh publications
+            </button>
+          </div>
+        </header>
+        <a
+          data-discover="true"
+          href="/field-collection"
+        >
+          Back to assigned work
+        </a>
+        <p
+          class="_error_12f9b4"
+          role="alert"
+        >
+          Publication permission revoked.
+           Refresh this publication and retry the same prepared attempt if its outcome is unconfirmed.
+        </p>
+        <a
+          data-discover="true"
+          href="/field-collection/publications"
+        >
+          All publication attempts
+        </a>
+        <h2>
+          Prepared; awaiting publication
+        </h2>
+        <dl
+          class="_facts_12f9b4"
+        >
+          <div>
+            <dt>
+              Form
+            </dt>
+            <dd
+              class="_reference_12f9b4"
+            >
+              published-pcc-form
+            </dd>
+          </div>
+          <div>
+            <dt>
+              Version
+            </dt>
+            <dd>
+              1
+            </dd>
+          </div>
+          <div>
+            <dt>
+              Attempt ID
+            </dt>
+            <dd
+              class="_reference_12f9b4"
+            >
+              attempt
+            </dd>
+          </div>
+          <div>
+            <dt>
+              Prepared
+            </dt>
+            <dd>
+              11/14/2026, 11:00:00 AM
+            </dd>
+          </div>
+        </dl>
+        <p>
+          This exact validated form is retained. Publish this attempt to make it available on the approved collection server.
+        </p>
+        <button
+          class="_btn_947cf7 _primary_947cf7 _md_947cf7"
+        >
+          Publish prepared form
+        </button>
+      </div>
+    </div>
+  </div>
+  <div
+    data-floating-ui-portal=""
+    id=":rv:"
+  >
+    <div
+      class="liquid-glass-scrim _scrim_f1265b"
+      data-align="center"
+      data-status="open"
+      style="position: fixed; overflow: auto; top: 0px; right: 0px; bottom: 0px; left: 0px;"
+    >
+      <span
+        data-floating-ui-focus-guard=""
+        data-type="inside"
+        role="button"
+        style="border: 0px; height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: fixed; white-space: nowrap; width: 1px; top: 0px; left: 0px;"
+        tabindex="0"
+      />
+      <div
+        aria-labelledby=":rr:"
+        class="liquid-glass liquid-glass--modal _panel_f1265b _md_f1265b"
+        data-floating-ui-focusable=""
+        data-status="open"
+        id=":rt:"
+        role="dialog"
+        tabindex="-1"
+      >
+        <header
+          class="_header_f1265b"
+        >
+          <div
+            class="_headings_f1265b"
+          >
+            <h2
+              class="_title_f1265b"
+              id=":rr:"
+            >
+              Publish this prepared form?
+            </h2>
+          </div>
+          <button
+            aria-label="Close"
+            class="liquid-glass-item _close_f1265b"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-x"
+              fill="none"
+              height="18"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="18"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M18 6 6 18"
+              />
+              <path
+                d="m6 6 12 12"
+              />
+            </svg>
+          </button>
+        </header>
+        <div
+          class="_body_f1265b"
+        >
+          <div
+            class="_evidence_12f9b4"
+          >
+            <p>
+              Publish form version 
+              1
+               to its approved server. If an earlier response was lost, this same attempt will reconcile the existing publication.
+            </p>
+            <p
+              role="alert"
+            >
+              Publication permission revoked.
+               Retry this same prepared attempt to reconcile its outcome.
+            </p>
+            <div
+              class="_actions_12f9b4"
+            >
+              <button
+                class="_btn_947cf7 _secondary_947cf7 _md_947cf7"
+              >
+                Keep prepared
+              </button>
+              <button
+                class="_btn_947cf7 _primary_947cf7 _md_947cf7"
+              >
+                Confirm publication
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <span
+        data-floating-ui-focus-guard=""
+        data-type="inside"
+        role="button"
+        style="border: 0px; height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: fixed; white-space: nowrap; width: 1px; top: 0px; left: 0px;"
+        tabindex="0"
+      />
+    </div>
+  </div>
+</body>
+ ❯ waitForWrapper ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/features/field-collection/CollectionPublicationsPage.test.tsx:110:25
+    108|     await user.click(await screen.findByRole('button', { name: 'Publis…
+    109|     await user.click(screen.getByRole('button', { name: 'Confirm publi…
+    110|     expect(await screen.findByText('Publication permission revoked.'))…
+       |                         ^
+    111|     expect(screen.queryByText('published-pcc-form')).not.toBeInTheDocu…
+    112|     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

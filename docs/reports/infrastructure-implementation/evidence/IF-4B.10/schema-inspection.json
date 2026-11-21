@@ -1,0 +1,198 @@
+{
+  "revision": "if_collection_0001",
+  "candidate_parent": "0129",
+  "shared_graph_modified": false,
+  "rls": [
+    [
+      "connection_events",
+      true,
+      true
+    ],
+    [
+      "connections",
+      true,
+      true
+    ],
+    [
+      "deliveries",
+      true,
+      true
+    ],
+    [
+      "discovery_attempts",
+      true,
+      true
+    ],
+    [
+      "discovery_checkpoints",
+      true,
+      true
+    ],
+    [
+      "discovery_completions",
+      true,
+      true
+    ],
+    [
+      "discovery_job_events",
+      true,
+      true
+    ],
+    [
+      "discovery_jobs",
+      true,
+      true
+    ],
+    [
+      "discovery_pages",
+      true,
+      true
+    ],
+    [
+      "dispatches",
+      true,
+      true
+    ],
+    [
+      "intake_bindings",
+      true,
+      true
+    ],
+    [
+      "media",
+      true,
+      true
+    ],
+    [
+      "observations",
+      true,
+      true
+    ],
+    [
+      "publication_artifacts",
+      true,
+      true
+    ],
+    [
+      "publication_confirmations",
+      true,
+      true
+    ],
+    [
+      "publication_jobs",
+      true,
+      true
+    ],
+    [
+      "publications",
+      true,
+      true
+    ],
+    [
+      "receipts",
+      true,
+      true
+    ],
+    [
+      "work_issuances",
+      true,
+      true
+    ],
+    [
+      "work_items",
+      true,
+      true
+    ],
+    [
+      "work_receipts",
+      true,
+      true
+    ]
+  ],
+  "actor_fks": [
+    [
+      "connection_events",
+      "if_fc_connection_events_actor_id_tenant",
+      "FOREIGN KEY (tenant_id, actor_id) REFERENCES users(tenant_id, id)"
+    ],
+    [
+      "connections",
+      "if_fc_connections_created_by_tenant",
+      "FOREIGN KEY (tenant_id, created_by) REFERENCES users(tenant_id, id)"
+    ],
+    [
+      "deliveries",
+      "if_fc_deliveries_delivered_by_tenant",
+      "FOREIGN KEY (tenant_id, delivered_by) REFERENCES users(tenant_id, id)"
+    ],
+    [
+      "discovery_attempts",
+      "if_fc_discovery_attempts_captured_by_tenant",
+      "FOREIGN KEY (tenant_id, captured_by) REFERENCES users(tenant_id, id)"
+    ],
+    [
+      "discovery_completions",
+      "if_fc_discovery_completions_completed_by_tenant",
+      "FOREIGN KEY (tenant_id, completed_by) REFERENCES users(tenant_id, id)"
+    ],
+    [
+      "discovery_job_events",
+      "if_fc_discovery_job_events_actor_id_tenant",
+      "FOREIGN KEY (tenant_id, actor_id) REFERENCES users(tenant_id, id)"
+    ],
+    [
+      "discovery_jobs",
+      "if_fc_discovery_jobs_requested_by_tenant",
+      "FOREIGN KEY (tenant_id, requested_by) REFERENCES users(tenant_id, id)"
+    ],
+    [
+      "discovery_pages",
+      "if_fc_discovery_pages_created_by_tenant",
+      "FOREIGN KEY (tenant_id, created_by) REFERENCES users(tenant_id, id)"
+    ],
+    [
+      "dispatches",
+      "if_fc_dispatches_forwarded_by_tenant",
+      "FOREIGN KEY (tenant_id, forwarded_by) REFERENCES users(tenant_id, id)"
+    ],
+    [
+      "intake_bindings",
+      "if_fc_intake_bindings_created_by_tenant",
+      "FOREIGN KEY (tenant_id, created_by) REFERENCES users(tenant_id, id)"
+    ],
+    [
+      "publication_confirmations",
+      "if_fc_publication_confirmations_confirmed_by_tenant",
+      "FOREIGN KEY (tenant_id, confirmed_by) REFERENCES users(tenant_id, id)"
+    ],
+    [
+      "publication_jobs",
+      "if_fc_publication_jobs_prepared_by_tenant",
+      "FOREIGN KEY (tenant_id, prepared_by) REFERENCES users(tenant_id, id)"
+    ],
+    [
+      "work_issuances",
+      "if_fc_work_issuances_issued_by_tenant",
+      "FOREIGN KEY (tenant_id, issued_by) REFERENCES users(tenant_id, id)"
+    ],
+    [
+      "work_items",
+      "if_fc_work_items_assigned_user_id_tenant",
+      "FOREIGN KEY (tenant_id, assigned_user_id) REFERENCES users(tenant_id, id)"
+    ],
+    [
+      "work_items",
+      "if_fc_work_items_reviewer_user_id_tenant",
+      "FOREIGN KEY (tenant_id, reviewer_user_id) REFERENCES users(tenant_id, id)"
+    ],
+    [
+      "work_receipts",
+      "if_fc_work_receipts_captured_by_tenant",
+      "FOREIGN KEY (tenant_id, captured_by) REFERENCES users(tenant_id, id)"
+    ]
+  ],
+  "distinct_runtime_roles": [
+    "if_inbox_app",
+    "if_inbox_raw"
+  ]
+}

@@ -1,0 +1,53 @@
+test_assignment_capability_and_source_revocation_are_independent (test_field_collection_bridge_db.BridgeDatabaseJourney.test_assignment_capability_and_source_revocation_are_independent) ... ok
+test_complete_receipt_is_pending_until_existing_review_accepts (test_field_collection_bridge_db.BridgeDatabaseJourney.test_complete_receipt_is_pending_until_existing_review_accepts) ... ok
+test_concurrent_requests_dispatch_one_submission_and_evidence_set (test_field_collection_bridge_db.BridgeDatabaseJourney.test_concurrent_requests_dispatch_one_submission_and_evidence_set) ... ok
+test_conflicting_receipt_blocks_acceptance_but_can_be_rejected (test_field_collection_bridge_db.BridgeDatabaseJourney.test_conflicting_receipt_blocks_acceptance_but_can_be_rejected) ... ok
+test_disabled_staff_and_wrong_source_submitter_cannot_forward (test_field_collection_bridge_db.BridgeDatabaseJourney.test_disabled_staff_and_wrong_source_submitter_cannot_forward) ... ok
+test_existing_variation_gate_is_not_bypassed (test_field_collection_bridge_db.BridgeDatabaseJourney.test_existing_variation_gate_is_not_bypassed) ... ok
+test_failed_evidence_upload_rolls_back_submission_and_link (test_field_collection_bridge_db.BridgeDatabaseJourney.test_failed_evidence_upload_rolls_back_submission_and_link) ... ok
+test_new_revision_requires_rejection_of_previous_pending_revision (test_field_collection_bridge_db.BridgeDatabaseJourney.test_new_revision_requires_rejection_of_previous_pending_revision) ... ok
+test_pending_media_and_invalid_gps_cannot_forward (test_field_collection_bridge_db.BridgeDatabaseJourney.test_pending_media_and_invalid_gps_cannot_forward) ... ok
+test_reviewer_assignment_and_installer_duties_are_preserved (test_field_collection_bridge_db.BridgeDatabaseJourney.test_reviewer_assignment_and_installer_duties_are_preserved) ... ok
+test_stale_work_item_is_blocked_before_submission (test_field_collection_bridge_db.BridgeDatabaseJourney.test_stale_work_item_is_blocked_before_submission) ... ok
+test_target_change_after_dispatch_uses_existing_stale_review_gate (test_field_collection_bridge_db.BridgeDatabaseJourney.test_target_change_after_dispatch_uses_existing_stale_review_gate) ... ok
+test_wrong_tenant_context_cannot_read_or_forward_work_item (test_field_collection_bridge_db.BridgeDatabaseJourney.test_wrong_tenant_context_cannot_read_or_forward_work_item) ... ok
+test_authentication_tenant_and_deactivated_reviewer_denied (test_field_collection_review_guard_db.ReviewGuardJourney.test_authentication_tenant_and_deactivated_reviewer_denied) ... ok
+test_capable_capturer_cannot_review_generic_route (test_field_collection_review_guard_db.ReviewGuardJourney.test_capable_capturer_cannot_review_generic_route) ... ok
+test_conflict_generic_acceptance_rolls_back_then_rejection_works (test_field_collection_review_guard_db.ReviewGuardJourney.test_conflict_generic_acceptance_rolls_back_then_rejection_works) ... ok
+test_generic_and_wrapper_reviews_serialize (test_field_collection_review_guard_db.ReviewGuardJourney.test_generic_and_wrapper_reviews_serialize) ... FAIL
+test_inactive_work_item_blocks_generic_acceptance (test_field_collection_review_guard_db.ReviewGuardJourney.test_inactive_work_item_blocks_generic_acceptance) ... ok
+test_ordinary_manual_submission_still_uses_existing_review (test_field_collection_review_guard_db.ReviewGuardJourney.test_ordinary_manual_submission_still_uses_existing_review) ... ok
+test_provenance_cannot_be_relabelled_after_forward (test_field_collection_review_guard_db.ReviewGuardJourney.test_provenance_cannot_be_relabelled_after_forward) ... ok
+test_reserved_unlinked_submission_cannot_be_accepted (test_field_collection_review_guard_db.ReviewGuardJourney.test_reserved_unlinked_submission_cannot_be_accepted) ... ok
+test_review_does_not_wait_for_unrelated_forward_work_item_lock (test_field_collection_review_guard_db.ReviewGuardJourney.test_review_does_not_wait_for_unrelated_forward_work_item_lock) ... ok
+test_valid_generic_review_accepts_with_audited_actor (test_field_collection_review_guard_db.ReviewGuardJourney.test_valid_generic_review_accepts_with_audited_actor) ... ok
+
+======================================================================
+FAIL: test_generic_and_wrapper_reviews_serialize (test_field_collection_review_guard_db.ReviewGuardJourney.test_generic_and_wrapper_reviews_serialize)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/if_work/backend/tests/integration/test_field_collection_review_guard_db.py", line 173, in test_generic_and_wrapper_reviews_serialize
+    self.assertEqual(sorted(result[0] for result in results), [200, 409])
+AssertionError: Lists differ: [200, 500] != [200, 409]
+
+First differing element 1:
+500
+409
+
+- [200, 500]
+?       ^ ^
+
++ [200, 409]
+?       ^ ^
+
+
+----------------------------------------------------------------------
+Ran 23 tests in 958.653s
+
+FAILED (failures=1)

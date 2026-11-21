@@ -1,0 +1,22 @@
+{
+  "source_files_hashed": 389,
+  "source_unchanged_during_run": true,
+  "source_is_frozen_uncommitted_main_snapshot": true,
+  "database": "if_bridge_8c7350e883cd49e4",
+  "shared_source_modified": false,
+  "app_route_registered": false,
+  "receipt_guard_staged_in_test_db": true,
+  "guard_negative_and_restored": false,
+  "collection_api_in_isolated_test_app": true,
+  "assigned_intake_in_isolated_test_app": true,
+  "work_issuance_in_isolated_test_app": true,
+  "publication_in_isolated_test_app": true,
+  "manual_assignment_delivery_in_isolated_test_app": true,
+  "checkpointed_discovery_in_isolated_test_app": true,
+  "authenticated_discovery_jobs_in_isolated_test_app": true,
+  "owned_alembic_candidate_installed_in_test_db": true,
+  "managed_startup_in_isolated_test_app": true,
+  "bounded_validator_resources_in_isolated_test_app": true,
+  "migration_round_trips_rerun": false,
+  "lifecycle_snapshot_head": "0129"
+}

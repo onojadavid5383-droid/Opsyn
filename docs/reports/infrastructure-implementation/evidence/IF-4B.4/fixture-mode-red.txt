@@ -1,0 +1,49 @@
+test_capture_pending_status_forward_replay_and_existing_review (test_field_collection_intake_db.IntakeJourney.test_capture_pending_status_forward_replay_and_existing_review) ... ok
+test_concurrent_capture_requests_link_one_receipt (test_field_collection_intake_db.IntakeJourney.test_concurrent_capture_requests_link_one_receipt) ... ok
+test_binding_contract_requires_reviewer_required_reference_and_exact_artifact (test_field_collection_intake_db.IntakeJourney.test_binding_contract_requires_reviewer_required_reference_and_exact_artifact) ... ok
+test_deactivation_during_provider_wait_and_revoked_collector_do_not_store (test_field_collection_intake_db.IntakeJourney.test_deactivation_during_provider_wait_and_revoked_collector_do_not_store) ... ok
+test_partial_media_completes_and_conflicting_bytes_stay_conflicted (test_field_collection_intake_db.IntakeJourney.test_partial_media_completes_and_conflicting_bytes_stay_conflicted) ... ok
+test_privileged_inbox_pool_is_refused_and_tenant_artifacts_are_hidden (test_field_collection_intake_db.IntakeJourney.test_privileged_inbox_pool_is_refused_and_tenant_artifacts_are_hidden) ... ok
+test_provider_failure_invalid_request_and_role_revocation_are_not_acknowledged (test_field_collection_intake_db.IntakeJourney.test_provider_failure_invalid_request_and_role_revocation_are_not_acknowledged) ... ok
+test_raw_commit_before_link_failure_is_recoverable_without_ack (test_field_collection_intake_db.IntakeJourney.test_raw_commit_before_link_failure_is_recoverable_without_ack) ... ok
+test_same_box_and_collector_do_not_allow_wrong_work_reference (test_field_collection_intake_db.IntakeJourney.test_same_box_and_collector_do_not_allow_wrong_work_reference) ... ok
+test_assigned_metadata_forward_replay_and_review_with_transfer_disabled (test_field_collection_api_db.CollectionApiJourney.test_assigned_metadata_forward_replay_and_review_with_transfer_disabled) ... ok
+test_connection_disabled_during_provider_wait_rolls_back_forward (test_field_collection_api_db.CollectionApiJourney.test_connection_disabled_during_provider_wait_rolls_back_forward) ... ok
+test_generic_and_wrapper_reviews_serialize (test_field_collection_review_guard_db.ReviewGuardJourney.test_generic_and_wrapper_reviews_serialize) ... ERROR
+
+======================================================================
+ERROR: test_generic_and_wrapper_reviews_serialize (test_field_collection_review_guard_db.ReviewGuardJourney.test_generic_and_wrapper_reviews_serialize)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/if_work/backend/tests/integration/test_field_collection_review_guard_db.py", line 29, in asyncSetUp
+    await super().asyncSetUp()
+  File "/if_work/backend/tests/integration/test_field_collection_bridge_db.py", line 83, in asyncSetUp
+    await self.inbox.register_publication(self.scope, self.artifact)
+  File "/if_work/backend/app/modules/field_collection/inbox.py", line 45, in register_publication
+    await connection.execute('''
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 353, in execute
+    _, status, _ = await self._execute(
+                   ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 1794, in _execute
+    result, _ = await self.__execute(
+                ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 1892, in __execute
+    result, stmt = await self._do_execute(
+                   ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 1945, in _do_execute
+    result = await executor(stmt, None)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "asyncpg/protocol/protocol.pyx", line 207, in bind_execute
+asyncpg.exceptions.ForeignKeyViolationError: insert or update on table "publications" violates foreign key constraint "if_publication_connection"
+DETAIL:  Key is not present in table "connections".
+
+----------------------------------------------------------------------
+Ran 12 tests in 485.218s
+
+FAILED (errors=1)

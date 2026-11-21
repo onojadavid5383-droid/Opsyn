@@ -1,0 +1,14 @@
+ Container opsyn-mr-ci-test-redis-1 Running 
+ Container opsyn-mr-ci-test-db-1 Running 
+ Container opsyn-mr-ci-test-db-1 Waiting 
+ Container opsyn-mr-ci-test-redis-1 Waiting 
+ Container opsyn-mr-ci-test-redis-1 Healthy 
+ Container opsyn-mr-ci-test-db-1 Healthy 
+ Container opsyn-mr-ci-tests-run-f40b2753304f Creating 
+ Container opsyn-mr-ci-tests-run-f40b2753304f Created 
+All checks passed!
+== green
+4 passed in 7.84s
+== red: delivery asks for the design open package again
+FAILED tests/integration/test_field_collection_packages_db.py::test_the_work_items_own_package_is_found[1]
+1 failed, 3 passed in 1.69s

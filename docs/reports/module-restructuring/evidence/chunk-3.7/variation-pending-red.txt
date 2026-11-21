@@ -1,0 +1,15 @@
+ Container opsyn-mr-ci-test-db-1 Running 
+ Container opsyn-mr-ci-test-redis-1 Running 
+ Container opsyn-mr-ci-test-db-1 Waiting 
+ Container opsyn-mr-ci-test-redis-1 Waiting 
+ Container opsyn-mr-ci-test-db-1 Healthy 
+ Container opsyn-mr-ci-test-redis-1 Healthy 
+ Container opsyn-mr-ci-tests-run-ad2b96a94844 Creating 
+ Container opsyn-mr-ci-tests-run-ad2b96a94844 Created 
+0126
+.......F                                                                 [100%]
+=================================== FAILURES ===================================
+/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:840: sqlalchemy.exc.IntegrityError: (sqlalchemy.dialects.postgresql.asyncpg.UniqueViolationError) duplicate key value violates unique constraint "uq_approval_requests_pending"
+=========================== short test summary info ============================
+FAILED tests/integration/test_variations_db.py::test_two_submissions_can_each_have_a_variation_in_review
+1 failed, 7 passed in 6.34s

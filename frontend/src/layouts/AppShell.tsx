@@ -56,7 +56,8 @@ export default function AppShell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [manualTools, setManualTools] = useState<HTMLDivElement | null>(null);
   const [designToolbar, setDesignToolbar] = useState<HTMLDivElement | null>(null);
-  const slots = useMemo(() => ({ manualTools, designToolbar }), [manualTools, designToolbar]);
+  const [designTitle, setDesignTitle] = useState<HTMLDivElement | null>(null);
+  const slots = useMemo(() => ({ manualTools, designToolbar, designTitle }), [manualTools, designToolbar, designTitle]);
   const designMenuRef = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     if (!networkWorkspace) return;
@@ -111,9 +112,13 @@ export default function AppShell() {
     main.scrollTop = 0;
     let frame = 0;
     let tries = 0;
+    // If the user moves focus themselves while the page loads (e.g. opens a picker), leave it there: taking it
+    // would close what they just opened (the Task section list snapped shut ~450 ms after an early click).
+    const startedOn = document.activeElement;
     const focusPage = () => {
       const active = document.activeElement;
       if (active?.closest('[role="dialog"], [role="alertdialog"]')) return;
+      if (active && active !== startedOn && active !== document.body && active !== main) return;
       const h1 = main.querySelector<HTMLElement>('h1');
       if (!h1 && tries++ < 30) { frame = requestAnimationFrame(focusPage); return; } // lazy route still loading
       const target = h1 ?? main;
@@ -167,6 +172,7 @@ export default function AppShell() {
         unreadCount={data.unreadCount}
         onOpenNav={() => setNavOpen(true)}
         onOpenPalette={openPalette}
+        titleSlot={designWorkspace ? setDesignTitle : undefined}
         sectionMenu={area && area.id !== 'tasks' && !compact ? { open: sectionMenu, onToggle: () => setSectionMenu(!sectionMenu) } : undefined}
       />
 
@@ -192,7 +198,7 @@ export default function AppShell() {
             />
           </div>
         )}
-        <main id="main" ref={mainRef} tabIndex={-1} className={styles.page}>
+        <main id="main" ref={mainRef} tabIndex={-1} className={styles.page} data-map-page={networkWorkspace || undefined}>
           {taskArea && <TaskPageDropdown area={taskArea} active={active} onNavigate={navigate} />}
           {/* Keyed by route: navigating away always clears a page error */}
           <PageBoundary key={pathname}>

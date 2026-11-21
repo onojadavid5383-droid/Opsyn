@@ -1,0 +1,19 @@
+{
+  "date": "2026-11-14",
+  "coordinator_cases_passed": 4,
+  "affected_issuance_cases_passed": 3,
+  "owner_guard_negative_and_restored": true,
+  "initial_fixture_errors_retained": 2,
+  "application_source_changed_for_fixture_errors": false,
+  "full_snapshot_export_policy_preserved": true,
+  "immutable_profile_map_preserved": true,
+  "source_files": 438,
+  "copied_files": 4,
+  "immutable_migration_assets_preserved": 15,
+  "credentials_absent_from_exported_evidence": true,
+  "actual_jwt_restricted_postgis": true,
+  "controlled_central_transport": true,
+  "new_schema_dependency_or_development_production_migration": false,
+  "frontend_or_browser_delivered_by_A": false,
+  "B_drafts_not_integrated": true
+}

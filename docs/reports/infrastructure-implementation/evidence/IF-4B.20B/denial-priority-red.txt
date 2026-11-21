@@ -1,0 +1,156 @@
+
+ RUN  v5.0.5 C:/Users/David/Desktop/Devop/gis/.worktrees/opsyn-infra-field-collection/.if-tools/workspace/f092dc8f3b0e4676/frontend
+
+ ❯ src/features/field-collection/CollectionPublicationsPage.test.tsx (7 tests | 1 failed) 3309ms
+   ❯ approved collection publication administration (7)
+     × prioritizes a publish permission denial over an unrelated policy outage and hides retained metadata 1228ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  12:38:23
+   Duration  9.94s (tests 35%, environment 28%, import 17%, setup 12%, transform 8%)
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/field-collection/CollectionPublicationsPage.test.tsx > approved collection publication administration > prioritizes a publish permission denial over an unrelated policy outage and hides retained metadata
+TestingLibraryElementError: Unable to find an element with the text: Publication permission revoked.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body[39m
+  [33mstyle[39m=[32m""[39m
+[36m>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"_page_cbe703"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"_inner_cbe703 _default_cbe703"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"_header_cbe703"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_headings_cbe703"[39m
+          [36m>[39m
+            [36m<h1[39m
+              [33mclass[39m=[32m"_h1_cbe703"[39m
+            [36m>[39m
+              [0mCollection form publications[0m
+            [36m</h1>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"_lede_cbe703"[39m
+            [36m>[39m
+              [0mPrepare an approved form export, then confirm its publication separately.[0m
+            [36m</p>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_actions_cbe703"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"_btn_947cf7 _secondary_947cf7 _md_947cf7"[39m
+            [36m>[39m
+              [0mRefresh publications[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</header>[39m
+        [36m<a[39m
+          [33mdata-discover[39m=[32m"true"[39m
+          [33mhref[39m=[32m"/field-collection"[39m
+        [36m>[39m
+          [0mBack to assigned work[0m
+        [36m</a>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"_error_12f9b4"[39m
+          [33mrole[39m=[32m"alert"[39m
+        [36m>[39m
+          [36m<p>[39m
+            [0mExport runtime unavailable.[0m
+          [36m</p>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"_btn_947cf7 _secondary_947cf7 _md_947cf7"[39m
+          [36m>[39m
+            [0mTry again[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body[39m
+  [33mstyle[39m=[32m""[39m
+[36m>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"_page_cbe703"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"_inner_cbe703 _default_cbe703"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"_header_cbe703"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_headings_cbe703"[39m
+          [36m>[39m
+            [36m<h1[39m
+              [33mclass[39m=[32m"_h1_cbe703"[39m
+            [36m>[39m
+              [0mCollection form publications[0m
+            [36m</h1>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"_lede_cbe703"[39m
+            [36m>[39m
+              [0mPrepare an approved form export, then confirm its publication separately.[0m
+            [36m</p>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_actions_cbe703"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"_btn_947cf7 _secondary_947cf7 _md_947cf7"[39m
+            [36m>[39m
+              [0mRefresh publications[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</header>[39m
+        [36m<a[39m
+          [33mdata-discover[39m=[32m"true"[39m
+          [33mhref[39m=[32m"/field-collection"[39m
+        [36m>[39m
+          [0mBack to assigned work[0m
+        [36m</a>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"_error_12f9b4"[39m
+          [33mrole[39m=[32m"alert"[39m
+        [36m>[39m
+          [36m<p>[39m
+            [0mExport runtime unavailable.[0m
+          [36m</p>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"_btn_947cf7 _secondary_947cf7 _md_947cf7"[39m
+          [36m>[39m
+            [0mTry again[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/features/field-collection/CollectionPublicationsPage.test.tsx:110:25
+    108|     await user.click(await screen.findByRole('button', { name: 'Publis…
+    109|     await user.click(screen.getByRole('button', { name: 'Confirm publi…
+    110|     expect(await screen.findByText('Publication permission revoked.'))…
+       |                         ^
+    111|     expect(screen.queryByText('published-pcc-form')).not.toBeInTheDocu…
+    112|     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

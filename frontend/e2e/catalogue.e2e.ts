@@ -6,7 +6,7 @@ import { API, apiClient, loginUi } from './helpers';
 
 test.describe.configure({ mode: 'serial', timeout: 180_000 });
 const RUN = Date.now().toString(36).toUpperCase();
-const CODE = `E2E-POLE-${RUN}`;
+let CODE: string;
 const TEMPLATE = `E2E pole template ${RUN}`;
 
 async function data<T>(res: Awaited<ReturnType<APIRequestContext['get']>>): Promise<T> {
@@ -29,11 +29,15 @@ test('an admin creates a product and a template linked to poles; both persist', 
   // A product with an exact rate
   await page.getByRole('button', { name: 'New product' }).click();
   const form = page.getByRole('form', { name: 'New product' });
-  await form.getByRole('textbox', { name: 'Code', exact: true }).fill(CODE);
-  await form.getByRole('textbox', { name: 'Unit', exact: true }).fill('each');
+  await form.getByRole('combobox', { name: /^Product class/ }).click();
+  await page.getByRole('option', { name: 'Civil and support structures', exact: true }).click();
+  const code = form.getByRole('textbox', { name: 'Code', exact: true });
+  await expect(code).toHaveAttribute('readonly', '');
+  CODE = await code.inputValue();
+  expect(CODE).toMatch(/^CIV-/);
   await form.getByRole('textbox', { name: 'Name', exact: true }).fill(`Pole 9 m (${RUN})`);
   await form.getByRole('textbox', { name: 'Rate per unit' }).fill('1250.50');
-  const created = page.waitForResponse(r => r.url().endsWith('/catalogue/products') && r.request().method() === 'POST');
+  const created = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/catalogue/products') && r.request().method() === 'POST');
   await page.getByRole('button', { name: 'Save product' }).click();
   expect((await created).status()).toBe(201);
   const products = page.getByRole('table', { name: 'Products' });
@@ -49,7 +53,7 @@ test('an admin creates a product and a template linked to poles; both persist', 
   await tform.getByRole('combobox', { name: /^Add a product to the template/ }).click();
   await page.getByRole('option', { name: new RegExp(`^${CODE} · `) }).click();
   await tform.getByLabel(`Quantity of ${CODE}`).fill('2');
-  const saved = page.waitForResponse(r => r.url().endsWith('/catalogue/templates') && r.request().method() === 'POST');
+  const saved = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/catalogue/templates') && r.request().method() === 'POST');
   await page.getByRole('button', { name: 'Save template' }).click();
   expect((await saved).status()).toBe(201);
   const row = page.getByRole('table', { name: 'Templates' }).getByRole('row', { name: new RegExp(TEMPLATE) });

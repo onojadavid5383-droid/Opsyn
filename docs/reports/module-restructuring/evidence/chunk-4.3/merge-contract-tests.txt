@@ -1,0 +1,33 @@
+ Container opsyn-mr-ci-test-redis-1 Running 
+ Container opsyn-mr-ci-test-db-1 Running 
+ Container opsyn-mr-ci-test-redis-1 Waiting 
+ Container opsyn-mr-ci-test-db-1 Waiting 
+ Container opsyn-mr-ci-test-redis-1 Healthy 
+ Container opsyn-mr-ci-test-db-1 Healthy 
+ Container opsyn-mr-ci-tests-run-bf4baf6cb8ef Creating 
+ Container opsyn-mr-ci-tests-run-bf4baf6cb8ef Created 
+contract_tests/field_collection/test_field_collection_intake_db.py:27: in <module>
+    from test_field_collection_api_db import CollectionApiFixture, PREFIX
+contract_tests/field_collection/test_field_collection_api_db.py:26: in <module>
+    from test_field_collection_bridge_db import BridgeFixture
+contract_tests/field_collection/test_field_collection_bridge_db.py:25: in <module>
+    from test_field_collection_artifact import publication
+E   ModuleNotFoundError: No module named 'test_field_collection_artifact'
+=========================== short test summary info ============================
+ERROR contract_tests/field_collection/test_field_collection_api_db.py
+ERROR contract_tests/field_collection/test_field_collection_application_db.py
+ERROR contract_tests/field_collection/test_field_collection_bridge_db.py
+ERROR contract_tests/field_collection/test_field_collection_credentials_db.py
+ERROR contract_tests/field_collection/test_field_collection_delivery_db.py
+ERROR contract_tests/field_collection/test_field_collection_discovery_db.py
+ERROR contract_tests/field_collection/test_field_collection_inbox_db.py
+ERROR contract_tests/field_collection/test_field_collection_intake_db.py
+ERROR contract_tests/field_collection/test_field_collection_issuance_db.py
+ERROR contract_tests/field_collection/test_field_collection_jobs_db.py
+ERROR contract_tests/field_collection/test_field_collection_migrations_db.py
+ERROR contract_tests/field_collection/test_field_collection_publication_db.py
+ERROR contract_tests/field_collection/test_field_collection_review_guard_db.py
+ERROR contract_tests/field_collection/test_field_collection_startup_db.py
+ERROR contract_tests/field_collection/test_field_collection_validator_resources_db.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 15 errors during collection !!!!!!!!!!!!!!!!!!!
+15 errors in 16.91s

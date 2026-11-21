@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "name": "inbox_schema.sql",
+      "sha256": "3c8fe01d5f5fa4c0eb0879fc2a1b60fed6ccfb061d65363ee7fe9803642335de"
+    },
+    {
+      "name": "bridge_schema.sql",
+      "sha256": "772f3371c15d4436ea59b4a714f2797a4adc4a659b945a0b2370dcc537465ec4"
+    },
+    {
+      "name": "review_guard.sql",
+      "sha256": "89ed2d6a257a3d3564dee4177f735a2dd8e6b8a55f13a2d50206a3755af1406a"
+    },
+    {
+      "name": "connections_schema.sql",
+      "sha256": "320049582965a3f8bf4b412683cfc11c96a0f8422804b5485aefa413d9245fec"
+    },
+    {
+      "name": "intake_schema.sql",
+      "sha256": "a00ac254eb2bf445c3e0a2f1a05e6fea509262277822308d6045d7bbb580c97d"
+    },
+    {
+      "name": "issuance_schema.sql",
+      "sha256": "2f0fc9f42b5573ec81e85586998f9d272095298d5d9ce94c50c3aee09ada313b"
+    },
+    {
+      "name": "publication_schema.sql",
+      "sha256": "b14430908ac60cf0cbc8ea1c6de989d1d618dd2aca664918f65cd138688f9db5"
+    },
+    {
+      "name": "delivery_schema.sql",
+      "sha256": "8532566c24636812c01be7f672c78149ece8cb6fdb17be6d83b0f81c46660757"
+    },
+    {
+      "name": "discovery_schema.sql",
+      "sha256": "92e79216942d16e427cf0e9e48f6e9709a0c15ddab41ced9bea6254bdf54cf7a"
+    },
+    {
+      "name": "job_schema.sql",
+      "sha256": "ccbebbef6875071c5630d3edf954cbca57ffefe158a075be34ceb39c3e50dd2e"
+    }
+  ]
+}

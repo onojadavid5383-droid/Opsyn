@@ -1,0 +1,17 @@
+{
+  "raw_traces_private": true,
+  "artifacts": {
+    "collector-assignment-trace.zip": {
+      "sha256": "e33a2d7a9e434a64d43b814b19b1edf6cc11c8fd6072da9783a2e722d5bde3d2",
+      "bytes": 2663961
+    },
+    "coordinator-assignment-trace.zip": {
+      "sha256": "b467f5a6ff90ffc99710d34bda2e644ed85623ba86c735ca8a62d9ceaf72f65a",
+      "bytes": 6066486
+    },
+    "reviewer-assignment-trace.zip": {
+      "sha256": "601a8adba6922a0fd529857a4b300ea6215eca6df7b52ab06729be2411cff2d2",
+      "bytes": 1845644
+    }
+  }
+}

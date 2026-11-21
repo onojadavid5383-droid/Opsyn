@@ -1,0 +1,41 @@
+
+ RUN  v5.0.5 C:/Users/David/Desktop/Devop/gis/.worktrees/opsyn-infra-field-collection/.if-tools/brief-ui-guard/62a54187da1c4d55/frontend
+
+ ❯ src/features/field-collection/CollectionBriefPanel.test.tsx (4 tests | 1 failed) 803ms
+   ❯ assigned collection instructions (4)
+     × retries an uncertain response with the same audit key 134ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+   Start at  14:16:25
+   Duration  6.78s (transform 29%, environment 27%, import 20%, tests 13%, setup 10%)
+
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/field-collection/CollectionBriefPanel.test.tsx > assigned collection instructions > retries an uncertain response with the same audit key
+AssertionError: expected [ 'work-one', …(1) ] to deeply equal [ 'work-one', …(1) ]
+
+- Expected
++ Received
+
+  [
+    "work-one",
+-   "15ab1bc8-9e4e-4608-aa70-adfe2f8b00c5",
++   "09292258-4554-46c0-9f73-f0a614ca0c54",
+  ]
+
+ ❯ src/features/field-collection/CollectionBriefPanel.test.tsx:69:40
+     67|     const key = api.delivery.mock.calls[0][1];
+     68|     expect(key).toMatch(/^[0-9a-f-]{36}$/);
+     69|     expect(api.delivery.mock.calls[1]).toEqual(['work-one', key]);
+       |                                        ^
+     70|   });
+     71|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

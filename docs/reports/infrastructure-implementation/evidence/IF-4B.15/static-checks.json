@@ -1,0 +1,28 @@
+{
+  "date": "2026-11-13",
+  "data_tables_compared": 144,
+  "rows_compared": 1704,
+  "source_unchanged_after_all_tests": true,
+  "restored_data_and_selected_security_metadata_unchanged_after_all_tests": true,
+  "temp_user_cleaned_up": true,
+  "rls_drift_detected_and_restored": true,
+  "shared_source_files_unchanged": 432,
+  "tool_versions": {
+    "pg_dump": "pg_dump (PostgreSQL) 16.4 (Debian 16.4-1.pgdg110+2)",
+    "pg_restore": "pg_restore (PostgreSQL) 16.4 (Debian 16.4-1.pgdg110+2)",
+    "psql": "psql (PostgreSQL) 16.4 (Debian 16.4-1.pgdg110+2)"
+  },
+  "native_image": "sha256:d332429f71d192cdc0ae04e6c49132b6b6748d09c7375d440d087a938dbc69d0",
+  "observed_unowned_report_changes": [
+    "docs/reports/module-restructuring/evidence/chunk-4.3/browser-run-13.txt",
+    "docs/reports/module-restructuring/evidence/chunk-4.3/browser-run-14.txt",
+    "docs/reports/module-restructuring/evidence/chunk-4.3/browser-run-15.txt",
+    "docs/reports/module-restructuring/unfixed-issues.md"
+  ],
+  "other_baseline_files_preserved": true,
+  "private_archive_git_ignored": true,
+  "secrets_absent_from_evidence": true,
+  "local_links_checked": 29,
+  "production_or_development_database_modified": false,
+  "production_rpo_rto_or_new_cluster_restore_proven": false
+}

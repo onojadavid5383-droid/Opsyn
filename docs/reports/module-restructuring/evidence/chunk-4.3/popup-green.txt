@@ -1,0 +1,8 @@
+
+Running 3 tests using 1 worker
+
+  ok 1 [chromium] › e2e\asset-change.e2e.ts:46:1 › an engineer proposes retiring a live pole; it stays live, the BOQ lists it, and the proposal persists and can be withdrawn (48.6s)
+  ok 2 [chromium] › e2e\asset-change.e2e.ts:83:1 › retiring an asset that still carries a cable is a validation error; a proposed change shows before and after (1.2m)
+  ok 3 [chromium] › e2e\asset-change.e2e.ts:139:3 › in a short window › the retire form stays inside the map and can be submitted (39.5s)
+
+  3 passed (2.7m)

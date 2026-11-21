@@ -17,6 +17,7 @@ class DesignCreate(BaseModel):
     name:          str = Field(min_length=1, max_length=200)
     description:   Optional[str] = None
     engine_config: dict[str, Any] = Field(default_factory=dict)
+    method:        Literal["manual", "auto"] | None = None
 
     @field_validator("name")
     @classmethod
@@ -69,6 +70,8 @@ class DesignOut(BaseModel):
     bbox:            Optional[list[float]] = None
     engine_config:   dict[str, Any]
     current_version: Optional[VersionRef] = None
+    method:          Literal["manual", "auto"] = "manual"
+    selected_method: Literal["manual", "auto"] | None = None
     input_counts:    dict[str, int]
     created_at:      str
     updated_at:      str

@@ -59,6 +59,9 @@ export const ASSET_TYPES = Object.keys(ASSET_TIER) as NetAssetType[];
 /** Draw order: core on top of distribution on top of civil/customer. */
 export const TIER_SORT: Record<NetTier, number> = { customer: 1, civil: 2, distribution: 3, core: 4 };
 
+/** Map label font: one the basemap's glyph server has (demotiles serves Semibold, not Regular — Regular 404s and labels never draw) */
+export const LABEL_FONT = ['Open Sans Semibold'];
+
 export const FAULT_COLOR = '#C8231A';
 export const SELECT_COLOR = '#00C2A8';
 

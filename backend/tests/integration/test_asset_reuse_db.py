@@ -26,6 +26,7 @@ if os.environ.get("NETWORK_GIS_DB_URL"):
 from app.modules.approval import service as approval
 from app.modules.deployment import service as deployment
 from app.modules.design import operations, service, validation_service, versions
+from tests.integration.field_helpers import install_and_verify
 from scripts import seed_fttx_reference as ref
 
 DB_URL = os.environ.get("NETWORK_GIS_DB_URL")
@@ -118,8 +119,7 @@ async def test_handover_rechecks_the_reused_pole(db, fx):
         SELECT 'asset' AS kind, id::text AS id FROM net_assets WHERE design_id = :d AND deleted_at IS NULL
         UNION ALL SELECT 'cable', id::text FROM net_cables WHERE design_id = :d AND deleted_at IS NULL
     """), {"d": d.id})).all()]
-    for action in ("install", "verify"):
-        await deployment.advance(db, T, admin, await load(db, d.id), items, action, None)
+    await install_and_verify(db, T, admin, await load(db, d.id), items)          # 3.4: tests + evidence, then verify
     await set_pole(db, fx, "RETIRED")
     with pytest.raises(HTTPException) as exc:
         await deployment.promote(db, T, admin, await load(db, d.id))

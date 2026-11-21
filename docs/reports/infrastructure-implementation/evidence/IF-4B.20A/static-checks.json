@@ -1,0 +1,23 @@
+{
+  "date": "2026-11-14",
+  "api_cases_passed": 3,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "actual_pinned_odk_prepare_publish": true,
+  "validator_jar_sha256": "92756ea4aed195355a07e5572f025f0921a31282387a870ae63e1f5cdf37e0c3",
+  "runtime_proxy_delegation_checked": true,
+  "backend_snapshot_files": 436,
+  "copied_files": 5,
+  "immutable_migration_assets_preserved": 15,
+  "main_frontend_inputs_observed": 389,
+  "frontend_inputs_changed_by_phase": 0,
+  "external_frontend_updates_preserved": 1,
+  "lint_exit_code": 0,
+  "credential_scan_passed": true,
+  "native_retry_database": "if_bridge_d7db91bde6c14dc6",
+  "publication_ui_or_real_shared_host_browser_verified": false,
+  "publication_ui_next": "IF-4B.20B",
+  "development_or_production_migration": false,
+  "dependency_change": false
+}

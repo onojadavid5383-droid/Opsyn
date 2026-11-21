@@ -1,0 +1,287 @@
+
+ RUN  v5.0.5 C:/Users/David/Desktop/Devop/gis/.worktrees/opsyn-infra-field-collection/.if-tools/workspace/4ef2d686681241a0/frontend
+
+ ❯ src/features/field-collection/CollectionDiscoveryPage.test.tsx (7 tests | 1 failed) 5236ms
+   ❯ assigned finite submission scans (7)
+     × hides a denied mutation without falsely reporting a completed step 2230ms
+
+ Test Files  1 failed | 3 passed (4)
+      Tests  1 failed | 20 passed (21)
+   Start at  09:14:26
+   Duration  47.48s (tests 39%, environment 23%, setup 18%, import 17%, transform 3%)
+
+    Isolate  4 workers spawned · ~3.12s startup each (spawn + environment, per file)
+             at least ~9.37s faster with isolate: false — reuses workers across files instead of one per file
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/field-collection/CollectionDiscoveryPage.test.tsx > assigned finite submission scans > hides a denied mutation without falsely reporting a completed step
+TestingLibraryElementError: Unable to find an element with the text: Capturer changed.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+<body
+  style=""
+>
+  <div>
+    <div
+      class="_page_cbe703"
+    >
+      <div
+        class="_inner_cbe703 _default_cbe703"
+      >
+        <header
+          class="_header_cbe703"
+        >
+          <div
+            class="_headings_cbe703"
+          >
+            <h1
+              class="_h1_cbe703"
+            >
+              Submission scans: FAT-042
+            </h1>
+            <p
+              class="_lede_cbe703"
+            >
+              Market Street migration
+            </p>
+          </div>
+          <div
+            class="_actions_cbe703"
+          >
+            <button
+              class="_btn_947cf7 _secondary_947cf7 _md_947cf7"
+            >
+              Refresh scans
+            </button>
+          </div>
+        </header>
+        <a
+          data-discover="true"
+          href="/field-collection/work"
+        >
+          Back to received evidence
+        </a>
+        <p>
+          A scan finds submissions and retrieves their evidence. Forwarding and approval remain separate actions.
+        </p>
+        <p
+          class="_error_12f9b4"
+          role="alert"
+        >
+          Capturer changed.
+           Refresh the scan before retrying; a step may have committed.
+        </p>
+        <a
+          data-discover="true"
+          href="/field-collection/work/discovery"
+        >
+          All scans for this assignment
+        </a>
+        <h2>
+          Ready for next step
+        </h2>
+        <dl
+          class="_facts_12f9b4"
+        >
+          <div>
+            <dt>
+              Scan ID
+            </dt>
+            <dd
+              class="_reference_12f9b4"
+            >
+              job-one
+            </dd>
+          </div>
+          <div>
+            <dt>
+              Recorded steps
+            </dt>
+            <dd>
+              0
+               of at most 50
+            </dd>
+          </div>
+          <div>
+            <dt>
+              Consecutive failures
+            </dt>
+            <dd>
+              0
+               of at most 3
+            </dd>
+          </div>
+          <div>
+            <dt>
+              Scan expires
+            </dt>
+            <dd>
+              11/14/2026, 10:00:00 AM
+            </dd>
+          </div>
+        </dl>
+        <div
+          class="_actions_12f9b4"
+        >
+          <button
+            class="_btn_947cf7 _primary_947cf7 _md_947cf7"
+          >
+            Run one retrieval step
+          </button>
+          <button
+            class="_btn_947cf7 _secondary_947cf7 _md_947cf7"
+          >
+            Cancel scan
+          </button>
+        </div>
+        <h3>
+          Recent scan activity
+        </h3>
+        <ol />
+      </div>
+    </div>
+  </div>
+</body>
+
+Ignored nodes: comments, script, style
+<body
+  style=""
+>
+  <div>
+    <div
+      class="_page_cbe703"
+    >
+      <div
+        class="_inner_cbe703 _default_cbe703"
+      >
+        <header
+          class="_header_cbe703"
+        >
+          <div
+            class="_headings_cbe703"
+          >
+            <h1
+              class="_h1_cbe703"
+            >
+              Submission scans: FAT-042
+            </h1>
+            <p
+              class="_lede_cbe703"
+            >
+              Market Street migration
+            </p>
+          </div>
+          <div
+            class="_actions_cbe703"
+          >
+            <button
+              class="_btn_947cf7 _secondary_947cf7 _md_947cf7"
+            >
+              Refresh scans
+            </button>
+          </div>
+        </header>
+        <a
+          data-discover="true"
+          href="/field-collection/work"
+        >
+          Back to received evidence
+        </a>
+        <p>
+          A scan finds submissions and retrieves their evidence. Forwarding and approval remain separate actions.
+        </p>
+        <p
+          class="_error_12f9b4"
+          role="alert"
+        >
+          Capturer changed.
+           Refresh the scan before retrying; a step may have committed.
+        </p>
+        <a
+          data-discover="true"
+          href="/field-collection/work/discovery"
+        >
+          All scans for this assignment
+        </a>
+        <h2>
+          Ready for next step
+        </h2>
+        <dl
+          class="_facts_12f9b4"
+        >
+          <div>
+            <dt>
+              Scan ID
+            </dt>
+            <dd
+              class="_reference_12f9b4"
+            >
+              job-one
+            </dd>
+          </div>
+          <div>
+            <dt>
+              Recorded steps
+            </dt>
+            <dd>
+              0
+               of at most 50
+            </dd>
+          </div>
+          <div>
+            <dt>
+              Consecutive failures
+            </dt>
+            <dd>
+              0
+               of at most 3
+            </dd>
+          </div>
+          <div>
+            <dt>
+              Scan expires
+            </dt>
+            <dd>
+              11/14/2026, 10:00:00 AM
+            </dd>
+          </div>
+        </dl>
+        <div
+          class="_actions_12f9b4"
+        >
+          <button
+            class="_btn_947cf7 _primary_947cf7 _md_947cf7"
+          >
+            Run one retrieval step
+          </button>
+          <button
+            class="_btn_947cf7 _secondary_947cf7 _md_947cf7"
+          >
+            Cancel scan
+          </button>
+        </div>
+        <h3>
+          Recent scan activity
+        </h3>
+        <ol />
+      </div>
+    </div>
+  </div>
+</body>
+ ❯ waitForWrapper ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/features/field-collection/CollectionDiscoveryPage.test.tsx:112:25
+    110|     const user = userEvent.setup(); mount();
+    111|     await user.click(await screen.findByRole('button', { name: 'Run on…
+    112|     expect(await screen.findByText('Capturer changed.')).toBeInTheDocu…
+       |                         ^
+    113|     expect(screen.queryByText('Market Street migration')).not.toBeInTh…
+    114|     expect(screen.queryByText('Step recorded. Check the current scan s…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

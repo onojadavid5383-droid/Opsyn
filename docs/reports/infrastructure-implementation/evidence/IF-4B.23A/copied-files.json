@@ -1,0 +1,6 @@
+{
+  "backend/app/modules/field_collection/assignment_options.py": "d37df947546018b8f716744ebf91655c96017bfb7d9830f4c2000d36201cc8fa",
+  "backend/app/modules/field_collection/issuance.py": "e16dce67f33981d36f00ea8cf31c317fd864c2a75f86a36d36990452b0c34c56",
+  "backend/app/modules/field_collection/router.py": "d496a4a0bb8d766deccbf0388bfa26b4248f679998e683fe4a241acaa950f643",
+  "backend/contract_tests/field_collection/test_field_collection_assignment_options_db.py": "9377b1db4454cf099dc4a65268445a13becaf724d83c138035d4e359eb1bce4a"
+}

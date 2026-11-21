@@ -19,7 +19,7 @@ test('the BOQ lists the reused pole as existing and not purchased, and keeps it 
 
   const openBoq = async () => {
     // The drawer shows the BOQ once it has arrived: wait for that response (registered before navigating)
-    const boqLoaded = page.waitForResponse(r => r.url().endsWith(`/designs/${designId}/boq`) && r.request().method() === 'GET');
+    const boqLoaded = page.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/designs/${designId}/boq`) && r.request().method() === 'GET');
     await page.goto(`/network?mode=design&design=${designId}`);
     await page.getByRole('toolbar', { name: 'Design tools' }).getByRole('button', { name: 'BOQ', exact: true }).click();
     await boqLoaded;

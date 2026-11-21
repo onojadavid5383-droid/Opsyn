@@ -1,0 +1,6 @@
+test_03_rls_drift_refuses_then_recovers (__main__.RecoveryJourney.test_03_rls_drift_refuses_then_recovers) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 5.893s
+
+OK

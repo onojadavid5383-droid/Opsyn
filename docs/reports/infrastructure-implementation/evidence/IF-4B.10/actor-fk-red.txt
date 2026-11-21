@@ -1,0 +1,26 @@
+test_03_cross_tenant_actor_fk_and_rls (test_field_collection_migrations_db.SchemaMigrationJourney.test_03_cross_tenant_actor_fk_and_rls) ... FAIL
+
+======================================================================
+FAIL: test_03_cross_tenant_actor_fk_and_rls (test_field_collection_migrations_db.SchemaMigrationJourney.test_03_cross_tenant_actor_fk_and_rls)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/if_work/backend/tests/integration/test_field_collection_migrations_db.py", line 128, in test_03_cross_tenant_actor_fk_and_rls
+    asyncio.run(attempt())
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 195, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/if_work/backend/tests/integration/test_field_collection_migrations_db.py", line 110, in attempt
+    with self.assertRaises(asyncpg.ForeignKeyViolationError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ForeignKeyViolationError not raised
+
+----------------------------------------------------------------------
+Ran 1 test in 2.111s
+
+FAILED (failures=1)

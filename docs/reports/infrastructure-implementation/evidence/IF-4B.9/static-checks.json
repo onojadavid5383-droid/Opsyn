@@ -1,0 +1,16 @@
+{
+  "date": "2026-11-12",
+  "ruff_version": "0.17.4",
+  "ruff_exit_code": 0,
+  "ruff_scope": "owned module, field_collection unit/integration tests and verify_bridge.py, backend/pyproject.toml configuration",
+  "python_files_ast_parsed": 46,
+  "python_trailing_whitespace_files": [],
+  "local_document_links_checked": 224,
+  "missing_local_document_links": [],
+  "source_files_rehashed_after_targeted_proofs": 385,
+  "source_unchanged_after_targeted_proofs": true,
+  "intended_cancel_fence_negative_detected": true,
+  "restored_cancel_fence_case_passed": true,
+  "owned_redis_state_after_verification": "exited",
+  "owned_postgis_state_after_verification": "exited"
+}

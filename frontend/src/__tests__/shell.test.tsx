@@ -3,6 +3,7 @@
 // render of the whole shell (field layout in jsdom, where no media query matches).
 // ============================================================
 
+import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -25,12 +26,28 @@ describe('navigation', () => {
     expect(crumbs('/dashboard')).toEqual(['Monitor', 'Command Center']);
     expect(crumbs('/tasks')).toEqual(['Operate', 'Tasks']);
     expect(crumbs('/tasks/inbox')).toEqual(['Operate', 'Tasks', 'Department inbox']);
-    expect(crumbs('/projects/abc-123')).toEqual(['Operate', 'Projects', 'Details']);
-    expect(crumbs('/projects/abc-123/pipeline')).toEqual(['Operate', 'Projects', 'Details', 'Pipeline']);
+    expect(crumbs('/projects/abc-123')).toEqual(['Engineering', 'Projects', 'Details']);
+    expect(crumbs('/projects/abc-123/pipeline')).toEqual(['Engineering', 'Projects', 'Details', 'Pipeline']);
     expect(crumbs('/customers/forms')).toEqual(['Operate', 'Customers', 'Customer fields']);
     expect(crumbs('/customers/9f2')).toEqual(['Operate', 'Customers', 'Details']);
     expect(crumbs('/settings/forms/customer')).toEqual(['Admin', 'Settings', 'Form']);
     expect(crumbs('/notifications')).toEqual(['Notifications']);
+  });
+
+  it('puts Infrastructure and Projects under Engineering; design runs open through Projects (C.1)', () => {
+    const eng = NAV_SECTIONS.find(sec => sec.id === 'engineering');
+    expect(eng?.label).toBe('Engineering');
+    expect(eng?.areas.map(a => a.label)).toEqual(['Infrastructure', 'Projects', 'BOQs', 'Product catalogue']);
+    expect(NAV_SECTIONS.flatMap(sec => sec.areas).some(a => a.id === 'fttx')).toBe(false);
+    expect(crumbs('/projects')).toEqual(['Engineering', 'Projects']);
+    expect(crumbs('/fttx-designer')).toEqual(['Engineering', 'Projects', 'Design runs']);
+    expect(crumbs('/fttx-designer/run-1')).toEqual(['Engineering', 'Projects', 'Design runs', 'Details']);
+    expect(crumbs('/boqs/req-1')).toEqual(['Engineering', 'BOQs', 'Details']);
+    expect(crumbs('/catalogue')).toEqual(['Engineering', 'Product catalogue']);
+    expect(crumbs('/infrastructure/upload')).toEqual(['Engineering', 'Infrastructure', 'Bulk upload']);
+    expect(resolveNav('/fttx-designer/run-1', '').page?.id).toBe('projects-runs');
+    // Tasks stay under Operate
+    expect(crumbs('/tasks')).toEqual(['Operate', 'Tasks']);
   });
 
   it('keeps the network map and the asset registry apart', () => {
@@ -189,7 +206,8 @@ describe('AppShell', { timeout: 20_000 }, () => {
     const input = await screen.findByRole('combobox', { name: 'Search commands' });
     await userEvent.type(input, 'fttx');
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText('FTTx Designer')).toBeInTheDocument());
+    // C.1: the FTTx Designer is reached through Engineering › Projects
+    await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText('Projects')).toBeInTheDocument());
   });
 
   it('keeps the shell usable when a page crashes', async () => {
@@ -233,6 +251,35 @@ describe('AppShell', { timeout: 20_000 }, () => {
     await userEvent.click(within(quick).getByRole('link', { name: /Tasks/ }));
     const heading = await screen.findByRole('heading', { level: 1, name: 'Page at /tasks' });
     await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it('does not take focus back when the user moved it while the page was loading (C.2)', async () => {
+    const { default: AppShell } = await import('../layouts/AppShell');
+    // The heading appears late (like a lazy route); meanwhile the user focuses a control on the page
+    const SlowPage = () => {
+      const { pathname } = useLocation();
+      const [ready, setReady] = React.useState(false);
+      React.useEffect(() => { const t = setTimeout(() => setReady(true), 200); return () => clearTimeout(t); }, []);
+      return <>{ready && <h1>Slow {pathname}</h1>}<input aria-label="Picker" /></>;
+    };
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/dashboard']}>
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route path="*" element={<SlowPage key="page" />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const quick = screen.getByRole('navigation', { name: 'Quick navigation' });
+    await userEvent.click(within(quick).getByRole('link', { name: /Tasks/ }));
+    const picker = screen.getByRole('textbox', { name: 'Picker' });
+    picker.focus();
+    await screen.findByRole('heading', { level: 1, name: 'Slow /tasks' });
+    await new Promise(r => setTimeout(r, 700));                 // past the ~30-frame retry window
+    expect(picker).toHaveFocus();
   });
 
   it('opens the navigation drawer from the bottom nav on small screens', async () => {

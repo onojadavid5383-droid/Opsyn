@@ -21,6 +21,7 @@ from sqlalchemy.orm import selectinload
 from fastapi import APIRouter, Depends, Query, Path, HTTPException, Request
 from pydantic import BaseModel, field_validator
 
+from app.dependencies.tenant_guard import owned
 from app.core.database import get_db
 from app.core.utils import get_client_ip
 from app.dependencies.auth import get_current_user
@@ -396,7 +397,7 @@ class TaskService:
         dept_id:     Optional[uuid.UUID] = None,
         assignee_id: Optional[uuid.UUID] = None,
     ) -> dict:
-        q = select(Task).options(*_with_rels()).where(Task.is_deleted == False)  # noqa: E712
+        q = select(Task).options(*_with_rels()).where(Task.is_deleted == False, Task.tenant_id == caller.tenant_id)  # noqa: E712
         if dept_id:     q = q.where(Task.department_id    == dept_id)
         if assignee_id: q = q.where(Task.assignee_user_id == assignee_id)
         tasks = (await db.execute(q)).scalars().all()
@@ -427,8 +428,9 @@ class TaskService:
         page: int = 1,
         size: int = 50,
         task_scope: Optional[str] = None,
+        tenant_id: Optional[uuid.UUID] = None,
     ) -> dict:
-        base = select(Task).where(Task.is_deleted == False)  # noqa: E712
+        base = select(Task).where(Task.is_deleted == False, Task.tenant_id == tenant_id)  # noqa: E712
         if task_scope:
             base = base.where(Task.task_scope == task_scope)
         total = (await db.execute(select(func.count()).select_from(base.subquery()))).scalar_one()
@@ -681,7 +683,7 @@ class TaskService:
         return comment
 
     async def get_status_board(self, db, caller, dept_id=None, assignee_id=None):
-        q = select(Task).options(*_with_rels()).where(Task.is_deleted == False)  # noqa: E712
+        q = select(Task).options(*_with_rels()).where(Task.is_deleted == False, Task.tenant_id == caller.tenant_id)  # noqa: E712
         if dept_id:     q = q.where(Task.department_id    == dept_id)
         if assignee_id: q = q.where(Task.assignee_user_id == assignee_id)
         tasks = (await db.execute(q)).scalars().all()
@@ -978,7 +980,8 @@ task_service = TaskService()
 
 # ── Router ────────────────────────────────────────────────────
 
-router = APIRouter()
+# chunk 6.1: a task or project named in the path must belong to the caller's tenant (else 404)
+router = APIRouter(dependencies=[Depends(owned(task_id="tasks", project_id="projects"))])
 
 
 # ── Static-path endpoints MUST come before /{task_id} ────────
@@ -1022,7 +1025,7 @@ async def list_deleted_tasks(
     caller: User         = Depends(check_permission("tasks.delete")),
 ):
     """Admin-only: list soft-deleted tasks."""
-    base  = select(Task).where(Task.is_deleted == True)  # noqa: E712
+    base  = select(Task).where(Task.is_deleted == True, Task.tenant_id == caller.tenant_id)  # noqa: E712
     total = (await db.execute(select(func.count()).select_from(base.subquery()))).scalar_one()
     rows  = (await db.execute(
         base.options(*_with_rels()).order_by(Task.deleted_at.desc())
@@ -1173,13 +1176,14 @@ async def get_pipeline_board(
             .options(*_with_rels())
             .where(
                 Task.is_deleted   == False,  # noqa: E712
+                Task.tenant_id    == caller.tenant_id,
                 Task.is_reopened  == True,   # noqa: E712
             )
         )
         tasks = (await db.execute(q)).scalars().all()
         return {"success": True, "data": [_task_dict(t) for t in tasks]}
 
-    q = select(Task).options(*_with_rels()).where(Task.is_deleted == False)  # noqa: E712
+    q = select(Task).options(*_with_rels()).where(Task.is_deleted == False, Task.tenant_id == caller.tenant_id)  # noqa: E712
 
     if scope == "mine":
         q = q.where(Task.assignee_user_id == caller.id)
@@ -1216,6 +1220,7 @@ async def archive_search(
         select(Task).where(
             Task.pipeline_stage == "archive",
             Task.is_deleted     == False,  # noqa: E712
+            Task.tenant_id      == caller.tenant_id,
             or_(
                 Task.title.ilike(pattern),
                 Task.description.ilike(pattern),
@@ -1258,9 +1263,9 @@ async def list_tasks(
     size:       int            = Query(50, ge=1, le=200),
     task_scope: Optional[str]  = Query(None),
     db:         AsyncSession   = Depends(get_db),
-    _:          User           = Depends(get_current_user),
+    caller:     User           = Depends(get_current_user),
 ):
-    result = await task_service.list_tasks(db, page, size, task_scope)
+    result = await task_service.list_tasks(db, page, size, task_scope, caller.tenant_id)
     return {"success": True, "data": result}
 
 

@@ -21,6 +21,7 @@ from app.core.export_security import (export_guard, leased_response, set_export_
                                       reject_unknown_query_params)
 from app.dependencies.permissions import check_permission
 from app.modules.staff.models import User
+from app.modules.infrastructure.retirement import retired
 from app.modules.infrastructure.models import (
     InfrastructureSite, InfrastructureNode, InfrastructureRoute,
     InfraPort, InfraSubscriber, InfraCapacityAlert,
@@ -232,19 +233,10 @@ async def list_sites(
 
 @router.post("/infrastructure/sites", response_model=SiteOut, status_code=status.HTTP_201_CREATED)
 async def create_site(
-    payload: SiteCreate,
     db:      AsyncSession = Depends(get_db),
     caller:  User         = Depends(check_permission("infrastructure.edit")),
 ):
-    site = InfrastructureSite(
-        tenant_id=caller.tenant_id,
-        created_by=caller.id,
-        **payload.model_dump(),
-    )
-    db.add(site)
-    await db.commit()
-    await db.refresh(site)
-    return SiteOut.from_orm_obj(site)
+    raise retired("sites")
 
 
 @router.get("/infrastructure/sites/{site_id}", response_model=SiteOut)
@@ -262,19 +254,13 @@ async def get_site(
 @router.put("/infrastructure/sites/{site_id}", response_model=SiteOut)
 async def update_site(
     site_id: uuid.UUID,
-    payload: SiteUpdate,
     db:      AsyncSession = Depends(get_db),
     caller:  User         = Depends(check_permission("infrastructure.edit")),
 ):
     site = await db.get(InfrastructureSite, site_id)
     if not site or site.tenant_id != caller.tenant_id:
         raise HTTPException(status_code=404, detail="Site not found")
-
-    for field, val in payload.model_dump(exclude_unset=True).items():
-        setattr(site, field, val)
-    await db.commit()
-    await db.refresh(site)
-    return SiteOut.from_orm_obj(site)
+    raise retired("sites")
 
 
 @router.delete("/infrastructure/sites/{site_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -286,8 +272,7 @@ async def delete_site(
     site = await db.get(InfrastructureSite, site_id)
     if not site or site.tenant_id != caller.tenant_id:
         raise HTTPException(status_code=404, detail="Site not found")
-    await db.delete(site)
-    await db.commit()
+    raise retired("sites")
 
 
 # ── Nodes ────────────────────────────────────────────────────
@@ -319,19 +304,10 @@ async def list_nodes(
 
 @router.post("/infrastructure/nodes", response_model=NodeOut, status_code=status.HTTP_201_CREATED)
 async def create_node(
-    payload: NodeCreate,
     db:      AsyncSession = Depends(get_db),
     caller:  User         = Depends(check_permission("infrastructure.edit")),
 ):
-    node = InfrastructureNode(
-        tenant_id=caller.tenant_id,
-        created_by=caller.id,
-        **payload.model_dump(),
-    )
-    db.add(node)
-    await db.commit()
-    await db.refresh(node)
-    return NodeOut.from_orm_obj(node)
+    raise retired("nodes")
 
 
 @router.get("/infrastructure/nodes/{node_id}", response_model=NodeOut)
@@ -349,19 +325,13 @@ async def get_node(
 @router.put("/infrastructure/nodes/{node_id}", response_model=NodeOut)
 async def update_node(
     node_id: uuid.UUID,
-    payload: NodeUpdate,
     db:      AsyncSession = Depends(get_db),
     caller:  User         = Depends(check_permission("infrastructure.edit")),
 ):
     node = await db.get(InfrastructureNode, node_id)
     if not node or node.tenant_id != caller.tenant_id:
         raise HTTPException(status_code=404, detail="Node not found")
-
-    for field, val in payload.model_dump(exclude_unset=True).items():
-        setattr(node, field, val)
-    await db.commit()
-    await db.refresh(node)
-    return NodeOut.from_orm_obj(node)
+    raise retired("nodes")
 
 
 @router.delete("/infrastructure/nodes/{node_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -373,8 +343,7 @@ async def delete_node(
     node = await db.get(InfrastructureNode, node_id)
     if not node or node.tenant_id != caller.tenant_id:
         raise HTTPException(status_code=404, detail="Node not found")
-    await db.delete(node)
-    await db.commit()
+    raise retired("nodes")
 
 
 # ── Routes ───────────────────────────────────────────────────
@@ -409,19 +378,10 @@ async def list_routes(
 
 @router.post("/infrastructure/routes", response_model=RouteOut, status_code=status.HTTP_201_CREATED)
 async def create_route(
-    payload: RouteCreate,
     db:      AsyncSession = Depends(get_db),
     caller:  User         = Depends(check_permission("infrastructure.edit")),
 ):
-    route = InfrastructureRoute(
-        tenant_id=caller.tenant_id,
-        created_by=caller.id,
-        **payload.model_dump(),
-    )
-    db.add(route)
-    await db.commit()
-    await db.refresh(route)
-    return RouteOut.from_orm_obj(route)
+    raise retired("routes")
 
 
 @router.get("/infrastructure/routes/{route_id}", response_model=RouteOut)
@@ -445,8 +405,7 @@ async def delete_route(
     route = await db.get(InfrastructureRoute, route_id)
     if not route or route.tenant_id != caller.tenant_id:
         raise HTTPException(status_code=404, detail="Route not found")
-    await db.delete(route)
-    await db.commit()
+    raise retired("routes")
 
 
 # ── Network summary (for map view) ───────────────────────────
@@ -741,40 +700,25 @@ async def list_ports(
 @router.post("/infrastructure/nodes/{node_id}/ports", status_code=status.HTTP_201_CREATED)
 async def create_port(
     node_id: uuid.UUID,
-    payload: PortCreate,
     db:      AsyncSession = Depends(get_db),
     caller:  User         = Depends(check_permission("infrastructure.edit")),
 ):
-    port = InfraPort(
-        tenant_id=caller.tenant_id,
-        node_id=node_id,
-        port_number=payload.port_number,
-        port_type=payload.port_type,
-        total_capacity=payload.total_capacity,
-        used_capacity=payload.used_capacity,
-        status=payload.status,
-    )
-    db.add(port)
-    await db.commit()
-    await db.refresh(port)
-    return _port_dict(port)
+    node = await db.get(InfrastructureNode, node_id)
+    if not node or node.tenant_id != caller.tenant_id:
+        raise HTTPException(status_code=404, detail="Node not found")
+    raise retired("ports")
 
 
 @router.patch("/infrastructure/ports/{port_id}")
 async def update_port(
     port_id: uuid.UUID,
-    payload: PortUpdate,
     db:      AsyncSession = Depends(get_db),
     caller:  User         = Depends(check_permission("infrastructure.edit")),
 ):
     port = await db.get(InfraPort, port_id)
     if not port or port.tenant_id != caller.tenant_id:
         raise HTTPException(status_code=404, detail="Port not found")
-    for field, val in payload.model_dump(exclude_unset=True).items():
-        setattr(port, field, val)
-    await db.commit()
-    await db.refresh(port)
-    return _port_dict(port)
+    raise retired("ports")
 
 
 @router.delete("/infrastructure/ports/{port_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -786,8 +730,7 @@ async def delete_port(
     port = await db.get(InfraPort, port_id)
     if not port or port.tenant_id != caller.tenant_id:
         raise HTTPException(status_code=404, detail="Port not found")
-    await db.delete(port)
-    await db.commit()
+    raise retired("ports")
 
 
 def _port_dict(p: InfraPort) -> dict:
@@ -887,10 +830,8 @@ async def list_subscribers(
 async def trigger_sync_ports(
     caller: User = Depends(check_permission("infrastructure.edit")),
 ):
-    """Enqueue SmartOLT port sync immediately (returns 202 Accepted)."""
-    from app.tasks.infrastructure_sync import sync_smartolt_ports
-    sync_smartolt_ports.delay()
-    return {"queued": True, "message": "Port sync task enqueued"}
+    """Retired (6.2): the SmartOLT port sync wrote the legacy port register."""
+    raise retired("ports")
 
 
 # ═══════════════════════════════════════════════════════════════

@@ -1,0 +1,12 @@
+=== RED: a new tenant table without row-level security
+/app/tests/integration/test_tenant_sweep_db.py:70: AssertionError: Tenant tables without a complete tenant policy:
+1 failed, 2 passed in 5.64s
+=== RED: a new table with no tenant_id that nobody reviewed
+/app/tests/integration/test_tenant_sweep_db.py:82: AssertionError: Tables with no tenant_id that nobody has reviewed (add a tenant_id with RLS, or review and list them in NO_TENANT_COLUMN with why they are safe): public.
+1 failed, 2 passed in 7.72s
+=== RED: a tenant table whose policy lets everyone read (net_ducts)
+/app/tests/integration/test_tenant_sweep_db.py:70: AssertionError: Tenant tables without a complete tenant policy:
+/app/tests/integration/test_tenant_sweep_db.py:117: AssertionError: "public"."net_ducts" with tenant None: sees 1, should see 0 (holds 1)
+2 failed, 1 passed in 7.31s
+=== GREEN
+3 passed in 8.20s

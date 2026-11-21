@@ -1,0 +1,6 @@
+test_03_cross_tenant_actor_fk_and_rls (test_field_collection_migrations_db.SchemaMigrationJourney.test_03_cross_tenant_actor_fk_and_rls) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 1.331s
+
+OK

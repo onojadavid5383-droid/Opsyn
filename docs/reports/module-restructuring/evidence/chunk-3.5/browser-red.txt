@@ -1,0 +1,53 @@
+
+Running 1 test using 1 worker
+
+npx.cmd : (node:3864) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+At line:9 char:3
++   npx.cmd playwright test e2e/construction-package.e2e.ts 2>&1 | Tee- ...
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:3864) War... env being set.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x  1 [chromium] › e2e\construction-package.e2e.ts:38:1 › Release construction package shows exactly what is released, then the package (1.9m)
+
+
+  1) [chromium] › e2e\construction-package.e2e.ts:38:1 › Release construction package shows exactly what is released, then the package 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('dialog', { name: 'Accept as-built' })
+    Expected substring: "current prices"
+    Timeout: 15000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByRole('dialog', { name: 'Accept as-built' }) with timeout 15000ms
+      - waiting for getByRole('dialog', { name: 'Accept as-built' })
+
+
+      173 |   await page.getByRole('button', { name: 'Review as-built acceptance…' }).click();
+      174 |   const acceptance = page.getByRole('dialog', { name: 'Accept as-built' });
+    > 175 |   await expect(acceptance).toContainText('current prices');
+          |                            ^
+      176 |   await expect(acceptance).toContainText(after.deployment.package_number);
+      177 |   await acceptance.getByLabel('Acceptance note (optional)').fill(`Accepted ${RUN}`);
+      178 |   const accepted = page.waitForResponse(r => r.url().endsWith('/deployment/accept') && r.request().method() === 'POST');
+        at C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\e2e\construction-package.e2e.ts:175:28
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    e2e\.artifacts\test-results\construction-package.e2e.t-89da5-s-released-then-the-package-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: e2e\.artifacts\test-results\construction-package.e2e.t-89da5-s-released-then-the-package-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    e2e\.artifacts\test-results\construction-package.e2e.t-89da5-s-released-then-the-package-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace e2e\.artifacts\test-results\construction-package.e2e.t-89da5-s-released-then-the-package-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chromium] › e2e\construction-package.e2e.ts:38:1 › Release construction package shows exactly what is released, then the package 

@@ -1,0 +1,59 @@
+docker :  Container opsyn-mr-ci-test-redis-1 Running 
+At line:2 char:1
++ docker compose -p opsyn-mr-ci -f docker-compose.test.yml run --rm tes ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( Container opsy...edis-1 Running :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ Container opsyn-mr-ci-test-db-1 Running 
+ Container opsyn-mr-ci-test-db-1 Waiting 
+ Container opsyn-mr-ci-test-redis-1 Waiting 
+ Container opsyn-mr-ci-test-db-1 Healthy 
+ Container opsyn-mr-ci-test-redis-1 Healthy 
+ Container opsyn-mr-ci-tests-run-90a374959459 Creating 
+ Container opsyn-mr-ci-tests-run-90a374959459 Created 
+....F
+=================================== FAILURES ===================================
+__________________ test_field_work_is_closed_after_acceptance __________________
+tests/integration/test_asbuilt_acceptance_db.py:208: in test_field_work_is_closed_after_acceptance
+    assert exc.value.status_code == 409 and "can't be reopened" in exc.value.detail
+E   assert (409 == 409 and "can't be reopened" in "asset rows in VERIFIED can't move to DESIGNED")
+E    +  where 409 = HTTPException(status_code=409, detail="asset rows in VERIFIED can't move to DESIGNED").status_code
+E    +    where HTTPException(status_code=409, detail="asset rows in VERIFIED can't move to DESIGNED") = <ExceptionInfo HTTPException(status_code=409, detail="asset rows in VERIFIED can't move to DESIGNED") tblen=3>.value
+E    +  and   "asset rows in VERIFIED can't move to DESIGNED" = HTTPException(status_code=409, detail="asset rows in VERIFIED can't move to DESIGNED").detail
+E    +    where HTTPException(status_code=409, detail="asset rows in VERIFIED can't move to DESIGNED") = <ExceptionInfo HTTPException(status_code=409, detail="asset rows in VERIFIED can't move to DESIGNED") tblen=3>.value
+=============================== warnings summary ===============================
+app/modules/infrastructure/router.py:69
+  /app/app/modules/infrastructure/router.py:69: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class SiteOut(BaseModel):
+
+app/modules/infrastructure/router.py:125
+  /app/app/modules/infrastructure/router.py:125: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class NodeOut(BaseModel):
+
+app/modules/infrastructure/router.py:177
+  /app/app/modules/infrastructure/router.py:177: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class RouteOut(BaseModel):
+
+app/modules/fttx_designer/router.py:73
+  /app/app/modules/fttx_designer/router.py:73: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class RunOut(BaseModel):
+
+app/modules/fttx_designer/router.py:156
+  /app/app/modules/fttx_designer/router.py:156: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class LayerOut(BaseModel):
+
+app/modules/fttx_designer/router.py:185
+  /app/app/modules/fttx_designer/router.py:185: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class ResultsOut(BaseModel):
+
+tests/integration/test_asbuilt_acceptance_db.py: 11 warnings
+  /opt/venv/lib/python3.12/site-packages/sqlalchemy/sql/schema.py:4296: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    return util.wrap_callable(lambda ctx: fn(), fn)  # type: ignore[call-arg, no-any-return, no-untyped-call]  # noqa: E501
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/integration/test_asbuilt_acceptance_db.py::test_field_work_is_closed_after_acceptance
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 4 passed, 17 warnings in 15.34s
+

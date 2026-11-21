@@ -41,6 +41,7 @@ from app.modules.fttx_designer.engine.pipeline import run_fttx_design
 from app.modules.fttx_designer.geojson_io import build_input_layers, layer_to_geojson, layer_to_rows
 from app.modules.fttx_designer.models import FttxDesignRunLayer, FttxDesignRunOutput
 from app.modules.network import topology_service
+from tests.integration.field_helpers import install_and_verify
 from scripts import seed_fttx_reference as ref
 
 DB_URL = os.environ.get("NETWORK_GIS_DB_URL")
@@ -100,9 +101,8 @@ async def build_out_and_promote(db, fx, d):
         SELECT 'asset' AS kind, id::text AS id FROM net_assets WHERE design_id = :d AND deleted_at IS NULL
         UNION ALL SELECT 'cable', id::text FROM net_cables WHERE design_id = :d AND deleted_at IS NULL
     """), {"d": d.id})).all()]
-    for action in ("install", "verify"):
-        r = await deployment.advance(db, T, admin, d, items, action, None)
-        assert not r["refused"], r["refused"][:3]
+    r = await install_and_verify(db, T, admin, d, items)                         # 3.4: tests + evidence, then verify
+    assert not r["refused"], r["refused"][:3]
     return await deployment.promote(db, T, admin, await load(db, d.id))
 
 
@@ -204,8 +204,6 @@ async def test_new_fat_traces_through_the_existing_feeder_to_the_existing_olt(db
     assert str(fx.closure) in up.path_ids and str(fx.olt) == up.path_ids[-1]
 
 
-@pytest.mark.xfail(strict=True, raises=HTTPException,
-                   reason="Capability matrix H1: a repeated publication is refused (409) instead of returning the prior result")
 async def test_repeating_the_publication_returns_the_first_result(db, fx):
     need("m_promoted", "the manual design was not promoted")
     again = await deployment.promote(db, T, fx.people["admin"], await load(db, S["m_design"]))

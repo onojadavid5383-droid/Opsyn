@@ -22,6 +22,8 @@ from app.modules.network.lifecycle import LIFECYCLE_STATES, LIVE_STATES
 NETWORK_GROUP = "network"
 ASSETS_SOURCE_LAYER = "assets"
 CABLES_SOURCE_LAYER = "cables"
+DUCTS_SOURCE_LAYER = "ducts"        # chunk 5.2: civil ducts, from street zoom
+DUCTS_MIN_ZOOM = 15
 TILE_GROUPS: tuple[str, ...] = (NETWORK_GROUP,)
 
 TILE_MIN_ZOOM = 0
@@ -63,7 +65,8 @@ def build_registry(
             "url_template": f"/gis/tiles/{NETWORK_GROUP}/{{z}}/{{x}}/{{y}}.mvt",
             "min_zoom": TILE_MIN_ZOOM,
             "max_zoom": TILE_MAX_ZOOM,
-            "source_layers": {"assets": ASSETS_SOURCE_LAYER, "cables": CABLES_SOURCE_LAYER},
+            "source_layers": {"assets": ASSETS_SOURCE_LAYER, "cables": CABLES_SOURCE_LAYER, "ducts": DUCTS_SOURCE_LAYER},
+            "ducts_min_zoom": DUCTS_MIN_ZOOM,
         },
         "contained_min_zoom": CONTAINED_MIN_ZOOM,
         "live_states": list(LIVE_STATES),

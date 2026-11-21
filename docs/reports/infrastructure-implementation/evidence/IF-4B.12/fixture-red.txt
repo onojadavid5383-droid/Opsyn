@@ -1,0 +1,21 @@
+test_admission_failure_has_no_intent_and_retry_uses_real_validator (test_field_collection_validator_resources_db.ResourcePublicationJourney.test_admission_failure_has_no_intent_and_retry_uses_real_validator) ... ok
+test_cancelled_http_and_shutdown_reap_children_without_intent (test_field_collection_validator_resources_db.ResourcePublicationJourney.test_cancelled_http_and_shutdown_reap_children_without_intent) ... FAIL
+
+======================================================================
+FAIL: test_cancelled_http_and_shutdown_reap_children_without_intent (test_field_collection_validator_resources_db.ResourcePublicationJourney.test_cancelled_http_and_shutdown_reap_children_without_intent)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/if_work/backend/tests/integration/test_field_collection_validator_resources_db.py", line 56, in test_cancelled_http_and_shutdown_reap_children_without_intent
+    self.assertEqual(await self.db.scalar(text('SELECT count(*) FROM fc_inbox.publication_jobs WHERE tenant_id=:t'),
+AssertionError: 1 != 0
+
+----------------------------------------------------------------------
+Ran 2 tests in 84.574s
+
+FAILED (failures=1)

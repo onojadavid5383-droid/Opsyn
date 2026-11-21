@@ -1,0 +1,7 @@
+{
+  "backend/app/modules/field_collection/deployment_bridge.py": "edb0bcca83745200144a2586694ca6928944ca8aaceda60c9f31a80cf1786a5b",
+  "backend/app/modules/field_collection/delivery.py": "c2b6e9a19b6cecde9fe70b9f075771acf5c9e0861ad1b3a240a092fc99410de7",
+  "backend/app/modules/field_collection/intake.py": "7ab01b8c362a84b7e3a859850a563b5f28a5d51806fe8745511ce723c1ccca7d",
+  "backend/contract_tests/field_collection/test_field_collection_packages_db.py": "3355b30efb77a375d751d886f8ca6a2c2bbeb8653fd834dc80295566be0ea14e",
+  "backend/app/modules/field_collection/API.md": "f80e4403afe1a632e51318761b09ece114de99e64e61ccff5d3c9452ce20db7e"
+}

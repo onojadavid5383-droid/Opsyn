@@ -1,0 +1,21 @@
+{
+  "raw_trace_files_private_and_ignored": true,
+  "files": {
+    "collector-trace.zip": {
+      "sha256": "d969698a42330fe39a79c890955f2956c59377b55f3c6b9141f1261091f6fca7",
+      "bytes": 5717324
+    },
+    "observer-trace.zip": {
+      "sha256": "a4ab93ac3ef816df78d5e9ca9f573b7ad522b05514bb563c2dcaa550436b5ce0",
+      "bytes": 646872
+    },
+    "reviewer-trace.zip": {
+      "sha256": "a079b04fa1b3367ce97b5d2fdc957f721d6cad94885ea252f92ec510c8b3e9e0",
+      "bytes": 4462758
+    },
+    "reviewer-visual-trace.zip": {
+      "sha256": "26b8124e70ffa78175e830b4c3468369313f8353073e41ae41cb82397b3f70d5",
+      "bytes": 1101262
+    }
+  }
+}

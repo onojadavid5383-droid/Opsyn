@@ -12,11 +12,15 @@
 // ============================================================
 
 import { useCallback, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Design } from '@shared';
 import type { Picked } from '../NetworkLayers';
 import { BoundaryDraw } from './BoundaryDraw';
 import { DesignLayers } from './DesignLayers';
+import { DesignAttributeTable } from './DesignAttributeTable';
+import { DesignStanding } from './DesignTitle';
+import { DesignFileTools } from './DesignFileTools';
 import { AutoDesignDrawer } from './AutoDesignDrawer';
 import { EditLayer } from './EditLayer';
 import { EDITING } from './editMachine';
@@ -38,7 +42,9 @@ import {
 import { useDesignMapStore } from './designStore';
 
 export function DesignMapContent({ design, onPick }: { design: Design; onPick: (p: Picked | null) => void }) {
-  const { hiddenInputs, focusIssue, drawing, setDrawing, edit, view, commentPick, drawer, mode, asbuilt } = useDesignMapStore();
+  const {
+    hiddenInputs, focusIssue, drawing, setDrawing, edit, view, commentPick, drawer, mode, asbuilt, hiddenOutputs, outputOrder, outputLabels, found,
+  } = useDesignMapStore();
   const deploying = mode === 'deployment';
   // Review comments pinned on the map: the latest design review's (Phase 9;
   // a later BOQ submission has no map comments of its own)
@@ -56,7 +62,8 @@ export function DesignMapContent({ design, onPick }: { design: Design; onPick: (
     <>
       <DesignLayers design={design} hidden={hiddenInputs} focusIssue={view ? null : focusIssue}
         features={view ? shown.data ?? { type: 'FeatureCollection', features: [] } : undefined}
-        onPick={drawing || commentPick || asbuilt || EDITING(edit.tool) ? () => {} : onPick} />
+        onPick={drawing || commentPick || asbuilt || EDITING(edit.tool) ? () => {} : onPick}
+        look={{ hidden: hiddenOutputs, order: outputOrder, labels: outputLabels }} found={view ? null : found} />
       {deploying && !view && <DeploymentStates designId={design.id} />}
       {deploying && asbuilt && <AsBuiltPicker />}
       {drawer === 'review' && <ReviewPins comments={pins} />}
@@ -73,7 +80,7 @@ export function DesignMapContent({ design, onPick }: { design: Design; onPick: (
 interface OverlayProps {
   design: Design;
   /** Frame the map on a box (a new version arrived) */
-  onFit:  (bbox: [number, number, number, number]) => void;
+  onFit:  (bbox: [number, number, number, number], coveredBottom?: number) => void;
 }
 
 export function DesignOverlays({ design, onFit }: OverlayProps) {
@@ -83,6 +90,19 @@ export function DesignOverlays({ design, onFit }: OverlayProps) {
   const compare = useCompare(design.id, view?.mode === 'compare' ? { from: view.from, to: view.to } : null);
   const viewed = view?.mode === 'version' ? versions.data?.find(v => v.version_no === view.no) : undefined;
   const currentNo = design.current_version?.version_no;
+  const canGenerate = design.selected_method !== 'manual';
+
+  // C.4: a project's workspace opens a design on a given panel (?panel=auto|manual|boq|deployment), once per design
+  const [params] = useSearchParams();
+  const panel = params.get('panel');
+  const openedPanel = useRef<string | null>(null);
+  useEffect(() => {
+    const key = `${design.id}:${panel}`;
+    if (!panel || openedPanel.current === key) return;
+    openedPanel.current = key;
+    if (panel === 'manual') { setManual(true); setDrawer(null); }
+    else if ((panel === 'auto' && canGenerate) || panel === 'boq' || panel === 'deployment') setDrawer(panel);
+  }, [design.id, panel, canGenerate, setDrawer, setManual]);
 
   // The manual tools' operations run here (always mounted in design mode, so
   // the right-click menu works with the palette closed too)
@@ -137,12 +157,17 @@ export function DesignOverlays({ design, onFit }: OverlayProps) {
         issueCount={issueCount}
         onValidate={runValidate}
         onDrawer={setDrawer}
+        showAutoDesign={canGenerate}
         onAutoDesign={() => setDrawer(drawer === 'auto' ? null : 'auto')}
         autoProgress={running ? generation.data?.progress_pct ?? 0 : null}
         onManualDesign={() => setManual(!manual)}
         manualOn={manual}
         onVersions={() => setDrawer(drawer === 'versions' ? null : 'versions')}
         onReview={() => setDrawer(drawer === 'review' ? null : 'review')}
+        meta={<>
+          <DesignFileTools key={design.id} design={design} />
+          <DesignStanding design={design} onVersions={() => setDrawer('versions')} />
+        </>}
       >
       <SummaryStrip
         compact
@@ -153,7 +178,8 @@ export function DesignOverlays({ design, onFit }: OverlayProps) {
         change={change}
       />
       </DesignToolbar>
-      {manual && isEditable(design.status) && <ManualToolbar designId={design.id} busy={operate.isPending} />}
+      {manual && isEditable(design.status) && <ManualToolbar designId={design.id} busy={operate.isPending} canGenerate={canGenerate} />}
+      <DesignAttributeTable design={design} onFit={onFit} />
       {drawer === 'validation' && (
         <ValidationPanel
           validation={validation.data}
@@ -169,7 +195,7 @@ export function DesignOverlays({ design, onFit }: OverlayProps) {
           onClose={() => setDrawer(null)}
         />
       )}
-      {drawer === 'auto' && (
+      {drawer === 'auto' && canGenerate && (
         <AutoDesignDrawer
           design={design}
           summary={summary.data}

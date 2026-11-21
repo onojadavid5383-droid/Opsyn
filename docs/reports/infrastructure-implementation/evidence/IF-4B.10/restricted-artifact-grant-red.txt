@@ -1,0 +1,41 @@
+test_job_prepare_capture_and_separate_review (test_field_collection_jobs_db.JobJourney.test_job_prepare_capture_and_separate_review) ... ERROR
+
+======================================================================
+ERROR: test_job_prepare_capture_and_separate_review (test_field_collection_jobs_db.JobJourney.test_job_prepare_capture_and_separate_review)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/if_work/backend/tests/integration/test_field_collection_discovery_db.py", line 24, in asyncSetUp
+    await super().asyncSetUp()
+  File "/if_work/backend/tests/integration/test_field_collection_delivery_db.py", line 25, in asyncSetUp
+    await super().asyncSetUp()
+  File "/if_work/backend/tests/integration/test_field_collection_intake_db.py", line 33, in asyncSetUp
+    await super().asyncSetUp()
+  File "/if_work/backend/tests/integration/test_field_collection_bridge_db.py", line 87, in asyncSetUp
+    await self.inbox.register_publication(self.scope, self.artifact)
+  File "/if_work/backend/app/modules/field_collection/inbox.py", line 56, in register_publication
+    await connection.execute('''INSERT INTO fc_inbox.publication_artifacts
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 353, in execute
+    _, status, _ = await self._execute(
+                   ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 1794, in _execute
+    result, _ = await self.__execute(
+                ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 1892, in __execute
+    result, stmt = await self._do_execute(
+                   ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 1945, in _do_execute
+    result = await executor(stmt, None)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "asyncpg/protocol/protocol.pyx", line 207, in bind_execute
+asyncpg.exceptions.InsufficientPrivilegeError: permission denied for table publication_artifacts
+
+----------------------------------------------------------------------
+Ran 1 test in 38.625s
+
+FAILED (errors=1)

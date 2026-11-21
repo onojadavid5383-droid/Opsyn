@@ -51,6 +51,7 @@ export const designKeys = {
   history:    (id: string) => ['design', id, 'history'] as const,
   approvals:  (id: string) => ['design', id, 'approvals'] as const,
   deployment: (id: string) => ['design', id, 'deployment'] as const,
+  quantities: (id: string) => ['design', id, 'quantities'] as const,
 };
 
 export const RUN_ACTIVE: DesignRunStatus[] = ['queued', 'running', 'cancelling'];
@@ -63,7 +64,7 @@ export function useProjectDesigns(projectId: string) {
 export function useCreateDesign(projectId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { name: string; description?: string }) => designApi.create(projectId, body),
+    mutationFn: (body: Parameters<typeof designApi.create>[1]) => designApi.create(projectId, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: designKeys.list(projectId) }),
   });
 }
@@ -229,7 +230,7 @@ export function useOperationLog(id: string | null) {
 /** The working set with an edit's delta applied: removed ids out, changed features in (Phase 7) */
 export function patchFeatures(old: GeoJSON.FeatureCollection | undefined, delta: DesignDelta): GeoJSON.FeatureCollection | undefined {
   if (!old) return old;
-  const gone = new Set([...delta.removed.assets, ...delta.removed.cables, ...delta.features.map(f => String(f.properties?.id))]);
+  const gone = new Set([...delta.removed.assets, ...delta.removed.cables, ...(delta.removed.ducts ?? []), ...delta.features.map(f => String(f.properties?.id))]);
   return { ...old, features: [...old.features.filter(f => !gone.has(String(f.properties?.id))), ...delta.features] };
 }
 
@@ -349,8 +350,19 @@ export function useBoqDiff(requestId: string | null) {
 
 // ── Deployment (Phase 10) ────────────────────────────────────
 
-export function useDeployment(id: string | null) {
-  return useQuery({ queryKey: designKeys.deployment(id ?? ''), queryFn: () => designApi.deployment(id!), enabled: !!id });
+/** `pkg` (chunk 4.4) names one of the design's packages; without it the server picks the one in construction */
+export function useDeployment(id: string | null, pkg?: string | null) {
+  return useQuery({ queryKey: [...designKeys.deployment(id ?? ''), pkg ?? 'current'], queryFn: () => designApi.deployment(id!, pkg), enabled: !!id });
+}
+
+/** Chunk 4.4 (DC-40): packages suggested for what is not released yet */
+export function usePackageProposals(id: string, enabled: boolean) {
+  return useQuery({ queryKey: [...designKeys.deployment(id), 'proposals'], queryFn: () => designApi.packageProposals(id), enabled });
+}
+
+/** Chunk 4.1: per released baseline line, the reported, verified and accepted quantities */
+export function useDeploymentQuantities(id: string | null, pkg?: string | null) {
+  return useQuery({ queryKey: [...designKeys.quantities(id ?? ''), pkg ?? 'current'], queryFn: () => designApi.deploymentQuantities(id!, pkg), enabled: !!id });
 }
 
 /**
@@ -365,9 +377,12 @@ export function useDeploymentAction<T, R = unknown>(id: string, fn: (arg: T) => 
     mutationFn: fn,
     onSuccess: () => {
       if (whole) { refreshDesign(qc, id); return; }
-      for (const key of [designKeys.deployment(id), designKeys.features(id), designKeys.history(id), designKeys.summary(id)]) {
+      for (const key of [designKeys.features(id), designKeys.history(id), designKeys.summary(id)]) {
         void qc.invalidateQueries({ queryKey: key, exact: true });
       }
+      // every package's view of the deployment and its quantities (their keys end with the package)
+      void qc.invalidateQueries({ queryKey: designKeys.deployment(id) });
+      void qc.invalidateQueries({ queryKey: designKeys.quantities(id) });
     },
   });
 }

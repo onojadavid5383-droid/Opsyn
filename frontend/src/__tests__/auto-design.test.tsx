@@ -37,7 +37,7 @@ const DESIGN: Design = {
   boundary: { type: 'MultiPolygon', coordinates: [] }, bbox: [3.35, 6.598, 3.353, 6.601],
   engine_config: { coverage_pct: 90, keep_me: 'yes' },
   current_version: { id: 'v1', version_no: 1, label: null, creation_method: 'INITIAL', created_at: '2026-09-26T10:00:00Z' },
-  input_counts: { road: 8, homepass: 96, pole: 0, building: 0, pickup: 0, existing_structure: 0 },
+  input_counts: { road: 8, homepass: 96, pole: 0, building: 0, pickup: 0, existing_structure: 0, handhole: 0, manhole: 0 },
   created_at: '2026-09-26T10:00:00Z', updated_at: '2026-09-26T10:00:00Z',
 };
 

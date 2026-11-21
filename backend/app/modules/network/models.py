@@ -66,8 +66,11 @@ class NetAsset(Base):
     lineage_id:       Mapped[uuid.UUID]              = mapped_column(UUID(as_uuid=True), nullable=False, default=uuid.uuid4)
     # The design this live row was promoted from (migration 0111); lineage_id stays the row's own
     origin_design_id: Mapped[uuid.UUID | None]       = mapped_column(UUID(as_uuid=True))
+    # The construction package this row was released in (migration 0130); kept after handover
+    deployment_id:    Mapped[uuid.UUID | None]       = mapped_column(UUID(as_uuid=True))
     attributes:       Mapped[dict[str, Any]]         = mapped_column(JSONB, nullable=False, default=dict)
     capacity:         Mapped[int | None]             = mapped_column(Integer)
+    cabinet_module_size: Mapped[int | None]          = mapped_column(Integer)
     used_capacity:    Mapped[int | None]             = mapped_column(Integer)
     source_table:     Mapped[str | None]             = mapped_column(String(50))
     source_id:        Mapped[uuid.UUID | None]       = mapped_column(UUID(as_uuid=True))
@@ -82,6 +85,8 @@ class NetAsset(Base):
 
 class NetCable(Base):
     __tablename__ = "net_cables"
+
+    fibres_per_tube: Mapped[int | None] = mapped_column(Integer)
 
     id:                Mapped[uuid.UUID]              = _uuid_pk()
     tenant_id:         Mapped[uuid.UUID]              = _tenant()
@@ -109,6 +114,7 @@ class NetCable(Base):
     design_id:         Mapped[uuid.UUID | None]       = mapped_column(UUID(as_uuid=True))
     lineage_id:        Mapped[uuid.UUID]              = mapped_column(UUID(as_uuid=True), nullable=False, default=uuid.uuid4)
     origin_design_id:  Mapped[uuid.UUID | None]       = mapped_column(UUID(as_uuid=True))   # migration 0111
+    deployment_id:     Mapped[uuid.UUID | None]       = mapped_column(UUID(as_uuid=True))   # migration 0130
     attributes:        Mapped[dict[str, Any]]         = mapped_column(JSONB, nullable=False, default=dict)
     source_table:      Mapped[str | None]             = mapped_column(String(50))
     source_id:         Mapped[uuid.UUID | None]       = mapped_column(UUID(as_uuid=True))

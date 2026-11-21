@@ -1,0 +1,8 @@
+{
+  "database": "if_bridge_d7db91bde6c14dc6",
+  "source_manifest": "../IF-4B.20A/backend-source.json",
+  "verified_files": 436,
+  "schema_head": "0130",
+  "source_unchanged": true,
+  "migrations_applied_this_phase": false
+}

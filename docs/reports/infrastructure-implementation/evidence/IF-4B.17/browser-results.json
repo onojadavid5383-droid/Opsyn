@@ -1,0 +1,34 @@
+{
+  "journeys": [
+    {
+      "journey": "missing attachment remains pending",
+      "passed": true
+    },
+    {
+      "journey": "retry is idempotent; forward persists; collector cannot approve; retained bytes match",
+      "passed": true,
+      "receipt_count": 1,
+      "blob_urls_revoked": 1
+    },
+    {
+      "journey": "unassigned administrator sees no work; authorized connection pause",
+      "passed": true
+    },
+    {
+      "journey": "assigned manager reviews while transfer is paused; acceptance survives reload; narrow layout",
+      "passed": true
+    },
+    {
+      "journey": "separate rejection persists after reload",
+      "passed": true
+    }
+  ],
+  "failures": 0,
+  "skipped": 0,
+  "browser": "156.0.8078.4",
+  "headless": true,
+  "real_login_and_backend": true,
+  "controlled_source_provider": true,
+  "raw_traces_private": true,
+  "physical_device_or_live_central_claimed": false
+}

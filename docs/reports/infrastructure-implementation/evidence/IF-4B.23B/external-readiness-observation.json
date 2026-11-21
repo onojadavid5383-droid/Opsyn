@@ -1,0 +1,8 @@
+{
+  "path": "backend/app/modules/field_collection/readiness.py",
+  "sha256": "d46ec78f1aa47b5dd659ce5920e8032d9560d0246f0ba0bf3bbc6f661f294866",
+  "preserved_external_change": "0131 readiness entry",
+  "comparison": "only the reviewed entry differs after CRLF normalization",
+  "tested_schema_head": "0130",
+  "0131_compatibility_verified": false
+}

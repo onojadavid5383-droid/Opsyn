@@ -24,7 +24,7 @@ function arrowhead(): ImageData | null {
   const size = 22;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });   // read back below: CPU canvas, no GPU stall
   if (!ctx) return null;
   ctx.fillStyle = CMP.moved;
   ctx.strokeStyle = '#FFFFFF';

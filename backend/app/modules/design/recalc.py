@@ -121,7 +121,9 @@ async def changed_features(db: AsyncSession, tid: uuid.UUID, design: Any, patch:
 
     assets = ids("restore", "net_assets") + ids("update", "net_assets")
     cables = ids("restore", "net_cables") + ids("update", "net_cables")
-    feats = await working_set_features(db, tid, design, asset_ids=assets, cable_ids=cables)
+    ducts = ids("restore", "net_ducts") + ids("update", "net_ducts")          # chunk 5.2
+    feats = await working_set_features(db, tid, design, asset_ids=assets, cable_ids=cables, duct_ids=ducts)
     return {"features": feats["features"],
             "removed": {"assets": list(patch["delete"].get("net_assets") or []),
-                        "cables": list(patch["delete"].get("net_cables") or [])}}
+                        "cables": list(patch["delete"].get("net_cables") or []),
+                        "ducts": list(patch["delete"].get("net_ducts") or [])}}

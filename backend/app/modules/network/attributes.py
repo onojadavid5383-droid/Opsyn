@@ -82,11 +82,13 @@ ASSET_ATTRIBUTES: dict[str, tuple[FieldSpec, ...]] = {
     "WDM": (_VENDOR, _e("wdm_kind", "WDM type", "CWDM", "DWDM", "COMBINER")),
     "ODF": (_t("rack", "Rack"), _e("connector", "Connector", "SC_APC", "SC_UPC", "LC_APC", "LC_UPC")),
     "CABINET": (_i("number_tray", "Splice trays"),
-                _e("cabinet_kind", "Cabinet type", "STREET", "INDOOR", "POLE_MOUNTED")),
+                _e("cabinet_kind", "Cabinet type", "STREET", "INDOOR", "POLE_MOUNTED"),
+                _VENDOR, _MODEL, _ADDRESS, _t("network_zone", "Network zone"),
+                _e("connector", "Connector", "SC_APC", "SC_UPC", "LC_APC", "LC_UPC")),
     "FDT": (_e("splitter_ratio", "Splitter ratio", *SPLIT_RATIOS),
             _e("pon_architecture", "PON architecture", "SINGLE", "DUAL"),
             _e("mount", "Mounting", *MOUNTS), _STRUCTURE),
-    "FAT": (_e("splitter_ratio", "Splitter ratio", *SPLIT_RATIOS),
+    "FAT": (_e("splitter_ratio", "Splitter ratio", *SPLIT_RATIOS, "1:9"),
             _t("parent_fdt_code", "Fed from FDT"), _t("wing", "Wing"), _i("sequence", "Position in wing", min=1),
             _e("mount", "Mounting", *MOUNTS), _STRUCTURE),
     "SPLITTER": (_i("input_ports", "Input ports", min=1), _i("output_ports", "Output ports", min=1),
@@ -100,6 +102,7 @@ ASSET_ATTRIBUTES: dict[str, tuple[FieldSpec, ...]] = {
                   _e("mount", "Mounting", *MOUNTS)),
     "POLE": (_n("height_m", "Height", unit="m"),
              _e("material", "Material", "CONCRETE", "WOOD", "STEEL", "COMPOSITE"),
+             _e("finish", "Finish", "GALVANIZED"),
              _e("ownership", "Ownership", *OWNERSHIP), _t("owner", "Owner"), _b("existing", "Existing structure")),
     "MANHOLE": (_n("depth_m", "Depth", unit="m"), _e("cover_kind", "Cover", "CAST_IRON", "COMPOSITE", "CONCRETE"),
                 _e("ownership", "Ownership", *OWNERSHIP), _t("owner", "Owner")),
@@ -112,6 +115,7 @@ ASSET_ATTRIBUTES: dict[str, tuple[FieldSpec, ...]] = {
 }
 
 CABLE_ATTRIBUTES: tuple[FieldSpec, ...] = (
+    _b("map_placeholder", "Map placeholder"),
     _e("cable_type", "Cable type", "ADSS", "FIGURE_8", "DUCT", "ARMOURED", "INDOOR", "FLAT_DROP"),
     _i("tube_count", "Loose tubes"),
     _e("ownership", "Ownership", *OWNERSHIP),

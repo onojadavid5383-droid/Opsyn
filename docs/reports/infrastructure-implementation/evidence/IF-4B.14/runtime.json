@@ -1,0 +1,16 @@
+{
+  "python": "3.12.16 (main, Oct 28 2026, 02:01:20) [GCC 14.2.0]",
+  "libraries": {
+    "alembic": "1.20.1",
+    "fastapi": "0.115.14",
+    "SQLAlchemy": "2.1.6",
+    "asyncpg": "0.29.0",
+    "httpx": "0.27.2"
+  },
+  "java_version": "openjdk version \"25.0.2\" 2026-01-20 LTS\nOpenJDK Runtime Environment Temurin-25.0.2+10 (build 25.0.2+10-LTS)\nOpenJDK 64-Bit Server VM Temurin-25.0.2+10 (build 25.0.2+10-LTS, mixed mode)",
+  "odk_jar_sha256": "92756ea4aed195355a07e5572f025f0921a31282387a870ae63e1f5cdf37e0c3",
+  "source_head": "if_collection_0002",
+  "background_scheduler_registered": false,
+  "real_validator_selected_in_db_suite": true,
+  "shared_startup_registered": true
+}

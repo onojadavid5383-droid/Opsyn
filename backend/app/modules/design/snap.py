@@ -5,7 +5,7 @@
 # candidate within the radius, by kind first, then distance:
 #
 #   asset        a device of this design (not a splitter inside a FAT)
-#   pole_input   an uploaded pole / existing structure (mount a FAT on it)
+#   pole_input   an uploaded pole / existing structure / handhole / manhole (mount a FAT on it)
 #   homepass     an uploaded homepass (the far end of a drop)
 #   pickup       an uploaded pickup point (the start of a feeder)
 #   live_asset   a device already in service (tap into the live network)
@@ -57,9 +57,9 @@ async def snap(db: AsyncSession, tid: uuid.UUID, design: Any, lng: float, lat: f
                         ST_X(a.geom) AS x, ST_Y(a.geom) AS y, ST_Distance(a.geom::geography, {pt}::geography) AS m
                      FROM net_assets a WHERE a.design_id = :d AND a.tenant_id = :tid AND a.deleted_at IS NULL
                        AND a.parent_id IS NULL AND ST_DWithin(a.geom::geography, {pt}::geography, :r)""",
-        "pole_input": f"""SELECT 'pole_input', i.id::text, coalesce(i.properties->>'Name', i.properties->>'name', 'Pole'), i.layer_key,
+        "pole_input": f"""SELECT 'pole_input', i.id::text, coalesce(i.properties->>'Name', i.properties->>'name', i.properties->>'live_asset_code', initcap(i.layer_key)), i.layer_key,
                         ST_X(i.geom), ST_Y(i.geom), ST_Distance(i.geom::geography, {pt}::geography)
-                     FROM design_inputs i WHERE i.design_id = :d AND i.layer_key IN ('pole', 'existing_structure')
+                     FROM design_inputs i WHERE i.design_id = :d AND i.layer_key IN ('pole', 'existing_structure', 'handhole', 'manhole')
                        AND ST_DWithin(i.geom::geography, {pt}::geography, :r)""",
         "homepass": f"""SELECT 'homepass', i.id::text, 'Homepass', coalesce(i.properties->>'customers', '1'),
                         ST_X(i.geom), ST_Y(i.geom), ST_Distance(i.geom::geography, {pt}::geography)

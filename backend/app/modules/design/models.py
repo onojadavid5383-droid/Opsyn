@@ -34,7 +34,8 @@ EDITABLE_STATUSES: tuple[str, ...] = ("DRAFT", "MODIFIED")
 # (boundary, inputs, engine config, working set) is frozen: 409 on change.
 LOCKED_STATUSES: tuple[str, ...] = ("VALIDATING", "UNDER_REVIEW", "APPROVED", "SUPERSEDED", "DEPLOYED")
 
-INPUT_LAYERS: tuple[str, ...] = ("road", "homepass", "pole", "building", "pickup", "existing_structure")
+INPUT_LAYERS: tuple[str, ...] = ("road", "homepass", "pole", "building", "pickup", "existing_structure",
+                                 "handhole", "manhole")
 
 
 def _pk() -> Mapped[uuid.UUID]:
@@ -63,6 +64,7 @@ class Design(Base):
     description:        Mapped[str | None]             = mapped_column(Text)
     boundary:           Mapped[Any | None]             = mapped_column(Geometry("MULTIPOLYGON", srid=4326, spatial_index=False))
     status:             Mapped[str]                    = mapped_column(String(20), nullable=False, default="DRAFT")
+    selected_method:    Mapped[str | None]             = mapped_column(String(6))
     current_version_id: Mapped[uuid.UUID | None]       = mapped_column(UUID(as_uuid=True))
     engine_config:      Mapped[dict[str, Any]]         = mapped_column(JSONB, nullable=False, default=dict)
     # BOQ allowance rules (0116, chunk 2.2; boq_lines.parse_allowances): {} = none

@@ -219,13 +219,16 @@ async def test_cable_service_line_edit_and_lifecycle(db):
         geometry={"type": "LineString", "coordinates": [[3.3538, 6.5992], [3.3542, 6.5987]]},
     ))
     assert c.asset_code.startswith("DRP-") and c.route_method == "IMPORTED" and 60 < c.length_m < 80
-    moved = await cable_service.update_cable(db, TENANT_A, CALLER, c.id, CableUpdate(
-        geometry={"type": "LineString", "coordinates": [[3.3538, 6.5992], [3.3538, 6.6002]]},
-    ))
-    assert moved.route_method == "MANUAL_GEOMETRY" and 105 < moved.length_m < 115
-    with pytest.raises(HTTPException) as exc:
-        await cable_service.update_cable(db, TENANT_A, CALLER, c.id, CableUpdate(lifecycle_status="DRAFT"))
-    assert exc.value.status_code == 409
+    # chunk 5.5 (DC-45): the route and status of live plant change only through a maintenance change set
+    # (test_change_sets_db.py moves a cable that way: route_method MANUAL_GEOMETRY, new length)
+    for change in ({"geometry": {"type": "LineString", "coordinates": [[3.3538, 6.5992], [3.3538, 6.6002]]}},
+                   {"lifecycle_status": "DRAFT"}):
+        with pytest.raises(HTTPException) as exc:
+            await cable_service.update_cable(db, TENANT_A, CALLER, c.id, CableUpdate(**change))
+        assert exc.value.status_code == 409 and "maintenance change set" in exc.value.detail
+    same = await cable_service.update_cable(db, TENANT_A, CALLER, c.id, CableUpdate(      # the same line: not a change
+        geometry={"type": "LineString", "coordinates": [[3.3538, 6.5992], [3.3542, 6.5987]]}, name="Drop to No. 4"))
+    assert same.name == "Drop to No. 4" and same.route_method == "IMPORTED"
     with pytest.raises(HTTPException) as exc:
         await cable_service.get_cable(db, TENANT_B, c.id)          # other tenant
     assert exc.value.status_code == 404

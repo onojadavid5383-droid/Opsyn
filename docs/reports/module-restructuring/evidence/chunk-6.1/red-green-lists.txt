@@ -1,0 +1,18 @@
+== RED without the audit filter:
+E         GET /api/v1/audit-logs: shows tenant A's 0a91f1b9-8620-4ed0-837c-fc5f8fe0b669, 38cc4da8-614b-4bfb-a617-179eb1b6b478, Sweep A deleted ticket 17319D, Sweep A ticket 17319D
+ERROR    opsyn.security:export_security.py:208 export.audit_write_failed
+[parameters: (UUID('dd35741f-798f-4696-9e85-52446e27ec0c'), UUID('1cd3dc06-2942-41fc-b83a-fdc023345f32'), UUID('cc5a6646-5343-46e9-949b-4e1222bd7107'), 'export.failed', 'form-builder', None, '{"response_code": 422}', '127.0.0.1', 'python-httpx/0.27.2', '3052a139-209e-4469-8d54-08b510a56d46', 5, '/api/v1/form-builder/submissions/export', '{}', '[]', 0, 'failed', datetime.datetime(2026, 11, 18, 7, 39, 38, 233951))]
+1 failed, 3 deselected in 11.65s
+== RED without the deleted filter:
+E         GET /api/v1/tasks/deleted: shows tenant A's Sweep A deleted ticket C92411, dd13a7d2-a144-4e61-ae04-a407c09f1a7e
+ERROR    opsyn.security:export_security.py:208 export.audit_write_failed
+[parameters: (UUID('5a1cb2b4-99e6-480f-b3dd-ac99de845be7'), UUID('963e3abe-1992-4155-a069-8bed34b327d8'), UUID('7511eac5-7be5-4a14-ad64-d80354526cdd'), 'export.failed', 'form-builder', None, '{"response_code": 422}', '127.0.0.1', 'python-httpx/0.27.2', '3a018d49-341b-4279-a7d3-766c1624a0b7', 5, '/api/v1/form-builder/submissions/export', '{}', '[]', 0, 'failed', datetime.datetime(2026, 11, 18, 7, 40, 58, 997343))]
+1 failed, 3 deselected in 14.71s
+== RED without the board filter:
+E         GET /api/v1/tasks/board: shows tenant A's Sweep A ticket 7B6D9D, c430b794-1e0e-48c5-b260-4400a5787c0c
+ERROR    opsyn.security:export_security.py:208 export.audit_write_failed
+ERROR    opsyn.security:export_security.py:208 export.audit_write_failed
+ERROR    opsyn.security:export_security.py:208 export.audit_write_failed
+ERROR    opsyn.security:export_security.py:208 export.audit_write_failed
+== GREEN:
+1 passed, 3 deselected in 16.61s

@@ -1,0 +1,12 @@
+[
+  {
+    "case": "acceptance",
+    "unassigned_admin_issuer_status": 404,
+    "assigned_manager_reviewer_status": 200
+  },
+  {
+    "case": "rejection",
+    "unassigned_admin_issuer_status": 404,
+    "assigned_manager_reviewer_status": 200
+  }
+]

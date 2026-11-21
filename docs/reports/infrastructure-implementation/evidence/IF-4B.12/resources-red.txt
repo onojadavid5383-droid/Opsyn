@@ -1,0 +1,22 @@
+test_cancel_reaps_owned_child_and_removes_private_files (test_field_collection_validator_resources.ValidatorResourceJourney.test_cancel_reaps_owned_child_and_removes_private_files) ... FAIL
+
+======================================================================
+FAIL: test_cancel_reaps_owned_child_and_removes_private_files (test_field_collection_validator_resources.ValidatorResourceJourney.test_cancel_reaps_owned_child_and_removes_private_files)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/if_work/backend/tests/unit/test_field_collection_validator_resources.py", line 61, in test_cancel_reaps_owned_child_and_removes_private_files
+    self.clean()
+  File "/if_work/backend/tests/unit/test_field_collection_validator_resources.py", line 51, in clean
+    self.assertIsNotNone(process.returncode, 'Owned validator child was not reaped')
+AssertionError: unexpectedly None : Owned validator child was not reaped
+
+----------------------------------------------------------------------
+Ran 1 test in 0.498s
+
+FAILED (failures=1)

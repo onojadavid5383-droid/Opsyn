@@ -102,7 +102,9 @@ services:
       JWT_ISSUER: "${JWT_ISSUER:-opsyn-api}"
       JWT_AUDIENCE: "${JWT_AUDIENCE:-opsyn-web}"
       FRONTEND_URL:        "http://localhost:5173"
-      ALLOWED_ORIGINS_STR: "http://localhost:5173"
+      # :5173 is the Vite dev server; :4173 is the production build the browser tests run against
+      # (frontend/playwright.config.ts starts `vite preview` there). Dev stack only.
+      ALLOWED_ORIGINS_STR: "http://localhost:5173,http://localhost:4173"
     volumes:
       - ./backend:/app
     ports:

@@ -1,0 +1,9 @@
+{
+  "status": "negative_and_restored_tests_passed_but_scratch_hash_check_failed",
+  "negative_tests_failed": 1,
+  "negative_tests_passed": 3,
+  "restored_tests_passed": 33,
+  "cause": "Windows text-mode restoration changed LF bytes to CRLF in the disposable scratch copy",
+  "tested_source_snapshot_or_main_changed": false,
+  "correction": "Read, mutate and restore scratch content as bytes; retain prior logs and rerun complete guard"
+}

@@ -104,9 +104,14 @@ async def _consume_refresh(token: str, user_agent: str, legacy_issued_at: int,
         await redis_pool.client.setex(f"session-family:{record['family_id']}", REFRESH_TTL, "revoked")
         log.warning("auth.refresh_reuse", extra={"family_id": record["family_id"]})
         try:
-            await audit_service.log(db, uuid.UUID(record["user_id"]), "auth.refresh_reuse",
-                                    "session_family", after_state={"family_id": record["family_id"]},
-                                    user_agent=user_agent[:512])
+            # audit_logs.tenant_id is NOT NULL: take it from the user (as login does). A savepoint keeps a failed
+            # audit write from leaving the request's session unusable.
+            uid = uuid.UUID(record["user_id"])
+            tid = (await db.execute(select(User.tenant_id).where(User.id == uid))).scalar_one_or_none()
+            async with db.begin_nested():
+                await audit_service.log(db, uid, "auth.refresh_reuse",
+                                        "session_family", after_state={"family_id": record["family_id"]},
+                                        user_agent=user_agent[:512], tenant_id=tid)
         except Exception:
             log.exception("audit_log_write_failed")
         return None

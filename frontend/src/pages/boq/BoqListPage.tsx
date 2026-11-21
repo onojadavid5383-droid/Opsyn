@@ -23,6 +23,8 @@ export default function BoqListPage() {
   const list = useQuery({ queryKey: ['boqs', q, status], queryFn: () => boqApi.list({ q, status }) });
   const columns: Column<BoqListRow>[] = [
     { key: 'boq_number', header: 'BOQ', mono: true, mobile: 'title' },
+    { key: 'role', header: 'Kind', render: (_, r) => r.role === 'master' ? 'Master'
+        : r.role === 'child' ? <>Child<span className={s.muted}> of {r.parent_number}</span></> : '—' },
     { key: 'project_name', header: 'Project' },
     { key: 'design_name', header: 'Design', render: (_, r) => <>{r.design_name}{r.version_no != null && <span className={s.muted}> · v{r.version_no}</span>}</> },
     { key: 'status', header: 'Status', render: v => <span className={s.status} data-status={v}>{BOQ_STATUS[v as string] ?? v}</span> },

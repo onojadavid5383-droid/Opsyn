@@ -1,0 +1,9 @@
+# API-only test harness around unmodified, pinned official Central backend source.
+# Build context is .if-tools/central/server. Not a production Central deployment.
+FROM node:24.20.0-slim
+WORKDIR /usr/odk
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --fund=false --update-notifier=false
+COPY . ./
+ENV NODE_ENV=production
+CMD ["sh", "-c", "node lib/bin/run-migrations && node lib/bin/run-server"]

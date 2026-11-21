@@ -39,42 +39,24 @@ class TestInfrastructure:
         body = resp.json()
         assert isinstance(body["items"], list)
 
-    async def test_site_create_and_retrieve(self, client, admin_token):
-        name = f"TestPOP-{uuid.uuid4().hex[:6]}"
-        create_resp = await client.post(
+    # 6.2 (DC-3): the legacy registry is retired and read-only; the live network replaces it.
+    async def test_site_create_is_retired(self, client, admin_token):
+        resp = await client.post(
             "/api/v1/infrastructure/sites",
-            json={"name": name, "site_type": "POP", "status": "active"},
+            json={"name": f"TestPOP-{uuid.uuid4().hex[:6]}", "site_type": "POP", "status": "active"},
             headers={"Authorization": f"Bearer {admin_token}"},
         )
-        assert create_resp.status_code in (200, 201), create_resp.text
-        site = create_resp.json()          # bare object, not enveloped
-        assert site["name"] == name
+        assert resp.status_code == 410, resp.text
+        assert resp.json()["detail"]["code"] == "LEGACY_RETIRED"
 
-        get_resp = await client.get(
-            f"/api/v1/infrastructure/sites/{site['id']}",
-            headers={"Authorization": f"Bearer {admin_token}"},
-        )
-        assert get_resp.status_code == 200
-        assert get_resp.json()["id"] == site["id"]
-
-    async def test_site_update(self, client, admin_token):
-        name = f"TestSite-{uuid.uuid4().hex[:6]}"
-        c = await client.post(
-            "/api/v1/infrastructure/sites",
-            json={"name": name, "site_type": "POP", "status": "active"},
-            headers={"Authorization": f"Bearer {admin_token}"},
-        )
-        if c.status_code not in (200, 201):
-            pytest.skip("Site creation failed")
-        site_id = c.json()["id"]
-
-        upd = await client.put(
-            f"/api/v1/infrastructure/sites/{site_id}",
+    async def test_site_update_unknown_is_not_found(self, client, admin_token):
+        # a record write looks the record up first: an unknown (or another tenant's) id stays 404, not 410
+        resp = await client.put(
+            f"/api/v1/infrastructure/sites/{uuid.uuid4()}",
             json={"status": "maintenance"},
             headers={"Authorization": f"Bearer {admin_token}"},
         )
-        assert upd.status_code == 200
-        assert upd.json()["status"] == "maintenance"
+        assert resp.status_code == 404
 
     async def test_site_not_found(self, client, admin_token):
         resp = await client.get(
@@ -91,15 +73,14 @@ class TestInfrastructure:
         assert resp.status_code == 200
         assert isinstance(resp.json()["items"], list)
 
-    async def test_node_create(self, client, admin_token):
-        name = f"OLT-{uuid.uuid4().hex[:6]}"
+    async def test_node_create_is_retired(self, client, admin_token):
         resp = await client.post(
             "/api/v1/infrastructure/nodes",
-            json={"name": name, "node_type": "OLT", "status": "active"},
+            json={"name": f"OLT-{uuid.uuid4().hex[:6]}", "node_type": "OLT", "status": "active"},
             headers={"Authorization": f"Bearer {admin_token}"},
         )
-        assert resp.status_code in (200, 201), resp.text
-        assert resp.json()["name"] == name
+        assert resp.status_code == 410, resp.text
+        assert resp.json()["detail"]["code"] == "LEGACY_RETIRED"
 
     async def test_routes_list(self, client, admin_token):
         resp = await client.get(
@@ -126,14 +107,13 @@ class TestInfrastructure:
             for s in resp.json():
                 assert s["service_type"] == stype
 
-    async def test_sync_ports_queued(self, client, admin_token):
+    async def test_sync_ports_is_retired(self, client, admin_token):
         resp = await client.post(
             "/api/v1/infrastructure/sync-ports",
             headers={"Authorization": f"Bearer {admin_token}"},
         )
-        assert resp.status_code in (200, 202)
-        body = resp.json()
-        assert body.get("queued") is True or body.get("success") is True
+        assert resp.status_code == 410, resp.text
+        assert resp.json()["detail"]["code"] == "LEGACY_RETIRED"
 
     async def test_infra_summary(self, client, admin_token):
         resp = await client.get(
@@ -330,22 +310,14 @@ class TestCapacityMonitor:
         assert resp.status_code == 200
         assert isinstance(resp.json()["data"], list)
 
-    async def test_create_monitoring_config(self, client, admin_token):
+    async def test_create_monitoring_config_is_retired(self, client, admin_token):
         resp = await client.post(
             "/api/v1/settings/infrastructure/monitoring",
-            json={
-                "entity_type":       "node",
-                "entity_id":         str(uuid.uuid4()),
-                "warn_threshold_pct":     80,
-                "critical_threshold_pct": 95,
-                "check_interval_minutes": 15,
-                "is_active":         True,
-            },
+            json={"entity_type": "node", "entity_id": str(uuid.uuid4()), "warn_threshold_pct": 80},
             headers={"Authorization": f"Bearer {admin_token}"},
         )
-        assert resp.status_code in (200, 201), resp.text
-        data = resp.json()["data"]
-        assert data["warn_threshold_pct"] == 80
+        assert resp.status_code == 410, resp.text
+        assert resp.json()["detail"]["code"] == "LEGACY_RETIRED"
 
     async def test_alert_rules_list(self, client, admin_token):
         resp = await client.get(
@@ -355,20 +327,15 @@ class TestCapacityMonitor:
         assert resp.status_code == 200
         assert isinstance(resp.json()["data"], list)
 
-    async def test_create_alert_rule(self, client, admin_token):
+    async def test_create_alert_rule_is_retired(self, client, admin_token):
         resp = await client.post(
             "/api/v1/settings/infrastructure/alert-rules",
-            json={
-                "name":            f"Rule-{uuid.uuid4().hex[:6]}",
-                "condition_field": "utilisation_pct",
-                "operator":        "gt",
-                "threshold_value": 90,
-                "severity":        "critical",
-                "action_type":     "notify",
-            },
+            json={"name": f"Rule-{uuid.uuid4().hex[:6]}", "condition_field": "utilisation_pct",
+                  "operator": "gt", "threshold_value": 90, "severity": "critical", "action_type": "notify"},
             headers={"Authorization": f"Bearer {admin_token}"},
         )
-        assert resp.status_code in (200, 201), resp.text
+        assert resp.status_code == 410, resp.text
+        assert resp.json()["detail"]["code"] == "LEGACY_RETIRED"
 
     async def test_capacity_alerts_list(self, client, admin_token):
         resp = await client.get(
@@ -409,6 +376,8 @@ class TestS44Reports:
         assert resp.status_code == 200
         data = resp.json()["data"]
         assert "sites" in data
+        assert isinstance(data["devices"], list)        # live network devices (6.2)
+        assert data["legacy_retired"] is True
         assert "alert_summary" in data
         assert "recent_alerts" in data
         assert isinstance(data["recent_alerts"], list)

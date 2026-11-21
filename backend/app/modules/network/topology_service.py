@@ -253,11 +253,11 @@ async def utilisation(db: AsyncSession, tid: uuid.UUID, asset_id: str) -> Utilis
 
 # ── Fibres ───────────────────────────────────────────────────
 
-async def _live_cable(db: AsyncSession, tid: uuid.UUID, cable_id: str) -> Any:
+async def _live_cable(db: AsyncSession, tid: uuid.UUID, cable_id: str, lock: bool = False) -> Any:
     cid = _uuid_or_404(cable_id, "Cable")
-    row = (await db.execute(text("""
-        SELECT id, asset_code, fiber_count FROM net_cables
-        WHERE id = :id AND tenant_id = :tid AND deleted_at IS NULL AND design_id IS NULL
+    row = (await db.execute(text(f"""
+        SELECT id, asset_code, fiber_count, fibres_per_tube FROM net_cables
+        WHERE id = :id AND tenant_id = :tid AND deleted_at IS NULL AND design_id IS NULL {'FOR UPDATE' if lock else ''}
     """), {"id": cid, "tid": tid})).first()
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Cable not found")
@@ -268,12 +268,22 @@ async def list_fibres(db: AsyncSession, tid: uuid.UUID, cable_id: str) -> list[F
     cable = await _live_cable(db, tid, cable_id)
     stored = {r.fiber_no: {"status": r.status} for r in (await db.execute(text(
         "SELECT fiber_no, status FROM net_fibers WHERE cable_id = :id"), {"id": cable.id})).all()}
-    return [FibreOut(**f) for f in fibres_for(cable.fiber_count, stored)]
+    ends: dict[int, list[dict]] = {}
+    for row in (await db.execute(text("""
+        SELECT e.fiber_no, e.side, a.asset_code, p.port_label
+        FROM net_fiber_ends e LEFT JOIN net_ports p ON p.id = e.port_id
+        LEFT JOIN net_splices s ON s.id = e.splice_id
+        JOIN net_assets a ON a.id = coalesce(p.asset_id, s.asset_id)
+        WHERE e.cable_id = :i AND e.tenant_id = :t AND a.tenant_id = :t AND a.deleted_at IS NULL AND a.design_id IS NULL
+        ORDER BY e.fiber_no, e.side
+    """), {"i": cable.id, "t": tid})).all():
+        ends.setdefault(row.fiber_no, []).append({"side": row.side, "asset_code": row.asset_code, "port": row.port_label})
+    return [FibreOut(**f, ends=ends.get(f["fiber_no"], [])) for f in fibres_for(cable.fiber_count, stored, cable.fibres_per_tube)]
 
 
 async def set_fibre_status(db: AsyncSession, tid: uuid.UUID, caller: Any, cable_id: str,
                            fiber_no: int, new_status: str) -> FibreOut:
-    cable = await _live_cable(db, tid, cable_id)
+    cable = await _live_cable(db, tid, cable_id, lock=True)
     if not cable.fiber_count or not 1 <= fiber_no <= cable.fiber_count:
         raise HTTPException(status.HTTP_404_NOT_FOUND,
                             f"{cable.asset_code} has no fibre {fiber_no}" if cable.fiber_count

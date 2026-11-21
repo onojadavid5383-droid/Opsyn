@@ -1,0 +1,34 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.5 C:/Users/David/Desktop/Devop/gis/.worktrees/opsyn-infra-field-collection/.if-tools/assignment-ui/98d04879861c4892/frontend
+
+ ❯ src/features/field-collection/CollectionAssignmentsPage.test.tsx (8 tests | 1 failed) 16577ms
+   ❯ coordinator collection assignments (8)
+     × retries the exact frozen body and key after an uncertain response 5108ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/field-collection/CollectionAssignmentsPage.test.tsx > coordinator collection assignments > retries the exact frozen body and key after an uncertain response
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ src/features/field-collection/CollectionAssignmentsPage.test.tsx:82:3
+     80|   });
+     81|
+     82|   it('retries the exact frozen body and key after an uncertain respons…
+       |   ^
+     83|     api.issue.mockRejectedValueOnce(new Error('The response was uncert…
+     84|     const user = userEvent.setup(); mount(); await fill(user);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 8 passed (9)
+      Tests  1 failed | 41 passed (42)
+   Start at  15:53:18
+   Duration  80.85s (tests 42%, environment 24%, import 15%, setup 13%, transform 6%)
+
+    Isolate  9 workers spawned · ~2.50s startup each (spawn + environment, per file)
+             at least ~19.97s faster with isolate: false — reuses workers across files instead of one per file
+

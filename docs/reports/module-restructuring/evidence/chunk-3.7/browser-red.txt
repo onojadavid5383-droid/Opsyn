@@ -1,0 +1,43 @@
+INFO  [alembic.runtime.migration] Running downgrade 0127 -> 0126, One pending variation per field submission, not per design (chunk 3.7).
+0126
+
+Running 1 test using 1 worker
+
+  x  1 [chromium] › e2e\reference-journey.e2e.ts:31:1 › reference journey: live plant reused, reviewed, released, changed in the field, accepted and published once (1.2m)
+
+
+  1) [chromium] › e2e\reference-journey.e2e.ts:31:1 › reference journey: live plant reused, reviewed, released, changed in the field, accepted and published once 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 201
+    Received: 500
+
+      132 |     const raised = page.waitForResponse(r => /\/variation$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST');
+      133 |     await form.getByRole('button', { name: 'Raise variation' }).click();
+    > 134 |     expect((await raised).status()).toBe(201);
+          |                                     ^
+      135 |     await expect(item.getByLabel('Variation')).toContainText('is in review', { timeout: 30_000 });
+      136 |   };
+      137 |   const routeItem = field.getByRole('listitem', { name: /^Cable route/ });
+        at raiseFor (C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\e2e\reference-journey.e2e.ts:134:37)
+        at C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\e2e\reference-journey.e2e.ts:140:3
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    e2e\.artifacts\test-results\reference-journey.e2e.ts-r-68e4d-accepted-and-published-once-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: e2e\.artifacts\test-results\reference-journey.e2e.ts-r-68e4d-accepted-and-published-once-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    e2e\.artifacts\test-results\reference-journey.e2e.ts-r-68e4d-accepted-and-published-once-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace e2e\.artifacts\test-results\reference-journey.e2e.ts-r-68e4d-accepted-and-published-once-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chromium] › e2e\reference-journey.e2e.ts:31:1 › reference journey: live plant reused, reviewed, released, changed in the field, accepted and published once 
+INFO  [alembic.runtime.migration] Running upgrade 0126 -> 0127, One pending variation per field submission, not per design (chunk 3.7).
+0127 (head)

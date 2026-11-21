@@ -1,0 +1,1 @@
+Verified one connection, three expected audit events, restored permission and unchanged retained evidence.

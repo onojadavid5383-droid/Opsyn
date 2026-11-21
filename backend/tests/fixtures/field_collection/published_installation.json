@@ -1,0 +1,32 @@
+{
+  "tenant_id": "00000000-0000-0000-0000-000000000001",
+  "schema_id": "00000000-0000-0000-0000-000000000002",
+  "version_id": "00000000-0000-0000-0000-000000000003",
+  "version_number": 1,
+  "title": "PCC box installation",
+  "field_snapshot": [
+    {
+      "id": "00000000-0000-0000-0000-000000000011",
+      "tenant_id": "00000000-0000-0000-0000-000000000001",
+      "schema_id": "00000000-0000-0000-0000-000000000002",
+      "field_key": "box_id", "label": "Box identifier", "field_type": "string",
+      "display_order": 0, "is_required": true, "is_unique": false, "is_readonly": false,
+      "is_hidden": false, "default_value": null, "validation_rules": {}, "options": null,
+      "conditional_logic": null, "role_visibility": null, "role_editable": null,
+      "stage_visible_from": null, "stage_required_at": null, "department_owner": null,
+      "placeholder": null, "help_text": "Record the installed box label.", "width": "full",
+      "section_group": null, "schema_version_id": null, "created_by": null,
+      "created_at": "2026-11-11T00:00:00+00:00", "updated_at": "2026-11-11T00:00:00+00:00"
+    },
+    {"field_key": "outputs", "label": "Customer outputs", "field_type": "integer", "display_order": 1, "is_required": true},
+    {"field_key": "loss", "label": "Measured loss", "field_type": "float", "display_order": 2},
+    {"field_key": "installed_on", "label": "Installation date", "field_type": "date", "display_order": 3},
+    {"field_key": "position", "label": "GPS position", "field_type": "coordinates", "display_order": 4, "is_required": true},
+    {"field_key": "photo", "label": "Installation photo", "field_type": "image", "display_order": 5, "is_required": true},
+    {"field_key": "condition", "label": "Reported condition", "field_type": "enum", "display_order": 6,
+      "options": [{"value": "good", "label": "Good"}, {"value": "review", "label": "Needs review"}]},
+    {"field_key": "tests", "label": "Tests performed", "field_type": "multiselect", "display_order": 7,
+      "options": [{"value": "power", "label": "Power"}, {"value": "continuity", "label": "Continuity"}]},
+    {"field_key": "report", "label": "Test report", "field_type": "file", "display_order": 8}
+  ]
+}

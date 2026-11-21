@@ -1,0 +1,49 @@
+
+ RUN  v5.0.5 C:/Users/David/Desktop/Devop/gis/.worktrees/opsyn-infra-field-collection/.if-tools/assignment-ui-guard/4154ed028ed9454c/frontend
+
+ ❯ src/features/field-collection/CollectionAssignmentsPage.test.tsx (9 tests | 1 failed) 10664ms
+   ❯ coordinator collection assignments (9)
+     × retries the exact frozen body and key after an uncertain response 2571ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 passed (9)
+   Start at  16:02:09
+   Duration  17.19s (tests 64%, transform 12%, environment 11%, import 9%, setup 4%)
+
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/field-collection/CollectionAssignmentsPage.test.tsx > coordinator collection assignments > retries the exact frozen body and key after an uncertain response
+AssertionError: expected { …(12) } to deeply equal { …(12) }
+
+- Expected
++ Received
+
+@@ -2,11 +2,11 @@
+    "assigned_user_id": "collector",
+    "central_actor_id": 123,
+    "code_field": "box_id",
+    "connection_id": "connection",
+    "design_id": "design",
+-   "idempotency_key": "7099e9ec-6167-43f7-ad1b-05ae0c2fb0b0",
++   "idempotency_key": "3eacf927-27d5-43d4-b1f6-920ce0f4ce3a",
+    "max_accuracy_m": 10,
+    "position_field": "position",
+    "reference_field": "work_item_ref",
+    "reviewer_user_id": "reviewer",
+    "schema_version_id": "version",
+
+ ❯ src/features/field-collection/CollectionAssignmentsPage.test.tsx:96:40
+     94|     await screen.findByRole('heading', { name: 'Collection assignment:…
+     95|     expect(api.issue).toHaveBeenCalledTimes(2);
+     96|     expect(api.issue.mock.calls[1][0]).toEqual(api.issue.mock.calls[0]…
+       |                                        ^
+     97|   }, 10000); // Includes selection, two dialogs, dismissal and same-re…
+     98|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

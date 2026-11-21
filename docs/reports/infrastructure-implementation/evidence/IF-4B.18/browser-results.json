@@ -1,0 +1,28 @@
+{
+  "journeys": [
+    {
+      "journey": "approved create/reuse/pause/reuse-without-reactivation/enable persists after reload",
+      "passed": true
+    },
+    {
+      "journey": "removed mapping and arbitrary origin denied; unassigned admin cannot read assigned work",
+      "passed": true
+    },
+    {
+      "journey": "unauthorized actual UI and direct profile/list/create/transfer requests are denied",
+      "passed": true
+    },
+    {
+      "journey": "explicit existing RBAC override grants staff access; revocation hides prior cached metadata",
+      "passed": true
+    }
+  ],
+  "failures": 0,
+  "skipped": 0,
+  "real_login_backend_and_database": true,
+  "controlled_provider_transport": true,
+  "browser": "156.0.8078.4",
+  "headless": true,
+  "narrow_overflow": false,
+  "physical_client_claimed": false
+}

@@ -1,0 +1,10 @@
+{
+  "exit_code": 0,
+  "scripts": [
+    "integrate_connections.py",
+    "prepare_connections_browser.py",
+    "prepare_connections_regressions.py",
+    "browser_connections.py",
+    "verify_connections.py"
+  ]
+}

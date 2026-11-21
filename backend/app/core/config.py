@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     APP_NAME:    str  = "Opsyn"
     ENVIRONMENT: str  = "development"
     DEBUG:       bool = False
+    # Trusted operator JSON containing approved profiles/policies and secret
+    # references. Empty disables collection routes; no credentials in this file.
+    FIELD_COLLECTION_CONFIG_FILE: str = ""
     # Operator-managed authority; tenant roles cannot grant platform access.
     # Environment value is a JSON array of existing user UUIDs. Empty denies all.
     PLATFORM_ADMIN_USER_IDS: list[UUID] = Field(default_factory=list)

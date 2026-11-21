@@ -27,7 +27,7 @@ MAPPINGS = [Mapping("m1", "asset", "FDT", "fdt"),
             Mapping("m2", "asset", "FAT", "fat8", attribute_match={"splitter_ratio": "1:8"}, order=1),
             Mapping("m3", "asset", "FAT", "fat9", attribute_match={"splitter_ratio": "1:9"}, order=2),
             Mapping("m4", "cable", "BOX_TO_BOX", "b2b12", fiber_count=12, order=3)]
-CLASSES = [LengthClass("c50", "DROP", "drop50", Decimal(50)), LengthClass("c100", "DROP", "drop100", Decimal(100))]
+CLASSES = [LengthClass("c50", "DROP", "drop50", Decimal(50), min_spare_m=Decimal(5)), LengthClass("c100", "DROP", "drop100", Decimal(100), min_spare_m=Decimal(5))]
 
 
 def rows(cables=None, assets=None):
@@ -140,3 +140,35 @@ def test_without_a_catalogue_nothing_is_priced_and_everything_is_named():
     got = price(r, r.lines(), Catalogue({}, [], [], {}), [], [])
     assert got.lines == [] and got.amount == 0
     assert {w["feature_type"] for w in got.warnings if w["code"] == "UNMAPPED"} == {"FDT", "FAT", "CLOSURE", "BOX_TO_BOX", "DROP"}
+
+
+def test_class_allowance_replaces_engineering_allowance():
+    got = by_key(run(classes=[LengthClass("c50", "DROP", "drop50", Decimal(50))]))
+    assert got["price|derived|drop50"].quantity == 2  # 41 and 46 both fit; engineering loops are not added
+
+
+def test_bulk_fallback_uses_route_plus_its_spare_and_notifies():
+    classes = [LengthClass("small", "BOX_TO_BOX", "drop50", Decimal(50)),
+               LengthClass("bulk", "BOX_TO_BOX", "b2b12", None, min_spare_m=Decimal(3))]
+    got = run(classes=classes)
+    line = by_key(got)["price|derived|b2b12"]
+    assert line.quantity == Decimal("91.40")  # 88.40 route + 3 spare, not the design's 10 m slack
+    assert line.total == Decimal("32012.85")
+    assert any(w["code"] == "CABLE_BULK_FALLBACK" for w in got.warnings)
+
+
+def test_wrong_class_unit_is_not_priced():
+    got = run(classes=[LengthClass("wrong", "DROP", "b2b12", Decimal(100))])
+    assert sum(w["code"] == "INVALID_CABLE_UNIT" for w in got.warnings) == 2
+    assert not any(s.feature_id in ("c2", "c3") for ln in got.lines for s in ln.sources)
+
+
+def test_asbuilt_prices_installed_length_without_adding_design_allowances():
+    actual = rows(cables=[{"id": "c1", "cable_category": "BOX_TO_BOX", "fiber_count": 12,
+                           "route_length_m": "80", "installed_length_m": "94.49",
+                           "source_asset_id": "a2", "installation_type": "AERIAL"}])
+    actual.installed = True
+    assert not any(ln.origin == "allowance" for ln in actual.lines())
+    line = by_key(run(actual))["price|derived|b2b12"]
+    assert line.quantity == Decimal("94.49")
+    assert line.total == Decimal("33095.12")  # 94.49 * 350.25, rounded to cents

@@ -1,0 +1,39 @@
+Traceback (most recent call last):
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\docs\reports\infrastructure-implementation\pilot\browser_workspace.py", line 247, in <module>
+    main()
+    ~~~~^^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\docs\reports\infrastructure-implementation\pilot\browser_workspace.py", line 117, in main
+    collector, collector_token = login(browser, 'collector')
+                                 ~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\docs\reports\infrastructure-implementation\pilot\browser_workspace.py", line 93, in login
+    page.wait_for_url(lambda url: not url.path.endswith('/login'))
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\.if-tools\python-browser\playwright\sync_api\_generated.py", line 21446, in wait_for_url
+    self._sync(
+    ~~~~~~~~~~^
+        self._impl_obj.wait_for_url(
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+        )
+        ^
+    )
+    ^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\.if-tools\python-browser\playwright\_impl\_sync_base.py", line 111, in _sync
+    return task.result()
+           ~~~~~~~~~~~^^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\.if-tools\python-browser\playwright\_impl\_page.py", line 592, in wait_for_url
+    return await self._main_frame.wait_for_url(**locals_to_params(locals()))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\.if-tools\python-browser\playwright\_impl\_frame.py", line 286, in wait_for_url
+    if url_matches(self._page._browser_context._base_url, self.url, url):
+       ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\.if-tools\python-browser\playwright\_impl\_helper.py", line 170, in url_matches
+    return match(url_string)
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\.if-tools\python-browser\playwright\_impl\_impl_to_api_mapping.py", line 140, in wrapper_func
+    return handler(
+        *list(map(lambda a: self.from_maybe_impl(a), args))[:arg_count]
+    )
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\docs\reports\infrastructure-implementation\pilot\browser_workspace.py", line 93, in <lambda>
+    page.wait_for_url(lambda url: not url.path.endswith('/login'))
+                                      ^^^^^^^^
+AttributeError: 'str' object has no attribute 'path'

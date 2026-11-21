@@ -1,0 +1,34 @@
+{
+  "tests/unit/test_field_collection_central.py": {
+    "before": "39862fa8a32bf1888d4225912182bff05affd29776fa51fba1affd15f1c08430",
+    "after": "942e0d87036c1cc03862510d22378a8e2902009c95c9682e2a0fa3a0ee54a865"
+  },
+  "tests/unit/test_field_collection_credentials.py": {
+    "before": "5d7681a1c80aad83b6d21b1891fd4df51f50961d0411098622e460ab287dda8d",
+    "after": "f6f37d4a08f2e48df60c5e26b7e06a4d7754610e6cc85c257430bee852592114"
+  },
+  "tests/unit/test_field_collection_delivery.py": {
+    "before": "e0c782dc551f5fc2c6fc3a84bea8d6a4a2b84a099d949f906e32d215c9d379a5",
+    "after": "9901c12cef4f7b56217aca29227e20b149dbf2e23506548efba9e7c76da7ccc6"
+  },
+  "tests/unit/test_field_collection_discovery.py": {
+    "before": "5cff6c88cab3bfab782d5f36f8d26df6f2af5a87b85933d35ef6a163970cbdc2",
+    "after": "2b5d3082ea8738dabc84fb279393f93f86053eaa9a26196599d5dd5e683aa0bf"
+  },
+  "tests/unit/test_field_collection_intake.py": {
+    "before": "7c799c82f34260f4c75d3287ed490b3544526dc54b9bd8378f06b4b8461b29a0",
+    "after": "b1d194c10b445bad0a99302c053c91092fa6dc01b1be82c7bb424de937b7d0a7"
+  },
+  "tests/unit/test_field_collection_issuance.py": {
+    "before": "a6e4b464d8b6f4b1fee023259a6f549f63c1aae3612faa7f505196c4e83a4eac",
+    "after": "7475912956982517c5a4ae9b1c6b6d26afd69d25b5af0afaa4948a5877e3bf65"
+  },
+  "tests/unit/test_field_collection_receipts.py": {
+    "before": "b6a123aebba6b196a450ca2c7b5594072e989216415264fe5ccb97ab27707b1a",
+    "after": "808ad034ed3e6ab3579aa54696cc9aebec9f2caab579dcccdd9174c07a9c04ba"
+  },
+  "tests/unit/test_field_collection_validator_resources.py": {
+    "before": "1a766ed02315a801483ceae1b1f93ff2b9b0899e2553b104ea186286d8c3ae14",
+    "after": "77af01b53425a7d69059d4b8e93ea1fd909d15854c042e40a9ee3d882b0d363d"
+  }
+}

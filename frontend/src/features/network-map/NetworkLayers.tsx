@@ -5,6 +5,8 @@
 //                    (?rev= the registry revision — a write moves it and the
 //                    source re-fetches; nothing stale is ever drawn)
 // Layers, bottom → top:
+//   net-duct           civil ducts (chunk 5.2): brown, dashed -- under the cables they carry; from street zoom
+//   net-duct-select    brand halo under the selected duct
 //   net-cable-casing   white under-stroke
 //   net-cable          category colour / width (faulty = red)
 //   net-cable-fault    white dashes over faulty cables
@@ -22,16 +24,20 @@ import type { GisLayerRegistry, NetAssetType, NetCableCategory, NetLifecycleStat
 import { tileUrlTemplate } from '../../api/network.api';
 import { useMapInstance } from './mapContext';
 import { addMarkerImages } from './markerImages';
+import { liveEquipmentIcon } from './equipmentStyle';
 import { overlayBefore } from './mapMath';
 import {
-  ASSET_TYPES, CABLE_CATEGORIES, FAULT_COLOR, SELECT_COLOR, assetIconExpr, assetIconSizeExpr, assetSortExpr,
+  ASSET_TYPES, CABLE_CATEGORIES, FAULT_COLOR, SELECT_COLOR, assetIconSizeExpr, assetSortExpr,
   cableCasingWidthExpr, cableColorExpr, cableWidth, cableWidthExpr, inListFilter,
 } from './symbology';
 
 export const SOURCE_ID = 'network';
 export const ASSET_LAYER = 'net-assets';
 export const CABLE_LAYER = 'net-cable';
-const LAYER_IDS = ['net-cable-casing', CABLE_LAYER, 'net-cable-fault', 'net-cable-select', 'net-asset-select', 'net-asset-capacity', ASSET_LAYER];
+export const DUCT_LAYER = 'net-duct';
+/** Ducts are civil works: an earth brown, and dashed so colour is never the only signal */
+export const DUCT_COLOR = '#8B5A2B';
+const LAYER_IDS = ['net-duct-select', DUCT_LAYER, 'net-cable-casing', CABLE_LAYER, 'net-cable-fault', 'net-cable-select', 'net-asset-select', 'net-asset-capacity', ASSET_LAYER];
 
 // Capacity view (Phase 3): a ring from the tile's util_pct — amber from the
 // warning threshold, red and thicker from the critical one
@@ -42,6 +48,7 @@ export interface PickedAsset {
   id: string;
   asset_code: string;
   asset_type: NetAssetType;
+  equipmentKey?: string;
   name: string;
   lifecycle_status: NetLifecycleStatus;
   lngLat: [number, number];
@@ -59,7 +66,18 @@ export interface PickedCable {
   route_method: string;
   lngLat: [number, number];
 }
-export type Picked = PickedAsset | PickedCable;
+export interface PickedDuct {
+  kind: 'duct';
+  id: string;
+  asset_code: string;
+  lifecycle_status: NetLifecycleStatus;
+  size_mm: number | null;
+  subduct_count: number;
+  cables: number;
+  length_m: number | null;
+  lngLat: [number, number];
+}
+export type Picked = PickedAsset | PickedCable | PickedDuct;
 
 function toPicked(f: MapGeoJSONFeature, click: [number, number]): Picked {
   const p = f.properties as Record<string, string | number | null>;
@@ -68,7 +86,16 @@ function toPicked(f: MapGeoJSONFeature, click: [number, number]): Picked {
     return {
       kind: 'asset', id: String(p.id), asset_code: String(p.asset_code),
       asset_type: p.asset_type as NetAssetType, name: String(p.name ?? ''),
+      equipmentKey: typeof p.equipment_key === 'string' ? p.equipment_key : undefined,
       lifecycle_status: p.lifecycle_status as NetLifecycleStatus, lngLat: coords,
+    };
+  }
+  if (f.layer.id === DUCT_LAYER) {
+    return {
+      kind: 'duct', id: String(p.id), asset_code: String(p.asset_code),
+      lifecycle_status: p.lifecycle_status as NetLifecycleStatus,
+      size_mm: p.size_mm == null ? null : Number(p.size_mm), subduct_count: Number(p.subduct_count ?? 1),
+      cables: Number(p.cables ?? 0), length_m: p.length_m == null ? null : Number(p.length_m), lngLat: click,
     };
   }
   return {
@@ -121,6 +148,21 @@ export function NetworkLayers({
       const cables = registry.tiles.source_layers.cables;
       const assets = registry.tiles.source_layers.assets;
       const before = overlayBefore(map);
+      // A server from before chunk 5.2 sends no duct layer: then there is nothing to draw
+      const ducts = registry.tiles.source_layers.ducts;
+      if (ducts) {
+        map.addLayer({
+          id: 'net-duct-select', type: 'line', source: SOURCE_ID, 'source-layer': ducts,
+          filter: ['==', ['get', 'id'], ''],
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': SELECT_COLOR, 'line-opacity': 0.45, 'line-width': 10 },
+        }, before);
+        map.addLayer({
+          id: DUCT_LAYER, type: 'line', source: SOURCE_ID, 'source-layer': ducts,
+          layout: { 'line-join': 'round' },
+          paint: { 'line-color': DUCT_COLOR, 'line-width': 3, 'line-dasharray': [2, 1.2] },
+        }, before);
+      }
       map.addLayer({
         id: 'net-cable-casing', type: 'line', source: SOURCE_ID, 'source-layer': cables,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
@@ -129,7 +171,10 @@ export function NetworkLayers({
       map.addLayer({
         id: CABLE_LAYER, type: 'line', source: SOURCE_ID, 'source-layer': cables,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': cableColorExpr, 'line-width': cableWidthExpr },
+        paint: {
+          'line-color': ['case', ['==', ['get', 'lifecycle_status'], 'PLANNED'], '#526577', cableColorExpr],
+          'line-width': cableWidthExpr,
+        },
       }, before);
       // Faulty cables are red AND broken by white gaps — colour is never the only signal
       map.addLayer({
@@ -161,7 +206,7 @@ export function NetworkLayers({
       map.addLayer({
         id: ASSET_LAYER, type: 'symbol', source: SOURCE_ID, 'source-layer': assets,
         layout: {
-          'icon-image': assetIconExpr,
+          'icon-image': liveEquipmentIcon,
           'icon-size': assetIconSizeExpr,
           'icon-allow-overlap': true,
           'icon-ignore-placement': true,
@@ -198,6 +243,10 @@ export function NetworkLayers({
     for (const id of ['net-cable-casing', CABLE_LAYER]) map.setFilter(id, inListFilter('cable_category', cats));
     map.setFilter('net-cable-select', ['all', inListFilter('cable_category', cats), ['==', ['get', 'id'], selectedId ?? '']]);
     map.setFilter('net-cable-fault', ['all', inListFilter('cable_category', cats), ['==', ['get', 'lifecycle_status'], 'FAULTY']]);
+    if (map.getLayer(DUCT_LAYER)) {
+      map.setLayoutProperty(DUCT_LAYER, 'visibility', hidden.includes('DUCT') ? 'none' : 'visible');
+      map.setFilter('net-duct-select', ['==', ['get', 'id'], hidden.includes('DUCT') ? '' : selectedId ?? '']);
+    }
   }, [map, ready, hidden, selectedId]);
 
   // ── Trace dimming and capacity rings ─────────────────────
@@ -206,6 +255,7 @@ export function NetworkLayers({
     map.setPaintProperty(ASSET_LAYER, 'icon-opacity', dimmed ? 0.3 : 1);
     map.setPaintProperty(CABLE_LAYER, 'line-opacity', dimmed ? 0.25 : 1);
     map.setPaintProperty('net-cable-casing', 'line-opacity', dimmed ? 0.3 : 0.9);
+    if (map.getLayer(DUCT_LAYER)) map.setPaintProperty(DUCT_LAYER, 'line-opacity', dimmed ? 0.25 : 1);
     map.setLayoutProperty('net-asset-capacity', 'visibility', showCapacity ? 'visible' : 'none');
     const pct: ExpressionSpecification = ['coalesce', ['get', 'util_pct'], -1];
     map.setFilter('net-asset-capacity', ['all',
@@ -234,15 +284,16 @@ export function NetworkLayers({
 
   useEffect(() => {
     if (!ready || !interactive) return;
-    const pickable = [ASSET_LAYER, CABLE_LAYER];
+    const pickable = [ASSET_LAYER, CABLE_LAYER, ...(map.getLayer(DUCT_LAYER) ? [DUCT_LAYER] : [])];
     const hit = (e: MapMouseEvent) => {
       const { x, y } = e.point;
       return map.queryRenderedFeatures([[x - 6, y - 6], [x + 6, y + 6]], { layers: pickable });
     };
     const onClick = (e: MapMouseEvent) => {
       const features = hit(e);
-      // Assets win over the cables passing under them
-      const f = features.find(ft => ft.layer.id === ASSET_LAYER) ?? features[0];
+      // Assets win over the cables passing under them, and cables over the ducts they run in
+      const f = features.find(ft => ft.layer.id === ASSET_LAYER) ?? features.find(ft => ft.layer.id === CABLE_LAYER)
+        ?? features[0];
       onPick(f ? toPicked(f, [e.lngLat.lng, e.lngLat.lat]) : null);
     };
     const onMove = (e: MapMouseEvent) => {

@@ -1,0 +1,23 @@
+ Container opsyn-mr-ci-test-redis-1 Running 
+ Container opsyn-mr-ci-test-db-1 Running 
+ Container opsyn-mr-ci-test-db-1 Waiting 
+ Container opsyn-mr-ci-test-redis-1 Waiting 
+ Container opsyn-mr-ci-test-redis-1 Healthy 
+ Container opsyn-mr-ci-test-db-1 Healthy 
+ Container opsyn-mr-ci-tests-run-639b749efec3 Creating 
+ Container opsyn-mr-ci-tests-run-639b749efec3 Created 
+== upgrade
+INFO  [alembic.runtime.migration] Running upgrade 0126 -> 0127, One pending variation per field submission, not per design (chunk 3.7).
+0127 (head)
+== green
+..................                                                       [100%]
+18 passed in 13.69s
+== downgrade/upgrade
+INFO  [alembic.runtime.migration] Running downgrade 0127 -> 0126, One pending variation per field submission, not per design (chunk 3.7).
+0126
+INFO  [alembic.runtime.migration] Running upgrade 0126 -> 0127, One pending variation per field submission, not per design (chunk 3.7).
+0127 (head)
+== index
+uq_approval_requests_tenant_id | CREATE UNIQUE INDEX uq_approval_requests_tenant_id ON public.approval_requests USING btree (tenant_id, id)
+uq_approval_requests_pending_subject | CREATE UNIQUE INDEX uq_approval_requests_pending_subject ON public.approval_requests USING btree (design_id, subject_type) WHERE (((status)::text = 'PENDING'::text) AND ((subject_type)::text <> 'VARIATION'::text))
+uq_approval_requests_pending_variation | CREATE UNIQUE INDEX uq_approval_requests_pending_variation ON public.approval_requests USING btree (subject_id) WHERE (((status)::text = 'PENDING'::text) AND ((subject_type)::text = 'VARIATION'::text))

@@ -1,0 +1,36 @@
+{
+  "external_changes_preserved": {
+    "app/modules/deployment/service.py": {
+      "tested_sha256": "de3303ea8af2a1086e63b6cf1184553ebd4e28a384c7a41d37105a2c3570dd79",
+      "live_sha256": "a722880fa5ac856a9858728b64880968d11be62767a0bf6c2dc67b6eb6136343"
+    },
+    "app/modules/field_collection/delivery.py": {
+      "tested_sha256": "9b004b15aa54e6bbbb44e3f36ea283474ee9c04bb24a33c81d3541e6855a8059",
+      "live_sha256": "a33a5478c8c222773fa3332542f8ae441342b23092c08f14d6b3222c156027cc"
+    },
+    "app/modules/field_collection/deployment_bridge.py": {
+      "tested_sha256": "2a3dda7f5f8d7fc67875cb4387c71fd131df3d741b8bb85170c7f78709a0bb54",
+      "live_sha256": "4b6167b95f4de2e4271951c7403c2e48f2c59109777dee33195bb48a00c2e636"
+    },
+    "app/modules/field_collection/discovery.py": {
+      "tested_sha256": "c91e4bc818a8cdab19b3a658dc3ecaafdfa4740b8e6afd80ecf6de5549809d60",
+      "live_sha256": "e723f779225117fa643e0824f2afc92420c94f4b325b9622601141b358e893f5"
+    },
+    "app/modules/field_collection/intake.py": {
+      "tested_sha256": "450366f1a057e7d6b78408fb9b2ee6858050dd21acef2f8753c8e1be5dd00f20",
+      "live_sha256": "9e53d03ae2f6e169b1f4625ae28d42b3bf73972992b9e3681ec5539637969d92"
+    },
+    "app/modules/network/router.py": {
+      "tested_sha256": "a5aa6633db974148f33fd1b0be59a9a18324a37b8f0bd0c13c1e96aae30989b3",
+      "live_sha256": "706f3a0861c6152cbc408fe9863657bf5037666c82ec53214f591b74bc4b2f7f"
+    }
+  },
+  "field_collection_package_patch_reviewed_in_main": [
+    "app/modules/field_collection/delivery.py",
+    "app/modules/field_collection/deployment_bridge.py",
+    "app/modules/field_collection/discovery.py",
+    "app/modules/field_collection/intake.py"
+  ],
+  "canonical_adoption_and_verification_next": "IF-4B.21",
+  "other_workstream_overwritten": false
+}

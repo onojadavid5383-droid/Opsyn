@@ -17,6 +17,8 @@ import { useShellSlots } from '../../../layouts/ShellSlots';
 
 interface ToolbarProps {
   children?: ReactNode;
+  /** At the right end of the tool row: the design's version and status */
+  meta?:     ReactNode;
   editable:    boolean;
   validating:  boolean;
   drawer:      DesignDrawer;
@@ -25,6 +27,7 @@ interface ToolbarProps {
   onDrawer:    (drawer: DesignDrawer) => void;
   /** Present once the track is available; absent = shown as coming */
   onAutoDesign?:   () => void;
+  showAutoDesign?: boolean;
   onManualDesign?: () => void;
   /** An auto run in flight: its percentage, shown on the button */
   autoProgress?:   number | null;
@@ -37,7 +40,7 @@ interface ToolbarProps {
 }
 
 export function DesignToolbar({
-  editable, validating, drawer, issueCount, onValidate, onDrawer, onAutoDesign, onManualDesign, autoProgress = null, manualOn = false, onVersions, onReview, children,
+  editable, validating, drawer, issueCount, onValidate, onDrawer, onAutoDesign, showAutoDesign = true, onManualDesign, autoProgress = null, manualOn = false, onVersions, onReview, children, meta,
 }: ToolbarProps) {
   const toggle = (which: Exclude<DesignDrawer, null>) => onDrawer(drawer === which ? null : which);
   const { designToolbar: slot } = useShellSlots();
@@ -45,13 +48,13 @@ export function DesignToolbar({
     <div className={`${d.toolbar} ${slot ? d.toolbarDocked : ''}`} role="toolbar" aria-label="Design tools">
       <div className={d.toolbarActions}>
       <div className={d.tracks} role="group" aria-label="Build the design">
-        <button type="button" className={d.trackBtn} onClick={onAutoDesign}
+        {showAutoDesign && <button type="button" className={d.trackBtn} onClick={onAutoDesign}
           disabled={!onAutoDesign || (!editable && autoProgress === null)} aria-describedby={onAutoDesign ? undefined : 'dt-soon'}
           aria-pressed={drawer === 'auto'}>
           <Sparkles size={16} aria-hidden />
           <span>Auto design</span>
           {autoProgress !== null && <span className={d.trackRun} aria-label={`designing, ${autoProgress}%`}>{autoProgress}%</span>}
-        </button>
+        </button>}
         <button type="button" className={d.trackBtn} onClick={onManualDesign}
           disabled={!onManualDesign || !editable} aria-describedby={onManualDesign ? undefined : 'dt-soon'}
           aria-pressed={manualOn}>
@@ -59,9 +62,9 @@ export function DesignToolbar({
           <span>Manual design</span>
         </button>
       </div>
-      {(!onAutoDesign || !onManualDesign) && (
+      {((showAutoDesign && !onAutoDesign) || !onManualDesign) && (
         <span id="dt-soon" className={d.soon}>
-          {!onAutoDesign && !onManualDesign ? 'Auto and manual design arrive next'
+          {showAutoDesign && !onAutoDesign && !onManualDesign ? 'Auto and manual design arrive next'
             : !onManualDesign ? 'Manual design arrives next' : 'Auto design arrives next'}
         </span>
       )}
@@ -86,6 +89,7 @@ export function DesignToolbar({
         </button>
       )}
       </div>
+      {meta && <div className={d.toolbarMeta}>{meta}</div>}
       {children}
     </div>
   );

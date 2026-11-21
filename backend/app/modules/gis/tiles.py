@@ -28,7 +28,7 @@ from __future__ import annotations
 import re
 
 from app.modules.gis.layer_registry import (
-    ASSETS_SOURCE_LAYER, CABLES_SOURCE_LAYER, TILE_MAX_ZOOM, TILE_MIN_ZOOM,
+    ASSETS_SOURCE_LAYER, CABLES_SOURCE_LAYER, DUCTS_MIN_ZOOM, DUCTS_SOURCE_LAYER, TILE_MAX_ZOOM, TILE_MIN_ZOOM,
 )
 from app.modules.network.asset_types import (
     CONTAINED_MIN_ZOOM, asset_types_visible_at, cable_categories_visible_at,
@@ -68,6 +68,7 @@ def tile_params(tenant_id, z: int, x: int, y: int) -> dict:
         "asset_types": asset_types_visible_at(z),
         "cable_categories": cable_categories_visible_at(z),
         "show_contained": z >= CONTAINED_MIN_ZOOM,
+        "show_ducts": z >= DUCTS_MIN_ZOOM,
         "extent": MVT_EXTENT, "buffer": MVT_BUFFER,
         "margin": MVT_BUFFER / MVT_EXTENT,
     }
@@ -85,6 +86,21 @@ assets AS (
            a.id::text          AS id,
            a.asset_code,
            a.asset_type,
+           CASE
+             WHEN a.asset_type = 'FDT'
+               AND coalesce(ratio.ports, a.capacity::text) IN ('2', '4')
+               THEN '1x' || coalesce(ratio.ports, a.capacity::text)
+                    || CASE WHEN a.attributes->>'pon_architecture' = 'DUAL'
+                                 OR a.attributes->'dual' = 'true'::jsonb THEN ' dual' ELSE '' END || ' FDT'
+             WHEN a.asset_type = 'FAT' AND ratio.ports IN ('8', '9') THEN '1x' || ratio.ports || ' FAT'
+             WHEN a.asset_type = 'SPLITTER' AND
+               (ratio.ports = '16' OR a.attributes->>'output_ports' = '16' OR a.capacity = 16) THEN '1x16'
+             WHEN a.asset_type = 'POLE' AND a.attributes->>'material' = 'CONCRETE' THEN 'Concrete pole'
+             WHEN a.asset_type = 'POLE' AND a.attributes->>'material' = 'WOOD' THEN 'Wooden pole'
+             WHEN a.asset_type = 'POLE' AND a.attributes->>'material' = 'STEEL'
+               AND a.attributes->>'finish' = 'GALVANIZED' THEN 'Galvanized pole'
+             ELSE a.asset_type
+           END AS equipment_key,
            coalesce(a.name, '') AS name,
            a.lifecycle_status,
            a.creation_method,
@@ -94,6 +110,10 @@ assets AS (
            CASE WHEN {UTIL_CAPACITY} > 0 AND {UTIL_USED} IS NOT NULL
                 THEN round(100.0 * {UTIL_USED} / {UTIL_CAPACITY})::int END AS util_pct
     FROM bounds b, net_assets a
+    CROSS JOIN LATERAL (
+        SELECT substring(lower(coalesce(nullif(a.attributes->>'engine_splitter_type', ''),
+            nullif(a.attributes->>'splitter_ratio', ''), a.attributes->>'split_ratio')) from '1[x:]([0-9]+)') AS ports
+    ) ratio
     {UTIL_JOINS}
     WHERE a.tenant_id = :tid
       AND a.deleted_at IS NULL
@@ -117,25 +137,50 @@ cables AS (
     WHERE c.tenant_id = :tid
       AND c.deleted_at IS NULL
       AND c.design_id IS NULL
-      AND c.lifecycle_status = ANY(:live)
+      AND (c.lifecycle_status = ANY(:live) OR
+           (c.lifecycle_status = 'PLANNED' AND c.attributes->'map_placeholder' = 'true'::jsonb))
       AND c.cable_category = ANY(:cable_categories)
       AND c.geom && b.env_4326
+),
+ducts AS (
+    SELECT ST_AsMVTGeom(ST_Transform(u.geom, 3857), b.env_3857, :extent, :buffer, true) AS geom,
+           u.id::text          AS id,
+           u.asset_code,
+           coalesce(u.name, '') AS name,
+           u.lifecycle_status,
+           u.size_mm,
+           u.subduct_count,
+           u.ownership,
+           u.length_m::float8  AS length_m,
+           (SELECT count(*) FROM net_cable_ducts x WHERE x.duct_id = u.id)::int AS cables
+    FROM net_ducts u, bounds b
+    WHERE :show_ducts
+      AND u.tenant_id = :tid
+      AND u.deleted_at IS NULL
+      AND u.design_id IS NULL
+      AND u.lifecycle_status = ANY(:live)
+      AND u.geom && b.env_4326
 )
 SELECT
     coalesce((SELECT ST_AsMVT(assets, '{ASSETS_SOURCE_LAYER}', :extent, 'geom') FROM assets WHERE geom IS NOT NULL), ''::bytea)
  || coalesce((SELECT ST_AsMVT(cables, '{CABLES_SOURCE_LAYER}', :extent, 'geom') FROM cables WHERE geom IS NOT NULL), ''::bytea)
+ || coalesce((SELECT ST_AsMVT(ducts, '{DUCTS_SOURCE_LAYER}', :extent, 'geom') FROM ducts WHERE geom IS NOT NULL), ''::bytea)
 """
 
 # A digest that changes whenever any live-network row of the tenant is
 # created, changed or soft-deleted (all of which touch updated_at).
 # Connections are included: they change utilisation, which tiles carry.
 REVISION_SQL = """
-SELECT substr(md5(
+SELECT substr(md5('equipment-style-v1:' ||
     coalesce((SELECT max(updated_at)::text || count(*)::text FROM net_assets WHERE tenant_id = :tid AND design_id IS NULL), '')
     || '|' ||
     coalesce((SELECT max(updated_at)::text || count(*)::text FROM net_cables WHERE tenant_id = :tid AND design_id IS NULL), '')
     || '|' ||
     coalesce((SELECT max(updated_at)::text || count(*)::text FROM net_connections WHERE tenant_id = :tid AND design_id IS NULL), '')
+    || '|' ||
+    coalesce((SELECT max(updated_at)::text || count(*)::text FROM net_ducts WHERE tenant_id = :tid AND design_id IS NULL), '')
+    || '|' ||
+    coalesce((SELECT max(created_at)::text || count(*)::text FROM net_cable_ducts WHERE tenant_id = :tid), '')
 ), 1, 16)
 """
 
@@ -147,7 +192,9 @@ GROUP BY asset_type
 UNION ALL
 SELECT 'cable', cable_category, count(*)
 FROM net_cables
-WHERE tenant_id = :tid AND deleted_at IS NULL AND design_id IS NULL AND lifecycle_status = ANY(:live)
+WHERE tenant_id = :tid AND deleted_at IS NULL AND design_id IS NULL
+  AND (lifecycle_status = ANY(:live) OR
+       (lifecycle_status = 'PLANNED' AND attributes->'map_placeholder' = 'true'::jsonb))
 GROUP BY cable_category
 """
 
@@ -157,7 +204,9 @@ WITH live AS (
     WHERE tenant_id = :tid AND deleted_at IS NULL AND design_id IS NULL AND lifecycle_status = ANY(:live)
     UNION ALL
     SELECT geom FROM net_cables
-    WHERE tenant_id = :tid AND deleted_at IS NULL AND design_id IS NULL AND lifecycle_status = ANY(:live)
+    WHERE tenant_id = :tid AND deleted_at IS NULL AND design_id IS NULL
+      AND (lifecycle_status = ANY(:live) OR
+           (lifecycle_status = 'PLANNED' AND attributes->'map_placeholder' = 'true'::jsonb))
 ),
 ext AS (SELECT ST_Extent(geom) AS e, count(*) AS n FROM live)
 SELECT ST_XMin(e) AS min_lng, ST_YMin(e) AS min_lat, ST_XMax(e) AS max_lng, ST_YMax(e) AS max_lat, n

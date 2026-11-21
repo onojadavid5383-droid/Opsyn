@@ -1,0 +1,23 @@
+{
+  "error_type": "InsufficientPrivilegeError",
+  "sqlstate": "42501",
+  "constraint": null,
+  "message": "permission denied for table publication_jobs",
+  "frames": [
+    {
+      "file": "/if_work/backend/app/modules/field_collection/router.py",
+      "line": 74,
+      "function": "publish"
+    },
+    {
+      "file": "/if_work/backend/app/modules/field_collection/publication.py",
+      "line": 213,
+      "function": "publish_prepared"
+    },
+    {
+      "file": "/if_work/backend/app/modules/field_collection/publication.py",
+      "line": 54,
+      "function": "_job"
+    }
+  ]
+}

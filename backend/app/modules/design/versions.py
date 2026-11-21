@@ -42,8 +42,13 @@ from app.modules.design import audit
 from app.modules.design.models import Design, DesignVersion
 
 FORMAT = 2
-TABLES = ("net_assets", "net_cables", "net_connections")
+TABLES = ("net_assets", "net_ducts", "net_cables", "net_connections")
+# Chunk 5.2: what the design's own cables run through and its own boxes are mounted on. These rows carry no design_id;
+# they belong to their cable / asset, so they are kept with them (by the owner's design).
+RELATIONS = {"net_cable_ducts": ("cable_id", "net_cables", "duct_id", "net_ducts"),
+             "net_supports": ("asset_id", "net_assets", "host_asset_id", "net_assets")}
 GEOM = {"net_assets": ("geom", "design_geom", "asbuilt_geom"), "net_cables": ("geom", "design_geom", "asbuilt_geom"),
+        "net_ducts": ("geom", "design_geom", "asbuilt_geom"), "net_cable_ducts": (), "net_supports": (),
         "net_connections": (),
         "design_inputs": ("geom",),
         "design_asset_refs": (),                       # reuses of live assets (0112, chunk 1.4)
@@ -53,6 +58,7 @@ NO_SOFT_DELETE = ("design_inputs", "design_asset_refs", *BOQ_CHOICES)
 MOVED_M = 0.5
 ASSET_FIELDS = ("name", "capacity", "used_capacity", "lifecycle_status", "attributes", "parent_id")
 CABLE_FIELDS = ("name", "fiber_count", "route_method", "lifecycle_status", "attributes")
+DUCT_FIELDS = ("name", "size_mm", "subduct_count", "ownership", "lifecycle_status", "attributes")
 
 
 def _bad(msg: str, code: int = status.HTTP_422_UNPROCESSABLE_ENTITY) -> HTTPException:
@@ -68,18 +74,28 @@ async def _rows(db: AsyncSession, table: str, design_id: uuid.UUID) -> list[dict
                                   {"d": design_id})).scalars())
 
 
+async def _relation_rows(db: AsyncSession, table: str, design_id: uuid.UUID) -> list[dict[str, Any]]:
+    own, owners, _, _ = RELATIONS[table]
+    return list((await db.execute(text(f"""
+        SELECT to_jsonb(r) FROM {table} r JOIN {owners} o ON o.id = r.{own}
+        WHERE o.design_id = :d AND o.deleted_at IS NULL ORDER BY r.id
+    """), {"d": design_id})).scalars())
+
+
 async def take(db: AsyncSession, design: Design) -> tuple[bytes, dict[str, int]]:
     """The design's whole current state, compressed, and what it holds."""
     payload: dict[str, Any] = {"format": FORMAT}
     for t in (*TABLES, "design_inputs", "design_asset_refs", *BOQ_CHOICES):
         payload[t.replace("net_", "")] = await _rows(db, t, design.id)
+    for t in RELATIONS:
+        payload[t.replace("net_", "")] = await _relation_rows(db, t, design.id)
     payload["boundary"] = (await db.execute(text("SELECT encode(ST_AsEWKB(boundary), 'hex') FROM designs WHERE id = :d"),
                                             {"d": design.id})).scalar_one()
     payload["engine_config"] = design.engine_config or {}
     payload["boq_allowances"] = design.boq_allowances or {}         # the BOQ rules this version is counted with (2.2)
     counts = {"assets": len(payload["assets"]), "cables": len(payload["cables"]),
               "connections": len(payload["connections"]), "inputs": len(payload["design_inputs"]),
-              "reuses": len(payload["design_asset_refs"])}
+              "reuses": len(payload["design_asset_refs"]), "ducts": len(payload["ducts"])}
     for a in payload["assets"]:
         counts[a["asset_type"]] = counts.get(a["asset_type"], 0) + 1
     counts["cable_m"] = round(sum(float(c.get("length_m") or 0) for c in payload["cables"]), 1)
@@ -244,7 +260,20 @@ def _features_from(payload: dict[str, Any]) -> list[dict[str, Any]]:
             "name": c.get("name") or "", "lifecycle_status": c.get("lifecycle_status"), "fiber_count": c.get("fiber_count"),
             "length_m": float(c["length_m"]) if c.get("length_m") is not None else None,
             "route_method": c.get("route_method"), "attributes": c.get("attributes") or {}}})
+    for d in payload.get("ducts") or []:
+        feats.append({"type": "Feature", "geometry": _geojson(d.get("geom")), "properties": duct_properties(d)})
     return feats
+
+
+def duct_properties(d: dict[str, Any]) -> dict[str, Any]:
+    """A duct's map properties (working set, snapshot and tiles alike)."""
+    return {"kind": "duct", "id": str(d["id"]), "asset_code": d["asset_code"], "name": d.get("name") or "",
+            "lifecycle_status": d.get("lifecycle_status"), "size_mm": d.get("size_mm"),
+            "subduct_count": d.get("subduct_count"), "ownership": d.get("ownership"),
+            "length_m": float(d["length_m"]) if d.get("length_m") is not None else None,
+            "from_asset_id": str(d["from_asset_id"]) if d.get("from_asset_id") else None,
+            "to_asset_id": str(d["to_asset_id"]) if d.get("to_asset_id") else None,
+            "attributes": d.get("attributes") or {}}
 
 
 async def _payload(db: AsyncSession, design: Design, no: int) -> dict[str, Any]:
@@ -254,6 +283,7 @@ async def _payload(db: AsyncSession, design: Design, no: int) -> dict[str, Any]:
         if v.id != design.current_version_id:
             raise _bad(f"Version {no} was never frozen, so its state wasn't kept", status.HTTP_409_CONFLICT)
         return {"assets": await _rows(db, "net_assets", design.id), "cables": await _rows(db, "net_cables", design.id),
+                "ducts": await _rows(db, "net_ducts", design.id),
                 "design_asset_refs": await _rows(db, "design_asset_refs", design.id)}
     return unpack(v.snapshot)
 
@@ -285,7 +315,11 @@ def compare_features(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> di
     for k in a.keys() & b.keys():
         fa, fb = a[k], b[k]
         pa, pb = fa["properties"], fb["properties"]
-        if pa["kind"] == "asset":
+        if pa["kind"] == "duct":
+            fields = [f for f in DUCT_FIELDS if pa.get(f) != pb.get(f)]
+            if fa["geometry"] != fb["geometry"]:
+                fields.append("geometry")
+        elif pa["kind"] == "asset":
             ca, cb = fa["geometry"]["coordinates"], fb["geometry"]["coordinates"]
             d = _metres(ca, cb) if fa["geometry"]["type"] == fb["geometry"]["type"] == "Point" else 0.0
             if d > MOVED_M:
@@ -300,7 +334,7 @@ def compare_features(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> di
             entry = {"kind": pa["kind"], "code": pa["asset_code"], "id": pb["id"], "fields": fields,
                      "before": {f: pa.get(f) for f in fields if f != "geometry"},
                      "after": {f: pb.get(f) for f in fields if f != "geometry"}}
-            if pa["kind"] == "cable":
+            if pa["kind"] in ("cable", "duct"):
                 entry["length_before_m"], entry["length_after_m"] = pa.get("length_m"), pb.get("length_m")
                 if "geometry" in fields:
                     entry["geometry_before"] = fa["geometry"]
@@ -430,14 +464,27 @@ async def restore(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design,
     if replaced is not None and replaced.label is None:
         replaced.label = f"Before restoring version {no}"
     await audit.bulk(db)
-    for t in ("net_connections", "net_cables", "net_assets"):
+    # mountings of the design's boxes first (their host may be a design pole), then cables (their duct placements go
+    # with them), then the design's ducts, then its devices
+    await db.execute(text("DELETE FROM net_supports WHERE asset_id IN (SELECT id FROM net_assets WHERE design_id = :d)"),
+                     {"d": design.id})
+    for t in ("net_connections", "net_cables", "net_ducts", "net_assets"):
         await db.execute(text(f"DELETE FROM {t} WHERE design_id = :d"), {"d": design.id})
     if payload.get("design_inputs") is not None:
         await db.execute(text("DELETE FROM design_inputs WHERE design_id = :d"), {"d": design.id})
         await _insert(db, "design_inputs", payload["design_inputs"])
     await _insert(db, "net_assets", payload.get("assets") or [])
+    await _insert(db, "net_ducts", payload.get("ducts") or [])
     await _insert(db, "net_cables", payload.get("cables") or [])
     await _insert(db, "net_connections", payload.get("connections") or [])
+    # a placement in a live duct, or a mounting on a live pole, comes back only if that duct / pole still exists
+    dropped_relations = 0
+    for t, (_, _, other, other_table) in RELATIONS.items():
+        rows = payload.get(t.replace("net_", "")) or []
+        present = set((await db.execute(text(f"SELECT id::text FROM {other_table} WHERE id = ANY(CAST(:ids AS uuid[]))"),
+                                        {"ids": [r[other] for r in rows]})).scalars()) if rows else set()
+        await _insert(db, t, [r for r in rows if r[other] in present])
+        dropped_relations += len(rows) - len([r for r in rows if r[other] in present])
     # Reuses come back only for live assets that still exist (a referenced asset can't be hard-deleted while a
     # design references it, but an old version may name one deleted since); the rest are reported, not failed
     await db.execute(text("DELETE FROM design_asset_refs WHERE design_id = :d"), {"d": design.id})
@@ -467,6 +514,6 @@ async def restore(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design,
     await audit.summary(db, tid, design.id, "version_restored", caller,
                         {"version_no": replaced.version_no if replaced else None},
                         {"restored_from": no, "version_no": new.version_no, "counts": target.snapshot_counts,
-                         "dropped_reuses": dropped_reuses})
+                         "dropped_reuses": dropped_reuses, "dropped_relations": dropped_relations})
     return {"version_no": new.version_no, "restored_from": no, "kept_as": replaced.version_no if replaced else None,
             "validation": validation["summary"], "inputs_restored": payload.get("design_inputs") is not None}

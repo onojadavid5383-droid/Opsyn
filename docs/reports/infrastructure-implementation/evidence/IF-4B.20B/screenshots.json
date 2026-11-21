@@ -1,0 +1,13 @@
+{
+  "collector-publication-denied.png": "492bc8be2f7e5046adcce2cab0306676729985fcb713ca590b6d5a2004f9ec0d",
+  "publisher-approved-export.png": "26fc6c032464ab11cf39e07768859016b3194731d16349ea380d2ce8b0f7fa37",
+  "publisher-confirmed-before-detail-label.png": "55f2fe8a681dcdd7e8646795b3a14d006ba42d6f7ca357eeede4104882f2e0d6",
+  "publisher-confirmed-final.png": "3ce4879b05124a6c73278600de29c0e4b25513d9cab7e7506bdfee8a2e255415",
+  "publisher-confirmed.png": "6b08b4d6712153d68e5ad055ed9648705b68d7c8816965d2a539c386121bc28f",
+  "publisher-explicit-confirmation.png": "67d18030ba597b3dc9c6fa6ffa7bc80bdfe7abf5f549baabcac977acb99e0b90",
+  "publisher-phone-before-detail-label.png": "4f80016b9be4b147975c6c6f4888181b4b5469274aa5cce09deb7cb1608c46da",
+  "publisher-phone-confirmed-final.png": "498a5b4b6f157d1aea5d08d476e48509b1ccfc11bdd8f2088d195f2a53b861e6",
+  "publisher-phone-confirmed.png": "4f80016b9be4b147975c6c6f4888181b4b5469274aa5cce09deb7cb1608c46da",
+  "publisher-revoked-no-cached-data.png": "1d8908c00fc790b66feeb630b55eccf3eb69eeb4a5742b7c68a217d8f1365cc5",
+  "publisher-uncertain-outcome.png": "23740afb02b6a6d85ba2cc6a630efa846d793155e2c1190b83fb97a1c070010e"
+}

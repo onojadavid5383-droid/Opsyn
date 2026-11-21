@@ -1,0 +1,12 @@
+{
+  "database": "if_bridge_dafcce7c5a0b425f",
+  "tests_run": 23,
+  "failures": 1,
+  "generic_and_wrapper_statuses": [
+    200,
+    500
+  ],
+  "driver_reported_deadlock": true,
+  "cause": "Wrapper locked submission before the existing package service design lock.",
+  "correction": "Bridge forwarding and review now lock design first; existing service remains unchanged."
+}

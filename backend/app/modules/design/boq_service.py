@@ -81,10 +81,13 @@ def _street_boq(ctx: EngineContext, hydrated: Any) -> tuple[list[dict[str, Any]]
     return layer_to_rows(boq_layer), findings
 
 
-async def compute_boq(db: AsyncSession, tid: uuid.UUID, design: Any) -> dict[str, Any]:
+async def compute_boq(db: AsyncSession, tid: uuid.UUID, design: Any, *, installed: bool = False,
+                      deployment_id: Any = None) -> dict[str, Any]:
+    """`deployment_id` (chunk 4.4) counts one construction package's items only -- its as-built BOQ."""
     from fastapi.concurrency import run_in_threadpool
 
-    rows = await boq_lines.load_working_rows(db, tid, design.id)
+    rows = await boq_lines.load_working_rows(db, tid, design.id, deployment_id)
+    rows.installed = installed
     lines = rows.lines()
     result: dict[str, Any] = {
         "quantities": [ln.as_quantity() for ln in lines],
@@ -92,7 +95,7 @@ async def compute_boq(db: AsyncSession, tid: uuid.UUID, design: Any) -> dict[str
         "cable_lengths": boq_lines.cable_lengths(rows.cables, lines),
         "allowances": rows.allowances.as_json(),
         # product lines with today's rates, the amount and named warnings (chunk 2.4)
-        "priced": await boq_pricing.priced_working_set(db, tid, design.id),
+        "priced": await boq_pricing.priced_working_set(db, tid, design.id, installed=installed, deployment_id=deployment_id),
         "streets": [], "street_boq_available": False, "notes": [], "engine_findings": [],
     }
     try:

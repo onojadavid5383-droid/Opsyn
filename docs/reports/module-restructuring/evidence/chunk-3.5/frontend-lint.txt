@@ -1,0 +1,1059 @@
+
+> opsyn-frontend@2.0.0 lint
+> eslint src --report-unused-disable-directives
+
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\__tests__\DeptInboxPage.test.tsx
+  49:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  49:35  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\__tests__\NewTaskModal.test.tsx
+  40:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  40:35  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\api\customers.api.ts
+  10:26  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  10:32  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  43:53  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  46:22  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  62:43  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  72:47  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  75:64  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\api\index.ts
+  337:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  346:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  352:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  355:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  364:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  367:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  370:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  376:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  382:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  385:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  392:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  395:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  469:54  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\api\projects.api.ts
+  16:26  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  16:32  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  33:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  66:91  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\components\form-builder\FormRenderer.tsx
+  709:3  warning  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\components\form-builder\FormRenderer.tsx:709:3
+  707 |   const roleName = useAuthStore(s => s.user?.role?.name?.toLowerCase() ?? '');
+  708 |   const draftInitializedRef = useRef(draftInitialized);
+> 709 |   draftInitializedRef.current = draftInitialized;
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot update ref during render
+  710 |
+  711 |   const viewMode = !!viewSubmission;
+  712 |                                                                                                                                                                                                                                                                                                                                                           react-hooks/refs
+  733:9  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\components\form-builder\FormRenderer.tsx:733:9
+  731 |     if (!draftInitializedRef.current) {
+  732 |       if (draftQ.data) {
+> 733 |         setValues(draftQ.data.draft_data ?? draftQ.data.data ?? {});
+      |         ^^^^^^^^^ Avoid calling setState() directly within an effect
+  734 |         setDraftId(draftQ.data.id);
+  735 |         setDraftRestored(true);
+  736 |       }  react-hooks/set-state-in-effect
+  806:6  warning  React Hook useEffect has a missing dependency: 'draftMut'. Either include it or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     react-hooks/exhaustive-deps
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\components\forms\FormFieldRenderer.tsx
+   95:105  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  157:28   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\components\projects\PipelineStageRail.tsx
+  64:38  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\components\projects\PipelineStatusWidget.tsx
+  33:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  34:45  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  37:41  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  38:44  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  39:41  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  45:34  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\components\projects\StageCommentThread.tsx
+  123:55  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\components\ui\DataTable.tsx
+  31:29  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  37:22  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  55:37  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\components\ui\Toast.tsx
+  44:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\features\network-map\FttxRunPreview.tsx
+  144:9   warning  The 'features' logical expression could make the dependencies of useMemo Hook (at line 145) change on every render. To fix this, wrap the initialization of 'features' in its own useMemo() Hook                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      react-hooks/exhaustive-deps
+  144:9   warning  The 'features' logical expression could make the dependencies of useMemo Hook (at line 150) change on every render. To fix this, wrap the initialization of 'features' in its own useMemo() Hook                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      react-hooks/exhaustive-deps
+  192:21  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\features\network-map\FttxRunPreview.tsx:192:21
+  190 |   };
+  191 |
+> 192 |   useEffect(() => { setPage(1); }, [layerKey, filter]);
+      |                     ^^^^^^^ Avoid calling setState() directly within an effect
+  193 |
+  194 |   return (
+  195 |     <section ref={panelRef} className={s.attributeTable} data-minimized={minimized} data-maximized={maximized}         react-hooks/set-state-in-effect
+  286:5   warning  React Hook useEffect has a missing dependency: 'configs'. Either include it or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            react-hooks/exhaustive-deps
+  286:16  warning  React Hook useEffect has a complex expression in the dependency array. Extract it to a separate variable so it can be statically checked                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              react-hooks/exhaustive-deps
+  292:5   warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\features\network-map\FttxRunPreview.tsx:292:5
+  290 |     const allSources: string[] = [];
+  291 |     let cancelled = false;
+> 292 |     setLayerReady(false);
+      |     ^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  293 |     void addFttxMarkerImages(map).then(() => {
+  294 |       if (cancelled) return;
+  295 |       for (const key of configs) {  react-hooks/set-state-in-effect
+  312:6   warning  React Hook useEffect has missing dependencies: 'configs', 'labelFields', and 'results?.output_layers'. Either include them or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             react-hooks/exhaustive-deps
+  312:19  warning  React Hook useEffect has a complex expression in the dependency array. Extract it to a separate variable so it can be statically checked                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              react-hooks/exhaustive-deps
+  312:38  warning  React Hook useEffect has a complex expression in the dependency array. Extract it to a separate variable so it can be statically checked                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              react-hooks/exhaustive-deps
+  337:6   warning  React Hook useEffect has missing dependencies: 'configs' and 'order'. Either include them or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              react-hooks/exhaustive-deps
+  337:37  warning  React Hook useEffect has a complex expression in the dependency array. Extract it to a separate variable so it can be statically checked                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              react-hooks/exhaustive-deps
+  337:67  warning  React Hook useEffect has a complex expression in the dependency array. Extract it to a separate variable so it can be statically checked                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              react-hooks/exhaustive-deps
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\features\network-map\ToolDropdown.tsx
+  17:21  warning  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\features\network-map\ToolDropdown.tsx:17:21
+  15 |     </button>
+  16 |     {open && <FloatingPortal><FloatingFocusManager context={context} modal={false} initialFocus={-1}>
+> 17 |       <section ref={refs.setFloating} style={floatingStyles} className={d.toolDropdown} aria-label={label} {...getFloatingProps({
+     |                     ^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  18 |         onClick: (event: MouseEvent<HTMLElement>) => {
+  19 |           const target = event.target instanceof Element ? event.target.closest('button') : null;
+  20 |           if (target?.matches('[aria-pressed], [role="radio"]') && !target.hasAttribute('disabled')) setOpen(false);  react-hooks/refs
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\features\network-map\design\DeploymentDrawer.tsx
+  56:66  warning  Error: Cannot call impure function during render
+
+`Date.now` is an impure function. Calling an impure function can produce unstable results that update unpredictably when the component happens to re-render. (https://react.dev/reference/rules/components-and-hooks-must-be-pure#components-and-hooks-must-be-idempotent).
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\features\network-map\design\DeploymentDrawer.tsx:56:66
+  54 |   const { asbuilt, setAsBuilt } = useDesignMapStore();
+  55 |   // chunk 3.2: one operation id per capture, so a retried tap returns the same submission instead of a duplicate
+> 56 |   const opId = useMemo(() => (asbuilt ? `asbuilt-${asbuilt.id}-${Date.now().toString(36)}` : null), [asbuilt?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+     |                                                                  ^^^^^^^^^^ Cannot call impure function
+  57 |   const save = useDeploymentAction(designId, (a: NonNullable<typeof asbuilt>) => designApi.asBuilt(designId, {
+  58 |     kind: a.kind, id: a.id, client_op_id: opId,
+  59 |     geometry: a.kind === 'asset' ? { type: 'Point', coordinates: a.points[0] } : { type: 'LineString', coordinates: a.points },  react-hooks/purity
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\features\network-map\design\DeploymentLayer.tsx
+  21:14  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\features\projects\ProjectWorkspace.tsx
+  21:14  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+  23:14  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+  28:14  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\hooks\index.ts
+   32:58   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  113:105  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  487:75   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\hooks\useCustomers.ts
+  46:67  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  84:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  92:68  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\activity\ActivityPage.tsx
+  61:26  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  62:26  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  93:31  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\audit\AuditPage.tsx
+   50:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   58:31  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   59:31  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   64:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   64:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   72:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   72:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   80:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   80:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   96:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   96:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  104:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  104:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  130:25  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\auth\ActivatePage.tsx
+  42:63  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  58:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\auth\LoginPage.tsx
+  31:40  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  49:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\customers\CustomerDetailPage.tsx
+   53:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   53:40  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   60:35  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   61:24  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   68:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  116:29  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  231:28  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  247:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  249:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  347:33  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\customers\CustomerFormBuilderPage.tsx
+   66:41  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   89:24  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   94:44  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  195:33  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  195:62  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  196:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  196:40  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  199:52  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  201:40  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  206:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  211:40  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  216:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  226:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  236:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  241:32  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  254:48  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  337:38  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  420:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  476:18  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  476:42  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  481:37  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  515:29  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\customers\CustomersPage.tsx
+  72:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\forms\FormBuilderPage.tsx
+   29:73  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   47:51  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   51:99  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   56:70  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  227:66  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\fttx-designer\FttxDesignerListPage.tsx
+  122:9  warning  The 'allRuns' logical expression could make the dependencies of useMemo Hook (at line 130) change on every render. To fix this, wrap the initialization of 'allRuns' in its own useMemo() Hook  react-hooks/exhaustive-deps
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\fttx-designer\FttxDesignerWizardPage.tsx
+  574:64  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  575:53  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\infrastructure\InfrastructureAuditPage.tsx
+  343:35  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\infrastructure\InfrastructurePage.tsx
+   29:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   29:25  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  223:43  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  224:43  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  225:43  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  226:43  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  227:43  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  228:45  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  230:37  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  231:37  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  236:28  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  236:38  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  240:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  242:61  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  243:61  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  244:62  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  245:31  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  246:31  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  249:60  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  250:64  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  251:67  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  254:64  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  259:64  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  278:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  284:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  284:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  290:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  290:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  294:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  294:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  300:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  300:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  306:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  306:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  319:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  319:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  325:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  325:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  329:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  329:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  337:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  337:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  341:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  341:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  345:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  345:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  349:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  349:37  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  364:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  364:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  370:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  370:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  376:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  376:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  382:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  382:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  386:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  386:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  393:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  393:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  399:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  399:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  405:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  405:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  411:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  411:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  415:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  415:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  425:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  425:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  431:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  431:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  437:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  437:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  443:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  443:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  449:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  449:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  455:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  455:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  459:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  459:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  466:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  466:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  467:35  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  473:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  473:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  474:35  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  480:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  480:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  484:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  484:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  492:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  492:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  500:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  500:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  504:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  504:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  595:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  599:31  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  608:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  612:31  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  621:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  633:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  645:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  657:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\infrastructure\InfrastructureSettingsPage.tsx
+   28:63   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   43:70   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   63:60   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   93:65   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  143:56   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  144:56   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  155:78   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  163:58   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  192:19   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  200:49   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  201:49   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  212:71   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  221:66   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  223:16   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  223:38   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  225:66   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  340:123  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  360:37   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  362:39   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\notifications\NotificationsPage.tsx
+   17:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   17:25  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  115:55  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  146:41  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  148:39  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  170:22  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  174:37  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  175:36  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  179:25  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  181:44  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  183:32  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  192:41  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  201:46  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  210:44  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  237:49  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  239:60  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  245:42  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  252:39  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  306:32  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  312:53  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  388:78  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  392:76  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  405:34  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  440:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  441:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\onboarding\FirstRunWizard.tsx
+  132:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  196:55  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  196:85  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  197:56  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  213:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  259:48  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  259:69  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  268:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\onboarding\OnboardingPage.tsx
+   15:19   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   15:25   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   26:38   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   60:38   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   91:52   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  103:31   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  105:42   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  106:42   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  111:20   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  111:30   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  119:20   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  119:30   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  125:20   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  125:30   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  127:30   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  133:20   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  133:30   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  141:20   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  141:30   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  149:20   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  149:30   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  185:69   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  186:69   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  192:25   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  223:144  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  224:144  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\projects\ProjectDetailPage.tsx
+   78:73   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  386:131  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  386:146  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\projects\ProjectPipelinePage.tsx
+  108:11  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  123:29  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  227:55  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  233:24  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  238:72  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  495:33  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  505:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  506:28  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  509:33  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  554:43  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  596:45  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  603:45  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\projects\ProjectsPage.tsx
+   19:19   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   19:25   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   26:38   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   96:32   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  106:26   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  137:141  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  172:86   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  214:31   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  219:46   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  291:74   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\reports\ReportsPage.tsx
+  136:13   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  137:13   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  138:13   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  139:13   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  140:13   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  141:13   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  142:13   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  143:13   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  147:20   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  188:47   warning  Error: Cannot create components during render
+
+Components created during render will reset their state each time they are created. Declare components outside of render.
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\reports\ReportsPage.tsx:188:47
+  186 |
+  187 |         {/* ── Overview ── */}
+> 188 |         {tab === 'overview' && (sumLoading ? <Loading /> : (
+      |                                               ^^^^^^^ This component is created during render
+  189 |           <>
+  190 |             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14, marginBottom: 14 }}>
+  191 |               <KpiTile label="Total Personnel"  value={d.staff_total ?? 0}      color="var(--color-teal)" />
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\reports\ReportsPage.tsx:155:19
+  153 |       .catch(() => {});
+  154 |
+> 155 |   const Loading = () => <div style={{ color: 'var(--color-text-muted)', fontSize: 12, padding: 20 }}>Loading…</div>;
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ The component is created during render here
+  156 |
+  157 |   return (
+  158 |     <Page>                                                                                      react-hooks/static-components
+  245:46   warning  Error: Cannot create components during render
+
+Components created during render will reset their state each time they are created. Declare components outside of render.
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\reports\ReportsPage.tsx:245:46
+  243 |
+  244 |         {/* ── Staff ── */}
+> 245 |         {tab === 'staff' && (staffLoading ? <Loading /> : (
+      |                                              ^^^^^^^ This component is created during render
+  246 |           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+  247 |             <Card>
+  248 |               <CardTitle>By Department</CardTitle>
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\reports\ReportsPage.tsx:155:19
+  153 |       .catch(() => {});
+  154 |
+> 155 |   const Loading = () => <div style={{ color: 'var(--color-text-muted)', fontSize: 12, padding: 20 }}>Loading…</div>;
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ The component is created during render here
+  156 |
+  157 |   return (
+  158 |     <Page>                                                                                                                                                                          react-hooks/static-components
+  250:52   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  255:48   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  260:57   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  265:48   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  275:46   warning  Error: Cannot create components during render
+
+Components created during render will reset their state each time they are created. Declare components outside of render.
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\reports\ReportsPage.tsx:275:46
+  273 |
+  274 |         {/* ── Tasks ── */}
+> 275 |         {tab === 'tasks' && (tasksLoading ? <Loading /> : (
+      |                                              ^^^^^^^ This component is created during render
+  276 |           <>
+  277 |             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14, marginBottom: 14 }}>
+  278 |               <KpiTile label="Total Tasks" value={tb.total ?? 0}    color="var(--color-text-primary)" />
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\reports\ReportsPage.tsx:155:19
+  153 |       .catch(() => {});
+  154 |
+> 155 |   const Loading = () => <div style={{ color: 'var(--color-text-muted)', fontSize: 12, padding: 20 }}>Loading…</div>;
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ The component is created during render here
+  156 |
+  157 |   return (
+  158 |     <Page>                                                                                               react-hooks/static-components
+  281:84   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  288:47   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  296:54   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  303:48   warning  Error: Cannot create components during render
+
+Components created during render will reset their state each time they are created. Declare components outside of render.
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\reports\ReportsPage.tsx:303:48
+  301 |
+  302 |         {/* ── Projects ── */}
+> 303 |         {tab === 'projects' && (projLoading ? <Loading /> : (
+      |                                                ^^^^^^^ This component is created during render
+  304 |           <>
+  305 |             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 14, marginBottom: 14 }}>
+  306 |               <KpiTile label="Total Projects" value={pb.total ?? 0} color="var(--color-indigo)" />
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\reports\ReportsPage.tsx:155:19
+  153 |       .catch(() => {});
+  154 |
+> 155 |   const Loading = () => <div style={{ color: 'var(--color-text-muted)', fontSize: 12, padding: 20 }}>Loading…</div>;
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ The component is created during render here
+  156 |
+  157 |   return (
+  158 |     <Page>                                                                                              react-hooks/static-components
+  307:84   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  313:48   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  318:59   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  325:47   warning  Error: Cannot create components during render
+
+Components created during render will reset their state each time they are created. Declare components outside of render.
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\reports\ReportsPage.tsx:325:47
+  323 |
+  324 |         {/* ── Outages & MTTR ── */}
+> 325 |         {tab === 'outages' && (mttrLoading ? <Loading /> : (
+      |                                               ^^^^^^^ This component is created during render
+  326 |           <>
+  327 |             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 14, marginBottom: 14 }}>
+  328 |               <KpiTile label="Total Resolved"   value={mt.total_resolved ?? 0}                                               color="var(--color-green)" />
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\reports\ReportsPage.tsx:155:19
+  153 |       .catch(() => {});
+  154 |
+> 155 |   const Loading = () => <div style={{ color: 'var(--color-text-muted)', fontSize: 12, padding: 20 }}>Loading…</div>;
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ The component is created during render here
+  156 |
+  157 |   return (
+  158 |     <Page>                                  react-hooks/static-components
+  337:77   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  366:55   warning  Error: Cannot create components during render
+
+Components created during render will reset their state each time they are created. Declare components outside of render.
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\reports\ReportsPage.tsx:366:55
+  364 |
+  365 |         {/* ── Infrastructure ── */}
+> 366 |         {tab === 'infrastructure' && (infraLoading ? <Loading /> : (
+      |                                                       ^^^^^^^ This component is created during render
+  367 |           <>
+  368 |             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14, marginBottom: 14 }}>
+  369 |               <KpiTile label="Sites"             value={(ir.sites ?? []).length}                                                              color="var(--color-teal)" />
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\reports\ReportsPage.tsx:155:19
+  153 |       .catch(() => {});
+  154 |
+> 155 |   const Loading = () => <div style={{ color: 'var(--color-text-muted)', fontSize: 12, padding: 20 }}>Loading…</div>;
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ The component is created during render here
+  156 |
+  157 |   return (
+  158 |     <Page>  react-hooks/static-components
+  370:106  warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  370:114  warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  383:50   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  412:66   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  434:48   warning  Error: Cannot create components during render
+
+Components created during render will reset their state each time they are created. Declare components outside of render.
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\reports\ReportsPage.tsx:434:48
+  432 |
+  433 |         {/* ── Shifts ── */}
+> 434 |         {tab === 'shifts' && (shiftsLoading ? <Loading /> : (
+      |                                                ^^^^^^^ This component is created during render
+  435 |           <>
+  436 |             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14, marginBottom: 14 }}>
+  437 |               <KpiTile label="Shift Types"    value={(sr.coverage ?? []).length}                                                               color="var(--color-indigo)" />
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\reports\ReportsPage.tsx:155:19
+  153 |       .catch(() => {});
+  154 |
+> 155 |   const Loading = () => <div style={{ color: 'var(--color-text-muted)', fontSize: 12, padding: 20 }}>Loading…</div>;
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ The component is created during render here
+  156 |
+  157 |   return (
+  158 |     <Page>                     react-hooks/static-components
+  438:103  warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  438:111  warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  446:52   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  448:64   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  448:72   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  458:82   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  471:42   warning  Error: Cannot create components during render
+
+Components created during render will reset their state each time they are created. Declare components outside of render.
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\reports\ReportsPage.tsx:471:42
+  469 |
+  470 |         {/* ── SLA Compliance ── */}
+> 471 |         {tab === 'sla' && (slaLoading ? <Loading /> : (
+      |                                          ^^^^^^^ This component is created during render
+  472 |           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+  473 |             <Card>
+  474 |               <CardTitle>Breach Rate by Severity (90 days)</CardTitle>
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\reports\ReportsPage.tsx:155:19
+  153 |       .catch(() => {});
+  154 |
+> 155 |   const Loading = () => <div style={{ color: 'var(--color-text-muted)', fontSize: 12, padding: 20 }}>Loading…</div>;
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ The component is created during render here
+  156 |
+  157 |   return (
+  158 |     <Page>                                                                                                                                                     react-hooks/static-components
+  477:50   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+  499:49   warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\roles\RolesPage.tsx
+   30:34  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   98:55  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  123:31  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\settings\SettingsPage.tsx
+   67:42   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  177:58   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  269:23   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  279:28   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  312:36   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  317:82   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  317:97   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  318:20   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  320:30   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  321:40   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  322:63   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  324:47   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  325:35   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  326:21   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  326:40   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  404:32   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  420:36   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  427:46   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  445:45   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  445:60   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  494:115  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  503:30   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  503:45   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  515:30   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  530:119  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  539:32   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  539:47   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  540:48   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  540:64   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  550:32   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  565:132  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  571:30   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  571:45   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  582:41   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  591:30   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  605:130  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  611:27   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  611:42   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  623:27   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  652:56   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  658:33   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  658:48   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  710:36   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  710:54   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  710:83   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  725:36   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  725:54   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  762:31   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  767:31   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  767:46   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  838:94   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  854:70   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  854:85   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  906:66   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\shifts\ShiftSchedulerPage.tsx
+  139:69   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  141:16   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  141:38   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  230:39   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  246:76   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  248:65   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  250:59   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  251:57   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  251:104  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  306:62   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  308:62   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  308:115  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\staff\StaffCreatePage.tsx
+   16:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   16:25  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   94:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  183:43  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  190:45  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  197:45  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  210:43  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  273:50  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  274:50  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  275:52  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  276:50  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\staff\StaffDetailPage.tsx
+  21:38  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  47:74  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  86:32  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  87:32  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\staff\StaffListPage.tsx
+   19:19   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   19:25   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   30:36   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   43:50   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   44:52   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   69:31   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   70:31   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   75:20   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   75:30   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  102:20   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  102:30   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  108:20   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  108:30   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  116:20   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  116:30   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  122:20   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  122:30   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  128:20   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  128:30   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  136:20   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  136:30   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  143:20   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  143:30   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  189:75   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  190:75   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  193:126  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  200:25   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  204:29   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\tasks\AssignmentAnalyticsPage.tsx
+  80:38  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\tasks\DeletedTasksPage.tsx
+   52:28  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   53:28  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  124:28  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\tasks\DeptInboxPage.tsx
+   16:19  warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        @typescript-eslint/no-explicit-any
+   16:25  warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        @typescript-eslint/no-explicit-any
+   26:40  warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        @typescript-eslint/no-explicit-any
+   94:38  warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        @typescript-eslint/no-explicit-any
+   95:40  warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        @typescript-eslint/no-explicit-any
+   95:48  warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        @typescript-eslint/no-explicit-any
+   99:16  warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        @typescript-eslint/no-explicit-any
+  101:21  warning  Error: Cannot call impure function during render
+
+`Date.now` is an impure function. Calling an impure function can produce unstable results that update unpredictably when the component happens to re-render. (https://react.dev/reference/rules/components-and-hooks-must-be-pure#components-and-hooks-must-be-idempotent).
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\tasks\DeptInboxPage.tsx:101:21
+   99 |     }, null as any);
+  100 |     const oldestAge = oldest
+> 101 |       ? Math.floor((Date.now() - new Date(oldest.created_at).getTime()) / 86400000)
+      |                     ^^^^^^^^^^ Cannot call impure function
+  102 |       : 0;
+  103 |     return { total, overdue, oldestAge };
+  104 |   }, [tasks]);  react-hooks/purity
+  148:28  warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        @typescript-eslint/no-explicit-any
+  200:76  warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        @typescript-eslint/no-explicit-any
+  255:36  warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\tasks\TasksPage.tsx
+   30:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+  127:94  warning  Unexpected any. Specify a different type                                                                                        @typescript-eslint/no-explicit-any
+  350:40  warning  Unexpected any. Specify a different type                                                                                        @typescript-eslint/no-explicit-any
+  350:55  warning  Unexpected any. Specify a different type                                                                                        @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\tasks\components\KanbanBoard.tsx
+  44:41  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\tasks\components\ListView.tsx
+  114:16  warning  Error: Cannot create components during render
+
+Components created during render will reset their state each time they are created. Declare components outside of render.
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\tasks\components\ListView.tsx:114:16
+  112 |           <thead>
+  113 |             <tr style={{ borderBottom: '1px solid var(--wire)' }}>
+> 114 |               <Col label="Task"       sk="title"      />
+      |                ^^^ This component is created during render
+  115 |               <Col label="Priority"   sk="priority"   />
+  116 |               <Col label="Status"     sk="status"     />
+  117 |               <Col label="Deadline"   sk="deadline"   />
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\tasks\components\ListView.tsx:72:3
+  70 |   });
+  71 |
+> 72 |   function Col({ label, sk }: { label: string; sk: SortKey }) {
+     |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 73 |     const active = sortKey === sk;
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 74 |     return (
+     …
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 92 |     );
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 93 |   }
+     | ^^^^ The component is created during render here
+  94 |
+  95 |   if (loading) {
+  96 |     return (                                                                                                react-hooks/static-components
+  115:16  warning  Error: Cannot create components during render
+
+Components created during render will reset their state each time they are created. Declare components outside of render.
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\tasks\components\ListView.tsx:115:16
+  113 |             <tr style={{ borderBottom: '1px solid var(--wire)' }}>
+  114 |               <Col label="Task"       sk="title"      />
+> 115 |               <Col label="Priority"   sk="priority"   />
+      |                ^^^ This component is created during render
+  116 |               <Col label="Status"     sk="status"     />
+  117 |               <Col label="Deadline"   sk="deadline"   />
+  118 |               <Col label="Created"    sk="created_at" />
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\tasks\components\ListView.tsx:72:3
+  70 |   });
+  71 |
+> 72 |   function Col({ label, sk }: { label: string; sk: SortKey }) {
+     |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 73 |     const active = sortKey === sk;
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 74 |     return (
+     …
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 92 |     );
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 93 |   }
+     | ^^^^ The component is created during render here
+  94 |
+  95 |   if (loading) {
+  96 |     return (                                                         react-hooks/static-components
+  116:16  warning  Error: Cannot create components during render
+
+Components created during render will reset their state each time they are created. Declare components outside of render.
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\tasks\components\ListView.tsx:116:16
+  114 |               <Col label="Task"       sk="title"      />
+  115 |               <Col label="Priority"   sk="priority"   />
+> 116 |               <Col label="Status"     sk="status"     />
+      |                ^^^ This component is created during render
+  117 |               <Col label="Deadline"   sk="deadline"   />
+  118 |               <Col label="Created"    sk="created_at" />
+  119 |               <th style={{ padding: '10px 12px', fontSize: 10, fontWeight: 700,
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\tasks\components\ListView.tsx:72:3
+  70 |   });
+  71 |
+> 72 |   function Col({ label, sk }: { label: string; sk: SortKey }) {
+     |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 73 |     const active = sortKey === sk;
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 74 |     return (
+     …
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 92 |     );
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 93 |   }
+     | ^^^^ The component is created during render here
+  94 |
+  95 |   if (loading) {
+  96 |     return (                                            react-hooks/static-components
+  117:16  warning  Error: Cannot create components during render
+
+Components created during render will reset their state each time they are created. Declare components outside of render.
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\tasks\components\ListView.tsx:117:16
+  115 |               <Col label="Priority"   sk="priority"   />
+  116 |               <Col label="Status"     sk="status"     />
+> 117 |               <Col label="Deadline"   sk="deadline"   />
+      |                ^^^ This component is created during render
+  118 |               <Col label="Created"    sk="created_at" />
+  119 |               <th style={{ padding: '10px 12px', fontSize: 10, fontWeight: 700,
+  120 |                            color: 'var(--chalk3)', textAlign: 'right', textTransform: 'uppercase',
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\tasks\components\ListView.tsx:72:3
+  70 |   });
+  71 |
+> 72 |   function Col({ label, sk }: { label: string; sk: SortKey }) {
+     |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 73 |     const active = sortKey === sk;
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 74 |     return (
+     …
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 92 |     );
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 93 |   }
+     | ^^^^ The component is created during render here
+  94 |
+  95 |   if (loading) {
+  96 |     return (  react-hooks/static-components
+  118:16  warning  Error: Cannot create components during render
+
+Components created during render will reset their state each time they are created. Declare components outside of render.
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\tasks\components\ListView.tsx:118:16
+  116 |               <Col label="Status"     sk="status"     />
+  117 |               <Col label="Deadline"   sk="deadline"   />
+> 118 |               <Col label="Created"    sk="created_at" />
+      |                ^^^ This component is created during render
+  119 |               <th style={{ padding: '10px 12px', fontSize: 10, fontWeight: 700,
+  120 |                            color: 'var(--chalk3)', textAlign: 'right', textTransform: 'uppercase',
+  121 |                            letterSpacing: '.08em' }}>
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\tasks\components\ListView.tsx:72:3
+  70 |   });
+  71 |
+> 72 |   function Col({ label, sk }: { label: string; sk: SortKey }) {
+     |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 73 |     const active = sortKey === sk;
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 74 |     return (
+     …
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 92 |     );
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 93 |   }
+     | ^^^^ The component is created during render here
+  94 |
+  95 |   if (loading) {
+  96 |     return (     react-hooks/static-components
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\tasks\components\NewTaskModal.tsx
+  173:41  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  175:54  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  181:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  182:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  422:42  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  425:39  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  458:40  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\tasks\components\StatusKanbanBoard.tsx
+  45:41  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\tasks\components\TaskDetailModal.tsx
+   380:58  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   381:58  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   672:13  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   675:58  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   739:52  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   764:50  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   808:40  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   808:57  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   979:37  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   979:69  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1002:32  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\pages\tasks\components\TaskFilters.tsx
+   93:94   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   96:90   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  102:108  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\test\unit.test.ts
+  257:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  338:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\src\utils\index.ts
+  59:22  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  66:29  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+✖ 544 problems (0 errors, 544 warnings)
+

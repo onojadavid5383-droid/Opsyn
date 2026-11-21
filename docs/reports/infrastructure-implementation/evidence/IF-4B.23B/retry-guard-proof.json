@@ -1,0 +1,9 @@
+{
+  "negative_failed": 1,
+  "negative_passed": 8,
+  "restored_passed": 43,
+  "source_restored": true,
+  "retry_body_key_control_sensitive": true,
+  "source_sha256": "d1ce1333290e6ec47e4658c9478e98e842b037be77c94ef0031345bd8ef58454",
+  "original_snapshot_changed": false
+}

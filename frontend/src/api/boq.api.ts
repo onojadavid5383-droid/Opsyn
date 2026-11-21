@@ -11,4 +11,6 @@ export const boqApi = {
       params: { status: params.status || undefined, q: params.q || undefined, project_id: params.projectId || undefined },
     }).then(r => r.data.data),
   get: (requestId: string) => apiClient.get<APIResponse<BoqDetail>>(`/boqs/${requestId}`).then(r => r.data.data),
+  /** chunk 2.7: the BOQ as a PDF (tenant-branded, byte-identical on every download) */
+  pdf: (requestId: string) => apiClient.get<Blob>(`/boqs/${requestId}/pdf`, { responseType: 'blob' }).then(r => r.data),
 };

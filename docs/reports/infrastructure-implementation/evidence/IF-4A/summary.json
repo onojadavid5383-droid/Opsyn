@@ -1,0 +1,20 @@
+{
+  "database_tests": 9,
+  "skipped": 0,
+  "restricted_role": "if_inbox_app",
+  "rls_negative_and_restored": true,
+  "live_central": {
+    "source": "real Central version-specific XML and attachment API",
+    "result": {
+      "receipt_id": "be73da72-a793-49fe-973b-43aa1de31894",
+      "observation_id": "bf122ace-7a1e-44ed-84cd-ab79ce6877f8",
+      "status": "RECEIVED",
+      "duplicate": false
+    },
+    "replay_duplicate": true,
+    "xml_bytes_match": true,
+    "attachment_bytes_match": true,
+    "attachment_count": 2,
+    "deployment_or_inventory_updated": false
+  }
+}

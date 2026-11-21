@@ -1,0 +1,545 @@
+[
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 401,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/auth/login",
+    "method": "POST",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/notifications/unread-count",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/reports/intel-strip",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/issuance-options/designs",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/issuance-options/connections",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/issuance-options/targets",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/issuance-options/staff",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/issuance-options/connections",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/issuance-options/publications",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items",
+    "method": "POST",
+    "status": 503,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items",
+    "method": "POST",
+    "status": 201,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/issuance-options/designs",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/issuance-options/targets",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/issuance-options/connections",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/issuance-options/publications",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/issuance-options/staff",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/issuance-options/connections",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/issued-assignments/62e470db-37f3-48ad-a7e3-a432e8b2207d",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/62e470db-37f3-48ad-a7e3-a432e8b2207d",
+    "method": "GET",
+    "status": 404,
+    "test_origin": true,
+    "direct": true
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/reports/intel-strip",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/notifications/unread-count",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/issued-assignments/62e470db-37f3-48ad-a7e3-a432e8b2207d",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/issued-assignments/62e470db-37f3-48ad-a7e3-a432e8b2207d",
+    "method": "GET",
+    "status": 403,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/issued-assignments/62e470db-37f3-48ad-a7e3-a432e8b2207d",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 401,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/auth/login",
+    "method": "POST",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/reports/intel-strip",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/notifications/unread-count",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/62e470db-37f3-48ad-a7e3-a432e8b2207d",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/62e470db-37f3-48ad-a7e3-a432e8b2207d/receipts",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 403,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/62e470db-37f3-48ad-a7e3-a432e8b2207d/deliveries",
+    "method": "POST",
+    "status": 201,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/62e470db-37f3-48ad-a7e3-a432e8b2207d/capture",
+    "method": "POST",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/62e470db-37f3-48ad-a7e3-a432e8b2207d/receipts",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/62e470db-37f3-48ad-a7e3-a432e8b2207d",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/62e470db-37f3-48ad-a7e3-a432e8b2207d/receipts/8971ab48-8396-4dd5-9949-df0840aa4930/forward",
+    "method": "POST",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/62e470db-37f3-48ad-a7e3-a432e8b2207d/receipts",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/62e470db-37f3-48ad-a7e3-a432e8b2207d/receipts/8971ab48-8396-4dd5-9949-df0840aa4930/review",
+    "method": "POST",
+    "status": 403,
+    "test_origin": true,
+    "direct": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/62e470db-37f3-48ad-a7e3-a432e8b2207d",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/62e470db-37f3-48ad-a7e3-a432e8b2207d/receipts/8971ab48-8396-4dd5-9949-df0840aa4930/review",
+    "method": "POST",
+    "status": 404,
+    "test_origin": true,
+    "direct": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/62e470db-37f3-48ad-a7e3-a432e8b2207d/receipts/8971ab48-8396-4dd5-9949-df0840aa4930",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 401,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/auth/login",
+    "method": "POST",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/notifications/unread-count",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/reports/intel-strip",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/62e470db-37f3-48ad-a7e3-a432e8b2207d",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/62e470db-37f3-48ad-a7e3-a432e8b2207d/receipts",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/62e470db-37f3-48ad-a7e3-a432e8b2207d/receipts/8971ab48-8396-4dd5-9949-df0840aa4930",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/62e470db-37f3-48ad-a7e3-a432e8b2207d/receipts/8971ab48-8396-4dd5-9949-df0840aa4930/review",
+    "method": "POST",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/outages",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/onboarding",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/62e470db-37f3-48ad-a7e3-a432e8b2207d",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/reports/intel-strip",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/notifications/unread-count",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  },
+  {
+    "path": "/api/v1/field-collection/work-items/62e470db-37f3-48ad-a7e3-a432e8b2207d/receipts",
+    "method": "GET",
+    "status": 200,
+    "test_origin": true
+  }
+]

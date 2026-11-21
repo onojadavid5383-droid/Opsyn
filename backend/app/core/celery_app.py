@@ -23,6 +23,7 @@ celery_app = Celery(
         "app.tasks.fttx_design_run",
         "app.tasks.metric_snapshots",
         "app.tasks.export_monitor",
+        "app.tasks.handover_events",
     ],
 )
 
@@ -37,6 +38,10 @@ celery_app.conf.update(
     worker_prefetch_multiplier=1,
     result_expires=3600,
     beat_schedule={
+        "deliver-handover-events": {
+            "task": "network.deliver_handover_events",
+            "schedule": 30.0,
+        },
         "poll-smartolt-alarms": {
             "task":     "smartolt.poll_alarms",
             "schedule": 60.0,
@@ -45,14 +50,8 @@ celery_app.conf.update(
             "task":     "smartolt.check_sla_breaches",
             "schedule": 300.0,
         },
-        "sync-smartolt-ports": {
-            "task":     "infrastructure.sync_smartolt_ports",
-            "schedule": 900.0,
-        },
-        "check-capacity-thresholds": {
-            "task":     "infrastructure.check_capacity",
-            "schedule": 300.0,
-        },
+        # infrastructure.sync_smartolt_ports and infrastructure.check_capacity are retired (6.2): they wrote and read
+        # the legacy port register. Monitoring of the live network is planned with the virtual cabinet (section 5).
         "score-staff-efficiency": {
             "task":     "staff.score_efficiency",
             "schedule": 3600.0,

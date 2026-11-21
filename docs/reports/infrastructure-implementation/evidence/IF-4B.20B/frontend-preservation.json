@@ -1,0 +1,30 @@
+{
+  "external_changes_preserved": {
+    "shared-types/index.ts": {
+      "before": "82f40bc400c10e48475ecce10b223a0d7067747781c22a29349af05e6c1e862d",
+      "current": "72fd14c6e96964f3c313c3e7d31873731436a096ee88810c571a5e1ab5c382e9"
+    },
+    "src/api/network.api.ts": {
+      "before": "5bdcc278cf1aa078cd5c1a7b9e34dda83a8ad3d1ec67f550a1a61d663b92864e",
+      "current": "fd4326a9186d58ffa6cb68be6e508c8cf8905e704e1a720f60d42dc43e8f4e42"
+    },
+    "src/features/network-map/AssetInspector.tsx": {
+      "before": "2d734c525c186d91cafa3fe663e07d5d510ac8f903c6fb1e4e20b6a7b59169a1",
+      "current": "ade71899aa77363fcc8fd64fd978299478d36f38fd695e4fece348d10ca0174b"
+    },
+    "src/features/network-map/queries.ts": {
+      "before": "2374b494f30d72cb413061647e62e7c14aa04cc9b0e317ecdfbd3daa99803007",
+      "current": "5fb4b670380b128d9f0b70d7a6af127e785665ca7ef28ab2b083b28483b538a1"
+    },
+    "src/features/network-map/design/Design.module.css": {
+      "before": "1ab804f8561af58f0b5bed4a8cf9109c9104fdd5adecb685e926b09d2e4be5b4",
+      "current": "d34187270cd74e15ceaa170e9f0e711516116509ef58ce69f2b23b8e1d87d045"
+    },
+    "src/__tests__/network-map.test.tsx": {
+      "before": "34c2453111df42db53d98f392dc15077d985d68e619a18a42eb07627d86ea894",
+      "current": "3686a4556bbb0eaf58881e7e8baa7c45e8800c29ce2858cf33597e30ce36d048"
+    }
+  },
+  "other_workstream_overwritten": false,
+  "auth_and_dependency_changes": false
+}

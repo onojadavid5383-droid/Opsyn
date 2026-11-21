@@ -12,6 +12,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Map as MlMap } from 'maplibre-gl';
 import type { NetAssetType, NetTier } from '@shared';
+import { EQUIPMENT_SYMBOLS, equipmentIconName } from './equipmentStyle';
+import { toolColor } from './toolColors';
 import {
   ASSET_GLYPH, ASSET_TIER, ASSET_TYPES, FAULT_COLOR, ICON_VARIANTS, TIER_COLOR, TIER_SHAPE,
   iconName, type IconVariant,
@@ -78,7 +80,7 @@ function rasterise(svg: string): Promise<ImageData> {
     img.onload = () => {
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = VIEW * PIXEL_RATIO;
-      const ctx = canvas.getContext('2d');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });   // read back below: CPU canvas, no GPU stall
       if (!ctx) return reject(new Error('2D canvas unavailable'));
       ctx.drawImage(img, 0, 0);
       resolve(ctx.getImageData(0, 0, canvas.width, canvas.height));
@@ -95,7 +97,9 @@ function allMarkers(): Promise<Map<string, ImageData>> {
   if (!cache) {
     const jobs = ASSET_TYPES.flatMap(type => ICON_VARIANTS.map(async variant =>
       [iconName(type, variant), await rasterise(markerSvg(type, variant))] as const));
-    cache = Promise.all(jobs).then(entries => new Map(entries));
+    const equipmentJobs = EQUIPMENT_SYMBOLS.flatMap(({ key, type }) => ICON_VARIANTS.map(async variant =>
+      [equipmentIconName(key, variant), await rasterise(markerSvg(type, variant, toolColor(key)))] as const));
+    cache = Promise.all([...jobs, ...equipmentJobs]).then(entries => new Map(entries));
     cache.catch(() => { cache = null; });
   }
   return cache;

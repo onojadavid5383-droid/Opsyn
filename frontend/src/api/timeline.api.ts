@@ -19,10 +19,11 @@ export const timelineApi = {
       .get<APIResponse<TimelineEntry[]>>(`/tasks/${taskId}/timeline`, { params })
       .then(r => r.data.data ?? []),
 
-  getForProject: (projectId: string, params?: { limit?: number; offset?: number }) =>
+  // Unlike the task feed (a plain list), the project feed is served as a page: {items, total, page, size, total_pages}.
+  getForProject: (projectId: string, params?: { page?: number; size?: number }) =>
     apiClient
-      .get<APIResponse<TimelineEntry[]>>(`/projects/${projectId}/timeline`, { params })
-      .then(r => r.data.data ?? []),
+      .get<APIResponse<{ items: TimelineEntry[] }>>(`/projects/${projectId}/timeline`, { params })
+      .then(r => r.data.data?.items ?? []),
 
   getForOutage: (outageId: string, params?: { limit?: number; offset?: number }) =>
     apiClient

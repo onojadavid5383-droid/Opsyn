@@ -60,3 +60,4 @@ htmlcov/
 frontend/e2e/.artifacts/
 # Playwright e2e account credentials (scripts/create_e2e_user.py)
 backend/.e2e-credentials.json
+backend/.e2e-*credentials.json

@@ -19,6 +19,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends
@@ -142,7 +143,40 @@ async def get_boq(request_id: str, db: AsyncSession = Depends(get_db),
         LEFT JOIN design_versions v ON v.id = CAST(:v AS uuid) WHERE d.id = :d
     """), {"d": r.design_id, "v": base["design_version_id"]})).one()
     return {"success": True, "data": {"baseline": base, "request": await service.request_out(db, r, caller),
-                                      "design": dict(d._mapping), "diff": await service.boq_diff(db, caller.tenant_id, str(r.id))}}
+                                      "design": dict(d._mapping), "diff": await service.boq_diff(db, caller.tenant_id, str(r.id)),
+                                      "chain": await baseline.chain(db, caller.tenant_id, base["id"])}}
+
+
+@router.get("/boqs/{request_id}/pdf")
+async def get_boq_pdf(request_id: str, db: AsyncSession = Depends(get_db),
+                      caller: User = Depends(check_permission("network.view"))):
+    """Chunk 2.7 (DC-25): the BOQ as a PDF, from its frozen record, with the tenant's name and logo. Deterministic:
+    two downloads of one BOQ are byte-identical."""
+    from fastapi import HTTPException, Response
+    from sqlalchemy import text as sql
+
+    from app.modules.design import boq_baseline as baseline
+    from app.modules.design import boq_pdf
+    r = await service._request(db, caller.tenant_id, request_id)
+    base = await baseline.baseline(db, caller.tenant_id, r.id)
+    if base is None:
+        raise HTTPException(404, "This request has no BOQ baseline")
+    d = (await db.execute(sql("""
+        SELECT d.name, p.name AS project_name, v.version_no
+        FROM designs d JOIN projects p ON p.id = d.project_id
+        LEFT JOIN design_versions v ON v.id = CAST(:v AS uuid) WHERE d.id = :d
+    """), {"d": r.design_id, "v": base["design_version_id"]})).one()
+    t = (await db.execute(sql("SELECT name, settings->'brand'->>'logo_url' AS logo FROM tenants WHERE id = :t"),
+                          {"t": caller.tenant_id})).one()
+    req = await service.request_out(db, r, caller)
+    pdf = boq_pdf.render({
+        "tenant": {"name": t.name, "logo": boq_pdf.logo_bytes(t.logo)},
+        "baseline": base, "design": dict(d._mapping),
+        "request": {"submitted_by": req.get("submitted_by"), "submitted_at": req.get("submitted_at"), "steps": req.get("steps")},
+        "chain": await baseline.chain(db, caller.tenant_id, base["id"]),
+    })
+    name = re.sub(r"[^A-Za-z0-9._-]", "_", base.get("boq_number") or "boq")
+    return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}.pdf"'})
 
 
 @router.get("/approvals/{request_id}/baseline")

@@ -13,7 +13,7 @@
 
 import {
   Activity, CalendarClock, ChartColumn, ClipboardList, Contact, FolderKanban,
-  LayoutDashboard, ListChecks, Map as MapIcon, Network, Package, ReceiptText, ScrollText, Server,
+  LayoutDashboard, ListChecks, Map as MapIcon, Package, ReceiptText, ScrollText, Server,
   Settings, Siren, UserCog, Workflow, type LucideIcon,
 } from 'lucide-react';
 
@@ -26,6 +26,8 @@ export interface NavPage {
   path:      string;
   keywords?: string[];
   badge?:    BadgeKey;
+  /** Label for a record reached under this destination. */
+  detailLabel?: string;
 }
 
 export interface NavArea extends NavPage {
@@ -58,13 +60,24 @@ export const NAV_SECTIONS: NavSection[] = [
         id: 'tasks', label: 'Tasks', path: '/tasks', icon: ListChecks, badge: 'overdueTasks',
         pages: [
           { id: 'tasks-all', label: 'All tasks', path: '/tasks' },
+          // C.2 (classification addendum): both categories visible under Tasks; filtered by the stored task_scope
+          { id: 'tasks-internal', label: 'Internal tasks', path: '/tasks/internal', keywords: ['my department', 'assigned'] },
+          { id: 'tasks-external', label: 'External tasks', path: '/tasks/external', keywords: ['other department', 'requests', 'external app'] },
+          { id: 'tasks-projects', label: 'Task projects', path: '/tasks/projects', keywords: ['task workflow projects', 'external task projects'] },
           { id: 'tasks-inbox', label: 'Department inbox', path: '/tasks/inbox', keywords: ['queue'] },
           { id: 'tasks-analytics', label: 'Assignment analytics', path: '/tasks/analytics' },
           { id: 'tasks-deleted', label: 'Deleted tasks', path: '/tasks/deleted', keywords: ['trash', 'restore'] },
         ],
       },
-      { id: 'projects', label: 'Projects', path: '/projects', icon: FolderKanban, keywords: ['pipeline'] },
       { id: 'shifts', label: 'Shifts', path: '/shifts', icon: CalendarClock, keywords: ['on call', 'roster', 'noc shifts'] },
+      { id: 'field-collection', label: 'Field collection', path: '/field-collection', icon: ClipboardList, detailLabel: 'Assigned work', keywords: ['assigned evidence', 'odk', 'capture', 'field review'], pages: [
+        { id: 'collection-assigned', label: 'Assigned work', path: '/field-collection' },
+        { id: 'collection-connections', label: 'Connections', path: '/field-collection/connections', keywords: ['approved servers', 'collection transfer'] },
+        { id: 'collection-publications', label: 'Form publications', path: '/field-collection/publications', detailLabel: 'Form publication', keywords: ['approved form exports', 'publish form'] },
+        { id: 'collection-assignments', label: 'Assignments', path: '/field-collection/assignments', detailLabel: 'Collection assignment', keywords: ['assign collector', 'separate reviewer', 'issue field work'] },
+        { id: 'collection-setup', label: 'Collector setup', path: '/field-collection/setup', keywords: ['odk app user', 'setup code', 'onboard collector', 'revoke collector'] },
+        { id: 'collection-my-setup', label: 'My ODK setup', path: '/field-collection/my-setup', keywords: ['odk collect setup', 'qr code', 'my phone'] },
+      ] },
       {
         id: 'customers', label: 'Customers', path: '/customers', icon: Contact, keywords: ['crm', 'subscribers'],
         pages: [
@@ -75,7 +88,9 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    id: 'engineer', label: 'Engineer',
+    // Classification addendum (2026-11-07): Engineering holds Infrastructure and Projects. A project houses its planning and
+    // design (auto and manual); the FTTx Designer's runs are reached through Projects (DC-30, DC-31), at their old routes.
+    id: 'engineering', label: 'Engineering',
     areas: [
       {
         id: 'infrastructure', label: 'Infrastructure', path: '/infrastructure', icon: Server,
@@ -88,7 +103,14 @@ export const NAV_SECTIONS: NavSection[] = [
           { id: 'infra-settings', label: 'Monitoring rules', path: '/infrastructure/settings', keywords: ['thresholds', 'capacity'] },
         ],
       },
-      { id: 'fttx', label: 'FTTx Designer', path: '/fttx-designer', icon: Network, keywords: ['design runs', 'planning', 'boq'] },
+      {
+        id: 'projects', label: 'Projects', path: '/projects', icon: FolderKanban,
+        keywords: ['pipeline', 'design', 'planning', 'fttx designer', 'auto design', 'manual design'],
+        pages: [
+          { id: 'projects-all', label: 'Engineering projects', path: '/projects' },
+          { id: 'projects-runs', label: 'Design runs', path: '/fttx-designer', keywords: ['fttx designer', 'auto design', 'engine runs'] },
+        ],
+      },
       { id: 'boqs', label: 'BOQs', path: '/boqs', icon: ReceiptText,
         keywords: ['bill of quantities', 'boq manager', 'costs', 'approved boq', 'mboq'] },
       { id: 'catalogue', label: 'Product catalogue', path: '/catalogue', icon: Package,
@@ -143,6 +165,8 @@ export const EXTRA_PAGES: NavPage[] = [
 /** Readable names for the segment after a record id (/projects/:id/pipeline). */
 const DETAIL_SEGMENTS: Record<string, string> = {
   pipeline: 'Pipeline', preview: 'Preview', submissions: 'Submissions', new: 'New',
+  discovery: 'Submission scans',
+  publications: 'Form publication',
 };
 
 
@@ -211,7 +235,7 @@ export function resolveNav(pathname: string, search: string): ActiveNav {
   const rest = pathname.startsWith(base + '/') ? pathname.slice(base.length + 1).split('/') : [];
   if (rest.length && !area.owns?.some(o => pathname.startsWith(o))) {
     const [first, second] = rest;
-    crumbs.push({ label: DETAIL_SEGMENTS[first] ?? 'Details' });
+    crumbs.push({ label: DETAIL_SEGMENTS[first] ?? page?.detailLabel ?? area.detailLabel ?? 'Details' });
     if (second) crumbs.push({ label: DETAIL_SEGMENTS[second] ?? second });
   } else if (area.owns?.some(o => pathname.startsWith(o))) {
     crumbs.push({ label: 'Form' });

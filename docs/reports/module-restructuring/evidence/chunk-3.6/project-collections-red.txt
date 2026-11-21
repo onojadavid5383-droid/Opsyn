@@ -1,0 +1,45 @@
+
+Running 1 test using 1 worker
+
+  x  1 [chromium] › e2e\project-collections.e2e.ts:13:1 › engineering and task projects are listed apart; a task project leads back to Task projects (33.1s)
+
+
+  1) [chromium] › e2e\project-collections.e2e.ts:13:1 › engineering and task projects are listed apart; a task project leads back to Task projects 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('No activity yet')
+    Expected: visible
+    Timeout: 15000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('No activity yet') with timeout 15000ms
+      - waiting for getByText('No activity yet')
+
+
+      55 |   await page.goto(`/tasks/projects/${id}`);
+      56 |   await feed;
+    > 57 |   await expect(page.getByText('No activity yet')).toBeVisible();
+         |                                                   ^
+      58 |   await expect(page.getByText("This page couldn't be displayed")).toHaveCount(0);
+      59 |   await page.getByRole('button', { name: '← Task projects' }).click();
+      60 |   await expect(page).toHaveURL(/\/tasks\/projects$/);
+        at C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\e2e\project-collections.e2e.ts:57:51
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    e2e\.artifacts\test-results\project-collections.e2e.ts-ed2bf-leads-back-to-Task-projects-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: e2e\.artifacts\test-results\project-collections.e2e.ts-ed2bf-leads-back-to-Task-projects-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    e2e\.artifacts\test-results\project-collections.e2e.ts-ed2bf-leads-back-to-Task-projects-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace e2e\.artifacts\test-results\project-collections.e2e.ts-ed2bf-leads-back-to-Task-projects-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chromium] › e2e\project-collections.e2e.ts:13:1 › engineering and task projects are listed apart; a task project leads back to Task projects 

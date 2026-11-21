@@ -9,17 +9,19 @@
 //                       a fibre's status
 // ============================================================
 
-import { useEffect, useId, useState } from 'react';
-import { ArrowDownFromLine, ArrowUpToLine, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import type {
-  NetAssetSummary, NetConnection, NetConnectionType, NetFibre, NetFibreStatus, NetTraceDirection, NetUtilisationBasis,
-  NetUtilisationState,
+  NetConnection, NetFibre, NetFibreStatus, NetTraceDirection, NetUtilisationBasis,
+  NetUtilisationState, NetPortTraceDirection,
 } from '@shared';
 import type { ApiError } from '../../api/client';
 import {
-  useAssetSearch, useConnections, useCreateConnection, useDeleteConnection, useFibres, useSetFibre, useUtilisation,
+  useClaims, useConnections, useDeleteConnection, useFibres, useSetFibre, useUtilisation,
 } from './queries';
 import { formatLength } from './mapMath';
+import { ClaimBox } from './CapacitySections';
+import { CorePathView } from './FibrePathSections';
 import { CONNECTION_LABEL, DERIVED_LABEL, FAULT_COLOR } from './symbology';
 import s from './NetworkMap.module.css';
 
@@ -80,152 +82,70 @@ export function UtilisationSection({ assetId, capacityLabel }: { assetId: string
 
 // ── Connections ──────────────────────────────────────────────
 
-function ConnectionRow({ c, onGoTo, onRemove, removing }: {
-  c: NetConnection; onGoTo: (id: string, code: string) => void; onRemove: (id: string) => void; removing: boolean;
+function ConnectionRow({ c, direction, onGoTo, onRemove, removing }: {
+  c: NetConnection; direction: string; onGoTo: (id: string, code: string) => void; onRemove: (id: string) => void; removing: boolean;
 }) {
   return (
-    <li className={s.connRow}>
-      <div className={s.connMain}>
+    <tr>
+      <th scope="row">
         <button type="button" className={s.refBtn} onClick={() => onGoTo(c.peer.id, c.peer.asset_code)}>{c.peer.asset_code}</button>
-        <span className={s.connType}>
+      </th>
+      <td>{direction}</td>
+      <td>
           {CONNECTION_LABEL[c.connection_type]}
           {c.via_cable && ` via ${c.via_cable.asset_code}${c.via_cable.length_m != null ? `, ${formatLength(c.via_cable.length_m)}` : ''}`}
-        </span>
-        <span className={s.hint}>{c.derived_from ? DERIVED_LABEL[c.derived_from] ?? 'From other records' : 'Added by hand'}</span>
-      </div>
+      </td>
+      <td>{c.derived_from ? DERIVED_LABEL[c.derived_from] ?? 'From other records' : 'Added by hand'}</td>
+      <td>
       {!c.derived_from && (
         <button type="button" className={s.iconBtn} onClick={() => onRemove(c.id)} disabled={removing}
           aria-label={`Remove the link with ${c.peer.asset_code}`} title="Remove this link">
           <Trash2 size={15} aria-hidden />
         </button>
       )}
-    </li>
+      </td>
+    </tr>
   );
 }
 
-function useDebounced<T>(value: T, ms: number): T {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = window.setTimeout(() => setV(value), ms);
-    return () => window.clearTimeout(t);
-  }, [value, ms]);
-  return v;
-}
-
-function AddConnectionForm({ assetId, assetCode, types, onDone }: {
-  assetId: string; assetCode: string; types: NetConnectionType[]; onDone: () => void;
-}) {
-  const id = useId();
-  const [side, setSide] = useState<'fedBy' | 'feeds'>('fedBy');
-  const [q, setQ] = useState('');
-  const [peer, setPeer] = useState<NetAssetSummary | null>(null);
-  const [type, setType] = useState<NetConnectionType>('FEED');
-  const term = useDebounced(q, 200);
-  const search = useAssetSearch(peer ? '' : term, 'any');
-  const create = useCreateConnection();
-  const results = (search.data ?? []).filter(r => r.id !== assetId).slice(0, 6);
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!peer) return;
-    const body = side === 'fedBy'
-      ? { source_asset_id: peer.id, dest_asset_id: assetId, connection_type: type }
-      : { source_asset_id: assetId, dest_asset_id: peer.id, connection_type: type };
-    create.mutate(body, { onSuccess: onDone });
-  };
-
-  return (
-    <form className={s.form} onSubmit={submit} aria-label="Add a connection">
-      <fieldset className={s.radioRow}>
-        <legend className={s.srOnly}>Direction</legend>
-        <label><input type="radio" name={`${id}-side`} checked={side === 'fedBy'} onChange={() => setSide('fedBy')} /> {assetCode} is fed by</label>
-        <label><input type="radio" name={`${id}-side`} checked={side === 'feeds'} onChange={() => setSide('feeds')} /> {assetCode} feeds</label>
-      </fieldset>
-      <div className={s.formRow}>
-        <label htmlFor={`${id}-peer`}>Asset</label>
-        {peer ? (
-          <div className={s.peerChosen}>
-            <span className={s.traceCode}>{peer.asset_code}</span>
-            <button type="button" className={s.textBtn} onClick={() => { setPeer(null); setQ(''); }}>Change</button>
-          </div>
-        ) : (
-          <>
-            <input id={`${id}-peer`} value={q} onChange={e => setQ(e.target.value)} placeholder="Code or name" autoComplete="off" />
-            {term.trim().length >= 2 && (
-              <ul className={s.peerResults} aria-label="Matching assets">
-                {results.map(r => (
-                  <li key={r.id}>
-                    <button type="button" onClick={() => setPeer(r)}>{r.asset_code}<span className={s.hint}>{r.asset_type}</span></button>
-                  </li>
-                ))}
-                {!search.isFetching && results.length === 0 && <li className={s.hint}>No asset in service matches.</li>}
-              </ul>
-            )}
-          </>
-        )}
-      </div>
-      <div className={s.formRow}>
-        <label htmlFor={`${id}-type`}>Link</label>
-        <select id={`${id}-type`} value={type} onChange={e => setType(e.target.value as NetConnectionType)}>
-          {types.map(t => <option key={t} value={t}>{CONNECTION_LABEL[t]}</option>)}
-        </select>
-      </div>
-      {errorText(create.error) && <p className={s.error} role="alert">{errorText(create.error)}</p>}
-      <div className={s.formActions}>
-        <button type="button" className={s.linkBtn} onClick={onDone}>Cancel</button>
-        <button type="submit" className={s.primaryBtn} disabled={!peer || create.isPending}>
-          {create.isPending ? 'Adding…' : 'Add connection'}
-        </button>
-      </div>
-    </form>
-  );
-}
-
-export function ConnectionsSection({ assetId, assetCode, types, onGoTo, onTrace }: {
-  assetId: string; assetCode: string; types: NetConnectionType[];
-  onGoTo: (id: string, code: string) => void; onTrace: (direction: NetTraceDirection) => void;
+export function ConnectionsSection({ assetId, onGoTo, direction, search }: {
+  assetId: string; search: string;
+  onGoTo: (id: string, code: string) => void; direction?: NetTraceDirection;
 }) {
   const { data, isLoading, isError } = useConnections(assetId);
   const remove = useDeleteConnection();
-  const [adding, setAdding] = useState(false);
-  const up = data?.upstream ?? [];
-  const down = data?.downstream ?? [];
+  const groups = [
+    { direction: 'upstream', label: 'Upstream', links: data?.upstream ?? [] },
+    { direction: 'downstream', label: 'Downstream', links: data?.downstream ?? [] },
+  ].filter(group => !direction || group.direction === direction);
+  const query = search.trim().toLowerCase();
+  const rows = groups.flatMap(group => group.links
+    .filter(link => [link.peer.asset_code, link.peer.name, link.via_cable?.asset_code, CONNECTION_LABEL[link.connection_type]]
+      .some(value => value?.toLowerCase().includes(query)))
+    .map(link => ({ link, label: group.label })));
+  const heading = direction === 'upstream' ? 'Upstream connections' : direction === 'downstream' ? 'Downstream connections' : 'Connections';
 
   return (
-    <section className={s.section} aria-labelledby="insp-links">
-      <div className={s.sectionHead}>
-        <h3 id="insp-links" className={s.sectionTitle}>Connections</h3>
-        {!adding && (
-          <button type="button" className={s.textBtn} onClick={() => setAdding(true)}>
-            <Plus size={13} aria-hidden /> Add connection
-          </button>
-        )}
-      </div>
+    <div className={s.section}>
       {isLoading && <div className={s.skeleton} />}
       {isError && <p className={s.error} role="alert">Connections could not be loaded.</p>}
       {data && (
         <>
-          <h4 className={s.subTitle}>Fed from</h4>
-          {up.length ? (
-            <ul className={s.connList}>{up.map(c => <ConnectionRow key={c.id} c={c} onGoTo={onGoTo} onRemove={id => remove.mutate(id)} removing={remove.isPending} />)}</ul>
-          ) : <p className={s.muted}>Nothing recorded feeds {assetCode}.</p>}
-          <h4 className={s.subTitle}>Feeds</h4>
-          {down.length ? (
-            <ul className={s.connList}>{down.map(c => <ConnectionRow key={c.id} c={c} onGoTo={onGoTo} onRemove={id => remove.mutate(id)} removing={remove.isPending} />)}</ul>
-          ) : <p className={s.muted}>{assetCode} feeds nothing recorded.</p>}
+          {rows.length ? (
+            <div className={s.inspTableScroll}>
+              <table className={s.inspTable} aria-label={heading}>
+                <thead><tr><th scope="col">Asset</th><th scope="col">Direction</th><th scope="col">Connection</th><th scope="col">Source</th><th scope="col">Actions</th></tr></thead>
+                <tbody>{rows.map(({ link, label }) => (
+                  <ConnectionRow key={link.id} c={link} direction={label} onGoTo={onGoTo}
+                    onRemove={id => remove.mutate(id)} removing={remove.isPending} />
+                ))}</tbody>
+              </table>
+            </div>
+          ) : <p className={s.muted}>{query ? 'No connections match your search.' : 'No connections recorded.'}</p>}
           {errorText(remove.error) && <p className={s.error} role="alert">{errorText(remove.error)}</p>}
-          <div className={s.transition}>
-            <button type="button" className={s.linkBtn} onClick={() => onTrace('upstream')}>
-              <ArrowUpToLine size={14} aria-hidden /> Trace to OLT
-            </button>
-            <button type="button" className={s.linkBtn} onClick={() => onTrace('downstream')}>
-              <ArrowDownFromLine size={14} aria-hidden /> Trace what it feeds
-            </button>
-          </div>
         </>
       )}
-      {adding && <AddConnectionForm assetId={assetId} assetCode={assetCode} types={types} onDone={() => setAdding(false)} />}
-    </section>
+    </div>
   );
 }
 
@@ -237,13 +157,22 @@ const FIBRE_STATUS_LABEL: Record<NetFibreStatus, string> = {
 
 export function FibresSection({ cableId, statuses }: { cableId: string; statuses: NetFibreStatus[] }) {
   const { data: fibres, isLoading, isError } = useFibres(cableId);
+  const claims = useClaims('cable', cableId);                    // chunk 5.4
   const save = useSetFibre(cableId);
   const [chosen, setChosen] = useState<NetFibre | null>(null);
   const [status, setStatus] = useState<NetFibreStatus>('FREE');
+  const [tubeNo, setTubeNo] = useState(1);
+  const [direction, setDirection] = useState<NetPortTraceDirection>();
 
   const tubes = new Map<number, NetFibre[]>();
   for (const f of fibres ?? []) tubes.set(f.tube_no, [...(tubes.get(f.tube_no) ?? []), f]);
-  const used = (fibres ?? []).filter(f => f.status === 'USED').length;
+  const visibleTubes = [...tubes.entries()].filter(([tube]) => tubes.size <= 12 || tube === tubeNo);
+  function shownStatus(fibre: NetFibre): NetFibreStatus {
+    if (fibre.status === 'FAULTY' || fibre.status === 'DARK') return fibre.status;
+    if (fibre.ends?.length || fibre.status === 'USED' || claims.data?.[fibre.fiber_no]?.kind === 'ALLOCATED') return 'USED';
+    return claims.data?.[fibre.fiber_no]?.kind === 'RESERVED' ? 'RESERVED' : fibre.status;
+  }
+  const used = (fibres ?? []).filter(f => shownStatus(f) === 'USED').length;
 
   return (
     <section className={s.section} aria-labelledby="insp-fibres">
@@ -254,20 +183,29 @@ export function FibresSection({ cableId, statuses }: { cableId: string; statuses
       {fibres && fibres.length > 0 && (
         <>
           <p className={s.muted} style={{ marginTop: 0 }}>{fibres.length} fibres, {used} in use. Choose a fibre to record its status.</p>
-          {[...tubes.entries()].map(([tube, fs]) => (
+          {tubes.size > 12 && <div className={s.formRow}>
+            <label htmlFor="fibre-tube">Buffer tube</label>
+            <select id="fibre-tube" value={tubeNo} onChange={e => { setTubeNo(Number(e.target.value)); setChosen(null); setDirection(undefined); }}>
+              {[...tubes.entries()].map(([tube, fs]) => <option key={tube} value={tube}>
+                Tube {tube} · {fs[0].tube_colour} · Group {fs[0].tube_group}
+              </option>)}
+            </select>
+          </div>}
+          {visibleTubes.map(([tube, fs]) => (
             <div key={tube} className={s.tube}>
               <span className={s.tubeLabel}>
                 <span className={s.tubeSwatch} style={{ background: fs[0].tube_colour_hex }} aria-hidden="true" />
                 Tube {tube}, {fs[0].tube_colour.toLowerCase()}
+                {fs[0].tube_group != null && ` · Group ${fs[0].tube_group}`}
               </span>
               <div className={s.fibres} role="group" aria-label={`Tube ${tube}`}>
                 {fs.map(f => (
-                  <button key={f.fiber_no} type="button" className={s.fibre} data-status={f.status}
+                  <button key={f.fiber_no} type="button" className={s.fibre} data-status={shownStatus(f)}
                     aria-pressed={chosen?.fiber_no === f.fiber_no}
                     style={{ ['--fibre' as string]: f.colour_hex }}
-                    onClick={() => { setChosen(f); setStatus(f.status); save.reset(); }}
-                    aria-label={`Fibre ${f.fiber_no}, ${f.colour.toLowerCase()}, ${FIBRE_STATUS_LABEL[f.status].toLowerCase()}`}
-                    title={`Fibre ${f.fiber_no}: ${f.colour}, ${FIBRE_STATUS_LABEL[f.status]}`} />
+                    onClick={() => { setChosen(f); setStatus(f.status); setDirection(undefined); save.reset(); }}
+                    aria-label={`Fibre ${f.fiber_no}, ${f.colour.toLowerCase()}, ${FIBRE_STATUS_LABEL[shownStatus(f)].toLowerCase()}`}
+                    title={`Fibre ${f.fiber_no}: ${f.colour}, ${FIBRE_STATUS_LABEL[shownStatus(f)]}`} />
                 ))}
               </div>
             </div>
@@ -286,6 +224,27 @@ export function FibresSection({ cableId, statuses }: { cableId: string; statuses
             </form>
           )}
           {errorText(save.error) && <p className={s.error} role="alert">{errorText(save.error)}</p>}
+          {chosen?.ends?.length ? <ul className={s.ductList} aria-label="Recorded fibre ends">
+            {chosen.ends.map(end => <li key={end.side}>
+              End {end.side} · {end.asset_code} · {end.port ?? 'Splice'}
+            </li>)}
+          </ul> : chosen && <p className={s.hint}>No terminations or splices recorded on this fibre.</p>}
+          {chosen && (
+            <ClaimBox target={{ cable_id: cableId, fiber_no: chosen.fiber_no }} label={`fibre ${chosen.fiber_no}`}
+              claim={claims.data?.[String(chosen.fiber_no)]} />
+          )}
+          {chosen && <div className={s.formActions}>
+            <button type="button" className={s.linkBtn} onClick={() => setDirection('upstream')}>Trace fibre upstream</button>
+            <button type="button" className={s.linkBtn} onClick={() => setDirection('downstream')}>Trace fibre downstream</button>
+          </div>}
+          {chosen && direction && <CorePathView cableId={cableId} fiberNo={chosen.fiber_no} direction={direction}
+            onClose={() => setDirection(undefined)} />}
+          {claims.data && Object.keys(claims.data).length > 0 && (
+            <p className={s.hint}>
+              {Object.values(claims.data).filter(c => c.kind === 'RESERVED').length} reserved,{' '}
+              {Object.values(claims.data).filter(c => c.kind === 'ALLOCATED').length} allocated.
+            </p>
+          )}
         </>
       )}
     </section>

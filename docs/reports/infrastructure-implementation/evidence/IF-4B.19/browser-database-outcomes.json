@@ -1,0 +1,61 @@
+{
+  "database": "if_discovery_c4a163563de847ce",
+  "jobs": [
+    {
+      "id": "e74709bc-2711-430d-8685-2be15e923eaa",
+      "state": "SUCCEEDED",
+      "steps": 2,
+      "claims": 2,
+      "failures": 0,
+      "code": null,
+      "events": [
+        "CREATED",
+        "CLAIMED",
+        "STEP",
+        "CLAIMED",
+        "STEP"
+      ]
+    },
+    {
+      "id": "71d4df56-68e7-496a-a909-e5d9aca3a65c",
+      "state": "CANCELLED",
+      "steps": 0,
+      "claims": 0,
+      "failures": 0,
+      "code": null,
+      "events": [
+        "CREATED",
+        "CANCELLED"
+      ]
+    },
+    {
+      "id": "e9107cae-cd57-449e-8621-d2e669c1f69b",
+      "state": "CANCELLED",
+      "steps": 1,
+      "claims": 1,
+      "failures": 1,
+      "code": "SOURCE_UNAVAILABLE",
+      "events": [
+        "CREATED",
+        "CLAIMED",
+        "STEP",
+        "CANCELLED"
+      ]
+    }
+  ],
+  "original_cases": [
+    {
+      "case": "acceptance",
+      "work_id": "03a1f073-5d30-48c2-abc1-fee6b1db6c27",
+      "original_status_position_xml_media_unchanged": true
+    },
+    {
+      "case": "rejection",
+      "work_id": "c6786399-8196-4c4d-a0ec-8ddba7dc7ab7",
+      "original_status_position_xml_media_unchanged": true
+    }
+  ],
+  "no_duplicate_work_receipts_or_domain_dispatches": true,
+  "scan_did_not_accept_or_reject_domain_evidence": true,
+  "provider_fixture_restored": true
+}

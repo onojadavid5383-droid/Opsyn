@@ -1,0 +1,12 @@
+[
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "POST",
+    "status": 401
+  },
+  {
+    "path": "/api/v1/auth/login",
+    "method": "POST",
+    "status": 200
+  }
+]

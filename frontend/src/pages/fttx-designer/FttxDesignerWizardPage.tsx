@@ -17,7 +17,7 @@
 // ============================================================
 
 import { useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   fttxDesignerApi,
@@ -736,9 +736,15 @@ function FttxDesignerWizardContent() {
     <main className={`${s.page} liquid-glass-backdrop`}>
       <div className={s.inner}>
         <header className={s.header}>
-          <Button variant="ghost" size="sm" className={s.backButton} aria-label="Back to FTTx Designer" onClick={() => navigate('/fttx-designer')}><ArrowLeft size={20} /></Button>
+          <Button variant="ghost" size="sm" className={s.backButton} aria-label="Back to design runs" onClick={() => navigate('/fttx-designer')}><ArrowLeft size={20} /></Button>
           <div className={s.headerTitle}>
             <h1>{String(run.config.project_name || run.name || `Design Run ${run.id.slice(0, 8)}`)}</h1>
+            {/* C.5: the project and design this run belongs to */}
+            <p role="note" style={{ margin: '4px 0 0', fontSize: 12 }}>
+              {run.project_id
+                ? <>Part of <Link to={`/projects/${run.project_id}?tab=design`}>{run.project_name} › {run.design_name}</Link></>
+                : <>Not in a project yet. <Link to="/fttx-designer?show=unlinked">Attach it from Design runs</Link> once it has completed.</>}
+            </p>
           </div>
         </header>
         <StepIndicator current={step} canEditSetup={canEditSetup} onSelect={selected => setStepSelection({ runId: run.id, step: selected })} />

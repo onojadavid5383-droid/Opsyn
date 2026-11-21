@@ -1,0 +1,5 @@
+{"tests_run": 7, "failures": 0, "errors": 1, "skipped": 0, "database": "if_bridge_5fa8de260d6245d7", "source_files": 438, "actual_jwt_restricted_postgis": true, "controlled_central_transport": true}
+
+ Container opsyn-if-assignment-options-tests-run-afe6960df9a3 Creating 
+ Container opsyn-if-assignment-options-tests-run-afe6960df9a3 Created 
+

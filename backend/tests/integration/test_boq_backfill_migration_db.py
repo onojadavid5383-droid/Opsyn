@@ -161,3 +161,63 @@ def test_downgrade_and_upgrade_again_backfills_the_same(rehearsal):
     assert up.returncode == 0, up.stderr[-3000:]
     again = {k: sorted((i.line_key, i.quantity) for i in v[1]) for k, v in asyncio.run(baselines()).items()}
     assert again == first and len(again) == len(made)
+
+
+def test_0119_numbers_the_backfilled_boqs_by_the_chain_rule(rehearsal):
+    """Chunk 2.6: upgrading on to head numbers existing BOQs exactly as submission would have: the rejected first
+    one and the approved second one were both submitted before anything was approved, so both are masters."""
+    made, _ = rehearsal
+    up = alembic("upgrade", "head")
+    assert up.returncode == 0, up.stderr[-3000:]
+
+    async def numbers():
+        engine = create_async_engine(scratch_url())
+        async with engine.connect() as conn:
+            rows = (await conn.execute(text("""
+                SELECT b.approval_request_id, b.boq_number, b.role, b.sequence, b.parent_boq_id, b.released_at IS NOT NULL AS released
+                FROM project_boq b WHERE b.approval_request_id IS NOT NULL ORDER BY b.sequence
+            """))).all()
+        await engine.dispose()
+        return rows
+    rows = asyncio.run(numbers())
+    by_request = {r.approval_request_id: r for r in rows}
+    first, second = by_request[made[0]["id"]], by_request[made[1]["id"]]
+    assert (first.boq_number, first.role, first.sequence, first.released) == ("PRJ-0A000000-MBOQ-0001", "master", 1, False)
+    assert (second.boq_number, second.role, second.sequence, second.released) == ("PRJ-0A000000-MBOQ-0002", "master", 2, True)
+    assert first.parent_boq_id is None and second.parent_boq_id is None
+
+
+def test_0121_turns_an_existing_deployment_into_a_numbered_package(rehearsal):
+    """Chunk 3.1: a deployment started before 0121 (no package fields) becomes package {project}-PKG-0001 on upgrade,
+    linked to the approved baseline of the version it released, with that baseline's fingerprint; and back down again."""
+    made, _ = rehearsal
+    approved = made[1]
+    assert alembic("upgrade", "head").returncode == 0
+    assert alembic("downgrade", "0120").returncode == 0
+
+    async def start_old_deployment():
+        engine = create_async_engine(scratch_url())
+        async with engine.begin() as conn:
+            r = (await conn.execute(text("SELECT design_id, tenant_id FROM approval_requests WHERE id = :r"),
+                                    {"r": approved["id"]})).one()
+            await conn.execute(text("""
+                INSERT INTO deployments (tenant_id, design_id, version_id, note) VALUES (:t, :d, :v, 'started before 0121')
+            """), {"t": r.tenant_id, "d": r.design_id, "v": approved["version"]})
+        await engine.dispose()
+    asyncio.run(start_old_deployment())
+    up = alembic("upgrade", "head")
+    assert up.returncode == 0, up.stderr[-3000:]
+
+    async def package():
+        engine = create_async_engine(scratch_url())
+        async with engine.connect() as conn:
+            row = (await conn.execute(text("""
+                SELECT d.package_number, d.package_seq, d.boq_content_hash, b.approval_request_id, b.content_hash
+                FROM deployments d LEFT JOIN project_boq b ON b.id = d.boq_id WHERE d.note = 'started before 0121'
+            """))).one()
+        await engine.dispose()
+        return row
+    row = asyncio.run(package())
+    assert (row.package_number, row.package_seq) == ("PRJ-0A000000-PKG-0001", 1)
+    assert row.approval_request_id == approved["id"] and row.boq_content_hash == row.content_hash
+    assert alembic("downgrade", "0120").returncode == 0 and alembic("upgrade", "head").returncode == 0

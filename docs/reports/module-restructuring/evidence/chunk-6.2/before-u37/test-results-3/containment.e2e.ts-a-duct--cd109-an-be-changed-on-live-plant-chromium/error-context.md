@@ -1,0 +1,225 @@
+# Instructions
+
+- Following Playwright test failed.
+- Explain why, be concise, respect Playwright best practices.
+- Provide a snippet of code with the fix, if possible.
+
+# Test info
+
+- Name: containment.e2e.ts >> a duct, the cable in it and a box on its pole are recorded explicitly and can be changed on live plant
+- Location: e2e\containment.e2e.ts:34:1
+
+# Error details
+
+```
+Test timeout of 420000ms exceeded.
+```
+
+# Page snapshot
+
+```yaml
+- generic [ref=f1e3]:
+  - link "Skip to content" [ref=f1e4] [cursor=pointer]:
+    - /url: "#main"
+  - complementary "Primary" [ref=f1e5]:
+    - link "OpSyn — Command Center" [ref=f1e6] [cursor=pointer]:
+      - /url: /dashboard
+      - img "Opsyn logo mark" [ref=f1e7]
+    - group [ref=f1e17]:
+      - generic "Toggle app navigation" [ref=f1e18] [cursor=pointer]
+    - generic "Network equipment tools" [ref=f1e21]:
+      - button "Splitters" [ref=f1e22] [cursor=pointer]
+      - button "Cables" [ref=f1e30] [cursor=pointer]
+      - button "Core and active equipment" [ref=f1e37] [cursor=pointer]
+      - button "Distribution equipment" [ref=f1e43] [cursor=pointer]
+      - button "Civil and support structures" [ref=f1e49] [cursor=pointer]
+      - button "Customer premises" [ref=f1e57] [cursor=pointer]
+  - banner [ref=f1e63]:
+    - navigation "Breadcrumb" [ref=f1e64]:
+      - list [ref=f1e65]:
+        - listitem [ref=f1e66]:
+          - generic [ref=f1e67]: Monitor
+        - listitem [ref=f1e68]:
+          - text: /
+          - generic [ref=f1e69]: Network map
+    - button "Search pages and commands (Ctrl K)" [ref=f1e70] [cursor=pointer]:
+      - generic [ref=f1e74]: Search
+      - generic [aria-hidden] [ref=f1e75]: Ctrl K
+    - 'button "Theme: Light" [ref=f1e76] [cursor=pointer]'
+    - button "Notifications, 1 unread" [ref=f1e83] [cursor=pointer]:
+      - generic [aria-hidden] [ref=f1e87]: "1"
+    - 'button "Account: e2e.engineer" [ref=f1e88] [cursor=pointer]':
+      - generic [aria-hidden] [ref=f1e89]: E2
+      - generic [aria-hidden] [ref=f1e90]:
+        - generic [ref=f1e91]: e2e.engineer
+        - generic [ref=f1e92]: Admin
+  - region "Network health" [ref=f1e93]:
+    - link "0 critical outages open" [ref=f1e94] [cursor=pointer]:
+      - /url: /outage?severity=critical
+      - generic [ref=f1e98]: "0"
+      - generic [ref=f1e99]: Critical
+    - link "0 high outages open" [ref=f1e100] [cursor=pointer]:
+      - /url: /outage?severity=high
+      - generic [ref=f1e104]: "0"
+      - generic [ref=f1e105]: High
+    - link "0 warning outages open" [ref=f1e106] [cursor=pointer]:
+      - /url: /outage?severity=warning
+      - generic [ref=f1e110]: "0"
+      - generic [ref=f1e111]: Warning
+    - link "0 low outages open" [ref=f1e112] [cursor=pointer]:
+      - /url: /outage?severity=low
+      - generic [ref=f1e116]: "0"
+      - generic [ref=f1e117]: Low
+    - link "0 SLA at risk" [ref=f1e119] [cursor=pointer]:
+      - /url: /outage?view=sla
+      - generic [ref=f1e123]: "0"
+      - generic [ref=f1e124]: SLA at risk
+    - link "2 On call" [ref=f1e126] [cursor=pointer]:
+      - /url: /shifts
+      - generic [ref=f1e131]: "2"
+      - generic [ref=f1e132]: On call
+    - generic [ref=f1e133]: Updated 04:38 PM
+  - main [ref=f1e136]:
+    - generic [ref=f1e137]:
+      - generic [ref=f1e138]:
+        - generic [ref=f1e140]:
+          - region "Network map" [ref=f1e141]
+          - group [ref=f1e142]:
+            - generic "Toggle attribution" [ref=f1e143] [cursor=pointer]
+            - generic [ref=f1e144]:
+              - text: ©
+              - link "OpenStreetMap" [ref=f1e145] [cursor=pointer]:
+                - /url: https://www.openstreetmap.org/copyright
+              - text: contributors
+        - generic [ref=f1e146]:
+          - generic [ref=f1e147]:
+            - generic [ref=f1e148]: Search by
+            - combobox "Search by" [ref=f1e149] [cursor=pointer]:
+              - option "Code or name" [selected]
+              - option "Code"
+              - option "Name"
+            - combobox "Find an asset" [expanded] [active] [ref=f1e151]: MH-0053
+          - listbox "Matching assets" [ref=f1e152]:
+            - option "MH-0053 Manhole In service" [selected] [ref=f1e153] [cursor=pointer]:
+              - generic [ref=f1e154]:
+                - text: MH-0053
+                - generic [ref=f1e155]: Manhole
+              - generic [ref=f1e156]: In service
+            - option "MH-0005 Manhole In service" [ref=f1e157] [cursor=pointer]:
+              - generic [ref=f1e158]:
+                - text: MH-0005
+                - generic [ref=f1e159]: Manhole
+              - generic [ref=f1e160]: In service
+            - option "MH-0050 Manhole In service" [ref=f1e161] [cursor=pointer]:
+              - generic [ref=f1e162]:
+                - text: MH-0050
+                - generic [ref=f1e163]: Manhole
+              - generic [ref=f1e164]: In service
+            - option "MH-0051 Manhole In service" [ref=f1e165] [cursor=pointer]:
+              - generic [ref=f1e166]:
+                - text: MH-0051
+                - generic [ref=f1e167]: Manhole
+              - generic [ref=f1e168]: In service
+            - option "MH-0052 Manhole In service" [ref=f1e169] [cursor=pointer]:
+              - generic [ref=f1e170]:
+                - text: MH-0052
+                - generic [ref=f1e171]: Manhole
+              - generic [ref=f1e172]: In service
+            - option "MH-0054 Manhole In service" [ref=f1e173] [cursor=pointer]:
+              - generic [ref=f1e174]:
+                - text: MH-0054
+                - generic [ref=f1e175]: Manhole
+              - generic [ref=f1e176]: In service
+            - option "MH-0003 Manhole In service" [ref=f1e177] [cursor=pointer]:
+              - generic [ref=f1e178]:
+                - text: MH-0003
+                - generic [ref=f1e179]: Manhole
+              - generic [ref=f1e180]: In service
+            - option "MH-0004 Manhole In service" [ref=f1e181] [cursor=pointer]:
+              - generic [ref=f1e182]:
+                - text: MH-0004
+                - generic [ref=f1e183]: Manhole
+              - generic [ref=f1e184]: In service
+            - option "MH-0006 Manhole In service" [ref=f1e185] [cursor=pointer]:
+              - generic [ref=f1e186]:
+                - text: MH-0006
+                - generic [ref=f1e187]: Manhole
+              - generic [ref=f1e188]: In service
+            - option "MH-0007 Manhole In service" [ref=f1e189] [cursor=pointer]:
+              - generic [ref=f1e190]:
+                - text: MH-0007
+                - generic [ref=f1e191]: Manhole
+              - generic [ref=f1e192]: In service
+            - option "MH-0008 Manhole In service" [ref=f1e193] [cursor=pointer]:
+              - generic [ref=f1e194]:
+                - text: MH-0008
+                - generic [ref=f1e195]: Manhole
+              - generic [ref=f1e196]: In service
+            - option "MH-0009 Manhole In service" [ref=f1e197] [cursor=pointer]:
+              - generic [ref=f1e198]:
+                - text: MH-0009
+                - generic [ref=f1e199]: Manhole
+              - generic [ref=f1e200]: In service
+        - complementary "Asset details" [ref=f1e201]:
+          - generic [ref=f1e202]:
+            - generic [ref=f1e203]:
+              - generic [ref=f1e204]:
+                - term [ref=f1e205]: Code
+                - definition [ref=f1e206]:
+                  - heading "POLE-0027" [level=2] [ref=f1e207]
+              - generic [ref=f1e208]:
+                - term [ref=f1e209]: Type
+                - definition [ref=f1e210]: Pole
+              - generic [ref=f1e211]:
+                - term [ref=f1e212]: Status
+                - definition [ref=f1e213]:
+                  - generic [ref=f1e214]: In service
+              - generic [ref=f1e216]:
+                - term [ref=f1e217]: Capacity
+                - definition [ref=f1e218]: Not recorded
+            - button "Close details" [ref=f1e219] [cursor=pointer]
+          - tablist "Record sections" [ref=f1e223]:
+            - tab "Connection" [ref=f1e224] [cursor=pointer]
+            - tab "Fibre layout" [ref=f1e230] [cursor=pointer]
+            - tab "Maintenance" [ref=f1e236] [cursor=pointer]
+            - tab "Details" [selected] [ref=f1e239] [cursor=pointer]
+          - tabpanel "Details" [ref=f1e246]:
+            - tablist "Details views" [ref=f1e248]:
+              - tab "Overview" [selected] [ref=f1e249] [cursor=pointer]
+              - tab "Timeline" [ref=f1e250] [cursor=pointer]
+            - tabpanel "Overview" [ref=f1e251]:
+              - region [ref=f1e252]:
+                - heading "Location" [level=3] [ref=f1e253]
+                - generic [ref=f1e254]:
+                  - term [ref=f1e255]: Latitude
+                  - definition [ref=f1e256]: "6.442550"
+                  - term [ref=f1e257]: Longitude
+                  - definition [ref=f1e258]: "3.421800"
+                - button "Zoom to asset" [ref=f1e260] [cursor=pointer]
+              - region [ref=f1e263]:
+                - heading "Support" [level=3] [ref=f1e265]
+                - generic [ref=f1e266]:
+                  - term [ref=f1e267]: Carries
+                  - definition [ref=f1e268]:
+                    - button "FAT-0927" [ref=f1e270] [cursor=pointer]
+              - region [ref=f1e271]:
+                - generic [ref=f1e272]:
+                  - heading "Details" [level=3] [ref=f1e273]
+                  - button "Edit details" [ref=f1e274] [cursor=pointer]
+                - paragraph [ref=f1e278]: No details recorded yet.
+      - navigation "Map tools" [ref=f1e279]:
+        - generic [ref=f1e280]:
+          - button "Zoom in" [ref=f1e281] [cursor=pointer]
+          - button "Zoom out" [ref=f1e283] [cursor=pointer]
+        - generic [ref=f1e286]:
+          - button "Fit the whole network" [ref=f1e287] [cursor=pointer]
+          - button "Go to my location" [ref=f1e295] [cursor=pointer]
+          - button "Show capacity rings" [ref=f1e299] [cursor=pointer]
+        - generic [ref=f1e304]:
+          - button "Basemap" [ref=f1e305] [cursor=pointer]
+          - button "Full screen" [ref=f1e308] [cursor=pointer]
+      - generic "Map status" [ref=f1e314]:
+        - generic [ref=f1e315]: Point at the map for coordinates
+        - generic [ref=f1e316]: Zoom 17.0
+        - generic "Scale bar 50 m" [ref=f1e317]: 50 m
+```

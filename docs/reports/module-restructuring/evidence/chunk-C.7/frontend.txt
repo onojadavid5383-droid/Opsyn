@@ -1,0 +1,13 @@
+src/__tests__/auto-design.test.tsx(40,3): error TS2739: Type '{ road: number; homepass: number; pole: number; building: number; pickup: number; existing_structure: number; }' is missing the following properties from type 'Record<DesignInputLayerKey, number>': handhole, manhole
+src/__tests__/design-mode.test.tsx(48,3): error TS2739: Type '{ road: number; homepass: number; pole: number; building: number; pickup: number; existing_structure: number; }' is missing the following properties from type 'Record<DesignInputLayerKey, number>': handhole, manhole
+src/__tests__/design-mode.test.tsx(52,52): error TS7053: Element implicitly has an 'any' type because expression of type 'DesignInputLayerKey' can't be used to index type '{ road: number; homepass: number; pole: number; building: number; pickup: number; existing_structure: number; }'.
+  Property 'handhole' does not exist on type '{ road: number; homepass: number; pole: number; building: number; pickup: number; existing_structure: number; }'.
+TSC-EXIT 2
+✖ 544 problems (0 errors, 544 warnings)
+
+ Test Files  51 passed (51)
+      Tests  468 passed (468)
+
+== After fixing the two test fixtures (input_counts gained handhole, manhole):
+tsc --noEmit: exit 0
+design-mode + auto-design tests: 36 passed

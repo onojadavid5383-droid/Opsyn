@@ -1,0 +1,60 @@
+[WebServer] (!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+[WebServer]   - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+[WebServer] Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+[WebServer] [plugin builtin:vite-reporter] 
+[WebServer] (!) Some chunks are larger than 800 kB after minification. Consider:
+[WebServer] - Using dynamic import() to code-split the application
+[WebServer] - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+[WebServer] - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[WebServer] [INEFFECTIVE_DYNAMIC_IMPORT] src/api/index.ts is dynamically imported by src/App.tsx but also statically imported by src/hooks/index.ts, src/layouts/NotificationsPopover.tsx, src/layouts/useShellData.ts, src/pages/activity/ActivityPage.tsx, src/pages/audit/AuditPage.tsx, ..., dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] (!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+[WebServer]   - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+[WebServer] Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+Running 1 test using 1 worker
+
+  x  1 [chromium] › e2e\packages.e2e.ts:22:1 › a design is released, accepted and handed over package by package, upstream first (1.4m)
+
+
+  1) [chromium] › e2e\packages.e2e.ts:22:1 › a design is released, accepted and handed over package by package, upstream first 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('region', { name: 'Promote' })
+    Expected substring: "PRJ-2026-0004-PKG-0004 can't be handed over yet: it waits for PRJ-2026-0004-PKG-0003 to be in service first."
+    Received string:    " Hand over to the live network0 still to verify. Everything must be verified first."
+    Timeout: 30000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('region', { name: 'Promote' }) with timeout 30000ms
+      - waiting for getByRole('region', { name: 'Promote' })
+        59 × locator resolved to <section aria-label="Promote" class="_boqGroup_1p7tj_641">…</section>
+           - unexpected value " Hand over to the live network0 still to verify. Everything must be verified first."
+
+
+      110 |   await list.getByRole('button', { name: areaPkg.package_number }).click();
+      111 |   const handover = page.getByRole('region', { name: 'Promote' });
+    > 112 |   await expect(handover).toContainText(`${areaPkg.package_number} can't be handed over yet: it waits for ${feeder.package_number} to be in service first.`, { timeout: 30_000 });
+          |                          ^
+      113 |   await expect(handover.getByRole('button')).toHaveCount(0);
+      114 |
+      115 |   // ── The upstream package goes live in the UI; then the downstream one can
+        at C:\Users\David\Desktop\Devop\new\OpSyn-V1.1-main\frontend\e2e\packages.e2e.ts:112:26
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    e2e\.artifacts\test-results\packages.e2e.ts-a-design-i-d419a-e-by-package-upstream-first-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: e2e\.artifacts\test-results\packages.e2e.ts-a-design-i-d419a-e-by-package-upstream-first-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    e2e\.artifacts\test-results\packages.e2e.ts-a-design-i-d419a-e-by-package-upstream-first-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace e2e\.artifacts\test-results\packages.e2e.ts-a-design-i-d419a-e-by-package-upstream-first-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chromium] › e2e\packages.e2e.ts:22:1 › a design is released, accepted and handed over package by package, upstream first 

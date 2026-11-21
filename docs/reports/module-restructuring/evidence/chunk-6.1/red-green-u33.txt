@@ -1,0 +1,11 @@
+== RED without the tenant filter (observe):
+E         POST /api/v1/network/{kind}s/{item_id}/observations: 422 -- not refused as another tenant's record (expected 404)
+1 failed, 3 deselected in 10.70s
+== RED without the tenant filter (cable_ducts):
+E         GET /api/v1/network/assets/{asset_id}/support: 200 -- answers for tenant A's record (should be 404)
+E         PUT /api/v1/network/assets/{asset_id}/mount: 200 -- tenant B changed tenant A's record
+E         GET /api/v1/network/cables/{cable_id}/ducts: 200 -- answers for tenant A's record (should be 404)
+E         PUT /api/v1/network/cables/{cable_id}/ducts: 422 -- not refused as another tenant's record (expected 404)
+1 failed, 3 deselected in 7.95s
+== GREEN:
+4 passed in 29.52s

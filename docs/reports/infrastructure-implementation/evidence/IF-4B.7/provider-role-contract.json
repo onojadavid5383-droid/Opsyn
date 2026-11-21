@@ -1,0 +1,8 @@
+{
+  "provider_source_commit": "de0d2a07fd7c9ff698cbc312e550dd40ff058340",
+  "source_file": ".if-tools\\central\\server\\lib\\model\\migrations\\20190917-01-cleanup-app-user-role.js",
+  "source_sha256": "99636c90b224897e22c4f52136a245b2fe5154446defb5da398ff8d69aab02a2",
+  "form_assignment_system_role": "app-user",
+  "checked_against_existing_live_pilot_script": true,
+  "inherited_roles_supported": false
+}

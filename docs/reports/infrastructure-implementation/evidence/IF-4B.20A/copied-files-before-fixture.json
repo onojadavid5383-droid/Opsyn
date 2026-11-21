@@ -1,0 +1,7 @@
+{
+  "backend/app/modules/field_collection/publication_workspace.py": "a979038cb747a23260003309f5b302eb1984b3e91bf07b9b885b8d34c1a14d21",
+  "backend/app/modules/field_collection/publication_runtime.py": "d34eb2c073cebb0287936f57ff567af163142ce763fc007582634d650d039d34",
+  "backend/app/modules/field_collection/startup.py": "d7f522a4f2a1c980ae074a7b6ecce77eaa5251f6860e7f2ab3a6b79ab1b5cf17",
+  "backend/app/modules/field_collection/router.py": "6aaa0badf0b773d442e68fe8ec6f1591d6d4ad8813a18e1cb7140741dc8e79fc",
+  "backend/contract_tests/field_collection/test_field_collection_publication_workspace_db.py": "fcabf34650cb3bcbbf6072fb91b8108b7ed6b08e961db42a57756fa669057d55"
+}

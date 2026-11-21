@@ -1,0 +1,8 @@
+{
+  "status": "harness_failed_before_result_export",
+  "cause": "Python subprocess used the Windows cp1252 default for Vitest UTF-8 output; UnicodeDecodeError in reader threads",
+  "product_failure_claimed": false,
+  "negative_control_counts_claimed": false,
+  "source_restoration_in_finally": true,
+  "correction": "Explicit encoding=utf-8 when reading Vitest stdout/stderr; rerun in another ignored copy"
+}

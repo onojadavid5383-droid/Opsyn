@@ -34,6 +34,7 @@ from app.modules.design.schemas import DesignCreate
 from app.modules.network import topology_service
 from tests.integration.gis_harness import a_project
 
+from tests.integration.field_helpers import install_and_verify
 DB_URL = os.environ.get("NETWORK_GIS_DB_URL")
 pytestmark = [
     pytest.mark.skipif(not DB_URL, reason="NETWORK_GIS_DB_URL not set"),
@@ -193,6 +194,27 @@ async def test_field_steps_follow_the_lifecycle(db, people):
     assert steps[-3:] == ["INSTALLED", "TESTING", "INSTALLED"]
 
 
+async def approve_variation_if_needed(db, tid, admin, design, sid):
+    """Chunk 3.3: a submission outside tolerance needs an approved variation before acceptance (what a reviewer does)."""
+    from app.modules.approval import service as _approval
+    from app.modules.deployment import submissions as _sub
+    s = next(x for x in await _sub.listing(db, design) if x["id"] == sid)
+    if s["needs_variation"]:
+        v = await _sub.raise_variation(db, tid, admin, design, sid, "Agreed on site with the client")
+        for _ in range(2):
+            await _approval.decide(db, tid, admin, v["variation"]["id"], "APPROVE", None)
+
+
+async def captured(db, admin, d, kind, item_id, geometry):
+    """As-built capture is a field submission since chunk 3.2: capture, then accept it (what a reviewer does)."""
+    from app.modules.deployment import submissions
+    await deployment.capture_asbuilt(db, TENANT, admin, d, kind, item_id, geometry)
+    pending = [x for x in await submissions.listing(db, d) if x["status"] == "SUBMITTED" and x["target_id"] == str(item_id)]
+    await approve_variation_if_needed(db, TENANT, admin, d, pending[0]["id"])
+    await submissions.accept(db, TENANT, admin, d, pending[0]["id"])
+    return await deployment.progress(db, TENANT, d)
+
+
 async def test_asbuilt_and_variance(db, people):
     d, admin = S["design"], people["admin"]
     cable = (await db.execute(text("SELECT id::text, geom FROM net_cables WHERE design_id = :d"), {"d": d.id})).one()
@@ -206,13 +228,13 @@ async def test_asbuilt_and_variance(db, people):
     # installed along a detour: longer than designed
     detour = {"type": "LineString", "coordinates": [[X0 + 0.0001, Y0 - 0.00004], [X0 + 0.0001, Y0 + 0.0004],
                                                     [X0 + 0.0008, Y0 + 0.0004], [X0 + 0.0008, Y0 + 0.00004]]}
-    p = await deployment.capture_asbuilt(db, TENANT, admin, d, "cable", cable.id, detour)
+    p = await captured(db, admin, d, "cable", cable.id, detour)
     v = next(x for x in p["variance"] if x["kind"] == "cable")
     assert v["asbuilt_m"] > v["design_m"] and v["difference_m"] == pytest.approx(v["asbuilt_m"] - v["design_m"], abs=0.1)
     row = (await db.execute(text("SELECT route_method, length_m FROM net_cables WHERE id = :i"), {"i": cable.id})).one()
     assert row.route_method == "IMPORTED"
     # the FAT was mounted 20 m or so from its designed spot
-    p = await deployment.capture_asbuilt(db, TENANT, admin, d, "asset", S["fat"],
+    p = await captured(db, admin, d, "asset", S["fat"],
                                          {"type": "Point", "coordinates": [X0 + 0.0008, Y0 + 0.00022]})
     moved = next(x for x in p["variance"] if x["kind"] == "asset")["moved_m"]
     assert 15 < moved < 25
@@ -223,8 +245,7 @@ async def test_promotion_needs_everything_verified(db, people):
     with pytest.raises(HTTPException) as exc:
         await deployment.promote(db, TENANT, admin, d)
     assert exc.value.status_code == 409 and "not verified" in exc.value.detail
-    for action in ("install", "verify"):
-        await deployment.advance(db, TENANT, admin, d, await items(db, d.id), action, None)
+    await install_and_verify(db, TENANT, admin, d, await items(db, d.id))       # 3.4: tests + evidence, then verify
     p = await deployment.progress(db, TENANT, d)
     assert p["verified_pct"] == 100.0 and p["ready_to_promote"] and await states(db, d.id) == {"VERIFIED"}
 

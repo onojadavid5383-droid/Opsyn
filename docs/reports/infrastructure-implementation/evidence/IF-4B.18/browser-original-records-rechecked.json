@@ -1,0 +1,16 @@
+{
+  "cases": [
+    {
+      "work_id": "03a1f073-5d30-48c2-abc1-fee6b1db6c27",
+      "case": "acceptance",
+      "original_status_position_xml_media_verified": true
+    },
+    {
+      "work_id": "c6786399-8196-4c4d-a0ec-8ddba7dc7ab7",
+      "case": "rejection",
+      "original_status_position_xml_media_verified": true
+    }
+  ],
+  "unrelated_regression_fixtures_retained": true,
+  "whole_table_unchanged_claimed": false
+}

@@ -196,8 +196,8 @@ export default function ReportsPage() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14, marginBottom: 18 }}>
               <KpiTile label="Staff Added"    value={d.staff_added ?? 0}                                         color="var(--color-amber)" />
               <KpiTile label="Avg MTTR (hrs)" value={d.avg_mttr_hours != null ? `${d.avg_mttr_hours}h` : 'N/A'} color="var(--color-teal)" />
-              <KpiTile label="Active Sites"   value={d.active_sites ?? 0}                                        color="var(--color-text-primary)" />
-              <KpiTile label="Network Nodes"  value={d.active_network_nodes ?? 0}                                color="var(--color-text-primary)" />
+              <KpiTile label="Active POPs and sites" value={d.active_sites ?? 0}                                        color="var(--color-text-primary)" />
+              <KpiTile label="Active live devices" value={d.active_network_nodes ?? 0}                               color="var(--color-text-primary)" />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
               <Card>
@@ -366,28 +366,28 @@ export default function ReportsPage() {
         {tab === 'infrastructure' && (infraLoading ? <Loading /> : (
           <>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14, marginBottom: 14 }}>
-              <KpiTile label="Sites"             value={(ir.sites ?? []).length}                                                              color="var(--color-teal)" />
+              <KpiTile label="Live devices with ports" value={(ir.devices ?? []).length}                                                  color="var(--color-teal)" />
               <KpiTile label="Unresolved Alerts" value={Object.values(ir.alert_summary ?? {}).reduce((a: any, b: any) => a + b, 0) as number} color="var(--color-red)" />
               <KpiTile label="Critical Alerts"   value={(ir.alert_summary ?? {})['critical'] ?? 0}                                           color="var(--color-red)" />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
               <Card style={{ padding: 0 }}>
                 <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 13, color: 'var(--color-text-primary)', padding: '12px 14px 0' }}>
-                  Site Utilisation
+                  Device utilisation (live network)
                 </div>
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead><tr>{['Site', 'Type', 'Used/Total', 'Utilisation'].map(h => <th key={h} style={TH}>{h}</th>)}</tr></thead>
+                <table style={{ width: '100%', borderCollapse: 'collapse' }} aria-label="Device utilisation">
+                  <thead><tr>{['Device', 'Type', 'Allocated/Ports', 'Utilisation'].map(h => <th key={h} style={TH}>{h}</th>)}</tr></thead>
                   <tbody>
-                    {(ir.sites ?? []).length === 0
-                      ? <tr><td colSpan={4} style={{ textAlign: 'center', padding: 30, color: 'var(--color-text-muted)', fontSize: 12 }}>No sites yet</td></tr>
-                      : (ir.sites ?? []).map((s: any) => {
+                    {(ir.devices ?? []).length === 0
+                      ? <tr><td colSpan={4} style={{ textAlign: 'center', padding: 30, color: 'var(--color-text-muted)', fontSize: 12 }}>No ports recorded on any live device yet</td></tr>
+                      : (ir.devices ?? []).map((s: any) => {
                         const pct  = s.utilisation_pct ?? 0;
                         const barC = pct >= 90 ? 'var(--color-red)' : pct >= 70 ? 'var(--color-amber)' : 'var(--color-green)';
                         return (
                           <tr key={s.id}>
-                            <td style={{ ...TD, fontWeight: 600, color: 'var(--color-text-primary)', fontSize: 12 }}>{s.name}</td>
+                            <td style={{ ...TD, fontWeight: 600, color: 'var(--color-text-primary)', fontSize: 12 }}>{s.asset_code}</td>
                             <td style={TD}>
-                              <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 4, background: 'rgba(0,194,168,.1)', color: 'var(--color-teal)', fontWeight: 600 }}>{s.site_type}</span>
+                              <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 4, background: 'rgba(0,194,168,.1)', color: 'var(--color-teal)', fontWeight: 600 }}>{s.asset_type}</span>
                             </td>
                             <td style={{ ...TD, fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--color-text-muted)' }}>{s.used}/{s.total}</td>
                             <td style={{ ...TD, minWidth: 100 }}>
@@ -406,7 +406,7 @@ export default function ReportsPage() {
                 </table>
               </Card>
               <Card>
-                <CardTitle>Recent Capacity Alerts</CardTitle>
+                <CardTitle>Legacy capacity alerts (retired, history)</CardTitle>
                 {(ir.recent_alerts ?? []).length === 0
                   ? <div style={{ color: 'var(--color-text-muted)', fontSize: 12 }}>No active alerts</div>
                   : (ir.recent_alerts ?? []).slice(0, 8).map((a: any) => (

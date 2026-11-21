@@ -1,0 +1,6 @@
+{
+  "source_database": "if_bridge_e7e0e0db03234d04",
+  "restored_database": "if_recovery_d77124c7d83a484a",
+  "status": "started",
+  "source_rows_are_never_written": true
+}

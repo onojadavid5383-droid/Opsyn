@@ -3,6 +3,7 @@
 // ============================================================
 
 import type { Task } from '@shared';
+import ScopeBadge from './ScopeBadge';
 
 const PRIORITY_COLOR: Record<string, string> = {
   critical: 'var(--color-red)',
@@ -73,6 +74,7 @@ export default function TaskCard({ task, onClick }: Props) {
             {task.ticket_number}
           </span>
         )}
+        <ScopeBadge scope={task.task_scope} />
         {task.status === 'blocked' && task.block_reason && (
           <span
             title={task.block_reason}

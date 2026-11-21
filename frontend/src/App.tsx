@@ -55,6 +55,13 @@ const FormBuilderNewPage          = lazy(() => import('./pages/form-builder/Form
 const FormPreviewPage             = lazy(() => import('./pages/form-builder/FormPreviewPage'));
 const FormSubmissionsPage         = lazy(() => import('./pages/form-builder/FormSubmissionsPage'));
 const SchemaMigrationsPage        = lazy(() => import('./pages/form-builder/SchemaMigrationsPage'));
+const CollectionWorkspacePage = lazy(() => import('./features/field-collection/CollectionWorkspacePage'));
+const CollectionConnectionsPage = lazy(() => import('./features/field-collection/CollectionConnectionsPage'));
+const CollectionDiscoveryPage = lazy(() => import('./features/field-collection/CollectionDiscoveryPage'));
+const CollectionPublicationsPage = lazy(() => import('./features/field-collection/CollectionPublicationsPage'));
+const CollectionAssignmentsPage = lazy(() => import('./features/field-collection/CollectionAssignmentsPage'));
+const CollectorSetupPage = lazy(() => import('./features/field-collection/CollectorSetupPage'));
+const MyOdkSetupPage = lazy(() => import('./features/field-collection/MyOdkSetupPage'));
 
 // ── Query client with sensible defaults ────────────────────
 const queryClient = new QueryClient({
@@ -175,6 +182,11 @@ export default function App() {
               <Route index                    element={<Navigate to="/dashboard" replace />} />
               <Route path="dashboard"         element={<DashboardPage />} />
               <Route path="tasks"             element={<TasksPage />} />
+              <Route path="tasks/internal"    element={<TasksPage key="internal" scope="internal" />} />
+              <Route path="tasks/external"    element={<TasksPage key="external" scope="external" />} />
+              <Route path="tasks/projects"    element={<ProjectsPage key="tasks" category="tasks" />} />
+              <Route path="tasks/projects/:id"          element={<ProjectDetailPage />} />
+              <Route path="tasks/projects/:id/pipeline" element={<ProjectPipelinePage />} />
               <Route path="tasks/inbox"       element={<DeptInboxPage />} />
               <Route path="tasks/deleted"     element={<DeletedTasksPage />} />
               <Route path="tasks/analytics"   element={<AssignmentAnalyticsPage />} />
@@ -210,6 +222,17 @@ export default function App() {
               <Route path="customers"               element={<CustomersPage />} />
               <Route path="customers/forms"         element={<CustomerFormBuilderPage />} />
               <Route path="customers/:id"           element={<CustomerDetailPage />} />
+              <Route path="field-collection" element={<CollectionWorkspacePage />} />
+              <Route path="field-collection/connections" element={<CollectionConnectionsPage />} />
+              <Route path="field-collection/publications" element={<CollectionPublicationsPage />} />
+              <Route path="field-collection/publications/:publicationId" element={<CollectionPublicationsPage />} />
+              <Route path="field-collection/assignments" element={<CollectionAssignmentsPage />} />
+              <Route path="field-collection/assignments/new" element={<CollectionAssignmentsPage />} />
+              <Route path="field-collection/assignments/:assignmentId" element={<CollectionAssignmentsPage />} />
+              <Route path="field-collection/setup" element={<CollectorSetupPage />} />
+              <Route path="field-collection/my-setup" element={<MyOdkSetupPage />} />
+              <Route path="field-collection/:workId/discovery/:jobId?" element={<CollectionDiscoveryPage />} />
+              <Route path="field-collection/:workId" element={<CollectionWorkspacePage />} />
               <Route path="form-builder"                              element={<FormBuilderNewPage />} />
               <Route path="form-builder/:schemaId"              element={<FormBuilderNewPage />} />
               <Route path="form-builder/:schemaId/preview"      element={<FormPreviewPage />} />

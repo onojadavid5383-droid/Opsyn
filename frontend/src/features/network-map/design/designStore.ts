@@ -22,12 +22,22 @@
 //                 state and the deployment drawer is out; editing is off
 //   asbuilt       an as-built capture in progress: the device / cable and the
 //                 points clicked so far (one for a device, a line for a cable)
+//   hiddenOutputs / outputOrder / outputLabels
+//                 the design's own layers (designOutputs.ts): which are
+//                 off, which draw on top, which field labels each
+//   table         the attribute table that is open: an input layer or one
+//                 of the design's layers
+//   found         the feature a table row took the map to (ringed); goes
+//                 with the table
 // Reset whenever a different design is opened.
 // ============================================================
 
 import { create } from 'zustand';
 import type { DesignDelta, DesignInputLayerKey, DesignIssue, DesignOperationBody, DesignRerouted } from '@shared';
 import { INITIAL, reduce, type EditEvent, type EditState, type Step } from './editMachine';
+import { OUTPUT_ORDER, moveGroup } from './designOutputs';
+
+export type DesignTable = { source: 'input'; key: DesignInputLayerKey } | { source: 'output'; key: string } | null;
 
 export type DesignDrawer = 'validation' | 'boq' | 'auto' | 'versions' | 'review' | 'deployment' | null;
 export type DesignMode = 'design' | 'deployment';
@@ -69,6 +79,17 @@ interface DesignMapState {
   asbuilt:      AsBuiltCapture | null;
   setAsBuilt:   (a: AsBuiltCapture | null) => void;
   addAsBuiltPoint: (p: [number, number]) => void;
+  hiddenOutputs: string[];
+  toggleOutput:  (key: string) => void;
+  outputOrder:   string[];
+  moveOutput:    (key: string, dir: -1 | 1, present: string[]) => void;
+  outputLabels:  Record<string, string>;
+  setOutputLabel: (key: string, field: string) => void;
+  table:         DesignTable;
+  /** Opens the table, or closes it when it is the one already open */
+  toggleTable:   (table: DesignTable) => void;
+  found:         GeoJSON.Geometry | null;
+  setFound:      (g: GeoJSON.Geometry | null) => void;
 }
 
 const FRESH = {
@@ -77,6 +98,8 @@ const FRESH = {
   historyOf: null as DesignMapState['historyOf'],
   commentPick: false, commentTarget: null as CommentTarget | null,
   mode: 'design' as DesignMode, asbuilt: null as AsBuiltCapture | null,
+  hiddenOutputs: [] as string[], outputOrder: OUTPUT_ORDER, outputLabels: {} as Record<string, string>,
+  table: null as DesignTable, found: null as GeoJSON.Geometry | null,
 };
 
 export const useDesignMapStore = create<DesignMapState>((set, get) => ({
@@ -117,6 +140,16 @@ export const useDesignMapStore = create<DesignMapState>((set, get) => ({
     if (!a) return;
     set({ asbuilt: { ...a, points: a.kind === 'asset' ? [p] : [...a.points, p] } });
   },
+  toggleOutput: key => set(s => ({
+    hiddenOutputs: s.hiddenOutputs.includes(key) ? s.hiddenOutputs.filter(k => k !== key) : [...s.hiddenOutputs, key],
+  })),
+  moveOutput: (key, dir, present) => set(s => ({ outputOrder: moveGroup(s.outputOrder, key, dir, present) })),
+  setOutputLabel: (key, field) => set(s => ({ outputLabels: { ...s.outputLabels, [key]: field } })),
+  toggleTable: table => set(s => ({
+    table: table && s.table && s.table.source === table.source && s.table.key === table.key ? null : table,
+    found: null,
+  })),
+  setFound: found => set({ found }),
   send: event => {
     const step = reduce(get().edit, event);
     const fresh = event.type === 'TOOL' || event.type === 'CANCEL';

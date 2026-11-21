@@ -1,0 +1,18 @@
+test_installation_snapshot_to_typed_form_without_mutation (test_field_collection_compiler.CompilerJourney.test_installation_snapshot_to_typed_form_without_mutation) ... FAIL
+
+======================================================================
+FAIL: test_installation_snapshot_to_typed_form_without_mutation (test_field_collection_compiler.CompilerJourney.test_installation_snapshot_to_typed_form_without_mutation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\backend\tests\unit\test_field_collection_compiler.py", line 45, in test_installation_snapshot_to_typed_form_without_mutation
+    self.assertEqual(binds['/data/outputs']['type'], 'int')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'string' != 'int'
+- string
++ int
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.005s
+
+FAILED (failures=1)

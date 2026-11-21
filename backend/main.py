@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.core.database import engine, Base
+from app.core.database import engine, Base, AsyncSessionLocal
 from app.core.logging import configure_logging
 from app.core.redis_client import redis_pool
 
@@ -56,6 +56,8 @@ from app.modules.form_builder.router import router as form_builder_router
 from app.modules.form_builder.submission_router import router as form_builder_submission_router
 from app.modules.form_builder.migration_router import router as form_builder_migration_router
 from app.core.exceptions import register_exception_handlers
+from app.modules.field_collection.host_config import build_host_collection
+from app.modules.field_collection.review_guard import register_review_guard_handler
 
 
 def _init_sentry() -> None:
@@ -85,12 +87,19 @@ async def lifespan(app: FastAPI):
     configure_logging()
     from app.core.database import verify_db_roles
     await verify_db_roles()
-    await redis_pool.connect()
-    await setup_rate_limiter()
-    from app.events.bus import register_handlers
-    register_handlers()
-    yield
-    await redis_pool.disconnect()
+    try:
+        await redis_pool.connect()
+        await setup_rate_limiter()
+        from app.events.bus import register_handlers
+        register_handlers()
+        collection = getattr(app.state, 'field_collection', None)
+        if collection is None:
+            yield
+        else:
+            async with collection.lifespan(app):
+                yield
+    finally:
+        await redis_pool.disconnect()
 
 
 def create_app() -> FastAPI:
@@ -133,6 +142,11 @@ def create_app() -> FastAPI:
 
     # ── Exception handlers ───────────────────────────────────
     register_exception_handlers(app)
+    register_review_guard_handler(app)
+    collection = build_host_collection(settings.FIELD_COLLECTION_CONFIG_FILE, AsyncSessionLocal)
+    app.state.field_collection = collection
+    if collection is not None:
+        collection.register(app)
 
     # ── Routers (all prefixed /api/v1) ───────────────────────
     PREFIX = "/api/v1"

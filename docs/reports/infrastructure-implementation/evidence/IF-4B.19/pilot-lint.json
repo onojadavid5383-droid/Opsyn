@@ -1,0 +1,9 @@
+{
+  "exit_code": 0,
+  "scripts": [
+    "prepare_discovery_ui.py",
+    "verify_discovery_ui.py",
+    "serve_discovery_browser.py",
+    "browser_discovery_ui.py"
+  ]
+}

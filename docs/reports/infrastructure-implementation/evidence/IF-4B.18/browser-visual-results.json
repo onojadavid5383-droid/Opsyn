@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "read_only_domain_operations": true,
+  "narrow_overflow": false,
+  "confirmed_transfer_not_mutated": true
+}

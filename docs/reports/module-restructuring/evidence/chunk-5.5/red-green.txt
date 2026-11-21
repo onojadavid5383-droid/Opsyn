@@ -1,0 +1,22 @@
+=== RED: the author may approve (only the database CHECK is left)
+/tmp/m/app/modules/network/change_sets.py:336: fastapi.exceptions.HTTPException: 409: Only an approved change set is published; this one is submitted
+/tmp/m/app/modules/network/change_sets.py:198: fastapi.exceptions.HTTPException: 422: MS-FAT is active: it can't become active
+/tmp/m/tests/integration/test_change_sets_db.py:202: AssertionError: assert ({'SUBMITTED'} >= {'PUBLISHED', 'WITHDRAWN'}
+=== RED: a record changed since proposed is published anyway
+/tmp/m/tests/integration/test_change_sets_db.py:59: Failed: DID NOT RAISE <class 'fastapi.exceptions.HTTPException'>
+/tmp/m/tests/integration/test_change_sets_db.py:191: assert 0 >= 1
+/tmp/m/tests/integration/test_change_sets_db.py:202: AssertionError: assert ({'PUBLISHED'} >= {'PUBLISHED', 'WITHDRAWN'}
+=== RED: the plant can be edited directly again
+/tmp/m/tests/integration/test_change_sets_db.py:59: Failed: DID NOT RAISE <class 'fastapi.exceptions.HTTPException'>
+/tmp/m/app/modules/network/change_sets.py:198: fastapi.exceptions.HTTPException: 422: MS-FAT is faulty: it can't become faulty
+/tmp/m/app/modules/network/change_sets.py:272: fastapi.exceptions.HTTPException: 422: Add at least one change before submitting
+=== RED: the row trigger also records each published change
+/tmp/m/tests/integration/test_change_sets_db.py:160: AssertionError: assert ['lifecycle',...'maintenance'] == ['maintenance...'maintenance']
+1 failed, 6 passed in 2.44s
+=== RED: retired plant keeps feeding
+7 passed in 2.00s
+=== GREEN
+7 passed in 3.57s
+=== RED: retired plant keeps feeding (both guards removed: the live rule and the dead-endpoint sweep)
+/tmp/m/tests/integration/test_change_sets_db.py:195: assert 1 == 0
+1 failed, 6 passed in 2.18s

@@ -1,0 +1,21 @@
+{
+  "date": "2026-11-14",
+  "api_cases_passed": 13,
+  "ui_cases_passed": 12,
+  "navigation_regressions_passed": 26,
+  "browser_journeys_passed": 4,
+  "final_visual_check_passed": true,
+  "denial_guard_negative_and_restored": true,
+  "backend_snapshot_files": 435,
+  "frontend_snapshot_files": 386,
+  "copied_files": 6,
+  "immutable_migration_assets_preserved": 15,
+  "backend_or_dependency_changes": false,
+  "credential_scan_passed": true,
+  "raw_traces_exported": false,
+  "original_browser_records_rechecked": 2,
+  "unrelated_regression_rows_retained_in_browser_clone": true,
+  "new_regression_database": "if_bridge_2734ee8c2a084a85",
+  "development_or_production_migrated": false,
+  "physical_collect_pilot_or_production_readiness_claimed": false
+}

@@ -1,0 +1,5 @@
+{
+  "backend/app/modules/field_collection/issuance_workspace.py": "4ce471a85a705c1d57c4398355b9b69e623efdded11da4680724f7ba0fea148d",
+  "backend/app/modules/field_collection/router.py": "0b513a214e6630537f6b0c3f52ceebc137987186cc71f4126d7525b0cced6cd7",
+  "backend/contract_tests/field_collection/test_field_collection_issuance_workspace_db.py": "96ba5025396d6c63e717d1631ebb81e662789c072ea8229cbfa32356ef9c3d7a"
+}

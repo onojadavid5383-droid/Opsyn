@@ -1,0 +1,17 @@
+{
+  "date": "2026-11-13",
+  "source_files_verified": 432,
+  "only_app_source_delta": "app/modules/field_collection/install_roles.py",
+  "earlier_snapshot_preserved": true,
+  "immutable_migrations_unchanged": true,
+  "main_matches_verified_source": true,
+  "original_and_recovered_databases_unchanged": true,
+  "clone_domain_rows_unchanged": true,
+  "schema_head": "if_collection_0002",
+  "temporary_system_role": "if_topology_system_671c6c4f2e6e4e33",
+  "probe_login_retired": true,
+  "private_credentials_ignored": true,
+  "exported_evidence_password_scan_passed": true,
+  "production_deployment": false,
+  "complete_system_privilege_catalog_or_unattended_authority": false
+}

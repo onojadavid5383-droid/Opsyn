@@ -1,0 +1,26 @@
+{
+  "prior_phase": "IF-4B.16",
+  "new_linear_head": "0130",
+  "migration_parent": "if_collection_0002",
+  "external_input_files_preserved": [
+    "alembic/versions/0130_multi_package.py",
+    "app/modules/approval/service.py",
+    "app/modules/deployment/inspections.py",
+    "app/modules/deployment/materials.py",
+    "app/modules/deployment/packages.py",
+    "app/modules/deployment/quality.py",
+    "app/modules/deployment/quantities.py",
+    "app/modules/deployment/router.py",
+    "app/modules/deployment/service.py",
+    "app/modules/deployment/submissions.py",
+    "app/modules/design/boq_baseline.py",
+    "app/modules/design/boq_lines.py",
+    "app/modules/design/boq_pricing.py",
+    "app/modules/design/boq_service.py",
+    "app/modules/field_collection/readiness.py",
+    "app/modules/network/models.py"
+  ],
+  "shared_changes_overwritten": false,
+  "readiness_compatibility_supplied_by_main": true,
+  "restructuring_chunk_completion_not_asserted": true
+}

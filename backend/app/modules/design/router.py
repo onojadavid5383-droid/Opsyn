@@ -50,7 +50,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from pydantic import BaseModel
 from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -59,7 +62,9 @@ from app.modules.design.audit import audited
 from app.modules.design import (
     audit, auto_design, boq_service, operations, routing_service, service, snap, validation_service, versions,
 )
+from app.modules.design import import_keywords
 from app.modules.design.inputs import parse_input_file
+from app.modules.design.kmz import design_kmz
 from app.modules.design.models import INPUT_LAYERS
 from app.modules.design.schemas import (
     DesignCreate, DesignUpdate, GenerateRequest, ImportRunRequest, RouteRequest, SaveVersionRequest, SnapRequest,
@@ -67,6 +72,13 @@ from app.modules.design.schemas import (
 from app.modules.staff.models import User
 
 router = APIRouter()
+
+
+class ImportKeywordsBody(BaseModel):
+    attribute: str
+    new_keywords: list[str] = []
+    existing_keywords: list[str] = []
+    code_attribute: str
 
 MAX_INPUT_BYTES = 20 * 1024 * 1024
 
@@ -146,10 +158,33 @@ async def upload_inputs(
     if len(data) > MAX_INPUT_BYTES:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "The file is larger than 20 MB; split it into smaller files")
     from fastapi.concurrency import run_in_threadpool
-    parsed = await run_in_threadpool(parse_input_file, layer, file.filename or "upload.geojson", data)
+    rule = await import_keywords.rule_for(db, caller.tenant_id, layer)          # C.7: the tenant's keywords, if set
+    parsed = await run_in_threadpool(parse_input_file, layer, file.filename or "upload.geojson", data, rule)
+    await import_keywords.resolve_existing(db, caller.tenant_id, layer, parsed)
     result = await service.save_inputs(db, caller.tenant_id, caller, design, layer,
                                        file.filename or "upload", mode, parsed)
     return {"success": True, "data": result}
+
+
+@router.get("/design-import-keywords")
+async def list_import_keywords(db: AsyncSession = Depends(get_db),
+                               caller: User = Depends(check_permission("network.view"))):
+    """The tenant's import keywords per structure layer (C.7, DC-32)."""
+    return {"success": True, "data": await import_keywords.listing(db, caller.tenant_id)}
+
+
+@router.put("/design-import-keywords/{layer_key}")
+async def save_import_keywords(layer_key: str, body: ImportKeywordsBody, db: AsyncSession = Depends(get_db),
+                               caller: User = Depends(audited("catalogue.manage"))):
+    """Set what the layer's imports say for NEW and EXISTING structures (managed like the product catalogue)."""
+    data = await import_keywords.save(db, caller.tenant_id, caller, layer_key, body.model_dump())
+    return {"success": True, "data": data}
+
+
+@router.delete("/design-import-keywords/{layer_key}")
+async def delete_import_keywords(layer_key: str, db: AsyncSession = Depends(get_db),
+                                 caller: User = Depends(audited("catalogue.manage"))):
+    return {"success": True, "data": {"removed": await import_keywords.remove(db, caller.tenant_id, layer_key)}}
 
 
 @router.delete("/designs/{design_id}/inputs/{layer_key}")
@@ -245,6 +280,34 @@ async def features(design_id: str, db: AsyncSession = Depends(get_db),
                    caller: User = Depends(check_permission("network.view"))):
     design = await service.load_design(db, caller.tenant_id, design_id)
     return {"success": True, "data": await service.working_set_features(db, caller.tenant_id, design)}
+
+
+@router.get("/designs/{design_id}/export.kmz")
+async def export_kmz(design_id: str, db: AsyncSession = Depends(get_db),
+                     caller: User = Depends(check_permission("network.view"))):
+    tenant_id = caller.tenant_id
+    design = await service.load_design(db, tenant_id, design_id)
+    design_info = await service.design_out(db, tenant_id, design)
+    layers = {}
+    if design_info.boundary:
+        layers["Design boundary"] = [{"geometry": design_info.boundary}]
+    for layer in await service.list_inputs(db, tenant_id, design):
+        if layer["feature_count"]:
+            features = await service.input_features(db, tenant_id, design, layer["layer_key"], limit=None)
+            layers[f'Inputs · {layer["label"]}'] = features["features"]
+    working_set = await service.working_set_features(db, tenant_id, design)
+    for feature in working_set["features"]:
+        props = feature["properties"]
+        if props["kind"] == "asset":
+            label = props["asset_type"]
+        elif props["kind"] == "cable":
+            label = f'{props["cable_category"]} cables'
+        else:
+            label = "Ducts"
+        layers.setdefault(label, []).append(feature)
+    archive = await run_in_threadpool(design_kmz, design.name, layers)
+    return Response(archive, media_type="application/vnd.google-earth.kmz",
+                    headers={"Content-Disposition": f'attachment; filename="design-{design.id}.kmz"'})
 
 
 @router.get("/designs/{design_id}/summary")

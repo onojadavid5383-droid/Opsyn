@@ -1,0 +1,17 @@
+=== RED: the service doesn't check who holds it (only the database index stops a second claim)
+/tmp/m/tests/integration/test_capacity_db.py:111: AssertionError: assert 'already reserved for Customer 4471 until' in 'CP-FAT OUT 3 was just claimed by someone else'
+1 failed, 6 passed in 2.09s
+=== RED: reservations never expire
+/tmp/m/tests/integration/test_capacity_db.py:148: AssertionError: assert '26cb5faa-466c-4d44-be05-f48b9cc8c48f' not in {'26cb5faa-466c-4d44-be05-f48b9cc8c48f': {'at': '2026-11-15T11:46:56.190728+00:00', 'by': 'David Onoja', 'expires_at':...
+1 failed, 6 passed in 2.12s
+=== RED: anyone can turn someone's reservation into their allocation
+/tmp/m/tests/integration/test_capacity_db.py:61: Failed: DID NOT RAISE <class 'fastapi.exceptions.HTTPException'>
+1 failed, 6 passed in 2.06s
+=== RED: a reservation can run for years
+/tmp/m/tests/integration/test_capacity_db.py:61: Failed: DID NOT RAISE <class 'fastapi.exceptions.HTTPException'>
+1 failed, 6 passed in 2.07s
+=== RED: a faulty port can be claimed
+/tmp/m/tests/integration/test_capacity_db.py:61: Failed: DID NOT RAISE <class 'fastapi.exceptions.HTTPException'>
+1 failed, 6 passed in 1.79s
+=== GREEN
+7 passed in 3.71s

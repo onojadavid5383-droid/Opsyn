@@ -14,12 +14,14 @@ from fastapi import APIRouter, Depends, Query, Path
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.dependencies.tenant_guard import owned
 from app.core.database import get_db
 from app.dependencies.auth import get_current_user
 from app.modules.staff.models import User
 from app.modules.activity.service import timeline_writer
 
-router = APIRouter()
+# chunk 6.1: a task or project named in the path must belong to the caller's tenant (else 404)
+router = APIRouter(dependencies=[Depends(owned(task_id="tasks", project_id="projects"))])
 
 
 class TimelineCommentRequest(BaseModel):

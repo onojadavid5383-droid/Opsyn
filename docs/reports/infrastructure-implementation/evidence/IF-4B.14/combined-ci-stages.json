@@ -1,0 +1,22 @@
+[
+  {
+    "stage": "ruff",
+    "exit_code": 0,
+    "duration_seconds": 8.129
+  },
+  {
+    "stage": "migrate",
+    "exit_code": 0,
+    "duration_seconds": 44.566
+  },
+  {
+    "stage": "prepare-gis",
+    "exit_code": 0,
+    "duration_seconds": 83.903
+  },
+  {
+    "stage": "pytest",
+    "exit_code": 0,
+    "duration_seconds": 632.922
+  }
+]

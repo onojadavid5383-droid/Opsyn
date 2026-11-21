@@ -1,0 +1,10 @@
+{
+  "negative_exit_code": 1,
+  "restored_exit_code": 0,
+  "negative_tests_failed": 1,
+  "negative_tests_passed": 27,
+  "restored_tests_passed": 28,
+  "skipped": 0,
+  "only_ignored_test_copy_mutated": true,
+  "source_restored_sha256": "3d2ae4552c22b9229c77147d6fea4f774982a20ec60a7dee1c9b3fe177c7e0a1"
+}

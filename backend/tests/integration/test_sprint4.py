@@ -85,9 +85,10 @@ class TestActivityTimeline:
         assert resp.status_code == 401
 
     async def test_post_task_comment_missing_body(self, client, admin_token):
-        fake_id = str(uuid.uuid4())
+        own = await client.post("/api/v1/tasks", json={"title": "Validation probe"},       # a real task (chunk 6.1)
+                                headers={"Authorization": f"Bearer {admin_token}"})
         resp = await client.post(
-            f"/api/v1/tasks/{fake_id}/timeline",
+            f"/api/v1/tasks/{own.json()['data']['id']}/timeline",
             json={},
             headers={"Authorization": f"Bearer {admin_token}"},
         )

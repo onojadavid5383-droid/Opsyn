@@ -26,6 +26,7 @@ import { LayerPanel } from './LayerPanel';
 import { MapSearch } from './MapSearch';
 import { FeaturePopup } from './FeaturePopup';
 import { AssetInspector, type AssetRefTarget } from './AssetInspector';
+import { FibreTraceLayer } from './FibreTraceLayer';
 import { ToolRail } from './ToolRail';
 import { StatusBar } from './StatusBar';
 import { networkKeys, useCatalogue, useLayerRegistry, useNetworkBounds, useTrace } from './queries';
@@ -37,6 +38,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useDesign, useDesignAssetChanges, useOperate } from './design/designQueries';
 import { useDesignMapStore } from './design/designStore';
 import { DesignPanel } from './design/DesignPanel';
+import { DesignTitle } from './design/DesignTitle';
 import { BoqFocus } from './design/BoqFocus';
 import { DesignMapContent, DesignOverlays } from './design/DesignWorkspace';
 import { designError, isEditable } from './design/designFormat';
@@ -44,8 +46,10 @@ import { fttxDesignerApi } from '../../api/fttx-designer.api';
 import { FttxAttributeTable, FttxRelationshipPanel, FttxRunPreviewLayers, FttxRunPreviewPanel } from './FttxRunPreview';
 import s from './NetworkMap.module.css';
 import { EquipmentTools } from './EquipmentTools';
+import { LiveMapDraw, type LiveDrawSelection } from './LiveMapDraw';
 
 export default function NetworkMapPage() {
+  const fibrePath = useNetworkMapStore(state => state.fibrePath);
   const navigate = useNavigate();
   const qc = useQueryClient();
   const registry = useLayerRegistry();
@@ -65,6 +69,7 @@ export default function NetworkMapPage() {
   const hidePanel = () => (narrow ? setSheetOpen(false) : setPanelOpen(false));
 
   const [mapCtx, setMapCtx] = useState<MapCtx | null>(null);
+  const [drawMode, setDrawMode] = useState<LiveDrawSelection | null>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [tilesFailed, setTilesFailed] = useState(false);
   const [zoom, setZoom] = useState(10);
@@ -215,8 +220,14 @@ export default function NetworkMapPage() {
     }
   }, [qc, flyAndPick, openInspector]);
 
-  const fitBox = useCallback((bbox: [number, number, number, number]) => {
-    mapCtx?.map.fitBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], { padding: 96, maxZoom: 18, duration: 600 });
+  // coveredBottom: an attribute table over the bottom of the map — frame the box above it
+  const fitBox = useCallback((bbox: [number, number, number, number], coveredBottom = 0) => {
+    const map = mapCtx?.map;
+    if (!map) return;
+    // never more padding than the map is tall (fitBounds gives up then)
+    const bottom = Math.max(0, Math.min(coveredBottom, map.getContainer().clientHeight - 2 * 96 - 60));
+    map.fitBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]],
+      { padding: { top: 96, left: 96, right: 96, bottom: 96 + bottom }, maxZoom: 18, duration: 600 });
   }, [mapCtx]);
 
   const onTrace = useCallback((assetId: string, direction: NetTraceDirection) => {
@@ -262,12 +273,16 @@ export default function NetworkMapPage() {
     return () => window.clearTimeout(t);
   }, [notice]);
 
-  const empty = !designId && !fttxRunId && registry.data && bounds.data && !bounds.data.bbox;
+  const liveMap = !designId && !fttxRunId;
+  const drawing = liveMap && drawMode !== null;
+  const empty = liveMap && !drawing && registry.data && bounds.data && !bounds.data.bbox;
   const fitDesign = () => { if (design?.bbox) fitBox(design.bbox); };
 
   return (
     <div ref={setWorkspace} className={s.workspace} data-panel={(designId || fttxRunId) && panelShown ? 'open' : 'closed'}>
-      <EquipmentTools zoom={zoom} />
+      {!drawing && <EquipmentTools zoom={zoom} onLiveDraw={liveMap && mapCtx && catalogue.data
+        ? selection => { clearSelection(); closeInspector(); setDrawMode(selection); }
+        : undefined} />}
       {fttxRunId ? (
         <FttxRunPreviewPanel
           runId={fttxRunId}
@@ -316,22 +331,25 @@ export default function NetworkMapPage() {
               selectedId={selectedId}
               onPick={onPick}
               onTileError={setTilesFailed}
-              dimmed={!!trace || !!designId || !!fttxRunId}
-              interactive={!designId && !fttxRunId}
+              dimmed={!!trace || !!fibrePath || !!designId || !!fttxRunId}
+              interactive={liveMap && !drawing && !fibrePath}
               showCapacity={showCapacity}
               thresholds={catalogue.data?.utilisation_thresholds}
               onContextMenu={onContextMenu}
             />
           )}
           {trace && <TraceLayer trace={traceQ.data} />}
+          {liveMap && fibrePath && <FibreTraceLayer path={fibrePath} />}
           {design && <DesignMapContent design={design} onPick={onPick} />}
           {fttxRunId && <FttxRunPreviewLayers runId={fttxRunId} results={fttxResults.data} visible={fttxVisible} order={fttxOrder} labelFields={fttxLabelFields} onSelect={(layer,properties)=>setFttxSelected({layer,properties})} />}
-          {picked && (
+          {/* An open inspector follows the new selection, so it already shows the picked asset: no popup hidden under it (U37) */}
+          {picked && !(inspectorOpen && selectedId === picked.id) && (
             <FeaturePopup
               picked={picked}
               typeLabel={typeLabel}
               cableLabel={cableLabel}
               onDetails={designId ? undefined : (id, kind) => { setPicked(null); openInspector(id, kind); }}
+              onTrace={liveMap ? onTrace : undefined}
               onHistory={designId ? (id, code) => { setPicked(null); openHistory(id, code); } : undefined}
               liveChange={liveChange}
               onClose={clearSelection}
@@ -340,6 +358,11 @@ export default function NetworkMapPage() {
         </MapCanvas>
 
         <MapSearch typeLabel={typeLabel} onChoose={flyAndPick} />
+        {liveMap && mapCtx && catalogue.data && drawMode && (
+          <LiveMapDraw key={drawMode.type} selection={drawMode} map={mapCtx.map} catalogue={catalogue.data}
+            onClose={() => setDrawMode(null)}
+            onSaved={(id, kind) => { setDrawMode(null); openInspector(id, kind); }} />
+        )}
 
         {fttxRunId && fttxTableKey && (
           <FttxAttributeTable
@@ -354,6 +377,7 @@ export default function NetworkMapPage() {
         {fttxRunId && <FttxRelationshipPanel selected={fttxSelected} results={fttxResults.data} onClose={()=>setFttxSelected(null)} />}
 
         {design && <DesignOverlays design={design} onFit={fitBox} />}
+        {design && <DesignTitle design={design} />}{/* in the top bar, beside the breadcrumb */}
         {design && designId && params.get('focus') && (
           <BoqFocus designId={designId} ids={(params.get('focus') ?? '').split(',').filter(Boolean)} />   // from the BOQ Manager (2.5)
         )}
@@ -369,7 +393,13 @@ export default function NetworkMapPage() {
             onZoomTo={(lng, lat) => mapCtx?.map.flyTo({ center: [lng, lat], zoom: Math.max(mapCtx.map.getZoom(), 18) })}
             onFitBounds={fitBox}
             onGoTo={goTo}
-            onTrace={onTrace}
+            onOpen={(k, rid) => {                                   // chunk 5.2: a pole, a duct, a cable in a duct
+              if (k === 'asset') { void goTo({ id: rid, code: 'This asset' }); return; }
+              if (k === 'duct') { openInspector(rid, 'duct'); return; }
+              qc.fetchQuery({ queryKey: networkKeys.cable(rid), queryFn: () => networkApi.getCable(rid) })
+                .then(c => { fitBox(c.bbox); openInspector(c.id, 'cable'); })
+                .catch(() => setNotice("This cable isn't in the live network any more."));
+            }}
           />
         )}
 

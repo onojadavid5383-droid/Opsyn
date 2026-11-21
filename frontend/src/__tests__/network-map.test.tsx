@@ -8,12 +8,12 @@
 // ============================================================
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type {
-  GisLayerRegistry, NetAsset, NetAssetConnections, NetAssetSummary, NetCable, NetCatalogue, NetFieldSpec, NetFibre, NetTrace,
+  GisLayerRegistry, NetAsset, NetAssetConnections, NetAssetSummary, NetCable, NetCatalogue, NetConnectionInventory, NetFieldSpec, NetFibre, NetTrace,
 } from '@shared';
 
 vi.mock('../api/network.api', async (orig) => {
@@ -24,9 +24,13 @@ vi.mock('../api/network.api', async (orig) => {
       layers: vi.fn(), bounds: vi.fn(), search: vi.fn(), list: vi.fn(),
       get: vi.fn(), update: vi.fn(), syncUploaded: vi.fn(),
       catalogue: vi.fn(), cables: vi.fn(), getCable: vi.fn(), updateCable: vi.fn(),
+      createDevice: vi.fn(), createCablePlaceholder: vi.fn(),
       connections: vi.fn(), trace: vi.fn(), utilisation: vi.fn(), createConnection: vi.fn(), deleteConnection: vi.fn(),
+      previewConnection: vi.fn(), confirmConnection: vi.fn(), ports: vi.fn().mockResolvedValue({ ports: [], cables: [] }),
+      addSpliceTray: vi.fn(),
       fibres: vi.fn(), setFibre: vi.fn(),
-      uploadTypes: vi.fn(), uploadTemplate: vi.fn(),
+      uploadTypes: vi.fn(), uploadTemplate: vi.fn(), changeSets: vi.fn().mockResolvedValue([]),
+      timeline: vi.fn().mockResolvedValue({ kind: 'asset', id: 'x', code: 'x', type: 'FAT', status: 'ACTIVE', live: true, events: [] }),
     },
   };
 });
@@ -53,8 +57,60 @@ import { NetworkRegister } from '../features/network-map/NetworkRegister';
 import { TracePanel } from '../features/network-map/TracePanel';
 import { FibresSection } from '../features/network-map/TopologySections';
 import { MapContextMenu } from '../features/network-map/MapContextMenu';
+import { LiveMapDraw } from '../features/network-map/LiveMapDraw';
 
 const api = vi.mocked(networkApi);
+
+describe('live map drawing', () => {
+  function drawing(mode: 'device' | 'cable') {
+    let click: (event: { lngLat: { wrap: () => { lng: number; lat: number } } }) => void;
+    const canvas = document.createElement('canvas');
+    const map = {
+      getCanvas: () => canvas, getStyle: () => ({}), getSource: () => ({ setData: vi.fn() }),
+      addSource: vi.fn(), addLayer: vi.fn(), removeSource: vi.fn(), removeLayer: vi.fn(),
+      on: (_event: string, listener: typeof click) => { click = listener; }, off: vi.fn(),
+      easeTo: vi.fn(), getZoom: () => 10,
+    } as unknown as MapCtx['map'];
+    const onSaved = vi.fn();
+    wrap(<LiveMapDraw map={map} catalogue={CATALOGUE}
+      selection={mode === 'device' ? { mode, type: 'SPLITTER' } : { mode, type: 'DROP' }}
+      onClose={vi.fn()} onSaved={onSaved} />);
+    return { onSaved, point: (lng: number, lat: number) => act(() => click({ lngLat: { wrap: () => ({ lng, lat }) } })) };
+  }
+
+  it('requires a location and saves the selected point as an installed device', async () => {
+    api.createDevice.mockResolvedValue(ASSET);
+    const { point, onSaved } = drawing('device');
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    point(3.35, 6.6);
+    expect(screen.getByRole('heading', { name: 'Splitter attributes' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Move point' }));
+    point(3.36, 6.61);
+    await userEvent.selectOptions(screen.getByLabelText('Split ratio'), '1:8');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(ASSET.id, 'asset'));
+    expect(api.createDevice).toHaveBeenCalledWith(expect.objectContaining({
+      lifecycle_status: 'ACTIVE', geometry: { type: 'Point', coordinates: [3.36, 6.61] },
+      attributes: { split_ratio: '1:8' },
+    }));
+  });
+
+  it('can undo a vertex before saving a cable placeholder', async () => {
+    api.createCablePlaceholder.mockResolvedValue(CABLE);
+    const { point, onSaved } = drawing('cable');
+    point(3.35, 6.6);
+    expect(screen.getByRole('button', { name: 'Finish route' })).toBeDisabled();
+    point(3.36, 6.61);
+    await userEvent.click(screen.getByRole('button', { name: 'Undo point' }));
+    point(3.37, 6.62);
+    await userEvent.click(screen.getByRole('button', { name: 'Finish route' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(CABLE.id, 'cable'));
+    expect(api.createCablePlaceholder).toHaveBeenCalledWith(expect.objectContaining({
+      coordinates: [[3.35, 6.6], [3.37, 6.62]],
+    }));
+  });
+});
 
 function wrap(ui: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -297,7 +353,7 @@ const CATALOGUE = {
 
 const inspectorProps = {
   typeLabel: () => 'Splitter', cableLabel: () => 'Drop',
-  onClose: vi.fn(), onZoomTo: vi.fn(), onFitBounds: vi.fn(), onGoTo: vi.fn(), onTrace: vi.fn(),
+  onClose: vi.fn(), onZoomTo: vi.fn(), onFitBounds: vi.fn(), onGoTo: vi.fn(),
 };
 
 const CONNECTIONS: NetAssetConnections = {
@@ -322,58 +378,178 @@ describe('AssetInspector', () => {
   it('shows the authoritative record, typed details, capacity and connections', async () => {
     api.get.mockResolvedValue(ASSET);
     const onGoTo = vi.fn();
-    const onTrace = vi.fn();
     const user = userEvent.setup();
-    wrap(<AssetInspector kind="asset" id={ASSET.id} {...inspectorProps} onGoTo={onGoTo} onTrace={onTrace} />);
+    wrap(<AssetInspector kind="asset" id={ASSET.id} {...inspectorProps} onGoTo={onGoTo} />);
     expect(await screen.findByRole('heading', { name: 'SPL-ALN-02' })).toBeInTheDocument();
     expect(screen.getByText('In service')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Details' }));
     expect(await screen.findByText('Split ratio')).toBeInTheDocument();       // label from the catalogue
     expect(screen.getByText('1:16')).toBeInTheDocument();
+    await user.click(await screen.findByRole('tab', { name: 'Capacity measures' }));
     expect(await screen.findByText('Output ports')).toBeInTheDocument();      // capacity meaning for the type
     expect(screen.getByText('Counted from the assets it feeds.')).toBeInTheDocument();   // where the number comes from
     expect(screen.getByText('Room to grow')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Fibre layout' }));
     expect(screen.getByRole('img', { name: /0 of 16 output ports/ })).toBeInTheDocument();  // splitter section
     expect(screen.queryByText(/legacy/i)).not.toBeInTheDocument();
 
     // Connections from the topology API: derived ones explain themselves and cannot be removed here
-    expect(await screen.findByText('From the upload: parent splitter')).toBeInTheDocument();
-    expect(screen.getByText('Drop via DRP-0001, 42 m')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Remove the link with SPL-ALN-01' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Remove the link with ONU-0001' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'SPL-ALN-01' }));
+    const connectionTab = screen.getByRole('tab', { name: 'Connection' });
+    await user.click(connectionTab);
+    expect(connectionTab).toHaveAttribute('aria-selected', 'true');
+    const panel = within(screen.getByRole('tabpanel', { name: 'Connection' }));
+    const allConnections = within(panel.getByRole('tabpanel', { name: 'Overview' }));
+    expect(await allConnections.findByText('From the upload: parent splitter')).toBeVisible();
+    expect(allConnections.getByText('Drop via DRP-0001, 42 m')).toBeVisible();
+    expect(allConnections.queryByRole('button', { name: 'Remove the link with SPL-ALN-01' })).not.toBeInTheDocument();
+    expect(allConnections.getByRole('button', { name: 'Remove the link with ONU-0001' })).toBeInTheDocument();
+    expect(panel.queryByRole('searchbox')).not.toBeInTheDocument();
+    await user.click(panel.getByRole('button', { name: 'Search connections' }));
+    const search = panel.getByRole('searchbox', { name: 'Search connections' });
+    expect(search).toHaveFocus();
+    await user.type(search, 'ONU');
+    expect(allConnections.queryByRole('button', { name: 'SPL-ALN-01' })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(panel.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(allConnections.getByRole('button', { name: 'SPL-ALN-01' })).toBeVisible();
+    const overview = panel.getByRole('tab', { name: 'Overview' });
+    overview.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(connectionTab).toHaveAttribute('aria-selected', 'true');
+    const upstream = within(panel.getByRole('tabpanel', { name: 'Upstream' }));
+    await user.click(upstream.getByRole('button', { name: 'SPL-ALN-01' }));
     expect(onGoTo).toHaveBeenCalledWith({ id: 'spl1', code: 'SPL-ALN-01' });
-    await user.click(screen.getByRole('button', { name: 'Trace to OLT' }));
-    expect(onTrace).toHaveBeenCalledWith(ASSET.id, 'upstream');
+    expect(screen.queryByRole('button', { name: 'Trace to OLT' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Trace what it feeds' })).not.toBeInTheDocument();
   });
 
-  it('adds a connection in the chosen direction', async () => {
+  it('requires a cable for equipment and saves the cableless ONU exception in the chosen direction', async () => {
+    let recordedTray = false;
+    api.addSpliceTray.mockImplementation(async () => {
+      recordedTray = true;
+      return { cables: [], splices: [], trays: [{ id: 'tray1', no: 1, capacity: 12, occupied: 0 }] };
+    });
     api.get.mockResolvedValue(ASSET);
-    api.search.mockResolvedValue([{ ...OLT, id: 'cab9', asset_code: 'CAB-ALN-09', asset_type: 'CABINET' }]);
-    api.createConnection.mockResolvedValue(CONNECTIONS.upstream[0]);
+    api.search.mockResolvedValue([
+      { ...OLT, id: 'cab9', asset_code: 'CAB-ALN-09', asset_type: 'CABINET' },
+      { ...OLT, id: 'onu9', asset_code: 'ONU-09', asset_type: 'ONU' },
+    ]);
+    api.previewConnection.mockImplementation(async request => ({
+      source: { asset_code: ASSET.asset_code, asset_type: ASSET.asset_type, ports: [], trays: [], continuations: [] },
+      destination: { asset_code: request.dest_asset_id, asset_type: request.dest_asset_id === 'onu9' ? 'ONU' : 'CABINET',
+        ports: [], trays: recordedTray && request.dest_asset_id === 'cab9'
+          ? [{ id: 'tray1', no: 1, capacity: 12, positions: [1] }] : [], continuations: [] },
+      cable_required: request.dest_asset_id !== 'onu9', default_category: null, cable_problem: null,
+      cable_link_type: null, cable_endpoints: null, cores: [], usage: null, proposals: [],
+    }));
+    api.confirmConnection.mockImplementation(async body => ({ ...body, connection_id: 'link9' }));
     const user = userEvent.setup();
     wrap(<AssetInspector kind="asset" id={ASSET.id} {...inspectorProps} />);
     await user.click(await screen.findByRole('button', { name: 'Add connection' }));
     const form = screen.getByRole('form', { name: 'Add a connection' });
+    expect(within(form).getByRole('combobox', { name: 'Buffer' })).toBeDisabled();
+    expect(within(form).getByRole('option', { name: 'Select a cable first' })).toBeInTheDocument();
     await user.click(within(form).getByLabelText('SPL-ALN-02 feeds'));
-    await user.type(within(form).getByLabelText('Asset'), 'CAB-ALN');
+    await user.type(within(form).getByLabelText('To device'), 'CAB-ALN');
     await user.click(await within(form).findByRole('button', { name: /CAB-ALN-09/ }));
+    expect(within(form).getByRole('button', { name: 'Add connection' })).toBeDisabled();
+    const trays = within(await within(form).findByRole('group', { name: 'cab9 splice trays' }));
+    expect(trays.getByText(/No physical trays recorded/)).toBeVisible();
+    await user.click(trays.getByRole('button', { name: 'Record tray' }));
+    await user.type(trays.getByLabelText('Tray number'), '1');
+    await user.type(trays.getByLabelText('Splice positions'), '12');
+    await user.click(trays.getByRole('button', { name: 'Save tray' }));
+    expect(await trays.findByText('1 recorded · 1 free positions')).toBeVisible();
+    expect(api.addSpliceTray.mock.calls.at(-1)).toEqual(['cab9', { tray_no: 1, capacity: 12 }]);
+    await user.click(within(form).getByRole('button', { name: 'Change to device' }));
+    await user.type(within(form).getByLabelText('To device'), 'ONU');
+    await user.click(await within(form).findByRole('button', { name: /ONU-09/ }));
     await user.selectOptions(within(form).getByLabelText('Link'), 'SPLIT');
+    await waitFor(() => expect(within(form).getByRole('button', { name: 'Add connection' })).toBeEnabled());
     await user.click(within(form).getByRole('button', { name: 'Add connection' }));
-    await waitFor(() => expect(api.createConnection).toHaveBeenCalled());
-    expect(api.createConnection.mock.calls[0][0]).toEqual({ source_asset_id: ASSET.id, dest_asset_id: 'cab9', connection_type: 'SPLIT' });
+    await waitFor(() => expect(api.confirmConnection.mock.calls.at(-1)?.[0]).toMatchObject({
+      source_asset_id: ASSET.id, dest_asset_id: 'onu9', connection_type: 'SPLIT', assignments: [], confirmed: true,
+    }));
   });
 
-  it('offers only allowed transitions and explains a refusal', async () => {
-    api.get.mockResolvedValue(ASSET);
-    api.update.mockRejectedValue(Object.assign(new Error('Forbidden'), { status: 403, detail: 'Forbidden' }));
+  it('groups cabinet capacity and timeline under the four primary tabs', async () => {
+    api.get.mockResolvedValue({ ...ASSET, asset_type: 'CABINET' });
     const user = userEvent.setup();
     wrap(<AssetInspector kind="asset" id={ASSET.id} {...inspectorProps} />);
-    const select = await screen.findByLabelText('New status');
-    expect(within(select).getAllByRole('option').map(o => o.textContent)).toEqual(['Change status to…', 'Faulty', 'Retired']);
-    await user.selectOptions(select, 'FAULTY');
-    await user.click(screen.getByRole('button', { name: 'Change status' }));
-    expect(api.update).toHaveBeenCalledWith(ASSET.id, { lifecycle_status: 'FAULTY' });
-    expect(await screen.findByRole('alert')).toHaveTextContent(/don't have permission/);
+    const primary = within(await screen.findByRole('tablist', { name: 'Record sections' }));
+    expect(primary.getAllByRole('tab').map(tab => tab.textContent?.trim())).toEqual([
+      'Connection', 'Virtual cabinet', 'Maintenance', 'Details',
+    ]);
+    await user.click(primary.getByRole('tab', { name: 'Virtual cabinet' }));
+    const cabinet = within(screen.getByRole('tabpanel', { name: 'Virtual cabinet' }));
+    await user.click(cabinet.getByRole('tab', { name: 'Capacity measures' }));
+    expect(cabinet.getByRole('tabpanel', { name: 'Capacity measures' })).toBeVisible();
+    await user.click(primary.getByRole('tab', { name: 'Details' }));
+    const details = within(screen.getByRole('tabpanel', { name: 'Details' }));
+    await user.click(details.getByRole('tab', { name: 'Timeline' }));
+    expect(details.getByRole('tabpanel', { name: 'Timeline' })).toBeVisible();
+  });
+
+  it('maps a batch of picked tray positions and ports to the selected cores', async () => {
+    const cabinet = { ...ASSET, asset_code: 'CAB-BATCH', asset_type: 'CABINET' as const };
+    api.get.mockResolvedValue(cabinet);
+    api.search.mockResolvedValue([{ ...OLT, id: 'odf-far', asset_code: 'ODF-FAR', asset_type: 'ODF' }]);
+    api.cables.mockResolvedValue({ items: [{ ...CABLE, asset_code: 'CBL-BATCH' }], page: 1, size: 8, total: 1, total_pages: 1 });
+    const source: NetConnectionInventory = {
+      asset_code: cabinet.asset_code, asset_type: 'CABINET', continuations: [],
+      trays: [{ id: 't9', no: 9, capacity: 12, positions: [1] }, { id: 't10', no: 10, capacity: 12, positions: [2] }],
+      ports: ['P1', 'P2'].map((label, index) => ({
+        id: label, label, no: index + 1, type: 'CABINET', direction: 'BIDI', status: 'FREE', fibre: null, eligible: true, reason: null,
+      })),
+    };
+    api.previewConnection.mockImplementation(async request => ({
+      source, destination: { ...source, asset_code: 'ODF-FAR', asset_type: 'ODF', trays: [], ports: [] },
+      cores: [1, 2].map(n => ({
+        fiber_no: n, position: n, colour: n === 1 ? 'Blue' : 'Orange', colour_hex: '#0066ff',
+        tube_no: 1, tube_colour: 'Blue', tube_colour_hex: '#0066ff', state: 'available', reusable: false, reason: null, ends: {},
+      })),
+      usage: { total: 2, available: 2, used: 0, reserved: 0, unavailable: 0 },
+      cable_required: true, default_category: null, cable_problem: null, cable_link_type: null, cable_endpoints: null,
+      proposals: (request.fiber_nos ?? []).map(n => ({ fiber_no: n, source: null, destination: null, source_port_id: null, destination_port_id: null })),
+    }));
+    const user = userEvent.setup();
+    wrap(<AssetInspector kind="asset" id={cabinet.id} {...inspectorProps} />);
+    await user.click(await screen.findByRole('button', { name: 'Add connection' }));
+    const form = within(screen.getByRole('form', { name: 'Add a connection' }));
+    await user.click(form.getByLabelText('CAB-BATCH feeds'));
+    await user.type(form.getByLabelText('To device'), 'ODF');
+    await user.click(await form.findByRole('button', { name: /ODF-FAR/ }));
+    await user.type(form.getByLabelText('Cable'), 'CBL');
+    await user.click(await form.findByRole('button', { name: /CBL-BATCH/ }));
+    await user.click(await form.findByRole('checkbox', { name: 'Core 1 · Blue' }));
+    await user.click(form.getByRole('checkbox', { name: 'Core 2 · Orange' }));
+    const review = form.getByRole('button', { name: 'Review endpoint assignments' });
+    await waitFor(() => expect(review).toBeEnabled());
+    await user.click(review);
+    await user.click(form.getByText('Batch assign · CAB-BATCH'));
+    await user.click(form.getByRole('checkbox', { name: 'Tray 10 · Position 2' }));
+    await user.click(form.getByRole('checkbox', { name: 'Tray 9 · Position 1' }));
+    await user.click(form.getByRole('checkbox', { name: 'P2' }));
+    await user.click(form.getByRole('checkbox', { name: 'P1' }));
+    await user.click(form.getByRole('button', { name: 'Apply to CAB-BATCH' }));
+    const rows = within(form.getByRole('table', { name: 'Selected tray positions and ports' })).getAllByRole('row');
+    expect(rows[1]).toHaveTextContent('Tray 10 · Position 2 · Port P2');
+    expect(rows[2]).toHaveTextContent('Tray 9 · Position 1 · Port P1');
+  });
+
+  it('shows the status; a fault, a repair or retirement is proposed in a change set, not set here (chunk 5.5)', async () => {
+    api.get.mockResolvedValue(ASSET);
+    const user = userEvent.setup();
+    wrap(<AssetInspector kind="asset" id={ASSET.id} {...inspectorProps} />);
+    await screen.findByText('In service');
+    expect(screen.queryByLabelText('New status')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Change status' })).toBeNull();
+    await user.click(screen.getByRole('tab', { name: 'Maintenance' }));
+    await user.click(screen.getByRole('button', { name: 'Propose a change' }));
+    const form = screen.getByRole('form', { name: 'Propose a change' });
+    expect(within(within(form).getByLabelText('Change')).getAllByRole('option').map(o => o.textContent)).toEqual([
+      'Faulty (a fault)', 'New output ports', 'Replace with another type', 'Move', 'Retire (out of service)']);
+    expect(api.update).not.toHaveBeenCalled();
   });
 
   it('edits details from the catalogue and keeps what it does not know', async () => {
@@ -381,14 +557,15 @@ describe('AssetInspector', () => {
     api.update.mockResolvedValue({ ...ASSET, attributes: { ...ASSET.attributes, number_customer: '9' } });
     const user = userEvent.setup();
     wrap(<AssetInspector kind="asset" id={ASSET.id} {...inspectorProps} />);
-    await user.click(await screen.findByRole('button', { name: 'Edit details' }));
+    await user.click(await screen.findByRole('tab', { name: 'Details' }));
+    await user.click(screen.getByRole('button', { name: 'Edit details' }));
     const form = screen.getByRole('form', { name: 'Edit details' });
     await user.type(within(form).getByLabelText('Customers served'), '9');
     await user.clear(within(form).getByLabelText('In use'));
     await user.type(within(form).getByLabelText('In use'), '9');
     await user.click(within(form).getByRole('button', { name: 'Save details' }));
     expect(api.update).toHaveBeenCalledWith(ASSET.id, {
-      name: 'SPL-ALN-02', description: null, capacity: 16, used_capacity: 9,
+      name: 'SPL-ALN-02', description: null, used_capacity: 9,           // capacity: through a change set (5.5)
       attributes: {
         split_ratio: '1:16', splitter_level: 'Second-Level', number_customer: '9',
         legacy_cabinet_asset_id: 'cab-id', legacy_cabinet_code: 'CAB-ALN-01',
@@ -400,7 +577,8 @@ describe('AssetInspector', () => {
     api.get.mockResolvedValue(ASSET);
     const user = userEvent.setup();
     wrap(<AssetInspector kind="asset" id={ASSET.id} {...inspectorProps} />);
-    await user.click(await screen.findByRole('button', { name: 'Edit details' }));
+    await user.click(await screen.findByRole('tab', { name: 'Details' }));
+    await user.click(screen.getByRole('button', { name: 'Edit details' }));
     await user.type(screen.getByLabelText('In use'), '40');
     await user.click(screen.getByRole('button', { name: 'Save details' }));
     expect(screen.getByRole('alert')).toHaveTextContent('In use cannot be more than output ports');
@@ -435,14 +613,16 @@ describe('Cable inspector', () => {
     wrap(<AssetInspector kind="cable" id="c1" {...inspectorProps} onGoTo={onGoTo} onFitBounds={onFitBounds} />);
     expect(await screen.findByRole('heading', { name: 'DRP-0007' })).toBeInTheDocument();
     expect(screen.getByText('Drop cable')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Route' }));
     expect(screen.getByText('71 m')).toBeInTheDocument();
     expect(screen.getByText('As built (imported survey)')).toBeInTheDocument();
-    expect(await screen.findByText('Flat drop')).toBeInTheDocument();
     expect(screen.getByText('Not linked')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'FAT-0014' }));
     expect(onGoTo).toHaveBeenCalledWith({ id: 'fat', code: 'FAT-0014' });
     await user.click(screen.getByRole('button', { name: /Zoom to cable/ }));
     expect(onFitBounds).toHaveBeenCalledWith(CABLE.bbox);
+    await user.click(screen.getByRole('tab', { name: 'Details' }));
+    expect(await screen.findByText('Flat drop')).toBeVisible();
   });
 });
 

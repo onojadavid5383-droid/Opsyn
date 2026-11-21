@@ -3,8 +3,10 @@
 # Celery beat task (hourly): record point-in-time operational ratios into
 # ops_metric_snapshots so GET /reports/trends can chart them over time.
 #
-#   node_availability_pct  active infrastructure_nodes / all nodes
-#   port_utilisation_pct   SUM(infra_ports.used_capacity) / SUM(total_capacity)
+#   node_availability_pct  active live network devices / live devices
+#   port_utilisation_pct   allocated serving ports / serving ports of live devices
+# Both count the live network since 6.2 (the legacy infrastructure_nodes / infra_ports registers are retired);
+# definitions in app/modules/network/live_metrics.py. Earlier snapshot rows are kept as recorded.
 #
 # A tenant with no nodes (or no port capacity) gets no row for that metric:
 # 0/0 is "not measurable", not 100% — the dashboard's live figure reports
@@ -24,22 +26,11 @@ from sqlalchemy import text
 logger = logging.getLogger(__name__)
 
 # metric_key → query returning (tenant_id, numerator, denominator)
+from app.modules.network.live_metrics import NODE_AVAILABILITY_SQL, PORT_UTILISATION_SQL, SNAPSHOT_PARAMS
+
 _SNAPSHOT_QUERIES: dict[str, str] = {
-    "node_availability_pct": """
-        SELECT tenant_id,
-               COUNT(*) FILTER (WHERE status = 'active') AS num,
-               COUNT(*)                                   AS den
-        FROM infrastructure_nodes
-        GROUP BY tenant_id
-    """,
-    "port_utilisation_pct": """
-        SELECT tenant_id,
-               COALESCE(SUM(used_capacity), 0)  AS num,
-               COALESCE(SUM(total_capacity), 0) AS den
-        FROM infra_ports
-        WHERE status = 'active'
-        GROUP BY tenant_id
-    """,
+    "node_availability_pct": NODE_AVAILABILITY_SQL,
+    "port_utilisation_pct":  PORT_UTILISATION_SQL,
 }
 
 
@@ -59,7 +50,7 @@ async def _capture() -> None:
     try:
         written = 0
         for metric_key, query in _SNAPSHOT_QUERIES.items():
-            for tenant_id, num, den in (await db.execute(text(query))).all():
+            for tenant_id, num, den in (await db.execute(text(query), SNAPSHOT_PARAMS)).all():
                 if not den:
                     continue
                 await db.execute(

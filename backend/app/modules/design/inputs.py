@@ -11,12 +11,21 @@
 #   homepass            Point, with a customer count  (normalised to
 #                       properties.customers — the field the engine reads)
 #   pole, pickup,
-#   existing_structure  Point
+#   existing_structure,
+#   handhole, manhole   Point
 #   building            Polygon / MultiPolygon / Point
 #
 # All-or-nothing: any invalid feature rejects the file (every error is
 # reported, nothing is written). mode=replace swaps the layer's features,
 # mode=append adds to them.
+#
+# Import keywords (chunk C.7, DC-32): for poles, handholes and manholes a
+# tenant may set the attribute that says whether each structure is NEW (to
+# be built and bought) or EXISTING (already in the live network: reused).
+# With a setting, every feature must carry one of its keywords (else the
+# file is rejected, naming the row); an existing one must carry its asset
+# code, which must be a live asset of that type (checked by the caller,
+# import_keywords.resolve_existing). Without a setting nothing changes.
 # ============================================================
 
 from __future__ import annotations
@@ -40,12 +49,15 @@ GEOMETRY_TYPES: dict[str, tuple[str, ...]] = {
     "pole": ("Point",),
     "pickup": ("Point",),
     "existing_structure": ("Point",),
+    "handhole": ("Point",),
+    "manhole": ("Point",),
     "building": ("Polygon", "MultiPolygon", "Point"),
 }
 
 LAYER_LABELS: dict[str, str] = {
     "road": "Roads", "homepass": "Homepasses", "pole": "Poles", "building": "Buildings",
     "pickup": "Pickup points", "existing_structure": "Existing structures",
+    "handhole": "Handholes", "manhole": "Manholes",
 }
 
 # Where a homepass's customer count may be found, in order of preference
@@ -58,6 +70,40 @@ class ParsedInputs:
     errors: list[dict[str, Any]] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     file_hash: str = ""
+    existing: list[tuple[int, str]] = field(default_factory=list)     # (row, asset code) classified EXISTING
+
+
+@dataclass(frozen=True)
+class KeywordRule:
+    """A tenant's import keywords for one layer (design_import_keywords)."""
+    attribute: str
+    new: frozenset[str]                 # lower-case
+    existing: frozenset[str]            # lower-case
+    code_attribute: str
+
+
+def _prop(props: dict[str, Any], name: str) -> Any:
+    """A property by name, ignoring case."""
+    want = name.strip().lower()
+    return next((v for k, v in props.items() if str(k).strip().lower() == want), None)
+
+
+def classify(props: dict[str, Any], rule: KeywordRule) -> tuple[str | None, str | None, str | None]:
+    """(status 'new' | 'existing', asset code, error) for one feature under the tenant's rule."""
+    raw = _prop(props, rule.attribute)
+    value = "" if raw is None else str(raw).strip()
+    if not value:
+        return None, None, f"no value in '{rule.attribute}': it must say new or existing"
+    word = value.lower()
+    if word in rule.new:
+        return "new", None, None
+    if word in rule.existing:
+        code = _prop(props, rule.code_attribute)
+        code = "" if code is None else str(code).strip()
+        if not code:
+            return None, None, f"an existing structure needs its asset code in '{rule.code_attribute}'"
+        return "existing", code, None
+    return None, None, f"'{value}' in '{rule.attribute}' is neither a new nor an existing keyword"
 
 
 def _finite(coords: Any) -> bool:
@@ -114,7 +160,7 @@ def _count(props: dict[str, Any]) -> tuple[int | None, bool]:
     return None, False
 
 
-def parse_input_file(layer: str, filename: str, data: bytes) -> ParsedInputs:
+def parse_input_file(layer: str, filename: str, data: bytes, rule: KeywordRule | None = None) -> ParsedInputs:
     out = ParsedInputs(file_hash=hashlib.sha256(data).hexdigest())
     try:
         _headers, rows = read_rows(filename, data)
@@ -152,6 +198,15 @@ def parse_input_file(layer: str, filename: str, data: bytes) -> ParsedInputs:
                 no_count += 1
                 count = 1
             props["customers"] = count
+        if rule is not None:
+            state, code, kerr = classify(props, rule)
+            if kerr:
+                out.errors.append({"row": n, "field": rule.attribute, "error": kerr})
+                continue
+            props["import_status"] = state
+            if code:
+                props["live_asset_code"] = code
+                out.existing.append((n, code))
         geom = {"type": geom["type"], "coordinates": _coordinates_2d(geom["coordinates"])}
         out.features.append({"geometry": geom, "properties": _json_safe(props)})
 

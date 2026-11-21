@@ -1,0 +1,6 @@
+test_cancel_reaps_owned_child_and_removes_private_files (test_field_collection_validator_resources.ValidatorResourceJourney.test_cancel_reaps_owned_child_and_removes_private_files) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.730s
+
+OK

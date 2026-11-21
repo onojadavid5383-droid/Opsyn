@@ -1,0 +1,31 @@
+{
+  "journeys": [
+    {
+      "journey": "one explicit step per click; discovered evidence; finite completion and stable URL survive reload; no persisted lease",
+      "passed": true
+    },
+    {
+      "journey": "current separate reviewer and unassigned admin denied; paused transfer retains status and explicit persisted cancellation",
+      "passed": true
+    },
+    {
+      "journey": "provider failure records sanitized retry; early retry denied; no automatic loop or false completion; cancellation remains available",
+      "passed": true
+    }
+  ],
+  "failures": 0,
+  "skipped": 0,
+  "work_id": "c6786399-8196-4c4d-a0ec-8ddba7dc7ab7",
+  "jobs": [
+    "e74709bc-2711-430d-8685-2be15e923eaa",
+    "71d4df56-68e7-496a-a909-e5d9aca3a65c",
+    "e9107cae-cd57-449e-8621-d2e669c1f69b"
+  ],
+  "database": "if_discovery_c4a163563de847ce",
+  "browser": "156.0.8078.4",
+  "real_login_backend_database": true,
+  "controlled_provider_transport": true,
+  "lease_tokens_persisted": false,
+  "narrow_overflow": false,
+  "physical_client_claimed": false
+}

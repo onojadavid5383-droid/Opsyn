@@ -87,3 +87,12 @@
 @media (prefers-reduced-motion: reduce) {
   .progressTrack > span { transition: none; }
 }
+
+/* C.5: runs belong to projects */
+.showFilter { display: flex; gap: 8px; margin: 0 0 12px; }
+.showFilter button { border: 1px solid var(--color-border); border-radius: 8px; padding: 6px 12px; background: transparent; color: var(--color-text-secondary); cursor: pointer; font: inherit; font-size: 12px; }
+.showFilter button[aria-pressed='true'] { color: var(--color-teal); background: rgba(0, 194, 168, 0.1); }
+.attachForm { display: grid; gap: 10px; max-width: 560px; padding: 16px; margin: 0 0 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--surface); }
+.attachForm label { display: grid; gap: 5px; font-size: 12px; }
+.attachActions { display: flex; gap: 8px; }
+.attachError { color: var(--color-red); margin: 0; }

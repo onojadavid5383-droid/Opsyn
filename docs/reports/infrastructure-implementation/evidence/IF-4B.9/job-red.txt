@@ -1,0 +1,20 @@
+test_cancel_during_capture_rolls_back_progress_but_retains_raw (test_field_collection_jobs_db.JobJourney.test_cancel_during_capture_rolls_back_progress_but_retains_raw) ... FAIL
+
+======================================================================
+FAIL: test_cancel_during_capture_rolls_back_progress_but_retains_raw (test_field_collection_jobs_db.JobJourney.test_cancel_during_capture_rolls_back_progress_but_retains_raw)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/if_work/backend/tests/integration/test_field_collection_jobs_db.py", line 101, in test_cancel_during_capture_rolls_back_progress_but_retains_raw
+    self.assertEqual(response.status_code, 409, response.text)
+AssertionError: 200 != 409 : {"success":true,"data":{"id":"f7116462-e971-4bab-bb57-7d2b113bca78","work_item_id":"1964d7dc-b57e-417d-aa10-5ef1f688d00c","state":"SUCCEEDED","revision":5,"claims":2,"steps":2,"failures":0,"code":null,"next_attempt_at":"2026-11-12T12:32:15.424872+00:00","expires_at":"2026-11-12T13:32:02.378641+00:00","created_at":"2026-11-12T12:32:02.378641+00:00","updated_at":"2026-11-12T12:32:15.485004+00:00","reused":false}}
+
+----------------------------------------------------------------------
+Ran 1 test in 56.471s
+
+FAILED (failures=1)

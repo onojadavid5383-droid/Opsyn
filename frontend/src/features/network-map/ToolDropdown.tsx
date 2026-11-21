@@ -1,12 +1,18 @@
 import { useState, type ReactNode, type MouseEvent } from 'react';
-import { autoUpdate, flip, FloatingFocusManager, FloatingPortal, offset, shift, useDismiss, useFloating, useInteractions } from '@floating-ui/react';
+import { autoUpdate, flip, FloatingFocusManager, FloatingPortal, offset, shift, size, useDismiss, useFloating, useInteractions } from '@floating-ui/react';
 import { ChevronDown } from 'lucide-react';
 import d from './design/Design.module.css';
 
 export function ToolDropdown({ label, icon, children, onActivate, active }: { label: string; icon: ReactNode; children: ReactNode; onActivate?: () => void; active?: boolean }) {
   const [open, setOpen] = useState(false);
-  const { refs, floatingStyles, context } = useFloating({ open, onOpenChange: setOpen, placement: 'right-start', whileElementsMounted: autoUpdate,
-    middleware: [offset(8), flip(), shift({ padding: 8 })] });
+  const { refs, floatingStyles, context } = useFloating({ open, onOpenChange: setOpen, placement: 'right-start', strategy: 'fixed', whileElementsMounted: autoUpdate,
+    middleware: [offset(8), flip({ padding: 8 }), shift({ padding: 8 }), size({
+      padding: 8,
+      apply({ availableWidth, availableHeight, elements }) {
+        elements.floating.style.maxWidth = `${Math.max(0, availableWidth)}px`;
+        elements.floating.style.maxHeight = `${Math.max(0, availableHeight)}px`;
+      },
+    })] });
   const { getReferenceProps, getFloatingProps } = useInteractions([useDismiss(context)]);
   return <>
     <button ref={refs.setReference} type="button" className={`${d.paletteBtn} ${d.dropdownTrigger}`} aria-label={label} title={label}

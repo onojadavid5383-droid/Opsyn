@@ -625,7 +625,8 @@ export { staffApi } from './staff.api';
 
 // ── Projects ──────────────────────────────────────────────────
 export const projectsApi = {
-  list: (params?: { status?: string; dept_id?: string }) =>
+  /** category (C.3, DC-28): engineering = engineering types or owns a design; tasks = the rest */
+  list: (params?: { status?: string; dept_id?: string; category?: 'engineering' | 'tasks' }) =>
     apiClient.get<APIResponse<PaginatedResponse<Project>>>('/projects', { params })
       .then(r => r.data.data),
 

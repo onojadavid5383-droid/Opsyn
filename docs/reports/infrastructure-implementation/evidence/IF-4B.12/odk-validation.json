@@ -1,0 +1,8 @@
+{
+  "valid": true,
+  "exit_code": 0,
+  "stdout": "Validating: C:\\Users\\David\\AppData\\Local\\Temp\\opsyn-xform-6_5n_axr\\form.xml\n\n\n>> Xform parsing completed!\n\n\n\n>> Xform is valid!\n",
+  "stderr": "",
+  "jar_sha256": "92756ea4aed195355a07e5572f025f0921a31282387a870ae63e1f5cdf37e0c3",
+  "xml_sha256": "55ef6721f1df637ecb5227a2729e4fcfa15f03ddb0ae196286a7c0d9951bae64"
+}

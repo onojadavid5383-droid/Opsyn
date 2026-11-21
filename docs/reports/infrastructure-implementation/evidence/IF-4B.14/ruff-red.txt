@@ -1,0 +1,296 @@
+EXE002 The file is executable but no shebang is present
+--> docs/reports/infrastructure-implementation/pilot/prepare_application_ci.py:1:1
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> docs/reports/infrastructure-implementation/pilot/prepare_application_ci.py:2:1
+   |
+ 1 |   """Fresh clean backend copy and generated CI databases in the owned test cluster."""
+ 2 | / import hashlib
+ 3 | | import json
+ 4 | | import os
+ 5 | | from pathlib import Path
+ 6 | | import re
+ 7 | | import shutil
+ 8 | | import subprocess
+ 9 | | from urllib.parse import quote
+10 | | from uuid import uuid4
+   | |______________________^
+11 |
+12 |   ROOT = Path(__file__).resolve().parents[4]
+   |
+help: Organize imports
+  |
+4 | import os
+  - from pathlib import Path
+5 | import re
+6 | import shutil
+7 | import subprocess
+8 + from pathlib import Path
+9 | from urllib.parse import quote
+  |
+
+PLW1510 `subprocess.run` without explicit `check` argument
+  --> docs/reports/infrastructure-implementation/pilot/prepare_application_ci.py:50:22
+   |
+48 |         for target, sql in (('postgres', 'CREATE DATABASE "' + name + '"'),
+49 |                             (name, 'CREATE EXTENSION postgis')):
+50 |             result = subprocess.run(['docker', 'exec', 'opsyn-if-inbox-test-db-1', 'psql', '-U', 'postgres',
+   |                      ^^^^^^^^^^^^^^
+51 |                                      '-d', target, '-v', 'ON_ERROR_STOP=1', '-c', sql], capture_output=True, text=True)
+52 |             if result.returncode:
+   |
+help: Add explicit `check=False`
+   |
+50 |             result = subprocess.run(['docker', 'exec', 'opsyn-if-inbox-test-db-1', 'psql', '-U', 'postgres',
+   -                                      '-d', target, '-v', 'ON_ERROR_STOP=1', '-c', sql], capture_output=True, text=True)
+51 +                                      '-d', target, '-v', 'ON_ERROR_STOP=1', '-c', sql], check=False, capture_output=True, text=True)
+52 |             if result.returncode:
+   |
+note: This suggestion may be incorrect or produce invalid syntax. It requires manual review and cannot be applied automatically
+
+EXE002 The file is executable but no shebang is present
+--> docs/reports/infrastructure-implementation/pilot/prepare_application_integration.py:1:1
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> docs/reports/infrastructure-implementation/pilot/prepare_application_integration.py:2:1
+  |
+1 |   """User-authorized additive integration; preserve pre-existing restructuring work."""
+2 | / import argparse
+3 | | import hashlib
+4 | | import json
+5 | | from pathlib import Path
+6 | | import subprocess
+  | |_________________^
+7 |
+8 |   ROOT = Path(__file__).resolve().parents[4]
+  |
+help: Organize imports
+  |
+4 | import json
+5 + import subprocess
+6 | from pathlib import Path
+  - import subprocess
+7 |
+  |
+
+EXE002 The file is executable but no shebang is present
+--> docs/reports/infrastructure-implementation/pilot/prepare_application_snapshot.py:1:1
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> docs/reports/infrastructure-implementation/pilot/prepare_application_snapshot.py:2:1
+  |
+1 |   """Capture a new immutable combined test source; never replace earlier snapshots."""
+2 | / import ast
+3 | | from datetime import datetime, timezone
+4 | | import hashlib
+5 | | import json
+6 | | from pathlib import Path
+7 | | from uuid import uuid4
+  | |______________________^
+8 |
+9 |   ROOT = Path(__file__).resolve().parents[4]
+  |
+help: Organize imports
+  |
+2 | import ast
+  - from datetime import datetime, timezone
+3 | import hashlib
+4 | import json
+5 + from datetime import datetime, timezone
+6 | from pathlib import Path
+  |
+
+UP017 [*] Use `datetime.UTC` alias
+  --> docs/reports/infrastructure-implementation/pilot/prepare_application_snapshot.py:51:65
+   |
+49 |         path.parent.mkdir(parents=True, exist_ok=True)
+50 |         path.write_bytes(content)
+51 |     value = {'source': str(SOURCE), 'captured_at': datetime.now(timezone.utc).isoformat(),
+   |                                                                 ^^^^^^^^^^^^
+52 |              'uncommitted_source': True, 'user_shared_handover_confirmed': True,
+53 |              'expected_head': 'if_collection_0002', 'capture_id': label,
+   |
+help: Convert to `datetime.UTC` alias
+   |
+2  | import ast
+   - from datetime import datetime, timezone
+3  + from datetime import datetime, timezone, UTC
+4  | import hashlib
+--------------------------------------------------------------------------------
+50 |         path.write_bytes(content)
+   -     value = {'source': str(SOURCE), 'captured_at': datetime.now(timezone.utc).isoformat(),
+51 +     value = {'source': str(SOURCE), 'captured_at': datetime.now(UTC).isoformat(),
+52 |              'uncommitted_source': True, 'user_shared_handover_confirmed': True,
+   |
+
+EXE002 The file is executable but no shebang is present
+--> docs/reports/infrastructure-implementation/pilot/verify_application_ci.py:1:1
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> docs/reports/infrastructure-implementation/pilot/verify_application_ci.py:2:1
+   |
+ 1 |   """Run the established backend gates on a clean combined-source copy; redact exported output."""
+ 2 | / import json
+ 3 | | import os
+ 4 | | from pathlib import Path
+ 5 | | import re
+ 6 | | import runpy
+ 7 | | import subprocess
+ 8 | | import sys
+ 9 | | import time
+   | |___________^
+10 |
+11 |   BACKEND = Path('/ci-backend')
+   |
+help: Organize imports
+   |
+3  | import os
+   - from pathlib import Path
+4  | import re
+--------------------------------------------------------------------------------
+8  | import time
+9  + from pathlib import Path
+10 |
+   |
+
+PLW1510 `subprocess.run` without explicit `check` argument
+  --> docs/reports/infrastructure-implementation/pilot/verify_application_ci.py:55:22
+   |
+53 |         log = PRIVATE / (name + '.txt')
+54 |         with log.open('w') as stream:
+55 |             result = subprocess.run(command, cwd=BACKEND if name == 'ruff' else '/tmp',
+   |                      ^^^^^^^^^^^^^^
+56 |                                     stdout=stream, stderr=subprocess.STDOUT, timeout=3600)
+57 |         output = log.read_text(errors='replace')
+   |
+help: Add explicit `check=False`
+   |
+54 |         with log.open('w') as stream:
+   -             result = subprocess.run(command, cwd=BACKEND if name == 'ruff' else '/tmp',
+55 +             result = subprocess.run(command, check=False, cwd=BACKEND if name == 'ruff' else '/tmp',
+56 |                                     stdout=stream, stderr=subprocess.STDOUT, timeout=3600)
+   |
+note: This suggestion may be incorrect or produce invalid syntax. It requires manual review and cannot be applied automatically
+
+EXE002 The file is executable but no shebang is present
+--> docs/reports/infrastructure-implementation/pilot/verify_bridge.py:1:1
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> docs/reports/infrastructure-implementation/pilot/verify_bridge.py:7:1
+   |
+ 5 |   Only fresh if_bridge_<hex> databases in the isolated inbox container are used.
+ 6 |   """
+ 7 | / from __future__ import annotations
+ 8 | |
+ 9 | | import asyncio
+10 | | import contextlib
+11 | | import hashlib
+12 | | import importlib.util
+13 | | import io
+14 | | import json
+15 | | import os
+16 | | from pathlib import Path
+17 | | import re
+18 | | import secrets
+19 | | import subprocess
+20 | | import sys
+21 | | import unittest
+22 | | from unittest.mock import patch
+23 | | from urllib.parse import quote
+24 | | from uuid import uuid4
+25 | |
+26 | | import asyncpg
+   | |______________^
+27 |
+28 |   ROOT = Path(__file__).resolve().parents[4]
+   |
+help: Organize imports
+   |
+15 | import os
+   - from pathlib import Path
+16 | import re
+--------------------------------------------------------------------------------
+20 | import unittest
+21 + from pathlib import Path
+22 | from unittest.mock import patch
+   |
+
+C408 Unnecessary `dict()` call (rewrite as a literal)
+  --> docs/reports/infrastructure-implementation/pilot/verify_bridge.py:66:12
+   |
+64 |         os.environ['IF_RAW_DATABASE_URL'] = (f'postgresql://if_inbox_raw:{quote(values["raw_password"], safe="")}@'
+65 |                                            f'{host}:{port}/{database}')
+66 |     return dict(host=host, port=int(port), user=user, password=password, database=database)
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: Rewrite as a literal
+   |
+65 |                                            f'{host}:{port}/{database}')
+   -     return dict(host=host, port=int(port), user=user, password=password, database=database)
+66 +     return {'host': host, 'port': int(port), 'user': user, 'password': password, 'database': database}
+67 |
+   |
+note: This is an unsafe fix and may change runtime behavior
+
+I001 [*] Import block is un-sorted or un-formatted
+   --> docs/reports/infrastructure-implementation/pilot/verify_bridge.py:180:9
+    |
+178 |           finally:
+179 |               await conn.close()
+180 | /         import main  # noqa: F401 -- registers existing ORM models; no lifespan/startup is run
+181 | |         from scripts import seed_fttx_reference as ref
+182 | |         from app.core.database import SystemSessionLocal
+    | |________________________________________________________^
+183 |           async with SystemSessionLocal() as db:
+184 |               await ref.build(db)
+    |
+help: Organize imports
+    |
+180 |         import main  # noqa: F401 -- registers existing ORM models; no lifespan/startup is run
+181 +         from app.core.database import SystemSessionLocal
+182 |         from scripts import seed_fttx_reference as ref
+    -         from app.core.database import SystemSessionLocal
+183 |         async with SystemSessionLocal() as db:
+    |
+
+I001 [*] Import block is un-sorted or un-formatted
+   --> docs/reports/infrastructure-implementation/pilot/verify_bridge.py:194:13
+    |
+192 |           command.upgrade(configuration, 'head')
+193 |           async def explicit_role_binding():
+194 | /             from sqlalchemy import text
+195 | |             from sqlalchemy.ext.asyncio import create_async_engine
+196 | |             from app.modules.field_collection.install_roles import bind_roles
+    | |_____________________________________________________________________________^
+197 |               engine = create_async_engine(os.environ['DATABASE_URL'])
+198 |               try:
+    |
+help: Organize imports
+    |
+193 |         async def explicit_role_binding():
+194 +             from app.modules.field_collection.install_roles import bind_roles
+195 |             from sqlalchemy import text
+196 |             from sqlalchemy.ext.asyncio import create_async_engine
+    -             from app.modules.field_collection.install_roles import bind_roles
+197 |             engine = create_async_engine(os.environ['DATABASE_URL'])
+    |
+
+RUF100 [*] Unused `noqa` directive (unused: `F401`)
+   --> docs/reports/infrastructure-implementation/pilot/verify_bridge.py:268:18
+    |
+266 |     configure(database, False)
+267 |     attach_module()
+268 |     import main  # noqa: F401
+    |                  ^^^^^^^^^^^^
+269 |     sys.path.insert(sys.path.index(str(SOURCE)) + 1, str(ROOT / 'backend'))
+270 |     sys.path.insert(0, str(ROOT / 'backend/tests/unit'))
+    |
+help: Remove unused `noqa` directive
+    |
+267 |     attach_module()
+    -     import main  # noqa: F401
+268 +     import main
+269 |     sys.path.insert(sys.path.index(str(SOURCE)) + 1, str(ROOT / 'backend'))
+    |
+
+Found 17 errors.
+[*] 9 fixable with `--fix` (1 unsafe fix available with `--fix --unsafe-fixes`).

@@ -66,7 +66,9 @@ async def design_out(db: AsyncSession, tid: uuid.UUID, design: Design) -> Design
                     UNION ALL SELECT geom FROM net_assets WHERE design_id = d.id AND deleted_at IS NULL
                     UNION ALL SELECT geom FROM net_cables WHERE design_id = d.id AND deleted_at IS NULL
                ) x) AS ext,
-               v.id AS v_id, v.version_no, v.label, v.creation_method, v.created_at AS v_created
+               v.id AS v_id, v.version_no, v.label, v.creation_method, v.created_at AS v_created,
+               EXISTS (SELECT 1 FROM design_versions ev WHERE ev.design_id = d.id
+                       AND ev.creation_method IN ('AUTO', 'IMPORTED')) AS engine_based
         FROM designs d
         JOIN projects p ON p.id = d.project_id
         LEFT JOIN design_versions v ON v.id = d.current_version_id
@@ -86,6 +88,8 @@ async def design_out(db: AsyncSession, tid: uuid.UUID, design: Design) -> Design
         id=str(design.id), project_id=str(design.project_id), project_name=r.project_name,
         name=design.name, description=design.description, status=design.status,
         boundary=json.loads(r.boundary) if r.boundary else None, bbox=bbox,
+        method=design.selected_method or ("auto" if r.engine_based else "manual"),
+        selected_method=design.selected_method,
         engine_config=design.engine_config or {},
         current_version=VersionRef(id=str(r.v_id), version_no=r.version_no, label=r.label,
                                    creation_method=r.creation_method, created_at=r.v_created.isoformat())
@@ -115,6 +119,7 @@ async def create_design(db: AsyncSession, tid: uuid.UUID, caller: Any, project_i
     project = await _project(db, tid, project_id)
     _validate_engine_config(body.engine_config)
     design = Design(tenant_id=tid, project_id=project.id, name=body.name, description=body.description,
+                    selected_method=body.method,
                     engine_config=body.engine_config, created_by=caller.id, updated_by=caller.id)
     db.add(design)
     await db.flush()
@@ -126,7 +131,7 @@ async def create_design(db: AsyncSession, tid: uuid.UUID, caller: Any, project_i
     await db.flush()
     await write_audit_entry(db, asset_type="design", asset_id=design.id, asset_key=design.name, action="create",
                             actor_user=caller, tenant_id=tid,
-                            new_data={"project_id": str(project.id), "name": design.name})
+                            new_data={"project_id": str(project.id), "name": design.name, "method": body.method})
     await db.refresh(design)
     return await design_out(db, tid, design)
 
@@ -269,16 +274,17 @@ async def list_inputs(db: AsyncSession, tid: uuid.UUID, design: Design) -> list[
     } for k in INPUT_LAYERS]
 
 
-async def input_features(db: AsyncSession, tid: uuid.UUID, design: Design, layer: str) -> dict[str, Any]:
+async def input_features(db: AsyncSession, tid: uuid.UUID, design: Design, layer: str, *,
+                         limit: int | None = MAX_INPUT_FEATURES_RETURNED) -> dict[str, Any]:
     rows = (await db.execute(text("""
         SELECT id, ST_AsGeoJSON(geom, 7) AS g, properties FROM design_inputs
         WHERE design_id = :d AND tenant_id = :tid AND layer_key = :l ORDER BY created_at, id LIMIT :cap
-    """), {"d": design.id, "tid": tid, "l": layer, "cap": MAX_INPUT_FEATURES_RETURNED + 1})).all()
-    truncated = len(rows) > MAX_INPUT_FEATURES_RETURNED
+    """), {"d": design.id, "tid": tid, "l": layer, "cap": limit + 1 if limit is not None else None})).all()
+    truncated = limit is not None and len(rows) > limit
     return {"type": "FeatureCollection", "truncated": truncated, "features": [
         {"type": "Feature", "id": str(r.id), "geometry": json.loads(r.g),
          "properties": {**(r.properties or {}), "layer_key": layer}}
-        for r in rows[:MAX_INPUT_FEATURES_RETURNED]]}
+        for r in rows[:limit]]}
 
 
 async def delete_inputs(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design, layer: str) -> int:
@@ -295,14 +301,16 @@ async def delete_inputs(db: AsyncSession, tid: uuid.UUID, caller: Any, design: D
 
 async def working_set_features(db: AsyncSession, tid: uuid.UUID, design: Design,
                                asset_ids: list[uuid.UUID] | None = None,
-                               cable_ids: list[uuid.UUID] | None = None) -> dict[str, Any]:
+                               cable_ids: list[uuid.UUID] | None = None,
+                               duct_ids: list[uuid.UUID] | None = None) -> dict[str, Any]:
     """The design's assets and cables as GeoJSON with the same properties the tiles carry.
     With ids, only those rows (the features an edit changed, Phase 7)."""
-    only = asset_ids is not None or cable_ids is not None
-    p = {"d": design.id, "tid": tid, "aids": list(asset_ids or []), "cids": list(cable_ids or [])}
+    only = asset_ids is not None or cable_ids is not None or duct_ids is not None
+    p = {"d": design.id, "tid": tid, "aids": list(asset_ids or []), "cids": list(cable_ids or []),
+         "uids": list(duct_ids or [])}
     assets = (await db.execute(text("""
         SELECT id, asset_code, asset_type, coalesce(name, '') AS name, lifecycle_status, creation_method,
-               capacity, used_capacity, ST_AsGeoJSON(geom, 7) AS g
+               capacity, used_capacity, attributes, ST_AsGeoJSON(geom, 7) AS g
         FROM net_assets WHERE design_id = :d AND tenant_id = :tid AND deleted_at IS NULL
     """ + ("AND id = ANY(:aids)" if only else "")), p)).all()
     cables = (await db.execute(text("""
@@ -313,11 +321,18 @@ async def working_set_features(db: AsyncSession, tid: uuid.UUID, design: Design,
     feats = [{"type": "Feature", "geometry": json.loads(a.g), "properties": {
         "kind": "asset", "id": str(a.id), "asset_code": a.asset_code, "asset_type": a.asset_type, "name": a.name,
         "lifecycle_status": a.lifecycle_status, "creation_method": a.creation_method,
-        "capacity": a.capacity, "used_capacity": a.used_capacity}} for a in assets]
+        "capacity": a.capacity, "used_capacity": a.used_capacity, "attributes": a.attributes or {}}} for a in assets]
     feats += [{"type": "Feature", "geometry": json.loads(c.g), "properties": {
         "kind": "cable", "id": str(c.id), "asset_code": c.asset_code, "cable_category": c.cable_category,
         "name": c.name, "lifecycle_status": c.lifecycle_status, "fiber_count": c.fiber_count,
         "length_m": c.length_m, "route_method": c.route_method}} for c in cables]
+    # chunk 5.2: the design's ducts
+    from app.modules.design.versions import duct_properties
+    ducts = (await db.execute(text("""
+        SELECT to_jsonb(t) - 'geom' - 'design_geom' - 'asbuilt_geom' AS row, ST_AsGeoJSON(geom, 7) AS g
+        FROM net_ducts t WHERE design_id = :d AND tenant_id = :tid AND deleted_at IS NULL
+    """ + ("AND id = ANY(:uids)" if only else "")), p)).all()
+    feats += [{"type": "Feature", "geometry": json.loads(d.g), "properties": duct_properties(d.row)} for d in ducts]
     return {"type": "FeatureCollection", "features": feats}
 
 

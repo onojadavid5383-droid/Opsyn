@@ -1,0 +1,9 @@
+{
+  "pre_existing_files": 386,
+  "unrelated_frontend_inputs_unchanged": true,
+  "shared_registration_files": [
+    "src/App.tsx",
+    "src/layouts/navigation.ts"
+  ],
+  "auth_or_dependency_files_changed": false
+}

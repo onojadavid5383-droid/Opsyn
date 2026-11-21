@@ -237,6 +237,9 @@
 }
 
 .crumbs { flex: 1; min-width: 0; }
+/* A page title beside the breadcrumb takes the free width instead */
+.crumbs[data-with-title] { flex: none; max-width: 40%; }
+.titleSlot { flex: 1; min-width: 0; display: flex; align-items: center; }
 .crumbList {
   display: flex;
   align-items: baseline;
@@ -444,6 +447,7 @@ a.healthItem:hover { background: var(--surface-hover); color: var(--text-primary
   overflow: hidden;
   background: var(--canvas);
 }
+.page[data-map-page='true'] { overflow: clip; }
 
 
 /* ── Bottom nav (field) ─────────────────────────────────────── */

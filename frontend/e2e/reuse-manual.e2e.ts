@@ -33,10 +33,10 @@ test('an engineer reuses a live pole from the map; the BOQ does not buy it; the 
     await loginUi(page);
     let popup = await openLivePopup(page, designId, POLE);
     await expect(popup.getByText('Use this existing pole in the design instead of planting a new one.')).toBeVisible();
-    const done = page.waitForResponse(r => r.url().endsWith(`/designs/${designId}/operations`) && r.request().method() === 'POST');
+    const done = page.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/designs/${designId}/operations`) && r.request().method() === 'POST');
     await popup.getByRole('button', { name: 'Reuse in this design' }).click();
     expect((await done).status()).toBe(200);
-    await expect(popup.getByRole('button', { name: 'Stop reusing' })).toBeVisible();
+    await expect(popup.getByRole('button', { name: 'Stop reusing' })).toBeVisible({ timeout: 15_000 });
     await expect(popup.getByText('This design reuses this pole: nothing new is built or bought for it.')).toBeVisible();
     expect(await reusedCodes(api, designId)).toEqual([POLE]);                       // persisted
 
@@ -49,8 +49,11 @@ test('an engineer reuses a live pole from the map; the BOQ does not buy it; the 
     popup = await openLivePopup(page, designId, POLE);
     const release = popup.getByRole('button', { name: 'Stop reusing' });
     await expect(release).toBeVisible();
+    // wait for the server's answer, then for the refetch (under load each takes seconds)
+    const released = page.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/designs/${designId}/operations`) && r.request().method() === 'POST');
     await release.click();
-    await expect(popup.getByRole('button', { name: 'Reuse in this design' })).toBeVisible();
+    expect((await released).status()).toBe(200);
+    await expect(popup.getByRole('button', { name: 'Reuse in this design' })).toBeVisible({ timeout: 15_000 });
     await expect.poll(() => reusedCodes(api, designId)).toEqual([]);
     await api.dispose();
   });

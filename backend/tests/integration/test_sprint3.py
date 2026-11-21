@@ -38,87 +38,31 @@ class TestInfrastructureEndpoints:
         data = resp.json()
         assert "items" in data or isinstance(data, list) or "data" in data
 
-    async def test_create_site_validates_name(self, client, admin_token):
+    # 6.2 (DC-3): the legacy registry is retired and read-only -- creating a site, node or route answers 410 with
+    # where to record it instead (the live network), whatever the body. Reads stay (test_list_*).
+    @pytest.mark.parametrize("path,body", [
+        ("sites",  {"name": "Test-POP", "site_type": "POP", "status": "active"}),
+        ("sites",  {}),
+        ("nodes",  {"name": "OLT-Test", "node_type": "OLT", "status": "active"}),
+        ("routes", {"from_node_id": str(uuid.uuid4()), "to_node_id": str(uuid.uuid4())}),
+    ])
+    async def test_legacy_create_is_retired(self, client, admin_token, path, body):
         resp = await client.post(
-            "/api/v1/infrastructure/sites",
-            json={},  # missing name
+            f"/api/v1/infrastructure/{path}",
+            json=body,
             headers={"Authorization": f"Bearer {admin_token}"},
         )
-        assert resp.status_code == 422
+        assert resp.status_code == 410, resp.text
+        assert resp.json()["detail"]["code"] == "LEGACY_RETIRED"
+        assert "live network" in resp.json()["detail"]["message"]
 
-    async def test_create_site_full_lifecycle(self, client, admin_token):
-        site_name = f"Test-POP-{uuid.uuid4().hex[:6]}"
-        # Create
-        create_resp = await client.post(
-            "/api/v1/infrastructure/sites",
-            json={"name": site_name, "site_type": "POP", "status": "active"},
-            headers={"Authorization": f"Bearer {admin_token}"},
-        )
-        assert create_resp.status_code in (200, 201)
-        site = create_resp.json()
-        site_data = site.get("data", site)
-        site_id = site_data["id"]
-
-        # List — should include new site
-        list_resp = await client.get(
-            "/api/v1/infrastructure/sites",
-            headers={"Authorization": f"Bearer {admin_token}"},
-        )
-        assert list_resp.status_code == 200
-
-        # Delete
-        del_resp = await client.delete(
-            f"/api/v1/infrastructure/sites/{site_id}",
-            headers={"Authorization": f"Bearer {admin_token}"},
-        )
-        assert del_resp.status_code in (200, 204)
-
-    async def test_create_node_requires_name(self, client, admin_token):
-        resp = await client.post(
-            "/api/v1/infrastructure/nodes",
-            json={"node_type": "OLT"},  # missing name
-            headers={"Authorization": f"Bearer {admin_token}"},
-        )
-        assert resp.status_code == 422
-
-    async def test_node_lifecycle(self, client, admin_token):
-        node_name = f"OLT-Test-{uuid.uuid4().hex[:6]}"
-        # Create site first
-        site_resp = await client.post(
-            "/api/v1/infrastructure/sites",
-            json={"name": f"Site-{uuid.uuid4().hex[:6]}", "site_type": "POP", "status": "active"},
-            headers={"Authorization": f"Bearer {admin_token}"},
-        )
-        if site_resp.status_code not in (200, 201):
-            pytest.skip("Site creation failed — cannot test node lifecycle")
-
-        site_data = site_resp.json().get("data", site_resp.json())
-        site_id = site_data["id"]
-
-        # Create node
-        node_resp = await client.post(
-            "/api/v1/infrastructure/nodes",
-            json={"name": node_name, "node_type": "OLT", "site_id": site_id, "status": "active"},
-            headers={"Authorization": f"Bearer {admin_token}"},
-        )
-        assert node_resp.status_code in (200, 201)
-        node_data = node_resp.json().get("data", node_resp.json())
-        node_id = node_data["id"]
-
-        # Delete node
-        del_resp = await client.delete(
-            f"/api/v1/infrastructure/nodes/{node_id}",
-            headers={"Authorization": f"Bearer {admin_token}"},
-        )
-        assert del_resp.status_code in (200, 204)
-
-    async def test_create_route_requires_both_nodes(self, client, admin_token):
-        resp = await client.post(
-            "/api/v1/infrastructure/routes",
-            json={"from_node_id": str(uuid.uuid4())},  # missing to_node_id
-            headers={"Authorization": f"Bearer {admin_token}"},
-        )
-        assert resp.status_code == 422
+    async def test_legacy_delete_of_unknown_record_is_not_found(self, client, admin_token):
+        for path in ("sites", "nodes", "routes"):
+            resp = await client.delete(
+                f"/api/v1/infrastructure/{path}/{uuid.uuid4()}",
+                headers={"Authorization": f"Bearer {admin_token}"},
+            )
+            assert resp.status_code == 404, (path, resp.text)
 
     async def test_list_routes(self, client, admin_token):
         resp = await client.get(

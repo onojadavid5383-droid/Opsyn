@@ -1,0 +1,12 @@
+test_admission_failure_has_no_intent_and_retry_uses_real_validator (test_field_collection_validator_resources_db.ResourcePublicationJourney.test_admission_failure_has_no_intent_and_retry_uses_real_validator) ... ok
+test_cancelled_http_and_shutdown_reap_children_without_intent (test_field_collection_validator_resources_db.ResourcePublicationJourney.test_cancelled_http_and_shutdown_reap_children_without_intent) ... ok
+test_cancellation_concurrent_startup_restart_and_host_failure_close_resources (test_field_collection_startup_db.StartupJourney.test_cancellation_concurrent_startup_restart_and_host_failure_close_resources) ... ok
+test_close_timeout_terminates_only_owned_inbox_pool (test_field_collection_startup_db.StartupJourney.test_close_timeout_terminates_only_owned_inbox_pool) ... ok
+test_validator_unavailable_rejection_and_export_policy_drift_do_not_publish (test_field_collection_publication_db.PublicationJourney.test_validator_unavailable_rejection_and_export_policy_drift_do_not_publish) ... ok
+test_generic_and_wrapper_reviews_serialize (test_field_collection_review_guard_db.ReviewGuardJourney.test_generic_and_wrapper_reviews_serialize) ... ok
+test_managed_real_validator_publication_issue_capture_review (test_field_collection_startup_db.ManagedPublicationJourney.test_managed_real_validator_publication_issue_capture_review) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 272.642s
+
+OK

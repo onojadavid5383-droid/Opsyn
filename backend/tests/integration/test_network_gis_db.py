@@ -174,7 +174,19 @@ async def test_tile_carries_both_source_layers(db):
     assert "FDR-IKJ-01" in _codes(tile, "cables")
     feat = next(f for f in tile["assets"] if f["asset_code"] == "OLT-IKJ-01")
     assert feat["asset_type"] == "OLT" and feat["lifecycle_status"] == "ACTIVE"
+    assert feat["equipment_key"] == "OLT"
     uuid.UUID(feat["id"])  # string UUID the inspector can fetch
+
+
+async def test_tile_preserves_toolbar_equipment_variant(db):
+    await db.execute(text("""
+        UPDATE net_assets SET asset_type = 'FDT',
+            attributes = jsonb_build_object('splitter_ratio', '1:4', 'pon_architecture', 'DUAL')
+        WHERE tenant_id = :tenant AND asset_code = 'OLT-IKJ-01'
+    """), {"tenant": TENANT_A})
+    tile = await _tile(db, TENANT_A, OLT_LNG, OLT_LAT, 15)
+    feat = next(f for f in tile["assets"] if f["asset_code"] == "OLT-IKJ-01")
+    assert feat["equipment_key"] == "1x4 dual FDT"
 
 
 async def test_tile_is_tenant_isolated(db):
@@ -186,6 +198,24 @@ async def test_tile_is_tenant_isolated(db):
 
 async def test_tile_shows_only_live_states(db):
     assert "FDT-PLANNED-1" not in _codes(await _tile(db, TENANT_A, OLT_LNG, OLT_LAT, 15), "assets")
+
+
+async def test_tile_shows_only_explicit_planned_cable_placeholders_for_its_tenant(db):
+    await db.execute(text("""
+        INSERT INTO net_cables (tenant_id, asset_code, cable_category, geom, route_method,
+                                lifecycle_status, creation_method, attributes)
+        SELECT c.tenant_id, p.code, c.cable_category, c.geom, 'MANUAL_GEOMETRY',
+               'PLANNED', 'MANUAL', p.attributes
+        FROM net_cables c
+        CROSS JOIN (VALUES ('DRAWN-PLACEHOLDER', '{"map_placeholder": true}'::jsonb),
+                           ('ORDINARY-PLANNED-CABLE', '{}'::jsonb)) AS p(code, attributes)
+        WHERE c.tenant_id = :tenant AND c.asset_code = 'FDR-IKJ-01'
+    """), {"tenant": TENANT_A})
+    tile = await _tile(db, TENANT_A, OLT_LNG, OLT_LAT, 15)
+    cables = {feature["asset_code"]: feature for feature in tile["cables"]}
+    assert cables["DRAWN-PLACEHOLDER"]["lifecycle_status"] == "PLANNED"
+    assert "ORDINARY-PLANNED-CABLE" not in cables
+    assert "DRAWN-PLACEHOLDER" not in _codes(await _tile(db, TENANT_B, OLT_LNG, OLT_LAT, 15), "cables")
 
 
 async def test_zoom_bands(db):

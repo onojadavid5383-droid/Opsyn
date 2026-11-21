@@ -1,7 +1,10 @@
 // ============================================================
-// OPSYN — ProjectsPage  (Phase 5 refactor)
-// Projects are auto-generated from External Tasks.
-// Creation is disabled; quick-action opens NewTaskModal.
+// OPSYN — ProjectsPage
+// C.3 (classification addendum, DC-28): one page, two collections.
+//   category="engineering"  Engineering › Projects (/projects): engineering types
+//                           or any project with a design; new engineering projects here
+//   category="tasks"        Tasks › Task projects (/tasks/projects): task-workflow
+//                           projects, generated from External Tasks
 // ============================================================
 
 import { useState, useMemo } from 'react';
@@ -52,23 +55,31 @@ function Pbar({ value, color = 'var(--color-teal)' }: { value: number; color?: s
   );
 }
 
-export default function ProjectsPage() {
+const ENGINEERING_TYPES = [
+  { value: 'infrastructure',   label: 'Network rollout' },
+  { value: 'cable_upgrade',    label: 'Cable upgrade' },
+  { value: 'olt_installation', label: 'OLT installation' },
+] as const;
+
+export default function ProjectsPage({ category = 'engineering' }: { category?: 'engineering' | 'tasks' } = {}) {
+  const engineering = category === 'engineering';
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [newNetworkOpen, setNewNetworkOpen] = useState(false);
   const [networkName, setNetworkName] = useState('');
   const [networkDescription, setNetworkDescription] = useState('');
+  const [networkType, setNetworkType] = useState<string>('infrastructure');
 
   // ── Filters ──────────────────────────────────────────────────
   const [filterDept,   setFilterDept]   = useState('');
   const [filterStage,  setFilterStage]  = useState('');
   const [filterSource, setFilterSource] = useState('');
 
-  const { data, isLoading } = useQuery({ queryKey: ['projects'], queryFn: () => projectsApi.list() });
+  const { data, isLoading } = useQuery({ queryKey: ['projects', category], queryFn: () => projectsApi.list({ category }) });
   const { data: depts }     = useQuery({ queryKey: ['departments'], queryFn: () => orgApi.getDepartments() });
   const createNetworkProject = useMutation({
-    mutationFn: () => projectsApi.create({ name: networkName.trim(), description: networkDescription.trim() || undefined, project_type: 'infrastructure' }),
+    mutationFn: () => projectsApi.create({ name: networkName.trim(), description: networkDescription.trim() || undefined, project_type: networkType as 'infrastructure' }),
     onSuccess: project => {
       void qc.invalidateQueries({ queryKey: ['projects'] });
       setNewNetworkOpen(false);
@@ -81,20 +92,14 @@ export default function ProjectsPage() {
   const projects  = toArr(data);
   const deptList  = toArr(depts);
 
-  const networkProjects = projects.filter((p: any) => p.project_type === 'infrastructure');
-  const taskProjects = projects.filter((p: any) => p.project_type !== 'infrastructure');
-  const [projectView, setProjectView] = useState<'all' | 'network' | 'tasks'>('all');
-
   const filtered = useMemo(() => {
     return projects.filter((p: any) => {
-      if (projectView === 'network' && p.project_type !== 'infrastructure') return false;
-      if (projectView === 'tasks' && p.project_type === 'infrastructure') return false;
       if (filterDept   && p.department_id !== filterDept)   return false;
       if (filterStage  && p.pipeline_stage !== filterStage) return false;
       if (filterSource && p.source_app     !== filterSource) return false;
       return true;
     });
-  }, [projects, filterDept, filterStage, filterSource, projectView]);
+  }, [projects, filterDept, filterStage, filterSource]);
 
   const sourceApps = useMemo(() => {
     const apps = new Set<string>();
@@ -107,32 +112,29 @@ export default function ProjectsPage() {
 
         {/* Header */}
         <PageHeader
-        title="Projects"
-        lede={<>{filtered.length} shown · {networkProjects.length} network · {taskProjects.length} task workflow</>}
-        primary={<div style={{ display: 'flex', gap: 8 }}>
-          <Button variant="secondary" size="sm" onClick={() => setNewNetworkOpen(v => !v)} leftIcon={<Plus size={16} aria-hidden="true" />}>New network project</Button>
-          <Button variant="primary" size="sm" onClick={() => setNewTaskOpen(true)} leftIcon={<Plus size={16} aria-hidden="true" />}>Create External Task</Button>
-        </div>}
+        title={engineering ? 'Engineering projects' : 'Task projects'}
+        lede={engineering
+          ? <>{filtered.length} shown · network rollouts, cable upgrades, OLT installations and any project with a design</>
+          : <>{filtered.length} shown · task-workflow projects, generated from External Tasks</>}
+        primary={engineering
+          ? <Button variant="primary" size="sm" onClick={() => setNewNetworkOpen(v => !v)} leftIcon={<Plus size={16} aria-hidden="true" />}>New engineering project</Button>
+          : <Button variant="primary" size="sm" onClick={() => setNewTaskOpen(true)} leftIcon={<Plus size={16} aria-hidden="true" />}>Create External Task</Button>}
       />
 
-        <div role="tablist" aria-label="Project types" style={{ display: 'flex', gap: 8, margin: '0 0 18px' }}>
-          {([['all', `All (${projects.length})`], ['network', `Network (${networkProjects.length})`], ['tasks', `Task workflows (${taskProjects.length})`]] as const).map(([view, label]) => (
-            <button key={view} type="button" role="tab" aria-selected={projectView === view} onClick={() => setProjectView(view)}
-              style={{ border: '1px solid var(--color-border)', borderRadius: 8, padding: '8px 12px', cursor: 'pointer', color: projectView === view ? 'var(--color-teal)' : 'var(--color-text-secondary)', background: projectView === view ? 'rgba(0,194,168,.1)' : 'transparent' }}>
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {newNetworkOpen && <form onSubmit={e => { e.preventDefault(); createNetworkProject.mutate(); }} style={{ display: 'grid', gap: 10, maxWidth: 620, padding: 16, marginBottom: 18, border: '1px solid var(--color-border)', borderRadius: 12, background: 'var(--surface)' }}>
-          <strong>Create a network design project</strong>
+        {engineering && newNetworkOpen && <form aria-label="New engineering project" onSubmit={e => { e.preventDefault(); createNetworkProject.mutate(); }} style={{ display: 'grid', gap: 10, maxWidth: 620, padding: 16, marginBottom: 18, border: '1px solid var(--color-border)', borderRadius: 12, background: 'var(--surface)' }}>
+          <strong>Create an engineering project</strong>
+          <label style={{ display: 'grid', gap: 5, fontSize: 12 }}>Kind of project
+            <select value={networkType} onChange={e => setNetworkType(e.target.value)}>
+              {ENGINEERING_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+            </select>
+          </label>
           <label style={{ display: 'grid', gap: 5, fontSize: 12 }}>Project name
             <input value={networkName} onChange={e => setNetworkName(e.target.value)} maxLength={200} required placeholder="e.g. Ikeja Phase 1 fibre rollout" />
           </label>
           <label style={{ display: 'grid', gap: 5, fontSize: 12 }}>Description
             <textarea value={networkDescription} onChange={e => setNetworkDescription(e.target.value)} maxLength={2000} rows={2} placeholder="Area, scope, or delivery notes" />
           </label>
-          {createNetworkProject.isError && <p role="alert" style={{ color: 'var(--color-red)', margin: 0 }}>{(createNetworkProject.error as any)?.response?.data?.detail ?? 'Could not create the network project.'}</p>}
+          {createNetworkProject.isError && <p role="alert" style={{ color: 'var(--color-red)', margin: 0 }}>{(createNetworkProject.error as any)?.response?.data?.detail ?? 'Could not create the project.'}</p>}
           <div style={{ display: 'flex', gap: 8 }}>
             <Button type="submit" variant="primary" size="sm" disabled={!networkName.trim() || createNetworkProject.isPending}>{createNetworkProject.isPending ? 'Creating…' : 'Create project and open designs'}</Button>
             <Button type="button" variant="ghost" size="sm" onClick={() => setNewNetworkOpen(false)}>Cancel</Button>
@@ -154,13 +156,9 @@ export default function ProjectsPage() {
         }}>
           <span style={{ fontSize: 16 }}>ℹ️</span>
           <span>
-            Task workflow projects are generated from External Tasks. Network GIS projects are created here and open to their designs.{' '}
-            <span
-              onClick={() => setNewTaskOpen(true)}
-              style={{ color: 'var(--color-teal)', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
-            >
-              Go to Tasks to create a new workflow.
-            </span>
+            {engineering
+              ? <>Engineering projects hold their planning and designs (auto and manual), BOQs, deployment and as-built. Task-workflow projects are under Tasks › Task projects.</>
+              : <>Task-workflow projects are generated from External Tasks. A project that gets a design becomes an engineering project.</>}
           </span>
         </div>
 
@@ -223,7 +221,7 @@ export default function ProjectsPage() {
               return (
                 <div
                   key={p.id}
-                  onClick={() => navigate(p.project_type === 'infrastructure' ? `/projects/${p.id}?tab=designs` : `/projects/${p.id}/pipeline`)}
+                  onClick={() => navigate(engineering ? `/projects/${p.id}?tab=designs` : `/tasks/projects/${p.id}/pipeline`)}
                   style={{
                     background: 'var(--surface)',
                     border: '1px solid var(--color-border)',

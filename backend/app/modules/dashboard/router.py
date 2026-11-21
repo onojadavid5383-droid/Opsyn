@@ -94,18 +94,10 @@ async def dashboard_summary(
     )).scalar_one()
 
     # ── Infrastructure ───────────────────────────────────────
-    from app.modules.infrastructure.models import InfrastructureNode
-    total_nodes = (await db.execute(
-        select(func.count()).select_from(InfrastructureNode).where(
-            InfrastructureNode.tenant_id == tid,
-        )
-    )).scalar_one()
-    active_nodes = (await db.execute(
-        select(func.count()).select_from(InfrastructureNode).where(
-            InfrastructureNode.tenant_id == tid,
-            InfrastructureNode.status == "active",
-        )
-    )).scalar_one()
+    # Live network devices (6.2: the legacy infrastructure_nodes register is retired); see network/live_metrics.py
+    from app.modules.network.live_metrics import node_counts
+    nodes = await node_counts(db, tid)
+    total_nodes, active_nodes = nodes["total_nodes"], nodes["active_nodes"]
 
     network_uptime_pct = (
         round((active_nodes / total_nodes) * 100, 1) if total_nodes > 0 else 100.0

@@ -1,0 +1,11 @@
+{
+  "pre_existing_files_checked": 1166,
+  "unrelated_files_unchanged": true,
+  "permitted_shared_edits": [
+    "backend/alembic.ini",
+    "backend/alembic/env.py",
+    "backend/app/core/config.py",
+    "backend/app/events/bus.py",
+    "backend/main.py"
+  ]
+}

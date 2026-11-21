@@ -1,7 +1,7 @@
 // ============================================================
 // OPSYN — Command Center charts
 //   Outages opened            line   · by severity (series ARE severities)
-//   Site capacity             h-bar  · most-utilised sites
+//   Device capacity           h-bar  · most-utilised live network devices (6.2)
 //   Tasks by status           donut  · composition (colours = workflow states)
 //   Tasks created vs done     line   · throughput
 //   Projects by pipeline stage h-bar
@@ -10,8 +10,9 @@
 // ============================================================
 
 import { useQuery } from '@tanstack/react-query';
-import type { InfraUtilisationPoint, OutageSeverity, TaskStatus, TrendSeries } from '@shared';
-import { infrastructureApi, reportsApi } from '../../api/index';
+import type { OutageSeverity, TaskStatus, TrendSeries } from '@shared';
+import { reportsApi } from '../../api/index';
+import { networkApi, type LiveUtilisationPoint } from '../../api/network.api';
 import { barOption, ChartPanel, donutOption, DONUT_CENTER, lineOption, type ChartTheme } from '../../components/charts';
 import { SEVERITY_META, SEVERITY_ORDER } from '../../components/status/severity';
 import { bucketFor, panelState, periodSubtitle, toArr, trendLabels, type Period } from './dashboardData';
@@ -65,34 +66,35 @@ export function OutageTrendChart({ days, className }: { days: Period; className?
   );
 }
 
-// ── Site capacity ─────────────────────────────────────────────
+// ── Device capacity (live network) ─────────────────────────────────────────────
 
 export function SiteCapacityChart({ className }: { className?: string }) {
-  const q = useQuery({ queryKey: ['infrastructure', 'utilisation'], queryFn: () => infrastructureApi.getUtilisation(), refetchInterval: 60_000 });
-  const sites = toArr<InfraUtilisationPoint>(q.data)
+  // Live network devices by port utilisation (6.2: the legacy site register is retired)
+  const q = useQuery({ queryKey: ['network', 'live-utilisation'], queryFn: () => networkApi.liveUtilisation(), refetchInterval: 60_000 });
+  const sites = toArr<LiveUtilisationPoint>(q.data)
     .filter(p => p.total > 0)
     .sort((a, b) => b.utilisation_pct - a.utilisation_pct)
     .slice(0, 10);
-  const state = panelState(q, sites.length > 0, 'No port capacity recorded at any site yet.');
+  const state = panelState(q, sites.length > 0, 'No ports recorded on any live device yet.');
 
   return (
     <ChartPanel
       className={className}
-      title="Site capacity"
-      subtitle={`Port utilisation now · ${sites.length ? `top ${sites.length} sites` : 'by site'}`}
+      title="Device capacity"
+      subtitle={`Port utilisation now · ${sites.length ? `top ${sites.length} devices` : 'by device'}`}
       status={state.status}
       emptyMessage={state.status === 'empty' ? state.message : undefined}
       onRetry={() => q.refetch()}
       height={Math.max(160, sites.length * 30 + 40)}
       option={theme => barOption(theme, {
-        categories: sites.map(p => p.name),
+        categories: sites.map(p => p.asset_code),
         series: [{ name: 'Utilisation', data: sites.map(p => p.utilisation_pct) }],
         unit: '%',
         horizontal: true,
       })}
       table={{
-        columns: [{ key: 'site', label: 'Site' }, { key: 'used', label: 'Ports used', numeric: true }, { key: 'total', label: 'Capacity', numeric: true }, { key: 'pct', label: 'Utilisation', numeric: true }],
-        rows: sites.map(p => ({ site: p.name, used: p.used.toLocaleString(), total: p.total.toLocaleString(), pct: `${p.utilisation_pct}%` })),
+        columns: [{ key: 'site', label: 'Device' }, { key: 'used', label: 'Ports used', numeric: true }, { key: 'total', label: 'Capacity', numeric: true }, { key: 'pct', label: 'Utilisation', numeric: true }],
+        rows: sites.map(p => ({ site: p.asset_code, used: p.used.toLocaleString(), total: p.total.toLocaleString(), pct: `${p.utilisation_pct}%` })),
       }}
     />
   );

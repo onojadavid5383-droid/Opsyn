@@ -1,0 +1,23 @@
+=== RED: consecutive ducts need not share a recorded end (no chain rule)
+/tmp/m/tests/integration/test_containment_db.py:61: Failed: DID NOT RAISE <class 'fastapi.exceptions.HTTPException'>
+1 failed, 18 passed in 8.77s
+=== RED: a cable does not wait for its ducts' package
+/tmp/m/tests/integration/test_containment_lifecycle_db.py:110: AssertionError: assert ['PRJ-0A000000-PKG-0002'] == ['PRJ-0A00000...000-PKG-0002']
+/tmp/m/tests/integration/test_containment_lifecycle_db.py:136: assert ('PRJ-0A000000-PKG-0001' in "PRJ-0A000000-PKG-0003 can't be handed over yet: it depends on PRJ-0A000000-PKG-0002, which is not in service")
+/tmp/m/tests/integration/test_containment_lifecycle_db.py:163: AssertionError: assert {} == {'DCT-0001': 'from'}
+=== RED: a mounted box does not wait for its pole's package
+/tmp/m/tests/integration/test_containment_lifecycle_db.py:110: AssertionError: assert ['PRJ-0A000000-PKG-0001'] == ['PRJ-0A00000...000-PKG-0002']
+/tmp/m/tests/integration/test_containment_lifecycle_db.py:136: assert ('PRJ-0A000000-PKG-0001' in "PRJ-0A000000-PKG-0003 can't be handed over yet: it depends on PRJ-0A000000-PKG-0001, which is not in service" and 'PRJ-0A000000-PKG-0002' in "PRJ-0A000000-PKG-00
+/tmp/m/tests/integration/test_containment_lifecycle_db.py:163: AssertionError: assert {} == {'DCT-0001': 'from'}
+=== RED: revisions keep no duct placements or mountings
+/tmp/m/tests/integration/test_containment_db.py:200: AssertionError: assert [] == [('7bf5a436-4...887d4', None)]
+1 failed, 18 passed in 8.31s
+=== RED: handover leaves the ducts in the design
+/tmp/m/tests/integration/test_containment_lifecycle_db.py:145: AssertionError: assert (UUID('68b45a...e, 'VERIFIED') == (None, '68b45...df', 'ACTIVE')
+/tmp/m/tests/integration/test_containment_lifecycle_db.py:163: AssertionError: assert {} == {'DCT-0001': 'from'}
+2 failed, 17 passed in 8.52s
+=== RED: the HTTP progress request refuses a duct
+/tmp/m/tests/unit/test_containment_requests.py:21: pydantic_core._pydantic_core.ValidationError: 1 validation error for Item
+1 failed, 18 passed in 8.61s
+=== GREEN
+19 passed in 12.02s

@@ -31,6 +31,7 @@ if os.environ.get("NETWORK_GIS_DB_URL"):
 
 from app.modules.gis import tiles
 from app.modules.network import cable_service, service, topology_service
+from app.modules.network.topology import sync_derived_connections
 from app.modules.network.schemas import (
     AssetCreate, AssetUpdate, CableCreate, CableUpdate, ConnectionCreate,
 )
@@ -101,13 +102,19 @@ async def test_cable_endpoints_become_a_connection_that_follows_edits(db):
     assert ("OLT-IKJ-01", "FEED", "net_cables") in (await links(db, "CAB-TOY-02"))["up"]
     assert ("OLT-IKJ-01", "FEED", "net_cables") not in (await links(db, "CAB-ALN-01"))["up"]
     await cable_service.update_cable(db, TENANT_A, CALLER, feeder.id, CableUpdate(dest_asset_id=cab))
-    # a second feeder from the other OLT, deleted again: its connection goes with it
+    # a second feeder from the other OLT, retired again: its connection goes with it. Live plant isn't deleted
+    # directly any more (chunk 5.5, DC-45): it is retired through a maintenance change set (here: the state it leaves)
     tmp = await cable_service.create_cable(db, TENANT_A, CALLER, CableCreate(
         cable_category="FEEDER", route_method="IMPORTED", lifecycle_status="ACTIVE",
         source_asset_id=await asset_id(db, "OLT-IKJ-02"), dest_asset_id=cab2,
         geometry={"type": "LineString", "coordinates": [[3.3650, 6.5960], [3.3490, 6.5975]]},
     ))
-    await cable_service.delete_cable(db, TENANT_A, CALLER, tmp.id)
+    assert ("OLT-IKJ-02", "FEED", "net_cables") in (await links(db, "CAB-TOY-02"))["up"]
+    with pytest.raises(HTTPException) as exc:
+        await cable_service.delete_cable(db, TENANT_A, CALLER, tmp.id)
+    assert exc.value.status_code == 409 and "retire it through a maintenance change set" in exc.value.detail
+    await db.execute(text("UPDATE net_cables SET lifecycle_status = 'RETIRED' WHERE id = :i"), {"i": tmp.id})
+    await sync_derived_connections(db, TENANT_A)
     assert ("OLT-IKJ-02", "FEED", "net_cables") not in (await links(db, "CAB-TOY-02"))["up"]
 
 

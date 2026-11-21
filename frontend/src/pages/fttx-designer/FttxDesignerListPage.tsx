@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Cable, CircleCheck, Clock3, Layers3, Plus, Route, Trash2 } from 'lucide-react';
 import { fttxDesignerApi, type FttxDesignRun, type FttxRunStatusValue } from '../../api/fttx-designer.api';
@@ -8,6 +8,46 @@ import { Badge, Button, DataTable, EmptyState, type BadgeVariant, type Column } 
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import type { ApiError } from '../../api/client';
 import s from './FttxDesignerListPage.module.css';
+import { designApi } from '../../api/design.api';
+import { projectsApi } from '../../api/index';
+import { useUrlParam } from '../../hooks/useUrlTab';
+
+/** C.5 (DC-31): a completed run not in a project becomes a design of an engineering project (no bulk move, no invented history) */
+function AttachRun({ run, onDone, onCancel }: { run: FttxDesignRun; onDone: (projectId: string) => void; onCancel: () => void }) {
+  const projects = useQuery({ queryKey: ['projects', 'engineering'], queryFn: () => projectsApi.list({ category: 'engineering' }) });
+  const list = (Array.isArray(projects.data) ? projects.data : projects.data?.items ?? []) as { id: string; name: string }[];
+  const [projectId, setProjectId] = useState('');
+  const [name, setName] = useState(run.name || `Design from run ${run.id.slice(0, 8)}`);
+  const attach = useMutation({
+    mutationFn: async () => {
+      const design = await designApi.create(projectId, { name: name.trim(), method: 'auto' });
+      await designApi.importRun(design.id, run.id, false);
+      return projectId;
+    },
+    onSuccess: onDone,
+  });
+  return (
+    <form aria-label={`Attach ${run.name || 'run'} to a project`} className={s.attachForm}
+      onSubmit={e => { e.preventDefault(); if (projectId && name.trim()) attach.mutate(); }}>
+      <strong>Attach “{run.name || run.id.slice(0, 8)}” to an engineering project</strong>
+      <p className={s.muted}>A new design is created in the project from this run's result; the run then belongs to it.</p>
+      <label>Project
+        <select value={projectId} onChange={e => setProjectId(e.target.value)} required>
+          <option value="">Choose a project…</option>
+          {list.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </label>
+      <label>Design name
+        <input value={name} onChange={e => setName(e.target.value)} maxLength={200} required />
+      </label>
+      {attach.isError && <p role="alert" className={s.attachError}>{(attach.error as ApiError)?.detail ?? 'Could not attach the run.'}</p>}
+      <div className={s.attachActions}>
+        <Button type="submit" variant="primary" size="sm" disabled={!projectId || !name.trim()} loading={attach.isPending}>Attach</Button>
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
+      </div>
+    </form>
+  );
+}
 
 function useToast() {
   const { addToast } = useUIStore();
@@ -71,19 +111,23 @@ function FttxDesignerListContent() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [creating, setCreating] = useState(false);
+  const [show, setShow] = useUrlParam('show', ['all', 'unlinked'] as const, 'all');
+  const [attaching, setAttaching] = useState<FttxDesignRun | null>(null);
 
   const runsQuery = useQuery({
     queryKey: ['fttx-designer', 'runs'],
     queryFn: () => fttxDesignerApi.listRuns(),
     refetchInterval: query => query.state.data?.some(run => ['queued', 'running', 'cancelling'].includes(run.status)) ? 3000 : false,
   });
-  const runs = runsQuery.data ?? [];
+  const allRuns = runsQuery.data ?? [];
+  const unlinked = allRuns.filter(run => !run.project_id).length;
+  const runs = show === 'unlinked' ? allRuns.filter(run => !run.project_id) : allRuns;
   const counts = useMemo(() => ({
-    total: runs.length,
-    completed: runs.filter(run => run.status === 'completed').length,
-    active: runs.filter(run => run.status === 'queued' || run.status === 'running' || run.status === 'cancelling').length,
-    layers: runs.reduce((sum, run) => sum + run.uploaded_layer_keys.length, 0),
-  }), [runs]);
+    total: allRuns.length,
+    completed: allRuns.filter(run => run.status === 'completed').length,
+    active: allRuns.filter(run => run.status === 'queued' || run.status === 'running' || run.status === 'cancelling').length,
+    layers: allRuns.reduce((sum, run) => sum + run.uploaded_layer_keys.length, 0),
+  }), [allRuns]);
 
   const createMutation = useMutation({
     mutationFn: () => fttxDesignerApi.createRun({ name: null, config: {} }),
@@ -138,6 +182,14 @@ function FttxDesignerListContent() {
         </span>
       );
     } },
+    { key: 'project_id', header: 'Project', width: 240, render: (_value, run) => run.project_id ? (
+      <Link to={`/projects/${run.project_id}?tab=design`} onClick={event => event.stopPropagation()}>
+        {run.project_name} › {run.design_name}
+      </Link>
+    ) : run.status === 'completed' ? (
+      <Button variant="secondary" size="xs" aria-label={`Attach ${run.name || 'run'} to a project`}
+        onClick={event => { event.stopPropagation(); setAttaching(run); }}>Attach to a project…</Button>
+    ) : <span className={s.muted}>Not in a project</span> },
     { key: 'created_at', header: 'Created', width: 190, render: (_value, run) => (
       <time className={s.created} dateTime={run.created_at}>{new Date(run.created_at).toLocaleString()}</time>
     ) },
@@ -155,8 +207,9 @@ function FttxDesignerListContent() {
         <section className={s.hero} aria-labelledby="fttx-title">
           <div className={s.heroCopy}>
             <div className={s.moduleLine}><span className={s.moduleMark}><Cable size={16} /></span> Network engineering <span className={s.slash}>/</span> Fiber access</div>
-            <h1 id="fttx-title">FTTx Designer</h1>
-            <p>Plan distribution points and cable routes from your road, pole and homepass layers.</p>
+            <h1 id="fttx-title">Design runs</h1>
+            <p>Auto design runs (the FTTx engine). A run belongs to a design in an engineering project; open the project to adjust the
+              design by hand and prepare its BOQ. Runs not in a project can be attached to one.</p>
             <Button variant="primary" size="md" leftIcon={<Plus size={17} />} onClick={handleCreate} loading={creating}>
               New design run
             </Button>
@@ -174,9 +227,20 @@ function FttxDesignerListContent() {
 
         <section className={s.register} aria-labelledby="runs-heading">
           <div className={s.registerHead}>
-            <div><h2 id="runs-heading">Design runs</h2><p>Open a run to continue configuration or review its results.</p></div>
+            <div><h2 id="runs-heading">Runs</h2><p>Open a run to continue configuration or review its results.</p></div>
             <span className={s.runCount}>{counts.total} {counts.total === 1 ? 'run' : 'runs'}</span>
           </div>
+          <div role="group" aria-label="Show runs" className={s.showFilter}>
+            <button type="button" aria-pressed={show === 'all'} onClick={() => setShow('all')}>All runs</button>
+            <button type="button" aria-pressed={show === 'unlinked'} onClick={() => setShow('unlinked')}>Not in a project ({unlinked})</button>
+          </div>
+          {attaching && <AttachRun run={attaching} onCancel={() => setAttaching(null)}
+            onDone={projectId => {
+              setAttaching(null);
+              queryClient.invalidateQueries({ queryKey: ['fttx-designer', 'runs'] });
+              toast.success('Run attached', 'A design was created in the project from this run.');
+              navigate(`/projects/${projectId}?tab=design`);
+            }} />}
           {runsQuery.isError ? (
             <div className={s.errorState} role="alert">Design runs could not be loaded. Refresh the page and try again.</div>
           ) : runsQuery.isLoading ? (

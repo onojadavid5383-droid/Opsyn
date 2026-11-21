@@ -1,0 +1,19 @@
+== RED (no_resolve): 
+3 failed, 3 passed in 5.87s
+== RED (both_lists): 
+4 failed, 2 passed in 2.56s
+== RED (tenant): 
+1 failed, 5 passed in 1.97s
+== RED (type): 
+3 failed, 3 passed in 2.18s
+== RED (unknown_keyword): 
+1 failed, 5 passed in 2.42s
+== GREEN:
+6 passed in 3.27s
+143:        WHERE tenant_id = :t AND design_id IS NULL AND deleted_at IS NULL AND asset_type IS NOT NULL AND :ty = :ty
+E       AssertionError: {2: "'maybe' in 'Status' is neither a new nor an existing keyword", 3: "no value in 'Status': it must say new or exist...g structure needs its asset code in 'PoleID'", 5: "existing pole 'KW-NOWHERE' is not a live pole in your network", ...}
+E       assert {2, 3, 4, 5, 7} == {2, 3, 4, 5, 6, 7}
+E       AssertionError: assert ('saved' == 'rejected'
+E       AssertionError: ['1 handhole is for manual design: the auto design routes aerial cables on poles', '1 pole already in the network was offered to the engine as existing structures']
+E       assert False
+3 failed, 3 passed in 2.28s
