@@ -36,6 +36,9 @@ class Project(Base):
     pipeline_started_at:  Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True))
     pipeline_completed_at:Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True))
     ticket_number:  Mapped[str | None]          = mapped_column(String(20))
+    # chunk C.9 (migration 0141): identifies the project's devices; unique in the tenant while held, freed at handover
+    abbreviation:   Mapped[str | None]          = mapped_column(String(10))
+    abbreviation_released_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True))
     # Phase 5: auto-generation link (migration 0050)
     source_task_id: Mapped[uuid.UUID | None]    = mapped_column(ForeignKey("tasks.id", use_alter=True, ondelete="SET NULL"))
     source_app:     Mapped[str | None]          = mapped_column(String(50))

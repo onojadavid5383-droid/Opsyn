@@ -54,6 +54,8 @@ class NetAsset(Base):
     id:               Mapped[uuid.UUID]              = _uuid_pk()
     tenant_id:        Mapped[uuid.UUID]              = _tenant()
     asset_code:       Mapped[str]                    = mapped_column(String(100), nullable=False)
+    # chunk C.9 (0141): the design code, kept when the field engineer's on-site id replaces it
+    proposed_code:    Mapped[str | None]             = mapped_column(String(100))
     asset_type:       Mapped[str]                    = mapped_column(String(30), nullable=False)
     name:             Mapped[str | None]             = mapped_column(String(200))
     description:      Mapped[str | None]             = mapped_column(Text)

@@ -10,6 +10,7 @@ import uuid, datetime
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, text, String, Text, Boolean, Integer, ForeignKey, DateTime, cast
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.dialects.postgresql import JSONB as PgJSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from fastapi import APIRouter, Depends, Query, Path, HTTPException, Request
@@ -288,7 +289,7 @@ async def log_outage(p: LogOutageRequest, db: AsyncSession = Depends(get_db),
         "title":       inc.title,
         "severity":    inc.severity,
         "reported_by": str(caller.id),
-    })
+    }, db=db)
     from app.core.celery_app import celery_app as _celery
     _celery.send_task(
         "notifications.send_outage_notifications",
@@ -498,7 +499,7 @@ async def manager_approve_onboarding(rid: uuid.UUID = Path(...), db: AsyncSessio
         "request_id":     str(r.id),
         "candidate_name": f"{r.proposed_first_name} {r.proposed_last_name}",
         "manager_id":     str(caller.id),
-    })
+    }, db=db)
     await db.commit()
     return {"success": True, "data": _onb(r)}
 
@@ -563,7 +564,7 @@ async def approve_onboarding(rid: uuid.UUID = Path(...), db: AsyncSession = Depe
         "invite_token":   invite_token,
         "invite_url":     f"{settings.FRONTEND_URL}/activate?token={invite_token}",
         "user_id":        str(new_user.id),
-    })
+    }, db=db)
     await db.commit()
     return {"success": True, "data": _onb(r)}
 
@@ -705,6 +706,7 @@ class CreateProjectRequest(BaseModel):
     description: Optional[str] = None
     department_id: Optional[uuid.UUID] = None
     due_date: Optional[str] = None
+    abbreviation: Optional[str] = None      # chunk C.9: identifies the project's devices (optional)
 
     @field_validator("owner_id", "department_id", "due_date", mode="before")
     def _normalize_blank_strings(cls, v):
@@ -771,6 +773,9 @@ async def create_project(p: CreateProjectRequest, db: AsyncSession = Depends(get
         if owner and owner.staff_profile:
             department_id = owner.staff_profile.department_id
 
+    from app.modules.projects import abbreviation as abbr
+    tag = abbr.check(p.abbreviation)
+    await abbr.ensure_available(db, caller.tenant_id, tag)
     ticket_number = await _generate_project_ticket_number(db)
     proj = Project(
         name=p.name,
@@ -782,8 +787,55 @@ async def create_project(p: CreateProjectRequest, db: AsyncSession = Depends(get
         due_date=datetime.date.fromisoformat(p.due_date) if p.due_date else None,
         tenant_id=caller.tenant_id,
         ticket_number=ticket_number,
+        abbreviation=tag,
     )
-    db.add(proj); await db.flush()
+    db.add(proj)
+    try:
+        await db.flush()
+    except IntegrityError as exc:       # another project took the abbreviation at the same moment
+        await db.rollback()
+        if tag and "uq_projects_abbreviation_held" in str(exc.orig):
+            raise abbr.taken(tag) from None
+        raise
+    await db.commit()
+    return {"success": True, "data": _proj(proj)}
+
+
+@router_projects.get("/abbreviation-available")
+async def abbreviation_available(value: str = Query("", max_length=40), exclude: Optional[uuid.UUID] = Query(None),
+                                 db: AsyncSession = Depends(get_db), caller: User = Depends(get_current_user)):
+    """While a project form is being filled in (chunk C.9): is this abbreviation valid and free in the organisation?"""
+    from app.modules.projects import abbreviation as abbr
+    return {"success": True, "data": await abbr.availability(db, caller.tenant_id, value, exclude)}
+
+
+class AbbreviationRequest(BaseModel):
+    abbreviation: Optional[str] = None
+
+
+@router_projects.put("/{id}/abbreviation")
+async def set_project_abbreviation(id: uuid.UUID, body: AbbreviationRequest, db: AsyncSession = Depends(get_db),
+                                   caller: User = Depends(check_permission("leads.manage"))):
+    """Give an existing project its abbreviation, or change it, while none of its design devices carry the current
+    one yet (chunk C.9). A released abbreviation is history and isn't changed."""
+    from app.modules.projects import abbreviation as abbr
+    proj = (await db.execute(select(Project).where(Project.id == id).with_for_update())).scalar_one_or_none()
+    if not proj:
+        raise HTTPException(status_code=404, detail="Project not found.")
+    tag = abbr.check(body.abbreviation)
+    if proj.abbreviation_released_at is not None:
+        raise HTTPException(status_code=409, detail="This project's abbreviation was freed when its designs were handed over.")
+    if proj.abbreviation and tag != proj.abbreviation and await abbr.in_use(db, proj.id, proj.abbreviation):
+        raise HTTPException(status_code=409, detail=f"Devices already carry {proj.abbreviation}; it can't be changed now.")
+    await abbr.ensure_available(db, caller.tenant_id, tag, exclude=proj.id)
+    proj.abbreviation = tag
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        await db.rollback()
+        if tag and "uq_projects_abbreviation_held" in str(exc.orig):
+            raise abbr.taken(tag) from None
+        raise
     await db.commit()
     return {"success": True, "data": _proj(proj)}
 
@@ -792,6 +844,8 @@ def _proj(p: Project) -> dict:
     return {"id": str(p.id), "name": p.name, "description": p.description,
             "status": p.status, "project_type": p.project_type,
             "ticket_number": p.ticket_number,
+            "abbreviation": p.abbreviation,
+            "abbreviation_released": p.abbreviation_released_at is not None,
             "department_id": str(p.department_id) if p.department_id else None,
             "owner_id": str(p.owner_id) if p.owner_id else None,
             "completion_pct": p.completion_pct,

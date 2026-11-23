@@ -287,6 +287,13 @@ def rehearsal():
     r["rev_head2"] = safe(revision())
     r["schema_head2"], r["data_head2"] = safe(schema()), safe(data())
     r["prov2"], r["mixed_head2"] = safe(provenance()), safe(mixed_rows(r["mixed"]))
+    # A fresh install seeds at head (U41): the seed must run there too, and leave the retired registers as they were
+    legacy_before = r["data_head2"]
+    reseed = subprocess.run([sys.executable, "-m", "scripts.seed"], cwd=BACKEND, env=env(), capture_output=True, text=True)
+    r["seed_at_head"] = (reseed.returncode, (reseed.stderr or "")[-1500:])   # stdout holds the published dev credentials
+    r["data_after_seed"] = safe(data())
+    r["legacy_untouched_by_seed"] = (isinstance(legacy_before, dict) and isinstance(r["data_after_seed"], dict)
+                                     and all(legacy_before[t] == r["data_after_seed"][t] for t in LEGACY))
     yield r
 
     async def drop():
@@ -309,6 +316,12 @@ def test_every_upgrade_and_downgrade_step_runs_with_the_data_in_place(rehearsal)
         assert rc == 0, f"{name}: {err}"
     assert rehearsal["rev_head1"] == rehearsal["rev_head2"] == [rehearsal["head"]]
     assert rehearsal["rev_base2"] == [BASE]
+
+
+def test_a_fresh_install_seeds_at_head_without_touching_the_retired_registers(rehearsal):
+    rc, err = rehearsal["seed_at_head"]
+    assert rc == 0, err
+    assert rehearsal["legacy_untouched_by_seed"]
 
 
 def test_downgrade_restores_the_old_schema_and_upgrade_gives_the_same_head(rehearsal):

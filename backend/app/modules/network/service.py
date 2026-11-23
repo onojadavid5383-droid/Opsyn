@@ -48,7 +48,7 @@ _ASSET_COLUMNS = """
     a.id, a.asset_code, a.asset_type, a.name, a.description,
     a.lifecycle_status, a.creation_method, a.attributes,
     a.capacity, a.used_capacity, a.parent_id, a.project_id, a.design_id,
-    a.lineage_id, a.source_table, a.created_at, a.updated_at,
+    a.lineage_id, a.source_table, a.created_at, a.updated_at, a.proposed_code,
     ST_AsGeoJSON(a.geom, 7)                AS geojson,
     ST_X(ST_PointOnSurface(a.geom))        AS lng,
     ST_Y(ST_PointOnSurface(a.geom))        AS lat
@@ -211,7 +211,7 @@ async def get_asset(db: AsyncSession, tid: uuid.UUID, asset_id: str) -> AssetOut
         children_count=int(r.children_count or 0),
         project_id=str(r.project_id) if r.project_id else None,
         design_id=str(r.design_id) if r.design_id else None,
-        lineage_id=str(r.lineage_id), source_table=r.source_table,
+        lineage_id=str(r.lineage_id), source_table=r.source_table, proposed_code=r.proposed_code,
         allowed_transitions=sorted(TRANSITIONS.get(r.lifecycle_status, ())),
         created_at=_iso(r.created_at), updated_at=_iso(r.updated_at),
     )

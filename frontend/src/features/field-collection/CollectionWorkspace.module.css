@@ -4,9 +4,14 @@
 .facts dd { margin: 4px 0 0; overflow-wrap: anywhere; }
 .reference { overflow-wrap: anywhere; font-family: var(--font-mono); font-size: var(--text-sm); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.capture { max-width: 44rem; padding: 20px; margin: 20px 0; border: 1px solid var(--border); border-radius: var(--radius-md, 8px); background: var(--surface); }
+.capture, .evidence {
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.capture { width: min(100%, 44rem); }
 .review { padding: 20px 0; margin: 20px 0; border-top: 1px solid var(--border); }
-.evidence { padding: 20px; border-radius: var(--radius-md, 8px); background: var(--surface); }
 .capture h2, .review h3 { margin-top: 0; }
 .error { padding: 16px; border-inline-start: 3px solid var(--status-critical-fg); background: var(--status-critical-bg); overflow-wrap: anywhere; }
 .success { color: var(--status-ok-fg); }

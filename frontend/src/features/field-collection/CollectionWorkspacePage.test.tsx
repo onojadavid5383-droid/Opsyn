@@ -54,6 +54,24 @@ describe('assigned collection workspace', () => {
     expect(api.review).not.toHaveBeenCalled();
   });
 
+  it('shows a disguised attachment name visibly and downloads it under a neutral name', async () => {
+    const user = userEvent.setup();
+    const disguised = 'photo\u202egpj.exe';  // renders as "photoexe.jpg" without protection
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:evidence'), revokeObjectURL: vi.fn() });
+    api.receipt.mockImplementation(async () => ({ ...structuredClone(receipt), expected_media: [disguised],
+      media: [{ observation_id: 'observation', name: disguised, bytes: 2048, content_sha256: 'a'.repeat(64) }],
+      current_position: null, reported_position: null }));
+    api.media.mockResolvedValue(new Blob(['jpeg'], { type: 'image/jpeg' }));
+    mount();
+    await user.click(await screen.findByRole('button', { name: 'View evidence' }));
+    const shown = 'photo\ufffdgpj.exe';
+    expect(await screen.findByText(shown)).toBeInTheDocument();
+    expect(screen.queryByText(disguised)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: `View attachment ${shown}` }));
+    const link = await screen.findByRole('link', { name: `Download ${shown}` });
+    expect(link).toHaveAttribute('download', 'field-evidence.jpg');
+  });
+
   it('allows a server-authorized reviewer at staff level and waits for persisted acceptance', async () => {
     session.roleLevel = 1;
     work.available_actions = ['review'];

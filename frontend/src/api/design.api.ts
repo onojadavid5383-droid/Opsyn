@@ -6,7 +6,7 @@
 import type {
   APIResponse, ApprovalOverview, DeploymentAction, DeploymentAdvanceResult, DeploymentItem, DeploymentProgress, DeploymentQuantities, MaterialMovement, PackageProposal, PromoteResult, ApprovalRequest, AuditEntry, BoqDiff, Design, DesignCompare, DesignRestoreResult, DesignVersionInfo, DesignBoq, DesignGenerateStatus, DesignImportResult, DesignInputLayer, DesignInputLayerKey,
   DesignInputUploadResult, DesignMethod, DesignOpLog, DesignOperationBody, DesignOpResult, DesignRoute, DesignSnap, DesignSnapKind,
-  BoqChoices, DesignAssetChange, DesignReuse, DesignStatus, PricedBoq, DesignSummary, DesignValidation, ImportableRun,
+  BoqChoices, DesignAssetChange, DesignReuse, DesignStatus, PricedBoq, DesignSummary, DesignValidation, ImportableRun, FieldSubmission,
 } from '@shared';
 import apiClient from './client';
 
@@ -25,7 +25,7 @@ export const designApi = {
   list: (projectId: string) =>
     apiClient.get<APIResponse<Design[]>>(`/projects/${projectId}/designs`).then(r => r.data.data),
 
-  create: (projectId: string, body: { name: string; description?: string; method?: DesignMethod }) =>
+  create: (projectId: string, body: { name: string; description?: string; method?: DesignMethod; engine_config?: Record<string, unknown> }) =>
     apiClient.post<APIResponse<Design>>(`/projects/${projectId}/designs`, body).then(r => r.data.data),
 
   get: (id: string) =>
@@ -233,6 +233,12 @@ export const designApi = {
 
   asBuilt: (id: string, body: { kind: DeploymentItem['kind']; id: string; geometry: GeoJSON.Point | GeoJSON.LineString; client_op_id?: string | null }) =>
     apiClient.post<APIResponse<DeploymentProgress>>(`/designs/${id}/deployment/asbuilt`, body).then(r => r.data.data),
+
+  /** chunk C.9: the id on the installed device; once accepted it replaces the proposed code (kept as its project reference) */
+  submitDeviceId: (id: string, body: { target_id: string; device_id: string; client_op_id?: string | null }) =>
+    apiClient.post<APIResponse<FieldSubmission>>(`/designs/${id}/deployment/submissions`, {
+      kind: 'DEVICE_ID', target_id: body.target_id, payload: { device_id: body.device_id }, client_op_id: body.client_op_id ?? null,
+    }).then(r => r.data.data),
 
   /** chunk 3.2: review a field submission */
   acceptSubmission: (id: string, sid: string, note: string | null) =>

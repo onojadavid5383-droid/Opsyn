@@ -56,7 +56,7 @@ class Settings(BaseSettings):
     ENVIRONMENT: str  = "development"
     DEBUG:       bool = False
     # Trusted operator JSON containing approved profiles/policies and secret
-    # references. Empty disables collection routes; no credentials in this file.
+    # references. Empty disables collection operations. This file contains no credentials.
     FIELD_COLLECTION_CONFIG_FILE: str = ""
     # Operator-managed authority; tenant roles cannot grant platform access.
     # Environment value is a JSON array of existing user UUIDs. Empty denies all.

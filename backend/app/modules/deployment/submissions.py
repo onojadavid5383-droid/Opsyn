@@ -8,6 +8,8 @@
 #   CABLE_ROUTE      a cable's as-built line            -> asbuilt_geom + geom (route_method IMPORTED)
 #   SUBSTITUTION     a device installed differently     -> name / capacity / attributes
 #   CONNECTION       a connection added or removed      -> net_connections row added / soft-deleted
+#   DEVICE_ID        the id on the installed device     -> asset_code (the design code kept as proposed_code)
+#                    (chunk C.9; never a variation; refused if another device of the type already has it)
 #
 # Retries: a submission may carry the field device's client_op_id; the same id
 # again returns the first submission (no duplicate). Staleness: the target's
@@ -19,6 +21,7 @@
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from typing import Any
 
@@ -28,12 +31,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.design.models import Design
 
-KINDS = ("ASSET_POSITION", "CABLE_ROUTE", "SUBSTITUTION", "CONNECTION")
+KINDS = ("ASSET_POSITION", "CABLE_ROUTE", "SUBSTITUTION", "CONNECTION", "DEVICE_ID")
 # chunk 3.3 (DC-33): what the field may change without a variation. A tenant overrides any of them in
 # tenants.settings -> 'field_tolerances'. Substitutions and connection changes are scope changes: always a variation.
 TOLERANCES = {"position_m": 2.0, "cable_length_m": 5.0, "cable_length_pct": 5.0}
 TABLE = {"asset": "net_assets", "cable": "net_cables"}
-TARGET = {"ASSET_POSITION": "asset", "CABLE_ROUTE": "cable", "SUBSTITUTION": "asset"}
+TARGET = {"ASSET_POSITION": "asset", "CABLE_ROUTE": "cable", "SUBSTITUTION": "asset", "DEVICE_ID": "asset"}
+# chunk C.9: the id on the physical device, entered at as-built capture; it replaces the proposed code
+DEVICE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$")
 SUBSTITUTABLE = ("name", "capacity", "attributes")
 
 
@@ -49,6 +54,19 @@ async def _row(db: AsyncSession, design: Design, kind: str, rid: uuid.UUID) -> A
     if row is None:
         raise _bad("That is not part of this deployment", status.HTTP_404_NOT_FOUND)
     return row
+
+
+async def _device_id_clash(db: AsyncSession, design: Design, asset_id: Any, device_id: str) -> None:
+    """The on-site id must not already be the code of another device of the same type, live or in this design."""
+    other = (await db.execute(text("""
+        SELECT o.asset_code, (o.design_id IS NULL) AS live FROM net_assets a
+        JOIN net_assets o ON o.tenant_id = a.tenant_id AND o.asset_type = a.asset_type AND o.asset_code = :c
+             AND o.id <> a.id AND o.deleted_at IS NULL AND (o.design_id IS NULL OR o.design_id = :d)
+        WHERE a.id = :a LIMIT 1
+    """), {"a": asset_id, "c": device_id, "d": design.id})).first()
+    if other is not None:
+        where = "in the live network" if other.live else "in this design"
+        raise _bad(f"{device_id} is already the code of another device {where}", status.HTTP_409_CONFLICT)
 
 
 def _uuid(v: Any, what: str) -> uuid.UUID:
@@ -98,6 +116,14 @@ async def _validate(db: AsyncSession, design: Design, kind: str, target_id: Any,
         if row.lifecycle_status == "CONSTRUCTION":
             raise _bad(f"{row.asset_code} isn't installed yet; record where it went once it is", status.HTTP_409_CONFLICT)
         return tid_, row, {"geometry": _geometry(kind, payload.get("geometry"))}
+    if kind == "DEVICE_ID":
+        if row.lifecycle_status == "CONSTRUCTION":
+            raise _bad(f"{row.asset_code} isn't installed yet; record its id once it is", status.HTTP_409_CONFLICT)
+        did = str(payload.get("device_id") or "").strip()
+        if not DEVICE_ID.match(did):
+            raise _bad("The device id is 1 to 100 letters, digits, dots, dashes, underscores or slashes")
+        await _device_id_clash(db, design, tid_, did)
+        return tid_, row, {"device_id": did}
     # SUBSTITUTION: what was installed instead (name, capacity, attributes), with why
     changes = {k: payload[k] for k in SUBSTITUTABLE if k in payload}
     if not changes:
@@ -143,6 +169,8 @@ async def _measure(db: AsyncSession, tid: uuid.UUID, kind: str, target: uuid.UUI
         m = {"measure": "length_change_m", "value": round(change, 2), "limit": round(limit, 2),
              "designed_m": round(float(r.designed), 2), "captured_m": round(float(r.captured), 2)}
         return m, change > limit
+    if kind == "DEVICE_ID":
+        return {"measure": "device_id"}, False                  # identity, not scope: never a variation
     return {"measure": "scope"}, True
 
 
@@ -246,6 +274,12 @@ async def accept(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design, 
                    geom = ST_SetSRID(ST_GeomFromGeoJSON(:g), 4326), updated_at = now(){route}
             WHERE id = :id
         """), {"g": json.dumps(p["geometry"]), "id": r.target_id})
+    elif r.kind == "DEVICE_ID":
+        await _device_id_clash(db, design, r.target_id, p["device_id"])
+        await db.execute(text("""
+            UPDATE net_assets SET proposed_code = coalesce(proposed_code, asset_code), asset_code = :c, updated_at = now()
+            WHERE id = :id
+        """), {"c": p["device_id"], "id": r.target_id})
     elif r.kind == "SUBSTITUTION":
         await db.execute(text("""
             UPDATE net_assets SET

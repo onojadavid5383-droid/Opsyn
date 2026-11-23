@@ -1,0 +1,18 @@
+== RED (emit_without_db)
+1 failed, 7 passed in 7.54s
+== RED (bus_ignores_commit)
+1 failed, 7 passed in 6.70s
+== RED (rollback_keeps_event)
+1 failed, 7 passed in 7.01s
+== RED (context_not_kept)
+1 failed, 7 passed in 7.16s
+== RED (duplicate_handler_back)
+1 failed, 7 passed in 7.30s
+== RED (start_notifies_no_one)
+1 failed, 7 passed in 6.84s
+== RED (outbox_drops_actor)
+1 failed, 7 passed in 7.05s
+== RED (outbox_stores_message)
+1 failed, 7 passed in 6.94s
+== GREEN
+8 passed in 13.60s

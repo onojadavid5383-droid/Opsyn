@@ -69,7 +69,8 @@ function Connections({ scope }: { scope: readonly unknown[] }) {
       primary={<Button variant="secondary" disabled={busy || profiles.isFetching || connections.isFetching} onClick={() => void refresh()}>Refresh connections</Button>} />
     <Link to="/field-collection">Back to assigned work</Link>
     {blocked ? <div role="alert" className={s.error}>
-      <p>{collectionError(error)}</p><p>Connection administration requires permission from your administrator.</p>
+      <p>{collectionError(error)}</p>
+      {denied(error) && <p>Connection administration requires permission from your administrator.</p>}
       <Button variant="secondary" onClick={() => void refresh()}>Try again</Button>
     </div> : profiles.isPending ? <p role="status">Loading approved profiles…</p> : <>
       {message && <p role="status" className={s.success}>{message}</p>}
@@ -80,7 +81,7 @@ function Connections({ scope }: { scope: readonly unknown[] }) {
           <Select label="Approved server profile" value={profileId} onChange={setProfileId} disabled={busy || profiles.isFetching}
             placeholder="Choose an approved profile" options={approved.map(profile => ({ value: profile.profile_id, label: `${profile.label} — project ${profile.project_id}` }))} />
           {approved.filter(profile => profile.profile_id === profileId).map(profile => <p key={profile.profile_id} className={s.reference}>{profile.base_url}</p>)}
-          <Button type="submit" loading={create.isPending} disabled={busy || profiles.isFetching || !approved.some(profile => profile.profile_id === profileId)}>Create or reuse connection</Button>
+          <Button type="submit" variant="primary" loading={create.isPending} disabled={busy || profiles.isFetching || !approved.some(profile => profile.profile_id === profileId)}>Create or reuse connection</Button>
           <p className={s.muted}>Reusing a connection keeps its current transfer state.</p>
         </>}
       </form>

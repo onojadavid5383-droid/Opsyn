@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Plus, RefreshCw } from 'lucide-react';
 import { Page, PageHeader } from '../../components/layout/Page';
 import { Button, DataTable, Input, Modal, Select, type Column } from '../../components/ui';
 import { useAuthStore } from '../../store/auth.store';
@@ -51,15 +52,17 @@ function AssignmentList() {
     { key: 'reviewer_name', header: 'Separate reviewer' },
     { key: 'package_status', header: 'Status', render: (_, row) => status(row) },
   ];
-  return <Page><PageHeader title="Collection assignments" lede="Coordinate field collection and its separate review."
-    primary={query.isSuccess ? <Button onClick={() => navigate('/field-collection/assignments/new')}>Create collection assignment</Button> : undefined} />
+  return <Page><PageHeader title="Collection assignments" lede="Assign released assets to collectors and reviewers."
+    secondary={query.isError ? [] : [{ id: 'refresh', label: 'Refresh assignments', icon: <RefreshCw size={16} aria-hidden="true" />,
+      disabled: query.isFetching, onSelect: () => void query.refetch() }]}
+    primary={query.isSuccess ? <Button variant="primary" leftIcon={<Plus size={16} aria-hidden="true" />}
+      onClick={() => navigate('/field-collection/assignments/new')}>Create collection assignment</Button> : undefined} />
     {query.isError ? <Failure error={query.error} retry={() => void query.refetch()} /> : <>
       <DataTable caption="Issued collection assignments" columns={columns} data={query.data?.pages.flatMap(page => page.data) ?? []}
         rowKey={row => row.id} rowLabel={row => `${row.target_code}, ${row.design_name}`} isLoading={query.isPending}
         emptyTitle="No issued collection assignments" emptyMessage="Assignments for projects you coordinate appear here after issuance."
         onRowClick={row => navigate(`/field-collection/assignments/${row.id}`)} />
-      {query.hasNextPage && <Button variant="secondary" loading={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>Load more assignments</Button>}
-      <Button variant="secondary" disabled={query.isFetching} onClick={() => void query.refetch()}>Refresh assignments</Button>
+      {query.hasNextPage && <div className={s.actions}><Button variant="secondary" loading={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>Load more assignments</Button></div>}
     </>}</Page>;
 }
 
@@ -272,17 +275,19 @@ function NewAssignment() {
           <Input label="Maximum position accuracy" value={accuracy} onChange={setAccuracy} disabled={frozen} required unit="m" inputMode="decimal" />
         </>}
         {attempt && <p>Keep this request for retry if its response is uncertain. Check issued assignments before starting another.</p>}
-        <Button type="submit" disabled={!valid && !attempt}>{attempt ? 'Resume same assignment' : 'Review assignment'}</Button>
+        <Button type="submit" variant="primary" disabled={!valid && !attempt}>{attempt ? 'Resume same assignment' : 'Review assignment'}</Button>
       </form>
       <Modal open={confirm} onClose={close} title="Issue this collection assignment?" closeOnBackdrop={!issue.isPending}>
         <div className={s.evidence}>
           <dl className={s.facts}>{Object.entries(snapshot).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
           <p>This assigns collection work. Field evidence still requires its separately assigned reviewer.</p>
           {issue.isError && <p role="alert" className={s.error}>{collectionError(issue.error)} Retry this same request or check issued assignments.</p>}
-          <Button loading={issue.isPending} disabled={!attempt || issue.isPending} onClick={() => { if (attempt) issue.mutate(attempt); }}>
-            {issue.isError ? 'Retry same assignment' : 'Issue collection assignment'}
-          </Button>
-          <Button variant="secondary" disabled={issue.isPending} onClick={close}>Back to assignment</Button>
+          <div className={s.actions}>
+            <Button variant="primary" loading={issue.isPending} disabled={!attempt || issue.isPending} onClick={() => { if (attempt) issue.mutate(attempt); }}>
+              {issue.isError ? 'Retry same assignment' : 'Issue collection assignment'}
+            </Button>
+            <Button variant="secondary" disabled={issue.isPending} onClick={close}>Back to assignment</Button>
+          </div>
         </div>
       </Modal>
     </>}

@@ -46,6 +46,7 @@ for _name in ('httpx', 'httpcore', 'httpcore.http11', 'httpcore.http2', 'httpcor
     _logger = logging.getLogger(_name)
     if _REDACTOR not in _logger.filters:
         _logger.addFilter(_REDACTOR)
+CENTRAL_DISPLAY_NAME_MAX = 64
 _TOKEN = re.compile(r"[A-Za-z0-9!$&'()*+,;=:@._~-]{1,256}")  # RFC 3986 path characters; no '/', '%' or backslash
 
 
@@ -456,9 +457,13 @@ class CentralAdapter:
         existing = await self.find_app_user(tag)
         if existing is not None:
             return existing, False
+        # Central limits displayName to 64 characters (400.13, found by the 26C-L live test). The tag must stay whole
+        # (readback matches it), so only the human label is shortened.
+        suffix = f' [{tag}]'
+        name = label[:CENTRAL_DISPLAY_NAME_MAX - len(suffix)].rstrip() + suffix
         try:
             response = await self._client.post(f'/v1/projects/{self.config.project_id}/app-users',
-                                               json={'displayName': f'{label} [{tag}]'}, follow_redirects=False)
+                                               json={'displayName': name}, follow_redirects=False)
             status = response.status_code
         except httpx.HTTPError:
             status = None

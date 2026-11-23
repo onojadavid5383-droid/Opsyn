@@ -1,6 +1,37 @@
 # Handover to Codex: GIS lifecycle restructuring
 
-## Current resumption update (2026-11-20, 6.2)
+## Current resumption update (2026-11-22, C.9)
+
+C.9 is complete (0141).
+- **New:**
+  - `app/modules/projects/abbreviation.py`;
+  - `app/modules/design/device_codes.py`;
+  - `tests/integration/test_project_abbreviation_db.py`;
+  - `frontend/e2e/project-abbreviation.e2e.ts`;
+  - `src/__tests__/project-abbreviation.test.tsx`.
+- **Changed:**
+  - `network/codes.next_codes(tag=)`;
+  - the three `code = ...` lines in `design/operations.py`;
+  - `auto_design.queue_generate`;
+  - `deployment/submissions.py` (DEVICE_ID), `deployment/service._publish` (release);
+  - the projects routes in `all_modules.py`;
+  - `ProjectsPage`, `ProjectDetailPage`, `DeploymentDrawer` (Device id on site), `AssetInspector` (Project reference).
+- **Next:** 6.4.
+
+## Previous resumption update (2026-11-22, 6.3)
+
+6.3 is complete:
+- **New:** `tests/integration/test_migration_rehearsal_db.py` (8 tests, on a scratch DB `opsyn_rehearse_gis_test`).
+- **Changed:**
+  - `scripts/seed.py` (U41);
+  - `frontend/.../design/ProjectDesigns.tsx` (method label);
+  - the e2e tests `design-runs` and `construction-package`.
+- **Head:** 0140 (not this programme). This programme's next migration chains after the actual `alembic heads`.
+- **Test image:** build it with `docker buildx build -f ../infrastructure/docker/Dockerfile.backend
+  --build-arg REQUIREMENTS=requirements-dev.txt -t opsyn-mr-ci-tests:latest --load .`, from `backend/`.
+- **Next:** C.9, then 6.4–6.6, then the agent plans, then the whole-system audit.
+
+## Previous resumption update (2026-11-20, 6.2)
 
 6.2 is complete: migration **0138_retire_legacy_infrastructure**, followed by the virtual cabinet workstream's 0139
 (head; dev DB at 0139).

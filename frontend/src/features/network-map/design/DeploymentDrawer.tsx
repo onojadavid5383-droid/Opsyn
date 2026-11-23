@@ -17,7 +17,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, CircleDot, HardHat, MapPin, Rocket, Route, X } from 'lucide-react';
+import { Check, CircleDot, HardHat, MapPin, Rocket, Route, Tag, X } from 'lucide-react';
 import type { Design, DeploymentAction, DeploymentAdvanceResult, DeploymentItem, EvidenceFile, DeploymentProgress, FieldDefect, FieldSubmission, InspectionOverview, ItemQuality, NetLifecycleStatus, PackageProposal } from '@shared';
 import { designApi } from '../../../api/design.api';
 import { DEPLOY_STEPS } from './DeploymentLayer';
@@ -106,6 +106,12 @@ function FieldUpdates({ designId }: { designId: string }) {
 
   const toggle = (id: string) => setPicked(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [override, setOverride] = useState('');                 // chunk 3.4: administrators only, recorded
+  // chunk C.9: the id on the installed device, entered by the field engineer; reviewed like any submission
+  const [deviceFor, setDeviceFor] = useState<Row | null>(null);
+  const [deviceId, setDeviceId] = useState('');
+  const deviceOp = useMemo(() => (deviceFor ? `deviceid-${deviceFor.id}-${Date.now().toString(36)}` : null), [deviceFor?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const saveDeviceId = useDeploymentAction(designId, (b: { target_id: string; device_id: string }) =>
+    designApi.submitDeviceId(designId, { ...b, client_op_id: deviceOp }));
   const run = (action: DeploymentAction, why?: string) => advance.mutate(
     { items: chosen.map(r => ({ kind: r.kind, id: r.id })), action, note: why ?? null,
       override_reason: action === 'verify' && override.trim() ? override.trim() : null },
@@ -147,6 +153,13 @@ function FieldUpdates({ designId }: { designId: string }) {
                         {r.kind === 'asset' ? <MapPin size={12} aria-hidden /> : <Route size={12} aria-hidden />} As-built
                       </button>
                     )}
+                    {r.state !== 'CONSTRUCTION' && r.kind === 'asset' && (
+                      <button type="button" className={d.linkish} title="Record the id on the installed device"
+                        aria-label={`Device id on site for ${r.code}`}
+                        onClick={() => { setDeviceFor(r); setDeviceId(''); saveDeviceId.reset(); }}>
+                        <Tag size={12} aria-hidden /> Device id
+                      </button>
+                    )}
                   </td>
                 </tr>
               );
@@ -154,6 +167,23 @@ function FieldUpdates({ designId }: { designId: string }) {
           </tbody>
         </table>
       </div>
+      {deviceFor && (
+        <form aria-label="Device id on site" className={d.releaseBox}
+          onSubmit={e => { e.preventDefault(); if (deviceId.trim()) saveDeviceId.mutate({ target_id: deviceFor.id, device_id: deviceId.trim() }, { onSuccess: () => { setDeviceFor(null); setDeviceId(''); } }); }}>
+          <p><strong>Device id on site: <code>{deviceFor.code}</code></strong></p>
+          <p className={d.blockNote}>The id written on the installed device. Once a reviewer accepts it, it replaces the proposed code, which is kept as its project reference.</p>
+          <label htmlFor="device-id-on-site">Device id</label>
+          <input id="device-id-on-site" className={d.textarea} value={deviceId} onChange={e => setDeviceId(e.target.value)} maxLength={100}
+            autoComplete="off" spellCheck={false} placeholder="e.g. LAG-FAT-10231" />
+          <div className={d.choiceBtns}>
+            <button type="submit" className={d.miniBtn} data-strong disabled={!deviceId.trim() || saveDeviceId.isPending}>
+              {saveDeviceId.isPending ? 'Submitting…' : 'Submit for review'}
+            </button>
+            <button type="button" className={d.miniBtn} onClick={() => setDeviceFor(null)}>Cancel</button>
+          </div>
+          {saveDeviceId.isError && <p className={d.err} role="alert">{designError(saveDeviceId.error)}</p>}
+        </form>
+      )}
       {!failing ? (
         <div className={d.choiceBtns}>
           <span className={d.historyMeta}>Mark as</span>
@@ -329,18 +359,21 @@ function TestsAndEvidence({ designId, items, canDownload, canRecord }: { designI
 
 const KIND_LABEL: Record<FieldSubmission['kind'], string> = {
   ASSET_POSITION: 'Device position', CABLE_ROUTE: 'Cable route', SUBSTITUTION: 'Substitution', CONNECTION: 'Connection',
+  DEVICE_ID: 'Device id on site',
 };
 
 function measured(s: FieldSubmission): string | null {
   const m = s.measure;
   if (!m) return null;
   if (m.measure === 'scope') return 'A change of scope: it needs an approved variation';
+  if (m.measure === 'device_id') return 'Its identity: no variation needed';
   const label = m.measure === 'moved_m' ? 'Moved' : 'Length changed by';
   return `${label} ${m.value} m (tolerance ${m.limit} m)`;
 }
 
 function what(s: FieldSubmission): string {
   if (s.kind === 'CONNECTION') return `${s.payload.change === 'add' ? 'Add' : 'Remove'} a connection`;
+  if (s.kind === 'DEVICE_ID') return `Its id on site is ${String(s.payload.device_id)}; it replaces the proposed code`;
   if (s.kind === 'SUBSTITUTION') {
     const parts = [s.payload.name && `name ${String(s.payload.name)}`, s.payload.capacity != null && `capacity ${String(s.payload.capacity)}`,
       s.payload.attributes && Object.entries(s.payload.attributes as Record<string, unknown>).map(([k, v]) => `${k} ${String(v)}`).join(', ')]

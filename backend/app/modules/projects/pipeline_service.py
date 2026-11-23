@@ -6,6 +6,7 @@
 from __future__ import annotations
 import uuid
 from datetime import datetime
+from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import or_, select
 from sqlalchemy.orm import selectinload
@@ -29,6 +30,23 @@ from app.modules.organisation.models import Department
 from app.modules.audit.service import audit_service
 from app.events.bus import event_bus
 from app.modules.activity.service import timeline_writer
+
+
+async def _notify_first_stages(db: AsyncSession, project: Any, stages: list, current_user: User) -> None:
+    """chunk 6.4: a started pipeline tells the departments of its first stage(s), in the same transaction, the way an
+    advance tells the next department (pipeline.stage_arrived). The bus's project.pipeline_started has no consumer: its
+    payload never named a department, so the reused stage-advanced handler sent nothing."""
+    from app.modules.notifications.service import notification_service
+    actor_name = current_user.staff_profile.full_name if current_user.staff_profile else current_user.username
+    for dept_id in dict.fromkeys(str(s.department_id) for s in stages if s.status == "active"):
+        names = ", ".join(s.stage_name for s in stages if s.status == "active" and str(s.department_id) == dept_id)
+        await notification_service.notify_department(
+            db=db, dept_id=dept_id, notif_type="pipeline.stage_arrived",
+            title=f"New stage ready: {names}",
+            body=f"Project '{project.name}' has started its pipeline at your department's stage. Started by {actor_name}.",
+            action_url=f"/projects/{project.id}/pipeline", sender_id=str(current_user.id),
+            related_project_id=str(project.id), exclude_user_ids=[str(current_user.id)],
+        )
 
 
 async def start_pipeline(project_id: uuid.UUID, template_id: uuid.UUID, db: AsyncSession, current_user: User) -> ProjectPipelineStage:
@@ -88,6 +106,7 @@ async def start_pipeline(project_id: uuid.UUID, template_id: uuid.UUID, db: Asyn
     project.pipeline_started_at = datetime.utcnow()
 
     await db.flush()
+    await _notify_first_stages(db, project, pipeline_stages, current_user)
 
     # Emit event
     await event_bus.emit("project.pipeline_started", {
@@ -95,7 +114,7 @@ async def start_pipeline(project_id: uuid.UUID, template_id: uuid.UUID, db: Asyn
         "project_name": project.name,
         "template_name": template.name,
         "started_by": f"{current_user.staff_profile.first_name} {current_user.staff_profile.last_name}" if current_user.staff_profile else str(current_user.id)
-    })
+    }, db=db)
 
     # Audit log
     await audit_service.log_event(
@@ -157,13 +176,14 @@ async def start_graph_pipeline(project_id: uuid.UUID, workflow_id: uuid.UUID, db
     project.pipeline_started_at = datetime.utcnow()
 
     await db.flush()
+    await _notify_first_stages(db, project, pipeline_stages, current_user)
 
     await event_bus.emit("project.pipeline_started", {
         "project_id": str(project_id),
         "project_name": project.name,
         "workflow_id": str(workflow_id),
         "started_by": f"{current_user.staff_profile.first_name} {current_user.staff_profile.last_name}" if current_user.staff_profile else str(current_user.id),
-    })
+    }, db=db)
 
     await audit_service.log_event(
         actor_id=current_user.id,
@@ -386,7 +406,7 @@ async def advance_stage(project_id: uuid.UUID, comment: str | None, db: AsyncSes
         "to_department_id": str(next_stage.department_id) if next_stage else None,
         "to_department_name": None,  # TODO: join department name
         "advanced_by_name": f"{current_user.staff_profile.first_name} {current_user.staff_profile.last_name}" if current_user.staff_profile else str(current_user.id)
-    })
+    }, db=db)
 
     # Audit log
     await audit_service.log_event(
@@ -490,7 +510,7 @@ async def push_back_stage(project_id: uuid.UUID, reason: str, comment: str | Non
         "to_department_id": str(prev_stage.department_id),
         "reason": reason,
         "pushed_back_by_name": f"{current_user.staff_profile.first_name} {current_user.staff_profile.last_name}" if current_user.staff_profile else str(current_user.id)
-    })
+    }, db=db)
 
     # Audit log
     await audit_service.log_event(

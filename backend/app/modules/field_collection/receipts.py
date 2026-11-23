@@ -9,6 +9,7 @@ import xml.etree.ElementTree as ET
 
 from .artifact import PublicationArtifact, verify_artifact
 from .compiler import HTML, XF, publication_form_id
+from .media_guard import inspect, unsafe_name
 
 MAX_XML = 2 * 1024 * 1024
 MAX_MEDIA = 10 * 1024 * 1024
@@ -160,6 +161,11 @@ def prepare_receipt(artifact: PublicationArtifact, scope: InboxScope, source: Su
             key = bind.get('nodeset', '').removeprefix('/data/')
             if bind.get('required') == 'true()' and not (values.get(key) or '').strip():
                 issues.add('missing_required:' + key)
+        # Photo controls are mediatype image/*; free file controls */* (compiler). Bytes decide, not names/types.
+        image_fields = {control.get('ref', '').removeprefix('/data/')
+                        for control in definition.findall(f'{{{HTML}}}body/{{{XF}}}upload')
+                        if control.get('mediatype') == 'image/*'}
+        content = {media.name: media.content for media in source.attachments}
         for key in manifest['captured_media_fields']:
             name = values.get(key)
             if name:
@@ -167,6 +173,10 @@ def prepare_receipt(artifact: PublicationArtifact, scope: InboxScope, source: Su
                     issues.add('unsafe_media_reference')
                 else:
                     expected_media.add(name)
+                    if unsafe_name(name):
+                        issues.add('unsafe_media_name:' + key)
+                    if content.get(name) is not None and not inspect(content[name], image_only=key in image_fields).allowed:
+                        issues.add('unsafe_media_content:' + key)
     except (UnicodeError, ValueError, ET.ParseError):
         issues.add('invalid_xml')
         values = {}

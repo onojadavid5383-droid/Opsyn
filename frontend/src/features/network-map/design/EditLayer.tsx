@@ -10,10 +10,14 @@
 // the other two-click tools a dashed link from the first pick; and a ring
 // on what a click would snap to. Right-click opens the edit menu — on a
 // cable, a card: its name, type and length, then Edit and Delete (CableCard).
+// Editing a cable's line (redraw tool) works like Google Earth Pro: its
+// nodes are loaded as handles — drag one to move it, drag or click the ◦
+// between two to add one (or click the map: a node on the nearest leg),
+// right-click one to delete it; the two ends stay on their boxes.
 // ============================================================
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { GeoJSONSource, MapGeoJSONFeature, MapMouseEvent } from 'maplibre-gl';
+import type { GeoJSONSource, MapGeoJSONFeature, MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl';
 import {
   Cable, GitFork, Move, Plus, Radius, Scissors, Spline, Trash2, Waypoints, type LucideIcon,
 } from 'lucide-react';
@@ -26,13 +30,16 @@ import { SELECT_COLOR } from '../symbology';
 import { WS_ASSET_LAYER, WS_CABLE_LAYER, WS_DUCT_LAYER } from './DesignLayers';
 import { DUCT_LAYER } from '../NetworkLayers';
 import {
-  EDITING, INITIAL, pathOf, pickRank, snapTargets, wantFor, type EditState, type EditTarget, type EditTool,
+  EDITING, INITIAL, nodeEditing, pathOf, pickRank, snapTargets, wantFor, type EditState, type EditTarget, type EditTool,
 } from './editMachine';
+import { useDesignFeatures } from './designQueries';
 import { toolColor } from '../toolColors';
 import { useDesignMapStore } from './designStore';
 
 const SOURCE = 'design-edit';
-const LAYERS = ['design-edit-link', 'design-edit-path', 'design-edit-live', 'design-edit-point', 'design-edit-ring'];
+const NODE_LAYER = 'design-edit-node';
+const MID_LAYER = 'design-edit-mid';
+const LAYERS = ['design-edit-link', 'design-edit-path', 'design-edit-live', 'design-edit-point', 'design-edit-ring', MID_LAYER, NODE_LAYER];
 const INK = '#0B1520';
 const HOVER_PX = 8;
 const INPUT_POINT_LAYERS = ['design-in-homepass-point', 'design-in-pole-point', 'design-in-existing_structure-point', 'design-in-pickup-point',
@@ -51,6 +58,9 @@ export function EditLayer({ designId, editable }: { designId: string; editable: 
   const [hover, setHover] = useState<[number, number] | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; title: string; actions: MenuAction[] } | null>(null);
   const [cableCard, setCableCard] = useState<{ x: number; y: number; cable: CableInfo; target: EditTarget } | null>(null);
+  // a node being dragged: the line as it looks mid-drag (committed on release)
+  const [drag, setDrag] = useState<[number, number][] | null>(null);
+  const features = useDesignFeatures(designId);
   const editRef = useRef(edit);
   useEffect(() => { editRef.current = edit; }, [edit]);
   const active = EDITING(edit.tool);
@@ -74,6 +84,13 @@ export function EditLayer({ designId, editable }: { designId: string; editable: 
       paint: { 'circle-radius': 5, 'circle-color': '#FFFFFF', 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 2.5 } });
     map.addLayer({ id: 'design-edit-ring', type: 'circle', source: SOURCE, filter: ['==', ['get', 'role'], 'ring'],
       paint: { 'circle-radius': 17, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': SELECT_COLOR, 'circle-stroke-width': 3 } });
+    // editing a line: ◦ between nodes (drag or click to add one), and the nodes (drag; right-click deletes); ends filled
+    map.addLayer({ id: MID_LAYER, type: 'circle', source: SOURCE, filter: ['==', ['get', 'role'], 'mid'],
+      paint: { 'circle-radius': 4, 'circle-color': '#FFFFFF', 'circle-opacity': 0.85, 'circle-stroke-color': INK, 'circle-stroke-width': 1.5 } });
+    map.addLayer({ id: NODE_LAYER, type: 'circle', source: SOURCE, filter: ['==', ['get', 'role'], 'node'],
+      paint: { 'circle-radius': ['case', ['get', 'end'], 7, 6],
+               'circle-color': ['case', ['get', 'end'], INK, '#FFFFFF'],
+               'circle-stroke-color': ['case', ['get', 'end'], '#FFFFFF', SELECT_COLOR], 'circle-stroke-width': 2.5 } });
     return () => {
       if (!map.getStyle()) return;
       for (const id of [...LAYERS].reverse()) if (map.getLayer(id)) map.removeLayer(id);
@@ -88,10 +105,25 @@ export function EditLayer({ designId, editable }: { designId: string; editable: 
     const first = edit.picks[0];
     const color = edit.tool === 'cable' ? toolColor(edit.subtype ?? 'BOX_TO_BOX') : INK;
     const path = pathOf(edit);
+    if (nodeEditing(edit)) {
+      const nodes = drag ?? edit.points;
+      feats.push(line('path', nodes, SELECT_COLOR));
+      nodes.forEach((p, i) => {
+        if (i > 0) {
+          const a = nodes[i - 1];
+          feats.push({ type: 'Feature', properties: { role: 'mid', index: i },
+            geometry: { type: 'Point', coordinates: [(a[0] + p[0]) / 2, (a[1] + p[1]) / 2] } });
+        }
+        feats.push({ type: 'Feature', properties: { role: 'node', index: i, end: i === 0 || i === nodes.length - 1 },
+          geometry: { type: 'Point', coordinates: p } });
+      });
+      (map.getSource(SOURCE) as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: feats });
+      return;
+    }
     if (path.length || edit.tool === 'cable' || edit.tool === 'redraw' || edit.tool === 'measure') {
       if (path.length >= 2) feats.push(line('path', path, color));
       const last = path[path.length - 1];
-      if (active && cursor && last) feats.push(line('live', [last, cursor], color));
+      if (active && cursor && last && edit.tool !== 'redraw') feats.push(line('live', [last, cursor], color));
     } else if (active && cursor && first && edit.tool !== 'ducts') {
       feats.push(line('link', [[first.lng, first.lat], cursor]));
     }
@@ -99,7 +131,75 @@ export function EditLayer({ designId, editable }: { designId: string; editable: 
     for (const p of edit.points) feats.push({ type: 'Feature', properties: { role: 'point', color }, geometry: { type: 'Point', coordinates: p } });
     if (active && hover) feats.push({ type: 'Feature', properties: { role: 'ring' }, geometry: { type: 'Point', coordinates: hover } });
     (map.getSource(SOURCE) as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: feats });
-  }, [map, edit, cursor, hover, active]);
+  }, [map, edit, cursor, hover, active, drag]);
+
+  // ── Editing a line: load the cable's nodes ───────────────
+  const editing = edit.tool === 'redraw' && edit.picks[0]?.kind === 'cable' ? edit.picks[0].id : null;
+  useEffect(() => {
+    if (!editing || edit.points.length || edit.past?.length) return;
+    const f = features.data?.features.find(x => x.properties?.kind === 'cable' && String(x.properties?.id) === editing);
+    if (f?.geometry.type === 'LineString') {
+      send({ type: 'SET_POINTS', points: (f.geometry.coordinates as number[][]).map(c => [c[0], c[1]] as [number, number]), record: false });
+    }
+  }, [editing, edit.points.length, edit.past, features.data, send]);
+
+  // ── Editing a line: drag a node or a ◦ between two ────────
+  useEffect(() => {
+    if (!editable || !editing) return;
+    let moving: { index: number; points: [number, number][] } | null = null;
+    const canvas = map.getCanvas();
+    const start = (insert: boolean) => (e: MapLayerMouseEvent) => {
+      const s = editRef.current;
+      const index = Number(e.features?.[0]?.properties?.index);
+      if (!nodeEditing(s) || !Number.isFinite(index)) return;
+      if (!insert && (index === 0 || index === s.points.length - 1)) return;      // the ends stay on their boxes
+      if (e.originalEvent.button !== 0) return;
+      e.preventDefault();
+      const here: [number, number] = [e.lngLat.lng, e.lngLat.lat];
+      const points = insert ? [...s.points.slice(0, index), here, ...s.points.slice(index)] : [...s.points];
+      moving = { index, points };
+      map.dragPan.disable();
+      canvas.style.cursor = 'grabbing';
+      setDrag(points);
+    };
+    const onDown = start(false);
+    const onMidDown = start(true);
+    const onMove = (e: MapMouseEvent) => {
+      if (!moving) return;
+      moving.points = moving.points.map((p, i) => i === moving!.index ? [e.lngLat.lng, e.lngLat.lat] : p);
+      setDrag(moving.points);
+    };
+    const onUp = () => {
+      if (!moving) return;
+      send({ type: 'SET_POINTS', points: moving.points });
+      moving = null;
+      setDrag(null);
+      map.dragPan.enable();
+      canvas.style.cursor = 'crosshair';
+    };
+    const over = () => { if (!moving) canvas.style.cursor = 'grab'; };
+    const out = () => { if (!moving) canvas.style.cursor = 'crosshair'; };
+    map.on('mousedown', NODE_LAYER, onDown);
+    map.on('mousedown', MID_LAYER, onMidDown);
+    map.on('mouseenter', NODE_LAYER, over);
+    map.on('mouseenter', MID_LAYER, over);
+    map.on('mouseleave', NODE_LAYER, out);
+    map.on('mouseleave', MID_LAYER, out);
+    map.on('mousemove', onMove);
+    map.on('mouseup', onUp);
+    return () => {
+      map.off('mousedown', NODE_LAYER, onDown);
+      map.off('mousedown', MID_LAYER, onMidDown);
+      map.off('mouseenter', NODE_LAYER, over);
+      map.off('mouseenter', MID_LAYER, over);
+      map.off('mouseleave', NODE_LAYER, out);
+      map.off('mouseleave', MID_LAYER, out);
+      map.off('mousemove', onMove);
+      map.off('mouseup', onUp);
+      map.dragPan.enable();
+      setDrag(null);
+    };
+  }, [map, editable, editing, send]);
 
   // ── Resolving a click ────────────────────────────────────
   const near = useCallback((e: MapMouseEvent, layers: string[]) => {
@@ -162,6 +262,8 @@ export function EditLayer({ designId, editable }: { designId: string; editable: 
     let busy = false;
     const onClick = async (e: MapMouseEvent) => {
       if (busy) return;
+      // a press on a node or ◦ is handled on its own (a ◦ adds its node on release): not a click on the map
+      if (nodeEditing(editRef.current) && near(e, [NODE_LAYER, MID_LAYER]).length) return;
       busy = true;
       try {
         const s = editRef.current;
@@ -205,6 +307,10 @@ export function EditLayer({ designId, editable }: { designId: string; editable: 
     if (!editable) return;
     const onMenu = (e: MapMouseEvent) => {
       e.preventDefault();
+      if (nodeEditing(editRef.current)) {
+        const node = near(e, [NODE_LAYER])[0];
+        if (node) { send({ type: 'DELETE_NODE', index: Number(node.properties.index) }); return; }
+      }
       const tool = (t: EditTool, start?: EditTarget, subtype?: string | null) => () => send({ type: 'TOOL', tool: t, start, subtype });
       const act = (id: string, label: string, icon: LucideIcon, run: () => void): MenuAction => ({ id, label, icon, run });
       const rank = (f: MapGeoJSONFeature) => pickRank(INITIAL, String(f.properties.asset_type));
@@ -257,7 +363,7 @@ export function EditLayer({ designId, editable }: { designId: string; editable: 
           { id: 'split', label: 'Split here', icon: Scissors, run: pick('split') },
           { id: 'closure', label: 'Split here with a closure', icon: Scissors, run: pick('split', 'CLOSURE') },
           { id: 'extend', label: 'Extend', icon: Waypoints, run: () => send({ type: 'TOOL', tool: 'extend', start: c }) },
-          { id: 'redraw', label: 'Redraw the line', icon: Spline, run: () => send({ type: 'TOOL', tool: 'redraw', start: c }) },
+          { id: 'redraw', label: 'Edit the line (nodes)', icon: Spline, run: () => send({ type: 'TOOL', tool: 'redraw', start: c }) },
         ]}
         onDelete={pick('delete')} />
     );

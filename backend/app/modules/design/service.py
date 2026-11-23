@@ -150,7 +150,14 @@ async def update_design(db: AsyncSession, tid: uuid.UUID, caller: Any, design_id
         design.status = body.status
     if "engine_config" in sent and body.engine_config is not None:
         _validate_engine_config(body.engine_config)
+        from app.modules.design import cascade_rules
+        was = cascade_rules.mode(design)
         design.engine_config = body.engine_config
+        if cascade_rules.mode(design) != was:       # sequential ↔ one to many: re-derive wings, positions, issues
+            from app.modules.design import validation_service
+            await cascade_rules.restamp_all(db, design)
+            await db.flush()
+            await validation_service.validate(db, tid, design)
     if "boundary" in sent:
         if body.boundary is None:
             await db.execute(text("UPDATE designs SET boundary = NULL WHERE id = :id"), {"id": design.id})

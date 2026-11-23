@@ -68,13 +68,14 @@ test('Release construction package shows exactly what is released, then the pack
   expect((await done).status()).toBe(201);
 
   const pkg = page.getByLabel('Construction package', { exact: true });
-  await expect(pkg).toContainText(/-PKG-\d{4}/, { timeout: 30_000 });
+  // The package number heads the Deployment drawer; the package section lists what was released
+  await expect(page.getByRole('complementary', { name: 'Deployment' }).locator('header')).toContainText(/-PKG-\d{4}/, { timeout: 30_000 });
   await expect(pkg).toContainText(released.boq_number);
   const after = await data<{ deployment: { package_number: string; boq_number: string; boq_content_hash: string } }>(
     await api.get(`${API}/designs/${design.id}/deployment`));
   expect(after.deployment.boq_number).toBe(released.boq_number);
   expect(after.deployment.boq_content_hash).toBe(released.content_hash);
-  await expect(pkg).toContainText(after.deployment.package_number);
+  await expect(page.getByRole('complementary', { name: 'Deployment' }).locator('header')).toContainText(after.deployment.package_number);
 
   // Chunk 3.2: what the field reports is a submission; nothing changes on the design until it is reviewed
   type Feature = { geometry: { coordinates: number[] }; properties: { kind: string; id: string; asset_type?: string; name?: string; asset_code?: string } };
@@ -226,4 +227,5 @@ test('Release construction package shows exactly what is released, then the pack
   }
   await page.getByLabel('Handover batch').scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'e2e/.artifacts/handover-batch.png', fullPage: true });
-  await ap
+  await api.dispose();
+});

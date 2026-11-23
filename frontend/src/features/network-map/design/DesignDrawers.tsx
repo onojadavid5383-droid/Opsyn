@@ -7,7 +7,7 @@
 // ============================================================
 
 import { formatDistanceToNow } from 'date-fns';
-import { Crosshair, X } from 'lucide-react';
+import { CircleHelp, Crosshair, MapPinOff, PencilLine, PenTool, RouteOff, X, type LucideIcon } from 'lucide-react';
 import type { DesignBoq, DesignIssue, DesignValidation } from '@shared';
 import { SEVERITY_COLOR, SEVERITY_LABEL, designError, formatQuantity, groupIssues } from './designFormat';
 import d from './Design.module.css';
@@ -28,6 +28,21 @@ function DrawerHead({ title, sub, onClose }: { title: string; sub?: string; onCl
 }
 
 // ── Validation ───────────────────────────────────────────────
+
+// Why a cable is hand-drawn (HAND_DRAWN_ROUTE metadata.reason, set when it was drawn): a symbol and a word
+const HAND_DRAWN: Record<string, { icon: LucideIcon; label: string }> = {
+  no_roads: { icon: MapPinOff, label: 'No roads uploaded' },
+  own_path: { icon: PencilLine, label: 'Own path drawn' },
+  redrawn:  { icon: PenTool, label: 'Redrawn by hand' },
+  no_route: { icon: RouteOff, label: 'No route after a move' },
+  unknown:  { icon: CircleHelp, label: 'Reason not recorded' },
+};
+
+function HandDrawnReason({ issue }: { issue: DesignIssue }) {
+  if (issue.code !== 'HAND_DRAWN_ROUTE') return null;
+  const why = HAND_DRAWN[String(issue.metadata?.reason ?? 'unknown')] ?? HAND_DRAWN.unknown;
+  return <span className={d.issueReason} title={why.label}><why.icon size={14} aria-hidden />{why.label}</span>;
+}
 
 const ENGINE_SEVERITY: Record<string, string> = { ERROR: 'Error', WARNING: 'Warning', INFO: 'Note' };
 
@@ -81,6 +96,7 @@ export function ValidationPanel({
                     <code>{issue.code}</code>
                     {issue.rule && <span> · {issue.rule}</span>}
                   </p>
+                  <HandDrawnReason issue={issue} />
                   {issue.geometry && (
                     <button type="button" className={d.viewBtn} onClick={() => onView(issue)}>
                       <Crosshair size={13} aria-hidden />View on map

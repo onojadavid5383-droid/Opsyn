@@ -86,6 +86,7 @@ class RouteEnd(BaseModel):
 class RouteRequest(BaseModel):
     start: RouteEnd = Field(alias="from")
     end:   RouteEnd = Field(alias="to")
+    mode:  Literal["road", "pole"] = "road"      # along the roads, or pole to pole (routing_service.route_poles)
 
     model_config = {"populate_by_name": True}
 

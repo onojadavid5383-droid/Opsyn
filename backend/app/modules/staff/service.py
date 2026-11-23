@@ -206,7 +206,7 @@ class StaffService:
             "invite_method": payload.invite_method,
             "invite_token":  create_invite_token(str(user.id)) if payload.invite_method == "email" else None,
             "actor_id":     str(caller.id),
-        })
+        }, db=db)
 
         await db.refresh(user)
         # Reload with full relationships

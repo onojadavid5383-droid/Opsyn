@@ -624,6 +624,9 @@ export const formsApi = {
 export { staffApi } from './staff.api';
 
 // ── Projects ──────────────────────────────────────────────────
+/** C.9: the answer of GET /projects/abbreviation-available */
+export interface AbbreviationCheck { value: string | null; valid: boolean; available: boolean; message: string | null }
+
 export const projectsApi = {
   /** category (C.3, DC-28): engineering = engineering types or owns a design; tasks = the rest */
   list: (params?: { status?: string; dept_id?: string; category?: 'engineering' | 'tasks' }) =>
@@ -638,6 +641,11 @@ export const projectsApi = {
 
   update: (id: string, payload: Partial<Project>) =>
     apiClient.put<APIResponse<Project>>(`/projects/${id}`, payload).then(r => r.data.data),
+
+  /** C.9: while typing -- is this abbreviation valid and free in the organisation? */
+  abbreviationAvailable: (value: string, exclude?: string) =>
+    apiClient.get<APIResponse<AbbreviationCheck>>('/projects/abbreviation-available', { params: { value, exclude } })
+      .then(r => r.data.data),
 
   startPipeline: (id: string, body: { template_id?: string; workflow_id?: string }) =>
     apiClient.post(`/projects/${id}/pipeline/start`, body).then(r => r.data.data),

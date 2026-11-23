@@ -37,6 +37,15 @@ class DiscoveryPageJourney(unittest.TestCase):
         self.assertIsNone(page.next_cursor)
         self.assertNotIn(unrelated['work_ref'], repr(page))
 
+    def test_mistyped_or_missing_references_are_skipped_and_never_block_the_assigned_submission(self):
+        # 26C-L live finding: a collector typed 'Shjxjxhxbxbhx' as the reference; that row used to refuse the page.
+        typos = [row(__id='uuid:' + str(uuid4()), work_ref=value, box_id='FAT001')
+                 for value in ('Shjxjxhxbxbhx', None, 'ABCDEF01-0000-4000-8000-0000000000AB', '', 12)]
+        page = parse([*typos[:4], row()])
+        self.assertEqual(page.candidates, (INSTANCE,))
+        self.assertEqual(page.scanned, 5)
+        self.assertEqual(parse(typos[4:]).candidates, ())
+
     def test_next_link_is_reduced_to_pinned_opaque_cursor(self):
         params = query(123, 'work_ref', 'box_id') | {'$skiptoken': 'opaque+/=token'}
         for prefix in (ORIGIN, ''):
@@ -59,7 +68,7 @@ class DiscoveryPageJourney(unittest.TestCase):
                 actor_id=123, work_id=WORK, reference_field='work_ref', code_field='box_id', asset_code='BOX-1', cursor='next')
 
     def test_malformed_identity_reference_scope_and_unbounded_pages_fail_closed(self):
-        for changed in (row(__id='../../other'), row(work_ref='unresolved'), row(box_id='OTHER'),
+        for changed in (row(__id='../../other'), row(box_id='OTHER'),
                         row(__system={'submitterId': True}), row(__system={'submitterId': 123}),
                         row(__system={'submitterId': '999'})):
             with self.assertRaises(DiscoveryError):

@@ -17,12 +17,19 @@
 #                    Optional via [[lng, lat], ...]: the points it was laid
 #                    through (the manual tool's bends) — straight legs, or
 #                    each leg along the roads; hand-drawn either way, so a
-#                    moved end keeps the bends (recalc.py). A
+#                    moved end keeps the bends (recalc.py). Its cores
+#                    follow the auto run's plan (core_plan.py): a closure →
+#                    FDT cable takes the closure's next core block, a
+#                    feeder carries its closure's FDTs' cores. A
 #                    feeding cable (box-to-box, distribution, closure-FDT,
 #                    feeder) between two assets also records the FEED
 #                    connection, and a FAT at its end takes the FDT that
 #                    heads the chain as parent_fdt_code — so a hand-built
-#                    PCC chain FDT → FAT → FAT validates like an engine one
+#                    PCC chain FDT → FAT → FAT validates like an engine one.
+#                    The FEED obeys the design's cascading rules
+#                    (cascade_rules.py: sequential wings with 1:8 ending a
+#                    wing, or one-to-many), and the chain's FDT, wing and
+#                    position are re-derived whatever order it was drawn in
 #   EDIT_CABLE_GEOM  redraw a cable's line (hand-drawn from then on)
 #   SPLIT_CABLE      cut a cable in two at a point, optionally placing a
 #                    device (e.g. a closure) at the cut
@@ -58,11 +65,11 @@ from fastapi import HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.design import recalc, routing_service, validation_service
+from app.modules.design import cascade_rules, core_plan, recalc, routing_service, validation_service
 from app.modules.design.models import Design
 from app.modules.fttx_designer.engine.config import MAX_CUSTOMERS_PER_FAT
 from app.modules.network.asset_types import ASSET_TYPES, CABLE_CATEGORIES, CONNECTION_TYPES
-from app.modules.network.codes import next_codes
+from app.modules.design import device_codes      # chunk C.9: project-tagged codes
 
 LIFECYCLE = "DESIGNED"
 # design_asset_refs: reuse/modify/retire of live assets (0112/0113, chunks 1.5b/1.5c) -- tracked so undo/redo restore them exactly
@@ -228,15 +235,37 @@ async def _end(db: AsyncSession, design: Design, end: dict[str, Any] | None, lab
     return lng, lat, None
 
 
-async def _road_line(db: AsyncSession, design: Design, a: tuple[float, float], b: tuple[float, float]) -> list[list[float]]:
-    """Road-graph route that starts and ends exactly at the two points."""
-    r = await routing_service.route(db, design.tenant_id, design, {"lng": a[0], "lat": a[1]}, {"lng": b[0], "lat": b[1]})
+async def _road_line(db: AsyncSession, design: Design, a: tuple[float, float], b: tuple[float, float],
+                     mode: str = "road") -> list[list[float]]:
+    """System route that starts and ends exactly at the two points: along the roads, or ("pole") hung on the
+    pole line the way the auto design's pole-to-pole mode does."""
+    how = routing_service.route_poles if mode == "pole" else routing_service.route
+    r = await how(db, design.tenant_id, design, {"lng": a[0], "lat": a[1]}, {"lng": b[0], "lat": b[1]})
     coords = [list(c) for c in r["geometry"]["coordinates"]]
     if coords[0] != [a[0], a[1]]:
         coords.insert(0, [a[0], a[1]])
     if coords[-1] != [b[0], b[1]]:
         coords.append([b[0], b[1]])
     return coords
+
+
+async def routed_line(db: AsyncSession, design: Design, stops: list[tuple[float, float]], mode: str) -> list[list[float]]:
+    """A system route through the stops in order (the cable's ends and the points it was laid through),
+    each leg routed along the roads or the pole line and joined at the points."""
+    coords: list[list[float]] = []
+    for leg_a, leg_b in zip(stops, stops[1:]):
+        leg = await _road_line(db, design, leg_a, leg_b, mode)
+        coords.extend(leg if not coords else leg[1:])
+    return coords
+
+
+# Why a cable is hand-drawn (attributes.hand_drawn), shown with the HAND_DRAWN_ROUTE warning
+HAND_DRAWN_REASONS = ("own_path", "no_roads", "redrawn", "no_route")
+
+
+async def has_roads(db: AsyncSession, design: Design) -> bool:
+    return bool((await db.execute(text("SELECT 1 FROM design_inputs WHERE design_id = :d AND layer_key = 'road' LIMIT 1"),
+                                  {"d": design.id})).first())
 
 
 def _dedupe(coords: list[list[float]]) -> list[list[float]]:
@@ -259,7 +288,7 @@ async def _add_asset(db: AsyncSession, design: Design, tr: Tracker, p: dict[str,
     if t not in ASSET_TYPES:
         raise _bad(f"Unknown asset type '{t}'")
     lng, lat = _point(p)
-    code = (p.get("asset_code") or "").strip() or (await next_codes(db, design.tenant_id, "asset", t))[0]
+    code = (p.get("asset_code") or "").strip() or await device_codes.next_code(db, design, "asset", t)
     if (await db.execute(text("SELECT 1 FROM net_assets WHERE design_id = :d AND asset_type = :t AND asset_code = :c "
                               "AND deleted_at IS NULL"), {"d": design.id, "t": t, "c": code})).first():
         raise _bad(f"{code} is already used in this design", status.HTTP_409_CONFLICT)
@@ -400,11 +429,12 @@ async def _update_attrs(db: AsyncSession, design: Design, tr: Tracker, p: dict[s
 
 async def _feed_link(db: AsyncSession, design: Design, tr: Tracker, src: Any, dst: Any, cable_id: uuid.UUID | None,
                      actor: Any) -> None:
-    """Record src FEEDs dst (once), and give a FAT its chain's FDT."""
+    """Record src FEEDs dst (once, within the design's cascading rules), and stamp the FAT chain."""
     exists = (await db.execute(text("""
         SELECT 1 FROM net_connections WHERE source_asset_id = :s AND dest_asset_id = :t AND deleted_at IS NULL
     """), {"s": src.id, "t": dst.id})).first()
     if not exists:
+        await cascade_rules.check_feed(db, design, src, dst)
         kid = uuid.uuid4()
         await db.execute(text("""
             INSERT INTO net_connections (id, tenant_id, design_id, source_asset_id, dest_asset_id, via_cable_id,
@@ -414,13 +444,8 @@ async def _feed_link(db: AsyncSession, design: Design, tr: Tracker, src: Any, ds
                "life": LIFECYCLE, "by": getattr(actor, "id", None)})
         tr.made("net_connections", kid)
     if dst.asset_type == "FAT" and dst.design_id is not None:
-        head = src.asset_code if src.asset_type == "FDT" else (src.attributes or {}).get("parent_fdt_code")
-        if head and (dst.attributes or {}).get("parent_fdt_code") != head:
-            await tr.touch("net_assets", [dst.id])
-            await db.execute(text("""
-                UPDATE net_assets SET attributes = attributes || jsonb_build_object('parent_fdt_code', CAST(:h AS text))
-                WHERE id = :id
-            """), {"h": head, "id": dst.id})
+        # the whole chain under the heading FDT: parent_fdt_code, wing, position (cascade_rules)
+        await cascade_rules.restamp(db, design, tr, [dst.id])
 
 
 def _via(raw: Any) -> list[tuple[float, float]]:
@@ -441,22 +466,26 @@ async def _draw_cable(db: AsyncSession, design: Design, tr: Tracker, p: dict[str
     via = _via(p.get("via"))
     route = p.get("route") or ("straight" if cat == "DROP" else "road")
     stops = [(a_lng, a_lat), *via, (b_lng, b_lat)]
-    if route == "road":
-        coords = []
-        for leg_a, leg_b in zip(stops, stops[1:]):          # each leg along the roads, joined at the points
-            leg = await _road_line(db, design, leg_a, leg_b)
-            coords.extend(leg if not coords else leg[1:])
-        method = "ROAD_GRAPH" if not via else "MANUAL_GEOMETRY"
+    routing: dict[str, Any] = {}
+    if route in ("road", "pole"):
+        # each leg along the roads (or the pole line), through the points it was laid through: still a system route
+        coords = await routed_line(db, design, stops, route)
+        method = "ROAD_GRAPH"
+        routing = {"route_mode": route, **({"route_via": [list(v) for v in via]} if via else {})}
     elif route == "straight":
         coords = [[x, y] for x, y in stops]
         method = "DIRECT" if cat == "DROP" and not via else "MANUAL_GEOMETRY"
+        if method == "MANUAL_GEOMETRY":
+            routing = {"hand_drawn": "own_path" if await has_roads(db, design) else "no_roads"}
     else:
-        raise _bad("route must be road or straight")
+        raise _bad("route must be road, pole or straight")
     coords = _dedupe(coords)
-    code = (p.get("asset_code") or "").strip() or (await next_codes(db, design.tenant_id, "cable", cat))[0]
+    code = (p.get("asset_code") or "").strip() or await device_codes.next_code(db, design, "cable", cat)
     fibres = p.get("fiber_count")
     if fibres is not None and (not isinstance(fibres, int) or fibres < 1):
         raise _bad("fiber_count must be 1 or more")
+    # the auto run's core distribution: a closure → FDT cable's block, a feeder's totals
+    attrs = {**(p.get("attributes") or {}), **await core_plan.plan(db, design, cat, a, b, fibres), **routing}
     cid = uuid.uuid4()
     await db.execute(text("""
         INSERT INTO net_cables (id, tenant_id, design_id, project_id, asset_code, cable_category, name, geom, fiber_count,
@@ -468,8 +497,10 @@ async def _draw_cable(db: AsyncSession, design: Design, tr: Tracker, p: dict[str
            "name": p.get("name") or None, "g": json.dumps({"type": "LineString", "coordinates": coords}),
            "fibres": fibres, "inst": p.get("installation_type") or "AERIAL", "method": method,
            "src": a.id if a else None, "dst": b.id if b else None, "life": LIFECYCLE,
-           "attrs": json.dumps(p.get("attributes") or {}), "by": getattr(actor, "id", None)})
+           "attrs": json.dumps(attrs), "by": getattr(actor, "id", None)})
     tr.made("net_cables", cid)
+    if cat == "CLOSURE_FDT":
+        await core_plan.refresh_feeders_of(db, design, tr, attrs.get("closure_name"))
     if cat in FEEDING_CABLES and a is not None and b is not None and a.id != b.id:
         await _feed_link(db, design, tr, a, b, cid, actor)
     length = (await db.execute(text("SELECT length_m::float8 FROM net_cables WHERE id = :id"), {"id": cid})).scalar_one()
@@ -483,7 +514,10 @@ async def _delete_cable(db: AsyncSession, design: Design, tr: Tracker, p: dict[s
     await tr.touch("net_cable_ducts", placed)
     await tr.touch("net_cables", [c.id])
     await tr.touch("net_connections", links)
+    closure = (await db.execute(text("SELECT attributes->>'closure_name' FROM net_cables WHERE id = :id"), {"id": c.id})).scalar()
     await db.execute(text("DELETE FROM net_cables WHERE id = :id"), {"id": c.id})
+    if c.cable_category == "CLOSURE_FDT":              # its core block is free again: the closure's feeders follow
+        await core_plan.refresh_feeders_of(db, design, tr, closure)
     return {"label": f"Delete {c.asset_code}"}
 
 
@@ -496,9 +530,13 @@ async def _edit_cable_geom(db: AsyncSession, design: Design, tr: Tracker, p: dic
     await tr.touch("net_cables", [c.id])
     method = "DIRECT" if c.cable_category == "DROP" and len(coords) == 2 else "MANUAL_GEOMETRY"
     await db.execute(text("""
-        UPDATE net_cables SET geom = ST_SetSRID(ST_GeomFromGeoJSON(:g), 4326), route_method = :m, updated_at = now()
+        UPDATE net_cables SET geom = ST_SetSRID(ST_GeomFromGeoJSON(:g), 4326), route_method = :m, updated_at = now(),
+               attributes = CASE WHEN CAST(:hand AS text) IS NULL THEN attributes
+                                 ELSE attributes - 'route_mode' - 'route_via'
+                                      || jsonb_build_object('hand_drawn', CAST(:hand AS text)) END
         WHERE id = :id
-    """), {"g": json.dumps({"type": "LineString", "coordinates": coords}), "m": method, "id": c.id})
+    """), {"g": json.dumps({"type": "LineString", "coordinates": coords}), "m": method, "id": c.id,
+           "hand": "redrawn" if method == "MANUAL_GEOMETRY" else None})
     return {"label": f"Redraw {c.asset_code}"}
 
 
@@ -518,7 +556,7 @@ async def _split_cable(db: AsyncSession, design: Design, tr: Tracker, p: dict[st
         """), {"f": f, "id": c.id})).one()
         added = await _add_asset(db, design, tr, {"asset_type": p["insert_asset_type"], "lng": cut[0], "lat": cut[1]}, actor)
         new_asset = uuid.UUID(added["asset_id"])
-    code = (await next_codes(db, design.tenant_id, "cable", c.cable_category))[0]
+    code = await device_codes.next_code(db, design, "cable", c.cable_category)
     bid = uuid.uuid4()
     await db.execute(text("""
         INSERT INTO net_cables (id, tenant_id, design_id, project_id, asset_code, cable_category, geom, fiber_count,
@@ -546,8 +584,9 @@ async def _extend_cable(db: AsyncSession, design: Design, tr: Tracker, p: dict[s
         d1 = (coords[-1][0] - t_lng) ** 2 + (coords[-1][1] - t_lat) ** 2
         end = "start" if d0 < d1 else "end"
     tip = coords[0] if end == "start" else coords[-1]
-    if (p.get("route") or "road") == "road":
-        seg = await _road_line(db, design, (tip[0], tip[1]), (t_lng, t_lat))
+    mode = p.get("route") or "road"
+    if mode in ("road", "pole"):
+        seg = await _road_line(db, design, (tip[0], tip[1]), (t_lng, t_lat), mode)
     else:
         seg = [tip, [t_lng, t_lat]]
     merged = _dedupe(list(reversed(seg)) + coords[1:] if end == "start" else coords[:-1] + seg)
@@ -555,10 +594,12 @@ async def _extend_cable(db: AsyncSession, design: Design, tr: Tracker, p: dict[s
     ref = "source_asset_id" if end == "start" else "dest_asset_id"
     await db.execute(text(f"""
         UPDATE net_cables SET geom = ST_SetSRID(ST_GeomFromGeoJSON(:g), 4326), {ref} = :a, updated_at = now(),
-               route_method = CASE WHEN :road THEN route_method ELSE 'MANUAL_GEOMETRY' END
+               route_method = CASE WHEN :road THEN route_method ELSE 'MANUAL_GEOMETRY' END,
+               attributes = CASE WHEN :road OR route_method <> 'ROAD_GRAPH' THEN attributes
+                                 ELSE attributes - 'route_mode' - 'route_via' || '{{"hand_drawn": "own_path"}}'::jsonb END
         WHERE id = :id
     """), {"g": json.dumps({"type": "LineString", "coordinates": merged}), "a": target.id if target else None,
-           "road": (p.get("route") or "road") == "road", "id": c.id})
+           "road": mode in ("road", "pole"), "id": c.id})
     if target is not None and c.cable_category in FEEDING_CABLES:
         other = c.dest_asset_id if end == "start" else c.source_asset_id
         if other:
@@ -605,7 +646,9 @@ async def _disconnect(db: AsyncSession, design: Design, tr: Tracker, p: dict[str
     if row is None:
         raise _bad("No such connection in this design", status.HTTP_404_NOT_FOUND)
     await tr.touch("net_connections", [row.id])
+    dest = (await db.execute(text("SELECT dest_asset_id FROM net_connections WHERE id = :id"), {"id": row.id})).scalar()
     await db.execute(text("DELETE FROM net_connections WHERE id = :id"), {"id": row.id})
+    await cascade_rules.restamp(db, design, tr, [dest])
     return {"label": "Disconnect"}
 
 

@@ -20,7 +20,8 @@ describe('CableCard', () => {
   it('shows the name, type and length, then Edit and Delete as icons', () => {
     card();
     const menu = screen.getByRole('menu', { name: 'Cable B2B-0017' });
-    expect(menu).toHaveTextContent('Name');
+    expect(menu).toHaveTextContent('NameB2B-0017');
+    expect(menu).not.toHaveTextContent('Code');                        // the name is the code: said once
     expect(menu).toHaveTextContent('Box to box');
     expect(menu).toHaveTextContent('43 m');
     expect(screen.getByRole('menuitem', { name: 'Edit' })).toHaveFocus();
@@ -31,7 +32,8 @@ describe('CableCard', () => {
   it('uses the cable name when it has one, and a dash for an unknown length', () => {
     card({ cable: { ...CABLE, name: 'Lot 2 spine', length_m: null } });
     const menu = screen.getByRole('menu');
-    expect(menu).toHaveTextContent('Lot 2 spine');
+    expect(menu).toHaveTextContent('NameLot 2 spine');
+    expect(menu).toHaveTextContent('CodeB2B-0017');
     expect(menu).toHaveTextContent('—');
   });
 

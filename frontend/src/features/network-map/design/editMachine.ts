@@ -13,9 +13,13 @@
 //   move     click a device, then where it goes          → MOVE_ASSET
 //   delete   click a device or cable                     → DELETE_ASSET / DELETE_CABLE
 //   cable    click the start, then lay the line point by point (as in
-//            Google Earth): a spot or a pole adds a bend, a box (FAT, FDT,
-//            closure…) ends it there; double-click / Enter / Finish ends it
-//            at the last point                              → DRAW_CABLE (+ via)
+//            Google Earth): every click adds a point — a spot, a pole, a
+//            device. Double-click / Enter / Finish ends it at the last point;
+//            when that point is a device (not a pole: a cable passes a pole,
+//            it never ends on one) the cable connects to it. Named after its
+//            ends, "FAT-01A-001 to FAT-01A-002"             → DRAW_CABLE (+ via, name)
+//            A box-to-box cable joins two boxes: a click on the second box
+//            ends it there at once (no double-click)
 //            Undo / redo point (Ctrl+Z / Ctrl+Y, Backspace) takes the last
 //            point back or puts it again, here and in redraw / measure
 //   connect  click the feeding device, then the fed one  → CONNECT
@@ -32,7 +36,8 @@ import type { DesignCableEnd, DesignOperationBody, DesignSnapKind, NetAssetType,
 
 export type EditTool = 'select' | 'pan' | 'measure' | 'add' | 'move' | 'delete' | 'cable' | 'connect' | 'split' | 'extend' | 'redraw'
   | 'duct' | 'mount' | 'ducts';
-export type RouteMode = 'road' | 'straight';
+/** How a cable runs: along the roads, hung pole to pole (the auto design's aerial hop), or the user's own path */
+export type RouteMode = 'road' | 'pole' | 'straight';
 
 export type EditTarget =
   | { kind: 'asset'; id: string; code: string; assetType: string; lng: number; lat: number; live?: boolean }
@@ -46,10 +51,17 @@ export interface EditState {
   /** add: the asset type; cable: the cable category; split: a device to place at the cut (or null) */
   subtype: string | null;
   route:   RouteMode;
+  /** the user's last choice of how cables run: kept from one cable to the next */
+  choice?: RouteMode;
   picks:   EditTarget[];
   points:  [number, number][];
   /** points taken back with Undo point, newest last: Redo point puts them again */
   redo:    [number, number][];
+  /** cable: the device (or customer) each point was laid on, by its spot — the end it connects to and names */
+  pins?:   Record<string, EditTarget>;
+  /** redraw (node editing): the cable's line as it was before each node edit, newest last, and the edits undone */
+  past?:   [number, number][][];
+  future?: [number, number][][];
 }
 
 export type EditEvent =
@@ -58,6 +70,9 @@ export type EditEvent =
   | { type: 'FINISH' }
   | { type: 'CANCEL' }
   | { type: 'ROUTE'; route: RouteMode }
+  /** redraw: the cable's current line loaded as nodes (record: false), or a node moved, added or deleted */
+  | { type: 'SET_POINTS'; points: [number, number][]; record?: boolean }
+  | { type: 'DELETE_NODE'; index: number }
   | { type: 'UNDO_POINT' }
   | { type: 'REDO_POINT' }
   | { type: 'DONE' };
@@ -87,10 +102,31 @@ export function cableEnd(t: EditTarget): DesignCableEnd {
   return t.kind === 'asset' ? { asset_id: t.id } : { lng: t.lng, lat: t.lat };
 }
 
-/** Structures a cable passes along (a bend on them), not into: clicking one mid-cable adds a point */
+/** Trunk cables: their cores are asked for as the type is picked (CorePrompt) and shared out as the auto run does */
+export const TRUNK_CABLES: readonly string[] = ['FEEDER', 'PICKUP', 'CLOSURE_FDT', 'DISTRIBUTION', 'INTERNAL'];
+
+/** Structures a cable passes along (a bend on them), never ends on: clicking one adds a point */
 export const PASS_THROUGH: readonly string[] = ['POLE', 'HANDHOLE', 'MANHOLE'];
 
-const clear = (s: EditState): EditState => ({ ...s, picks: [], points: [], redo: [] });
+/** A cable starting on a pole starts at the pole's spot, not connected to it */
+function cableStart(t: EditTarget): EditTarget {
+  return t.kind === 'asset' && PASS_THROUGH.includes(t.assetType) ? { kind: 'point', lng: t.lng, lat: t.lat } : t;
+}
+
+const clear = (s: EditState): EditState => ({ ...s, picks: [], points: [], redo: [], pins: {} });
+
+const spot = (p: [number, number]) => `${p[0].toFixed(9)},${p[1].toFixed(9)}`;
+
+/** What a cable end is called in its name: a device's code, a customer's; a bare spot has none */
+function endLabel(t: EditTarget | undefined): string | null {
+  if (!t) return null;
+  if (t.kind === 'asset') return t.code;
+  if (t.kind === 'point' && t.snappedTo && !t.snappedTo.startsWith('beside ')) return t.snappedTo;
+  return null;
+}
+
+/** A device a cable can end on: not a pole, handhole or manhole (it passes those) */
+const endsOn = (t: EditTarget) => t.kind === 'asset' && !PASS_THROUGH.includes(t.assetType);
 
 /** The line being laid point by point: a cable from its start, a redraw, a measurement */
 export function pathOf(s: EditState): [number, number][] {
@@ -106,6 +142,28 @@ export function drawingPath(s: EditState): boolean {
   return s.tool === 'measure' && (s.points.length > 0 || s.redo.length > 0);
 }
 
+/** The redraw tool is editing a cable's nodes (its line is loaded) */
+export function nodeEditing(s: EditState): boolean {
+  return s.tool === 'redraw' && s.picks[0]?.kind === 'cable' && s.points.length >= 2;
+}
+
+/** The line with p added as a node on its nearest leg (never before the start or after the end) */
+export function insertNode(points: [number, number][], p: [number, number]): [number, number][] {
+  const k = Math.cos((p[1] * Math.PI) / 180);       // metres east-west shrink with latitude
+  let best = 0;
+  let bestD = Infinity;
+  for (let i = 0; i < points.length - 1; i++) {
+    const [ax, ay] = [points[i][0] * k, points[i][1]];
+    const [bx, by] = [points[i + 1][0] * k, points[i + 1][1]];
+    const [px, py] = [p[0] * k, p[1]];
+    const len = (bx - ax) ** 2 + (by - ay) ** 2;
+    const t = len ? Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / len)) : 0;
+    const dist = (ax + t * (bx - ax) - px) ** 2 + (ay + t * (by - ay) - py) ** 2;
+    if (dist < bestD) { bestD = dist; best = i; }
+  }
+  return [...points.slice(0, best + 1), p, ...points.slice(best + 1)];
+}
+
 /** A new point (not the same spot twice: a double-click lands two clicks there); it ends the redo list */
 function addPoint(s: EditState, p: [number, number]): Step {
   const last = s.points[s.points.length - 1];
@@ -113,12 +171,12 @@ function addPoint(s: EditState, p: [number, number]): Step {
   return { state: { ...s, points: [...s.points, p], redo: [] } };
 }
 
-/** Laid through points, the cable runs exactly through them (straight legs, as drawn); with none between,
- *  "Follow the roads" routes it along the roads */
-function drawCable(s: EditState, from: EditTarget, to: DesignCableEnd, via: [number, number][]): DesignOperationBody {
+/** The cable runs as chosen: along the roads or pole to pole (through the points laid on the way, each leg
+ *  routed), or as the user's own path (straight legs through the points, hand-drawn) */
+function drawCable(s: EditState, from: EditTarget, to: DesignCableEnd, via: [number, number][], name: string | null): DesignOperationBody {
   return {
-    op: 'DRAW_CABLE', cable_category: s.subtype ?? 'BOX_TO_BOX', route: via.length ? 'straight' : s.route, from: cableEnd(from), to,
-    ...(via.length ? { via } : {}), ...s.preset,
+    op: 'DRAW_CABLE', cable_category: s.subtype ?? 'BOX_TO_BOX', route: s.route, from: cableEnd(from), to,
+    ...(via.length ? { via } : {}), ...(name ? { name } : {}), ...s.preset,
   };
 }
 
@@ -126,14 +184,32 @@ export function reduce(s: EditState, e: EditEvent): Step {
   switch (e.type) {
     case 'TOOL': {
       const subtype = e.subtype ?? (e.tool === 'cable' ? 'BOX_TO_BOX' : e.tool === 'add' ? 'FAT' : null);
-      const route: RouteMode = e.tool === 'cable' && subtype === 'DROP' ? 'straight' : 'road';
-      return { state: { tool: e.tool, subtype, route, picks: e.start ? [e.start] : [], points: [], redo: [], ...(e.preset ? { preset: e.preset } : {}) } };
+      const chosen = s.choice ?? 'road';
+      const route: RouteMode = e.tool === 'cable' && subtype === 'DROP' ? 'straight'
+        : e.tool === 'cable' || e.tool === 'extend' ? chosen : chosen === 'pole' ? 'road' : chosen;
+      const start = e.start && e.tool === 'cable' ? cableStart(e.start) : e.start;
+      return { state: { tool: e.tool, subtype, route, choice: s.choice, picks: start ? [start] : [], points: [], redo: [], pins: {}, ...(e.preset ? { preset: e.preset } : {}) } };
     }
     case 'ROUTE':
-      return { state: { ...s, route: e.route } };
+      return { state: { ...s, route: e.route, choice: e.route } };
+    case 'SET_POINTS':
+      if (e.record === false) return { state: { ...s, points: e.points, redo: [], past: [], future: [] } };
+      return { state: { ...s, points: e.points, redo: [], past: [...(s.past ?? []), s.points], future: [] } };
+    case 'DELETE_NODE': {
+      // the two ends stay on their boxes; a line keeps at least its two ends
+      if (!nodeEditing(s) || e.index <= 0 || e.index >= s.points.length - 1) {
+        return { state: s, error: 'The ends stay on their boxes: delete a node between them' };
+      }
+      return reduce(s, { type: 'SET_POINTS', points: s.points.filter((_, i) => i !== e.index) });
+    }
     case 'DONE':
       return { state: clear(s) };
     case 'UNDO_POINT': {
+      if (nodeEditing(s)) {
+        const before = s.past?.[s.past.length - 1];
+        if (!before) return { state: s };
+        return { state: { ...s, points: before, past: s.past!.slice(0, -1), future: [...(s.future ?? []), s.points] } };
+      }
       if (s.points.length) {
         const last = s.points[s.points.length - 1];
         return { state: { ...s, points: s.points.slice(0, -1), redo: [...s.redo, last] } };
@@ -143,6 +219,11 @@ export function reduce(s: EditState, e: EditEvent): Step {
       return { state: s };
     }
     case 'REDO_POINT': {
+      if (nodeEditing(s)) {
+        const after = s.future?.[s.future.length - 1];
+        if (!after) return { state: s };
+        return { state: { ...s, points: after, future: s.future!.slice(0, -1), past: [...(s.past ?? []), s.points] } };
+      }
       if (!s.redo.length || !drawingPath(s)) return { state: s };
       const back = s.redo[s.redo.length - 1];
       return { state: { ...s, points: [...s.points, back], redo: s.redo.slice(0, -1) } };
@@ -151,9 +232,19 @@ export function reduce(s: EditState, e: EditEvent): Step {
       return { state: s.picks.length || s.points.length ? clear(s) : INITIAL };
     case 'FINISH':
       if (s.tool === 'cable' && s.picks[0]) {
+        const first = s.picks[0];
         const [last] = s.points.slice(-1);
-        if (!last) return { state: s, error: 'Click where the cable goes first: a spot, a pole or the device it ends on' };
-        return { state: s, op: drawCable(s, s.picks[0], { lng: last[0], lat: last[1] }, s.points.slice(0, -1)) };
+        if (!last) return { state: s, error: 'Click where the cable goes first, then double-click the device it ends on' };
+        // the last point laid on a device: the cable ends there, connected
+        const pin = s.pins?.[spot(last)];
+        const device = pin && endsOn(pin) ? pin : undefined;
+        if (device && first.kind === 'asset' && first.id === (device.kind === 'asset' ? device.id : '') && s.points.length === 1) {
+          return { state: s, error: 'The cable needs two different ends' };
+        }
+        const a = endLabel(first);
+        const b = endLabel(pin);
+        return { state: s, op: drawCable(s, first, device ? cableEnd(device) : { lng: last[0], lat: last[1] }, s.points.slice(0, -1),
+          a && b ? `${a} to ${b}` : null) };
       }
       if (s.tool === 'redraw' && s.picks[0]?.kind === 'cable') {
         if (s.points.length < 2) return { state: s, error: 'Place at least two points for the new line' };
@@ -192,13 +283,19 @@ function click(s: EditState, t: EditTarget): Step {
       return { state: s, error: 'Click a device or cable of this design to delete' };
     case 'cable':
       if (t.kind === 'cable') return { state: s, error: 'Start and end on a device or an empty spot, not on a cable' };
-      if (!first) return { state: { ...s, picks: [t], points: [], redo: [] } };
-      // a box ends the cable; a spot or a pole is a bend on the way
-      if (t.kind === 'asset' && !PASS_THROUGH.includes(t.assetType)) {
-        if (first.kind === 'asset' && first.id === t.id && !s.points.length) return { state: s, error: 'The cable needs two different ends' };
-        return { state: s, op: drawCable(s, first, cableEnd(t), s.points) };
+      if (!first) return { state: { ...s, picks: [cableStart(t)], points: [], redo: [], pins: {} } };
+      // A box-to-box cable joins two boxes: clicking the second one ends it there at once, connected
+      if (s.subtype === 'BOX_TO_BOX' && endsOn(t) && !(first.kind === 'asset' && t.kind === 'asset' && first.id === t.id)) {
+        const a = endLabel(first);
+        return { state: s, op: drawCable(s, first, cableEnd(t), s.points, a ? `${a} to ${endLabel(t)}` : null) };
       }
-      return addPoint(s, [t.lng, t.lat]);
+      // every click lays a point; one on a device (or a customer) is remembered: finishing there connects / names it
+      {
+        const step = addPoint(s, [t.lng, t.lat]);
+        // a pole is only a point on the way: it is not remembered, so it never ends, connects or names the cable
+        if (step.state === s || !(endsOn(t) || (t.kind === 'point' && endLabel(t)))) return step;
+        return { state: { ...step.state, pins: { ...s.pins, [spot([t.lng, t.lat])]: t } } };
+      }
     case 'connect':
       if (t.kind !== 'asset') return { state: s, error: 'Click a device' };
       if (!first) return { state: { ...s, picks: [t] } };
@@ -218,8 +315,9 @@ function click(s: EditState, t: EditTarget): Step {
     case 'redraw':
       if (!first) {
         if (t.kind !== 'cable') return { state: s, error: 'Click the cable to redraw' };
-        return { state: { ...s, picks: [t], points: [], redo: [] } };
+        return { state: { ...s, picks: [t], points: [], redo: [], past: [], future: [] } };
       }
+      if (s.points.length >= 2) return reduce(s, { type: 'SET_POINTS', points: insertNode(s.points, [t.lng, t.lat]) });
       return addPoint(s, [t.lng, t.lat]);
     case 'duct':
       if (t.kind !== 'asset' || !DUCT_ENDS.includes(t.assetType)) {
@@ -262,18 +360,23 @@ export function hint(s: EditState): string {
     case 'cable': {
       const name = CABLE_NAME[s.subtype ?? ''] ?? 'cable';
       if (!first) return `Click where the ${name} cable starts: a device or a spot.`;
-      const how = s.route === 'road' ? ' Straight to a box, it follows the roads.' : '';
+      const how = s.route === 'road' ? ' It follows the roads, through any points you click.'
+        : s.route === 'pole' ? ' It hops pole to pole, through any points you click.' : ' It runs exactly as you click it.';
+      if (s.subtype === 'BOX_TO_BOX') {
+        return `${s.points.length ? `${s.points.length} ${s.points.length === 1 ? 'point' : 'points'}. ` : ''}Click spots or poles on the way; click the box it goes to and it ends there, connected.${how}`;
+      }
       return s.points.length
-        ? `${s.points.length} ${s.points.length === 1 ? 'point' : 'points'}. Click to add a bend; click a box to end there, or double-click / Enter to end here.`
-        : `Click the next point (a spot or a pole), or the box the ${name} cable ends on.${how}`;
+        ? `${s.points.length} ${s.points.length === 1 ? 'point' : 'points'}. Click to add a point; double-click the device the ${name} cable ends on to connect it (or Enter to end at the last point).`
+        : `Click the next point (a spot, a pole, a device). Double-click the device it ends on to connect.${how}`;
     }
     case 'connect': return first ? `Click the device ${first.kind === 'asset' ? first.code : ''} feeds.` : 'Click the device that feeds.';
     case 'split': return s.subtype ? `Click a cable to cut it and place a ${s.subtype.toLowerCase()} there.` : 'Click a cable where to cut it.';
     case 'extend': return first ? 'Click the new end: a device or a spot.' : 'Click the cable to extend.';
     case 'redraw':
-      return !first ? 'Click the cable to redraw.'
-        : s.points.length < 2 ? 'Click the points of the new line, in order.'
-        : `${s.points.length} points. Press Enter or Finish to save the line.`;
+      return !first ? 'Click the cable to edit.'
+        : s.points.length < 2 ? 'Loading the line…'
+        : `${s.points.length} nodes. Drag a node to move it; drag or click ◦ between nodes (or click the map) to add one; `
+          + 'right-click a node to delete it. The ends stay on their boxes. Enter saves, Esc cancels.';
     case 'duct':
       return first ? 'Click the structure where the duct ends.' : 'Click the chamber, handhole, cabinet or pole where the duct starts.';
     case 'mount':

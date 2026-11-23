@@ -61,6 +61,8 @@ class EngineContext:
     _back: pyproj.Transformer
     _road_index: QgsSpatialIndex
     _router: Any = None
+    _pole_router: Any = None
+    _pole_key: Any = None
 
     def to_utm(self, lng: float, lat: float) -> QgsPointXY:
         x, y = self._fwd.transform(lng, lat)
@@ -82,6 +84,28 @@ class EngineContext:
             from app.modules.fttx_designer.engine.spatial_utils import DistanceCalculator
             self._router = CableRouter(self.layers["road"], DistanceCalculator(self.crs))
         return self._router
+
+    def pole_router(self, poles: list[QgsPointXY]):
+        """The auto design's pole-to-pole router (support graph over these poles, the
+        design's roads and buildings), rebuilt only when the set of poles changes.
+        Call under ENGINE_LOCK."""
+        key = tuple(sorted((round(p.x(), 2), round(p.y(), 2)) for p in poles))
+        if self._pole_router is None or key != self._pole_key:
+            from app.modules.fttx_designer.engine.cable_routing import CableRouter
+            from app.modules.fttx_designer.engine.domain import PoleStructure
+            from app.modules.fttx_designer.engine.perf_logger import PerformanceLogger
+            from app.modules.fttx_designer.engine.spatial_utils import DistanceCalculator, SpatialIndexManager
+            from app.modules.fttx_designer.engine.topology import process_roads
+            dist = DistanceCalculator(self.crs)
+            roads, topo = process_roads(self.layers["road"], SpatialIndexManager(), PerformanceLogger(), dist_calc=dist)
+            router = CableRouter(self.layers["road"], dist, roads=roads, topology_engine=topo)
+            router.b2b_routing_mode = "pole_to_pole"
+            building = self.layers.get("building")
+            router.set_building_footprints([f.geometry() for f in building.getFeatures()] if building is not None else [])
+            router.build_support_graph([PoleStructure(id=i, geometry=p, name=f"P{i}") for i, p in enumerate(poles)],
+                                       roads, max_junction_span_m=float(getattr(self.config, "pole_max_spacing_m", 60.0)))
+            self._pole_router, self._pole_key = router, key
+        return self._pole_router
 
 
 async def inputs_revision(db: AsyncSession, design_id: uuid.UUID) -> str:

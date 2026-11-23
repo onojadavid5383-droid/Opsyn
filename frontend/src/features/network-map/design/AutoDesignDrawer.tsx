@@ -11,11 +11,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
-import { CheckCircle2, CircleAlert, Download, Square, X } from 'lucide-react';
+import { ArrowRight, CheckCircle2, CircleAlert, Download, House, MapPinned, Route, Square, UtilityPole, X } from 'lucide-react';
 import type { Design, DesignGenerateStatus, DesignSummary } from '@shared';
 import { FttxConfigFields } from '../../../components/fttx/FttxConfigFields';
 import { malformedOpticalSettings, settingsFromConfig, settingsToConfig } from '../../../components/fttx/fttxSettings';
 import { OpticalSettingsRecovery } from '../../../components/fttx/OpticalSettingsRecovery';
+import { Button } from '../../../components/ui/Button';
 import { designError, isEditable } from './designFormat';
 import { RUN_ACTIVE, useCancelGenerate, useGenerate, useImportRun, useImportableRuns } from './designQueries';
 import d from './Design.module.css';
@@ -36,7 +37,7 @@ function ago(iso: string | null): string {
   try { return formatDistanceToNow(new Date(iso), { addSuffix: true }); } catch { return iso; }
 }
 
-function RunProgress({ status, onCancel, cancelling }: { status: DesignGenerateStatus; onCancel: () => void; cancelling: boolean }) {
+function RunProgress({ status, onCancel, cancelling, onIssues }: { status: DesignGenerateStatus; onCancel: () => void; cancelling: boolean; onIssues: () => void }) {
   if (RUN_ACTIVE.includes(status.status)) {
     return (
       <section className={d.runBox} aria-live="polite" aria-label="Auto design progress">
@@ -69,14 +70,17 @@ function RunProgress({ status, onCancel, cancelling }: { status: DesignGenerateS
           {status.design_version ? `Version ${status.design_version.version_no} designed` : 'Designed'} {ago(status.completed_at)}
         </p>
         {applied && (
-          <p className={d.runMsg}>
+          <p className={d.runTotals}>
             {Object.entries(applied.counts).map(([k, n]) => counted(k, n)).join(' · ')}
           </p>
         )}
         {applied && (
-          <p className={d.runMsg}>
-            Checked: {applied.validation.errors} {applied.validation.errors === 1 ? 'error' : 'errors'}, {applied.validation.warnings} {applied.validation.warnings === 1 ? 'warning' : 'warnings'}.
-          </p>
+          <div className={d.runValidation}>
+            <p className={d.runMsg} data-tone={applied.validation.errors ? 'bad' : applied.validation.warnings ? 'warning' : 'ok'}>
+              Checked: {applied.validation.errors} {applied.validation.errors === 1 ? 'error' : 'errors'}, {applied.validation.warnings} {applied.validation.warnings === 1 ? 'warning' : 'warnings'}.
+            </p>
+            <Button variant="ghost" size="sm" rightIcon={<ArrowRight size={14} aria-hidden />} onClick={onIssues}>See the issues</Button>
+          </div>
         )}
         {applied?.warnings?.length ? (
           <ul className={d.runNotes}>{applied.warnings.slice(0, 4).map(w => <li key={w}>{w}</li>)}</ul>
@@ -162,7 +166,7 @@ export function AutoDesignDrawer({ design, summary, status, onClose, onIssues }:
         <button type="button" className={d.closeBtn} onClick={onClose} aria-label="Close auto design"><X size={18} aria-hidden /></button>
       </header>
       <div className={d.drawerBody} ref={body}>
-        {status && <RunProgress status={status} onCancel={() => cancel.mutate()} cancelling={cancel.isPending || cancel.isSuccess} />}
+        {status && <RunProgress status={status} onCancel={() => cancel.mutate()} cancelling={cancel.isPending || cancel.isSuccess} onIssues={onIssues} />}
         {hasB2bLengthFailure && (
           <button type="button" className={d.ghostBtn}
             disabled={!!blocked || running || generate.isPending || opticalBroken}
@@ -171,9 +175,6 @@ export function AutoDesignDrawer({ design, summary, status, onClose, onIssues }:
           </button>
         )}
         {cancel.isError && <p className={d.err} role="alert">{designError(cancel.error, 'The auto design could not be cancelled.')}</p>}
-        {status?.status === 'completed' && status.result_summary?.design && (
-          <button type="button" className={d.ghostBtn} onClick={onIssues} style={{ alignSelf: 'flex-start' }}>See the issues</button>
-        )}
         {generate.data?.notes?.length ? (
           <ul className={d.runNotes} aria-label="What the engine was given">{generate.data.notes.map(n => <li key={n}>{n}</li>)}</ul>
         ) : null}
@@ -181,12 +182,12 @@ export function AutoDesignDrawer({ design, summary, status, onClose, onIssues }:
         <section className={d.boqGroup} aria-labelledby="ad-input">
           <h3 id="ad-input">Input summary</h3>
           <ul className={d.checkList}>
-            <li data-ok={roads > 0}>{roads.toLocaleString('en-GB')} road segments</li>
-            <li data-ok={homepasses > 0}>{homepasses.toLocaleString('en-GB')} homepasses{summary ? `, ${summary.customers.toLocaleString('en-GB')} customers` : ''}</li>
-            <li data-ok={!!design.boundary}>
-              {design.boundary ? 'Design boundary' : 'All homepasses'}
+            <li data-ok={roads > 0}><Route size={16} aria-hidden /><span>{roads.toLocaleString('en-GB')} road segments</span></li>
+            <li data-ok={homepasses > 0}><House size={16} aria-hidden /><span>{homepasses.toLocaleString('en-GB')} homepasses{summary ? `, ${summary.customers.toLocaleString('en-GB')} customers` : ''}</span></li>
+            <li>
+              <MapPinned size={16} aria-hidden /><span>{design.boundary ? 'Design boundary' : 'All homepasses'}</span>
             </li>
-            <li data-ok>{(design.input_counts.pole ?? 0) + (design.input_counts.existing_structure ?? 0)} poles and structures</li>
+            <li><UtilityPole size={16} aria-hidden /><span>{(design.input_counts.pole ?? 0) + (design.input_counts.existing_structure ?? 0)} poles and structures</span></li>
           </ul>
         </section>
 
@@ -217,11 +218,11 @@ export function AutoDesignDrawer({ design, summary, status, onClose, onIssues }:
             </div>
           </div>
         ) : (
-          <button type="button" className={d.solidBtn} style={{ alignSelf: 'flex-start' }}
+          <Button type="button" variant="primary" className={d.autoRunAction}
             disabled={!!blocked || running || generate.isPending || opticalBroken}
             onClick={() => (hasContent ? setConfirming({ kind: 'run' }) : run(false))}>
             {generate.isPending ? 'Starting…' : running ? 'Designing…' : hasContent ? 'Redesign automatically' : 'Design automatically'}
-          </button>
+          </Button>
         )}
         {generate.isError && <p className={d.err} role="alert">{designError(generate.error, 'The auto design could not start.')}</p>}
 

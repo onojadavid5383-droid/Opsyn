@@ -185,6 +185,14 @@ export default function ProjectDetailPage() {
 
             <h1 style={{ fontSize: 18, fontWeight: 800, color: 'var(--color-text-primary)', margin: 0, letterSpacing: '-.02em' }}>
               {project.name}
+              {project.abbreviation && (
+                <span aria-label={`Abbreviation ${project.abbreviation}${project.abbreviation_released ? ' (freed after handover)' : ''}`}
+                  title={project.abbreviation_released ? 'Freed after handover; kept as history' : "Identifies this project's devices"}
+                  style={{ marginLeft: 8, fontFamily: 'var(--font-mono)', fontSize: 12, fontWeight: 700, color: 'var(--color-text-muted)',
+                           textDecoration: project.abbreviation_released ? 'line-through' : undefined }}>
+                  ({project.abbreviation})
+                </span>
+              )}
             </h1>
             {project.description && (
               <p style={{ fontSize: 12, color: 'var(--color-text-muted)', margin: '4px 0 0', lineHeight: 1.5 }}>

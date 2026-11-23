@@ -74,6 +74,9 @@ def tile_params(tenant_id, z: int, x: int, y: int) -> dict:
     }
 
 
+# Chunk 6.5 (measured at 5M features): each table's bbox filter is the envelope EXPRESSION itself, not the bounds
+# CTE's column. Joined from the CTE, the planner couldn't estimate it and scanned the whole tenant (3M assets, 1.6M
+# cables) for every tile, seconds per tile; as an expression it is a GiST index condition.
 # The envelope is widened by the buffer margin so features just outside the
 # tile still draw their overlap (labels, line caps) without seams.
 TILE_SQL = f"""
@@ -121,7 +124,7 @@ assets AS (
       AND a.lifecycle_status = ANY(:live)
       AND a.asset_type = ANY(:asset_types)
       AND (a.parent_id IS NULL OR :show_contained)
-      AND a.geom && b.env_4326
+      AND a.geom && ST_Transform(ST_TileEnvelope(:z, :x, :y, margin => :margin), 4326)   -- an index condition (6.5)
 ),
 cables AS (
     SELECT ST_AsMVTGeom(ST_Transform(c.geom, 3857), b.env_3857, :extent, :buffer, true) AS geom,
@@ -140,7 +143,7 @@ cables AS (
       AND (c.lifecycle_status = ANY(:live) OR
            (c.lifecycle_status = 'PLANNED' AND c.attributes->'map_placeholder' = 'true'::jsonb))
       AND c.cable_category = ANY(:cable_categories)
-      AND c.geom && b.env_4326
+      AND c.geom && ST_Transform(ST_TileEnvelope(:z, :x, :y, margin => :margin), 4326)   -- an index condition (6.5)
 ),
 ducts AS (
     SELECT ST_AsMVTGeom(ST_Transform(u.geom, 3857), b.env_3857, :extent, :buffer, true) AS geom,
@@ -159,7 +162,7 @@ ducts AS (
       AND u.deleted_at IS NULL
       AND u.design_id IS NULL
       AND u.lifecycle_status = ANY(:live)
-      AND u.geom && b.env_4326
+      AND u.geom && ST_Transform(ST_TileEnvelope(:z, :x, :y, margin => :margin), 4326)   -- an index condition (6.5)
 )
 SELECT
     coalesce((SELECT ST_AsMVT(assets, '{ASSETS_SOURCE_LAYER}', :extent, 'geom') FROM assets WHERE geom IS NOT NULL), ''::bytea)

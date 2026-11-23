@@ -193,7 +193,11 @@ async def test_attrs_split_extend_redraw_connect(db, design):
     with pytest.raises(HTTPException) as exc:
         await op(db, design, op="CONNECT", source_id=IDS["fdt"], dest_id=IDS["fat_a"])
     assert exc.value.status_code == 409
-    await op(db, design, op="CONNECT", source_id=IDS["fdt"], dest_id=IDS["fat_b"])
+    # fat_b is fed down the chain by fat_a: a second feed straight from the FDT is refused (cascade_rules.py)
+    with pytest.raises(HTTPException) as exc:
+        await op(db, design, op="CONNECT", source_id=IDS["fdt"], dest_id=IDS["fat_b"])
+    assert exc.value.status_code == 409 and "already fed by" in exc.value.detail
+    await op(db, design, op="CONNECT", source_id=IDS["fdt"], dest_id=IDS["fat_b"], connection_type="SPLICE")
     await op(db, design, op="DISCONNECT", source_id=IDS["fdt"], dest_id=IDS["fat_b"])
 
 
@@ -281,3 +285,42 @@ async def test_draw_a_cable_through_bend_points(db, design):
         await op(db, design, op="DRAW_CABLE", cable_category="BOX_TO_BOX", route="straight", to=end, via=[[X0]],
                  **{"from": start})
     assert "via must be" in exc.value.detail
+
+
+async def test_closure_cables_share_out_cores_like_the_auto_run(db, design):
+    """A closure → FDT cable takes the closure's next core block; a feeder carries the FDTs' cores; undo restores it."""
+    async def add(t, dx, **kw):
+        r = await op(db, design, op="ADD_ASSET", asset_type=t, lng=X0 + dx, lat=Y0 + 2 * D - 0.00005, **kw)
+        return r["operation"]["asset_id"]
+    closure = await add("CLOSURE", 0.0004)
+    fdt_a, fdt_b, fdt_c = await add("FDT", 0.0010), await add("FDT", 0.0014), await add("FDT", 0.0018)
+
+    async def attrs(cid):
+        return (await db.execute(text("SELECT attributes FROM net_cables WHERE id = :id"), {"id": uuid.UUID(cid)})).scalar_one()
+
+    feeder = (await op(db, design, op="DRAW_CABLE", cable_category="FEEDER", route="straight", fiber_count=24,
+                       to={"asset_id": closure}, **{"from": {"lng": X0, "lat": Y0 + 2 * D}}))["operation"]["cable_id"]
+    cables = []
+    for fdt in (fdt_a, fdt_b, fdt_c):
+        r = await op(db, design, op="DRAW_CABLE", cable_category="CLOSURE_FDT", route="straight", fiber_count=24,
+                     to={"asset_id": fdt}, **{"from": {"asset_id": closure}})
+        cables.append(await attrs(r["operation"]["cable_id"]))
+    # the engine's stride: blocks of 2 (Single-PON), four to an 8-core group, in 12-core buffers
+    assert [c["core_block"] for c in cables] == [0, 1, 2]
+    assert (cables[0]["buffer_color_active"], cables[0]["core_number_active"], cables[0]["core_color_active"]) == ("Blue", 1, "Blue")
+    assert (cables[1]["core_number_active"], cables[1]["core_number_redundant"]) == (3, 4)
+    assert cables[2]["cores_per_fdt"] == 2 and (cables[2]["core_number_active"], cables[2]["core_number_redundant"]) == (5, 6)
+    assert cables[0]["cable_type"] == "24C"
+    f = await attrs(feeder)
+    assert (f["active_core"], f["redundant_core"], f["total_core"], f["core_shortfall"]) == (3, 3, 6, 0)
+    assert "FDT" in f["fdt_core_map"] and "Blue-1(Blue) active" in f["fdt_core_map"]
+    # undo the third FDT's cable: the feeder goes back
+    await operations.undo(db, TENANT, CALLER, design)
+    assert (await attrs(feeder))["total_core"] == 4
+    # a full feed is refused, nothing drawn
+    with pytest.raises(HTTPException) as exc:
+        for _ in range(12):
+            extra = await add("FDT", 0.0020)
+            await op(db, design, op="DRAW_CABLE", cable_category="CLOSURE_FDT", route="straight", fiber_count=24,
+                     to={"asset_id": extra}, **{"from": {"asset_id": closure}})
+    assert "no 2 free cores" in exc.value.detail

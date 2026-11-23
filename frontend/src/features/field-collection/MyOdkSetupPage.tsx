@@ -41,7 +41,7 @@ export default function MyOdkSetupPage() {
           <h2>Connection {row.profile_id}</h2>
           {row.state === 'ACTIVE' ? <>
             <p>Your ODK App User is active.</p>
-            <Button onClick={() => { setSaved(false); setShowing(row); }}>Show my setup code</Button>
+            <Button variant="primary" onClick={() => { setSaved(false); setShowing(row); }}>Show my setup code</Button>
             <Button variant="secondary" onClick={() => { save.reset(); setSaved(false); setSaving(row); }}>Save code image for this phone</Button>
           </> : row.state === 'PROVISIONING' ? <p>Your coordinator is still creating your ODK App User. Check back shortly.</p>
             : <p>Access for your previous ODK App User is being revoked. Your coordinator will give you a new setup.</p>}

@@ -1,6 +1,6 @@
 // Stable colours for individual toolbar choices, independent of selection state.
 const KEYS = [
-  '1x2 FDT', '1x2 dual FDT', '1x4 FDT', '1x4 dual FDT', '1x8 FAT', '1x9 FAT', '1x16',
+  '1x2 FDT', '1x2 dual FDT', '1x4 FDT', '1x4 dual FDT', '1x8 FAT', '1x9 FAT', '1x16 FAT',
   'POP', 'SITE', 'OLT', 'ROOM', 'RACK', 'ROUTER', 'SWITCH', 'WDM', 'ODF',
   'CABINET', 'FDT', 'FAT', 'SPLITTER', 'CLOSURE', 'ENCLOSURE', 'POLE', 'MANHOLE', 'HANDHOLE', 'ONU', 'CUSTOMER_ENDPOINT',
   'BOX_TO_BOX', 'DROP', 'FEEDER', 'PICKUP', 'CLOSURE_FDT', 'DISTRIBUTION', 'INTERNAL',

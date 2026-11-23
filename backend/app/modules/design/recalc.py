@@ -4,9 +4,11 @@
 #
 # After an edit, only what it affects is recomputed — never a re-cluster:
 #   reroute()   the cables of moved devices:
-#                 ROAD_GRAPH  routed again along the design's roads (the
-#                             engine's CableRouter, via routing_service)
-#                             between the devices they join
+#                 ROAD_GRAPH  routed again the way they were drawn (the
+#                             engine's CableRouter, via routing_service):
+#                             along the roads or hung pole to pole
+#                             (attributes.route_mode), through the points
+#                             they were laid through (route_via)
 #                 DIRECT      a drop: straight again from its FAT to the
 #                             same customer point (a customer out of reach
 #                             shows up as DROP_TOO_LONG, not re-assigned)
@@ -36,10 +38,10 @@ from app.modules.design import boq_service, validation_service
 
 async def reroute(db: AsyncSession, design: Any, tr: Any, asset_ids: list[uuid.UUID]) -> list[dict[str, Any]]:
     """Recompute the lines of every cable attached to these devices. → one entry per cable."""
-    from app.modules.design.operations import _dedupe, _road_line   # shared with the operations
+    from app.modules.design.operations import _dedupe, routed_line   # shared with the operations
 
     cables = (await db.execute(text("""
-        SELECT c.id, c.asset_code, c.cable_category, c.route_method, c.length_m::float8 AS before_m,
+        SELECT c.id, c.asset_code, c.cable_category, c.route_method, c.length_m::float8 AS before_m, c.attributes,
                ST_AsGeoJSON(c.geom, 9) AS g,
                ST_X(s.geom) AS sx, ST_Y(s.geom) AS sy, ST_X(t.geom) AS tx, ST_Y(t.geom) AS ty
         FROM net_cables c
@@ -55,22 +57,29 @@ async def reroute(db: AsyncSession, design: Any, tr: Any, asset_ids: list[uuid.U
         coords = json.loads(c.g)["coordinates"]
         a = [c.sx, c.sy] if c.sx is not None else coords[0]
         b = [c.tx, c.ty] if c.tx is not None else coords[-1]
-        how, note = c.route_method, None
+        how, note, hand = c.route_method, None, None
+        attrs = c.attributes or {}
         if c.route_method == "ROAD_GRAPH":
+            # routed again the way it was drawn: along the roads or the pole line, through its points
+            mode = "pole" if attrs.get("route_mode") == "pole" else "road"
+            via = [(v[0], v[1]) for v in attrs.get("route_via") or [] if isinstance(v, list) and len(v) >= 2]
             try:
-                line = await _road_line(db, design, (a[0], a[1]), (b[0], b[1]))
+                line = await routed_line(db, design, [(a[0], a[1]), *via, (b[0], b[1])], mode)
             except HTTPException:
-                # No road joins the new spot: keep the line, move its ends, say so
-                line, how, note = [a, *coords[1:-1], b], "MANUAL_GEOMETRY", "no road route from the new spot; ends moved, marked hand-drawn"
+                # No route joins the new spot: keep the line, move its ends, say so
+                line, how, hand = [a, *coords[1:-1], b], "MANUAL_GEOMETRY", "no_route"
+                note = f"no {'pole line' if mode == 'pole' else 'road route'} from the new spot; ends moved, marked hand-drawn"
         elif c.route_method == "DIRECT":
             line = [a, b]
         else:
             line = [a, *coords[1:-1], b]
         line = _dedupe(line)
         await db.execute(text("""
-            UPDATE net_cables SET geom = ST_SetSRID(ST_GeomFromGeoJSON(:g), 4326), route_method = :m, updated_at = now()
+            UPDATE net_cables SET geom = ST_SetSRID(ST_GeomFromGeoJSON(:g), 4326), route_method = :m, updated_at = now(),
+                   attributes = CASE WHEN CAST(:hand AS text) IS NULL THEN attributes
+                                     ELSE attributes || jsonb_build_object('hand_drawn', CAST(:hand AS text)) END
             WHERE id = :id
-        """), {"g": json.dumps({"type": "LineString", "coordinates": line}), "m": how, "id": c.id})
+        """), {"g": json.dumps({"type": "LineString", "coordinates": line}), "m": how, "hand": hand, "id": c.id})
         after = (await db.execute(text("SELECT length_m::float8 FROM net_cables WHERE id = :id"), {"id": c.id})).scalar_one()
         out.append({"id": str(c.id), "code": c.asset_code, "category": c.cable_category, "route_method": how,
                     "before_m": round(c.before_m or 0.0, 1), "after_m": round(after or 0.0, 1),

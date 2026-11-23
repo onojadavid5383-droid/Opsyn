@@ -109,8 +109,8 @@ class AsBuiltRequest(BaseModel):
 
 
 class SubmissionRequest(BaseModel):
-    """chunk 3.2: a field submission -- ASSET_POSITION, CABLE_ROUTE, SUBSTITUTION or CONNECTION"""
-    kind: Literal["ASSET_POSITION", "CABLE_ROUTE", "SUBSTITUTION", "CONNECTION"]
+    """chunk 3.2: a field submission -- ASSET_POSITION, CABLE_ROUTE, SUBSTITUTION, CONNECTION or (chunk C.9) DEVICE_ID"""
+    kind: Literal["ASSET_POSITION", "CABLE_ROUTE", "SUBSTITUTION", "CONNECTION", "DEVICE_ID"]
     target_id: Optional[str] = None
     payload: dict[str, Any]
     client_op_id: Optional[str] = Field(None, max_length=100)

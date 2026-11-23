@@ -46,13 +46,14 @@ def code_pattern(prefix: str) -> str:
 
 
 async def next_codes(db: AsyncSession, tenant_id: uuid.UUID, kind: str, key: str, count: int = 1,
-                     *, lock: bool = True) -> list[str]:
+                     *, lock: bool = True, tag: str | None = None) -> list[str]:
     """Reserve `count` consecutive codes for this tenant and type.
 
     With lock=False nothing is reserved — used for the preview endpoint,
     whose answer may be overtaken by another writer.
     """
-    prefix = prefix_for(kind, key)
+    # chunk C.9: a project tag goes second, like the auto run's tags (FAT-KKO-0001); its own sequence per tag
+    prefix = prefix_for(kind, key) + (f"-{tag}" if tag else "")
     table = "net_assets" if kind == "asset" else "net_cables"
     if lock:
         await db.execute(

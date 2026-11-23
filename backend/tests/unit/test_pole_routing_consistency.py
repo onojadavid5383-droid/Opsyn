@@ -125,25 +125,25 @@ def _route(roads, poles, start, end, start_name, end_name, buildings=()):
     return router, geometry, length
 
 
-def test_cable_spans_from_device_pole_to_device_pole_skipping_empty_poles():
-    # Empty poles stand on both sides of a straight street between the FDT's
-    # pole and the FAT's pole. Boxes are fanned out beside their poles.
+def test_cable_hops_every_pole_on_its_side_and_skips_only_cross_street_zigzags():
+    # Poles stand on both sides of a straight street between the FDT's pole
+    # and the FAT's pole. The cable hops the poles on its own side; a pole
+    # across the street from both neighbours would zig-zag it over the road.
     roads = {1: road(1, [(-10, 0), (130, 0)])}
     poles = [pole(1, 0, 6, "FDT-P"), pole(2, 30, -6), pole(3, 60, 6), pole(4, 90, -6), pole(5, 120, 6, "FAT-P")]
     router, geometry, length = _route(roads, poles, point(1, 7), point(119, 7), "FDT-P", "FAT-P")
-    assert xy(geometry.asPolyline()) == [(1, 7), (0, 6), (120, 6), (119, 7)]
+    assert xy(geometry.asPolyline()) == [(1, 7), (0, 6), (60, 6), (120, 6), (119, 7)]
     assert length == pytest.approx(geometry.length())
     assert router.last_support_route_diagnostic["support_chain"] == [0, 1, 2, 3, 4]
-    assert router.last_support_route_diagnostic["span_poles"] == [0, 4]
+    assert router.last_support_route_diagnostic["span_poles"] == [0, 2, 4]
 
 
-def test_corner_pole_is_kept_so_the_span_never_cuts_the_block():
+def test_cable_is_carried_by_every_pole_it_passes():
+    # One side of the street: no pole is strung past, the corner included.
     roads = {1: road(1, [(-100, 0), (0, 0), (0, 100)])}
     poles = [pole(1, -50, 5, "A"), pole(2, -20, 5), pole(3, -5, 5), pole(4, -5, 30), pole(5, -5, 70, "B")]
     _, geometry, _ = _route(roads, poles, point(-50, 5), point(-5, 70), "A", "B")
-    vertices = xy(geometry.asPolyline())
-    assert (-5.0, 5.0) in vertices                       # the corner support carries the turn
-    assert (-20.0, 5.0) not in vertices and (-5.0, 30.0) not in vertices
+    assert xy(geometry.asPolyline()) == [(-50, 5), (-20, 5), (-5, 5), (-5, 30), (-5, 70)]
 
 
 def test_pole_on_a_curve_is_kept_when_the_straight_span_would_leave_the_street():
@@ -167,11 +167,11 @@ def test_no_span_crosses_a_building_footprint():
     assert (40.0, 6.0) in xy(geometry.asPolyline())
 
 
-def test_without_buildings_in_the_way_the_same_poles_span_straight():
+def test_without_buildings_in_the_way_the_cable_still_hops_the_middle_pole():
     roads = {1: road(1, [(-10, 0), (100, 0)])}
     poles = [pole(1, 0, 6, "A"), pole(2, 40, 6), pole(3, 80, 6, "B")]
     _, geometry, _ = _route(roads, poles, point(0, 6), point(80, 6), "A", "B")
-    assert xy(geometry.asPolyline()) == [(0, 6), (80, 6)]
+    assert xy(geometry.asPolyline()) == [(0, 6), (40, 6), (80, 6)]
 
 
 # ── 2. Span densification measures real support-to-support spans ───────────

@@ -1,0 +1,122 @@
+===== z16
+Result  (cost=50384637.17..50384637.18 rows=1 width=32) (actual time=8027.676..8027.694 rows=1 loops=1)
+  Buffers: shared hit=3525 read=117817
+  CTE bounds
+    ->  Result  (cost=0.00..0.01 rows=1 width=64) (actual time=0.014..0.015 rows=1 loops=1)
+  InitPlan 2 (returns $4)
+    ->  Aggregate  (cost=29703937.82..29703937.83 rows=1 width=32) (actual time=3072.007..3072.017 rows=1 loops=1)
+          Buffers: shared hit=3238 read=67348
+          ->  Result  (cost=27977.06..29672699.52 rows=2208 width=595) (actual time=220.698..3039.863 rows=796 loops=1)
+                One-Time Filter: ((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid = '5ca1e000-0000-4000-8000-000000000001'::uuid)
+                Buffers: shared hit=3238 read=67348
+                ->  Nested Loop Left Join  (cost=27977.06..29672699.52 rows=2208 width=595) (actual time=220.668..3038.131 rows=796 loops=1)
+                      Buffers: shared hit=3238 read=67348
+                      ->  Nested Loop Left Join  (cost=27968.86..29654582.86 rows=2208 width=579) (actual time=220.651..3028.549 rows=796 loops=1)
+                            Buffers: shared hit=1646 read=67348
+                            ->  Nested Loop  (cost=27952.22..29617769.97 rows=2208 width=563) (actual time=220.607..3006.116 rows=796 loops=1)
+                                  Join Filter: ((a.geom && b.env_4326) AND (st_asmvtgeom(st_transform(a.geom, 3857), (b.env_3857)::box2d, 4096, 64, true) IS NOT NULL))
+                                  Rows Removed by Join Filter: 2999204
+                                  Buffers: shared hit=54 read=67348
+                                  ->  CTE Scan on bounds b  (cost=0.00..0.02 rows=1 width=64) (actual time=0.019..0.022 rows=1 loops=1)
+                                  ->  Bitmap Heap Scan on net_assets a  (cost=27952.22..184462.85 rows=2219288 width=531) (actual time=219.621..1961.264 rows=3000000 loops=1)
+                                        Recheck Cond: ((tenant_id = '5ca1e000-0000-4000-8000-000000000001'::uuid) AND ((asset_type)::text = ANY ('{POP,SITE,OLT,ROOM,RACK,ROUTER,SWITCH,WDM,ODF,CABINET,FDT,FAT,SPLITTER,CLOSURE,ENCLOSURE,POLE,MANHOLE,HANDHOLE,ONU,CUSTOMER_ENDPOINT}'::text[])) AND (deleted_at IS NULL))
+                                        Filter: ((design_id IS NULL) AND (parent_id IS NULL) AND ((lifecycle_status)::text = ANY ('{ACTIVE,FAULTY,VERIFIED}'::text[])))
+                                        Heap Blocks: exact=64965
+                                        Buffers: shared hit=48 read=67348
+                                        ->  Bitmap Index Scan on ix_net_assets_tenant_type  (cost=0.00..27397.40 rows=2219288 width=0) (actual time=199.938..199.939 rows=3000000 loops=1)
+                                              Index Cond: ((tenant_id = '5ca1e000-0000-4000-8000-000000000001'::uuid) AND ((asset_type)::text = ANY ('{POP,SITE,OLT,ROOM,RACK,ROUTER,SWITCH,WDM,ODF,CABINET,FDT,FAT,SPLITTER,CLOSURE,ENCLOSURE,POLE,MANHOLE,HANDHOLE,ONU,CUSTOMER_ENDPOINT}'::text[])))
+                                              Buffers: shared hit=48 read=2383
+                            ->  Aggregate  (cost=16.64..16.65 rows=1 width=16) (actual time=0.019..0.019 rows=1 loops=796)
+                                  Buffers: shared hit=1592
+                                  ->  Nested Loop  (cost=0.57..16.64 rows=1 width=9) (actual time=0.015..0.015 rows=0 loops=796)
+                                        Buffers: shared hit=1592
+                                        ->  Index Scan using ix_net_connections_dest on net_connections k  (cost=0.14..8.17 rows=1 width=16) (actual time=0.011..0.011 rows=0 loops=796)
+                                              Filter: ((design_id IS NULL) AND (source_asset_id = a.id) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                              Rows Removed by Filter: 4
+                                              Buffers: shared hit=1592
+                                        ->  Index Scan using net_assets_pkey on net_assets ch  (cost=0.43..8.46 rows=1 width=25) (never executed)
+                                              Index Cond: (id = k.dest_asset_id)
+                                              Filter: ((deleted_at IS NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                      ->  Aggregate  (cost=8.19..8.20 rows=1 width=16) (actual time=0.008..0.008 rows=1 loops=796)
+                            Buffers: shared hit=1592
+                            ->  Index Scan using ix_net_ports_asset on net_ports p  (cost=0.14..8.18 rows=1 width=58) (actual time=0.005..0.005 rows=0 loops=796)
+                                  Index Cond: (asset_id = a.id)
+                                  Filter: (((port_type)::text = 'PON'::text) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                  Buffers: shared hit=1592
+  InitPlan 3 (returns $5)
+    ->  Aggregate  (cost=15349859.78..15349859.79 rows=1 width=32) (actual time=1804.489..1804.493 rows=1 loops=1)
+          Buffers: shared read=41165
+          ->  Result  (cost=0.01..15333977.58 rows=1144 width=578) (actual time=3.523..1786.349 rows=565 loops=1)
+                One-Time Filter: ((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid = '5ca1e000-0000-4000-8000-000000000001'::uuid)
+                Buffers: shared read=41165
+                ->  Nested Loop  (cost=0.01..15333977.58 rows=1144 width=578) (actual time=3.433..1785.018 rows=565 loops=1)
+                      Join Filter: ((c.geom && b_1.env_4326) AND (st_asmvtgeom(st_transform(c.geom, 3857), (b_1.env_3857)::box2d, 4096, 64, true) IS NOT NULL))
+                      Rows Removed by Join Filter: 1599435
+                      Buffers: shared read=41165
+                      ->  CTE Scan on bounds b_1  (cost=0.00..0.02 rows=1 width=64) (actual time=0.002..0.005 rows=1 loops=1)
+                      ->  Seq Scan on net_cables c  (cost=0.00..91174.09 rows=1149316 width=546) (actual time=0.122..1166.134 rows=1600000 loops=1)
+                            Filter: ((deleted_at IS NULL) AND (design_id IS NULL) AND (tenant_id = '5ca1e000-0000-4000-8000-000000000001'::uuid) AND ((cable_category)::text = ANY ('{FEEDER,PICKUP,CLOSURE_FDT,DISTRIBUTION,BOX_TO_BOX,DROP}'::text[])) AND (((lifecycle_status)::text = ANY ('{ACTIVE,FAULTY,VERIFIED}'::text[])) OR (((lifecycle_status)::text = 'PLANNED'::text) AND ((attributes -> 'map_placeholder'::text) = 'true'::jsonb))))
+                            Buffers: shared read=41165
+  InitPlan 5 (returns $7)
+    ->  Aggregate  (cost=5330839.52..5330839.53 rows=1 width=32) (actual time=356.517..356.519 rows=1 loops=1)
+===== z13
+Result  (cost=40439440.43..40439440.45 rows=1 width=32) (actual time=8020.797..8021.658 rows=1 loops=1)
+  Buffers: shared hit=204117 read=89157
+  CTE bounds
+    ->  Result  (cost=0.00..0.01 rows=1 width=64) (actual time=0.009..0.010 rows=1 loops=1)
+  InitPlan 2 (returns $4)
+    ->  Aggregate  (cost=29698392.86..29698392.87 rows=1 width=32) (actual time=4464.271..4464.285 rows=1 loops=1)
+          Buffers: shared hit=204110 read=67348
+          ->  Result  (cost=27980.32..29667154.56 rows=2208 width=595) (actual time=179.628..3315.484 rows=51017 loops=1)
+                One-Time Filter: ((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid = '5ca1e000-0000-4000-8000-000000000001'::uuid)
+                Buffers: shared hit=204110 read=67348
+                ->  Nested Loop Left Join  (cost=27980.32..29667154.56 rows=2208 width=595) (actual time=179.596..3298.340 rows=51017 loops=1)
+                      Buffers: shared hit=204110 read=67348
+                      ->  Nested Loop Left Join  (cost=27972.12..29649037.90 rows=2208 width=579) (actual time=179.576..3160.179 rows=51017 loops=1)
+                            Buffers: shared hit=102076 read=67348
+                            ->  Nested Loop  (cost=27955.48..29612225.01 rows=2208 width=563) (actual time=179.537..2856.106 rows=51017 loops=1)
+                                  Join Filter: ((a.geom && b.env_4326) AND (st_asmvtgeom(st_transform(a.geom, 3857), (b.env_3857)::box2d, 4096, 64, true) IS NOT NULL))
+                                  Rows Removed by Join Filter: 2948983
+                                  Buffers: shared hit=42 read=67348
+                                  ->  CTE Scan on bounds b  (cost=0.00..0.02 rows=1 width=64) (actual time=0.014..0.017 rows=1 loops=1)
+                                  ->  Bitmap Heap Scan on net_assets a  (cost=27955.48..178917.89 rows=2219288 width=531) (actual time=179.432..1581.329 rows=3000000 loops=1)
+                                        Recheck Cond: ((tenant_id = '5ca1e000-0000-4000-8000-000000000001'::uuid) AND ((asset_type)::text = ANY ('{POP,SITE,OLT,ROOM,RACK,ROUTER,SWITCH,WDM,ODF,CABINET,FDT,FAT,SPLITTER,CLOSURE,ENCLOSURE,POLE,MANHOLE,HANDHOLE}'::text[])) AND (deleted_at IS NULL))
+                                        Filter: ((design_id IS NULL) AND (parent_id IS NULL) AND ((lifecycle_status)::text = ANY ('{ACTIVE,FAULTY,VERIFIED}'::text[])))
+                                        Heap Blocks: exact=64965
+                                        Buffers: shared hit=42 read=67348
+                                        ->  Bitmap Index Scan on ix_net_assets_tenant_type  (cost=0.00..27400.66 rows=2219288 width=0) (actual time=150.596..150.596 rows=3000000 loops=1)
+                                              Index Cond: ((tenant_id = '5ca1e000-0000-4000-8000-000000000001'::uuid) AND ((asset_type)::text = ANY ('{POP,SITE,OLT,ROOM,RACK,ROUTER,SWITCH,WDM,ODF,CABINET,FDT,FAT,SPLITTER,CLOSURE,ENCLOSURE,POLE,MANHOLE,HANDHOLE}'::text[])))
+                                              Buffers: shared hit=42 read=2383
+                            ->  Aggregate  (cost=16.64..16.65 rows=1 width=16) (actual time=0.005..0.005 rows=1 loops=51017)
+                                  Buffers: shared hit=102034
+                                  ->  Nested Loop  (cost=0.57..16.64 rows=1 width=9) (actual time=0.004..0.004 rows=0 loops=51017)
+                                        Buffers: shared hit=102034
+                                        ->  Index Scan using ix_net_connections_dest on net_connections k  (cost=0.14..8.17 rows=1 width=16) (actual time=0.003..0.003 rows=0 loops=51017)
+                                              Filter: ((design_id IS NULL) AND (source_asset_id = a.id) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                              Rows Removed by Filter: 4
+                                              Buffers: shared hit=102034
+                                        ->  Index Scan using net_assets_pkey on net_assets ch  (cost=0.43..8.46 rows=1 width=25) (never executed)
+                                              Index Cond: (id = k.dest_asset_id)
+                                              Filter: ((deleted_at IS NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                      ->  Aggregate  (cost=8.19..8.20 rows=1 width=16) (actual time=0.002..0.002 rows=1 loops=51017)
+                            Buffers: shared hit=102034
+                            ->  Index Scan using ix_net_ports_asset on net_ports p  (cost=0.14..8.18 rows=1 width=58) (actual time=0.001..0.001 rows=0 loops=51017)
+                                  Index Cond: (asset_id = a.id)
+                                  Filter: (((port_type)::text = 'PON'::text) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))
+                                  Buffers: shared hit=102034
+  InitPlan 3 (returns $5)
+    ->  Aggregate  (cost=10741046.90..10741046.91 rows=1 width=32) (actual time=1255.829..1255.838 rows=1 loops=1)
+          Buffers: shared hit=7 read=21809
+          ->  Result  (cost=10312.44..10729954.16 rows=799 width=578) (actual time=218.993..990.028 rows=14629 loops=1)
+                One-Time Filter: ((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid = '5ca1e000-0000-4000-8000-000000000001'::uuid)
+                Buffers: shared hit=7 read=21809
+                ->  Nested Loop  (cost=10312.44..10729954.16 rows=799 width=578) (actual time=218.915..984.301 rows=14629 loops=1)
+                      Join Filter: ((c.geom && b_1.env_4326) AND (st_asmvtgeom(st_transform(c.geom, 3857), (b_1.env_3857)::box2d, 4096, 64, true) IS NOT NULL))
+                      Rows Removed by Join Filter: 785371
+                      Buffers: shared hit=7 read=21809
+                      ->  CTE Scan on bounds b_1  (cost=0.00..0.02 rows=1 width=64) (actual time=0.002..0.008 rows=1 loops=1)
+                      ->  Bitmap Heap Scan on net_cables c  (cost=10312.42..75577.80 rows=803346 width=546) (actual time=218.748..607.958 rows=800000 loops=1)
+                            Recheck Cond: ((tenant_id = '5ca1e000-0000-4000-8000-000000000001'::uuid) AND ((cable_category)::text = ANY ('{FEEDER,PICKUP,CLOSURE_FDT,DISTRIBUTION,BOX_TO_BOX}'::text[])) AND (deleted_at IS NULL))
+                            Filter: ((design_id IS NULL) AND (((lifecycle_status)::text = ANY ('{ACTIVE,FAULTY,VERIFIED}'::text[])) OR (((lifecycle_status)::text = 'PLANNED'::text) AND ((attributes -> 'map_placeholder'::text) = 'true'::jsonb))))
+                            Heap Blocks: exact=21165
+                            Buffers: shared hit=7 read=21809

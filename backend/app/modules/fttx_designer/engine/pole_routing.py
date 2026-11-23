@@ -48,34 +48,26 @@ def _turn_deg(before: QgsPointXY, corner: QgsPointXY, after: QgsPointXY) -> floa
         incoming[0] * outgoing[0] + incoming[1] * outgoing[1])))
 
 
-def _offset_from_span(point: QgsPointXY, a: QgsPointXY, b: QgsPointXY, dist_calc: DistanceCalculator) -> float:
-    dx, dy = b.x() - a.x(), b.y() - a.y()
-    norm = dx * dx + dy * dy
-    t = 0.0 if norm <= 1e-18 else max(0.0, min(1.0, ((point.x() - a.x()) * dx + (point.y() - a.y()) * dy) / norm))
-    return dist_calc.distance_points(point, QgsPointXY(a.x() + dx * t, a.y() + dy * t))
-
-
-def _device_to_device_spans(chain_points: Sequence[QgsPointXY], dist_calc: DistanceCalculator,
-                            span_ok=None) -> List[int]:
-    """Indexes of the chain poles the cable is strung on: always the first
-    and last (the devices' own poles). An empty pole in between is skipped
-    only when the straight span that replaces it passes within
-    ``_CORNER_SUPPORT_RADIUS_M`` of it *and* ``span_ok(a, b)`` confirms the
-    span stays in the street (never over a building). Greedy, so each span
-    reaches as far along the chain as that allows."""
-    if len(chain_points) <= 2:
+def _pole_hops(chain_points: Sequence[QgsPointXY], side_of=None, span_ok=None) -> List[int]:
+    """Indexes of the chain poles the cable is strung on. An aerial cable is
+    carried by every pole it passes, so it hops pole to pole along the chain;
+    the only pole left out is one standing ACROSS the street from both its
+    neighbours (``side_of`` gives -1/+1 per street side, 0 when unsure), where
+    hopping it would zig-zag the cable over the road and back. Even then it is
+    kept when the span that replaces it would leave the street (``span_ok``).
+    Long spans are never made by skipping poles."""
+    last = len(chain_points) - 1
+    if last <= 1:
         return list(range(len(chain_points)))
     kept = [0]
-    last = len(chain_points) - 1
-    while kept[-1] < last:
-        anchor = kept[-1]
-        reach = anchor + 1
-        for candidate in range(anchor + 2, last + 1):
-            if all(_offset_from_span(chain_points[k], chain_points[anchor], chain_points[candidate], dist_calc)
-                   <= _CORNER_SUPPORT_RADIUS_M for k in range(anchor + 1, candidate)) and (
-                    span_ok is None or span_ok(chain_points[anchor], chain_points[candidate])):
-                reach = candidate
-        kept.append(reach)
+    for k in range(1, last):
+        if side_of is not None:
+            mine, before, after = side_of(chain_points[k]), side_of(chain_points[kept[-1]]), side_of(chain_points[k + 1])
+            if (mine and before and after and mine != before and mine != after
+                    and (span_ok is None or span_ok(chain_points[kept[-1]], chain_points[k + 1]))):
+                continue
+        kept.append(k)
+    kept.append(last)
     return kept
 
 
@@ -390,6 +382,7 @@ def route_between_supports(
     edge_paths: Optional[Dict[Tuple[int, int], List[QgsPointXY]]] = None,
     diagnostic: Optional[Dict[str, object]] = None,
     span_ok=None,
+    side_of=None,
 ) -> Optional[QgsGeometry]:
     """Return cable geometry through the shortest connected pole chain.
 
@@ -399,7 +392,7 @@ def route_between_supports(
     The road corridors decide *which* poles may be joined (``build_pole_graph``
     and its turn/span rules); the cable itself is strung aerially, so the
     emitted geometry hops straight from support to support: start device,
-    each pole of the chain in order, end device. It never traces the road
+    each pole of the chain in order (bar cross-street zig-zags), end device. It never traces the road
     centre-line or drops to it between poles. ``edge_paths`` is accepted for
     call compatibility and to report spans the graph has no geometry for.
     """
@@ -512,11 +505,10 @@ def route_between_supports(
                 return None
     if diagnostic is not None:
         diagnostic["support_chain"] = list(chain)
-    # The cable spans straight from the start device's pole to the end
-    # device's pole. Empty poles in between are not vertices; a pole is kept
-    # only where the straight span would otherwise leave the street, i.e. it
-    # lies more than _CORNER_SUPPORT_RADIUS_M off the span (a corner).
-    kept = _device_to_device_spans([poles[index].geometry for index in chain], dist_calc, span_ok)
+    # The cable hops straight from pole to pole along the chain: every pole it
+    # passes carries it (no long spans strung past poles), except a pole across
+    # the street from both neighbours, which would zig-zag it over the road.
+    kept = _pole_hops([poles[index].geometry for index in chain], side_of, span_ok)
     if diagnostic is not None:
         diagnostic["span_poles"] = [chain[i] for i in kept]
     points = [start, poles[chain[kept[0]]].geometry]

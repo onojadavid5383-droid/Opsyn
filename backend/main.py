@@ -57,6 +57,7 @@ from app.modules.form_builder.submission_router import router as form_builder_su
 from app.modules.form_builder.migration_router import router as form_builder_migration_router
 from app.core.exceptions import register_exception_handlers
 from app.modules.field_collection.host_config import build_host_collection
+from app.modules.field_collection.router import register_collection_api
 from app.modules.field_collection.review_guard import register_review_guard_handler
 
 
@@ -147,6 +148,8 @@ def create_app() -> FastAPI:
     app.state.field_collection = collection
     if collection is not None:
         collection.register(app)
+    else:
+        register_collection_api(app, None)
 
     # ── Routers (all prefixed /api/v1) ───────────────────────
     PREFIX = "/api/v1"

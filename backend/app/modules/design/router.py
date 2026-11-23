@@ -345,8 +345,8 @@ async def validation(design_id: str, db: AsyncSession = Depends(get_db),
 async def route(design_id: str, body: RouteRequest, db: AsyncSession = Depends(get_db),
                 caller: User = Depends(audited("design.edit"))):
     design = await service.load_design(db, caller.tenant_id, design_id)
-    result = await routing_service.route(db, caller.tenant_id, design,
-                                         body.start.model_dump(), body.end.model_dump())
+    how = routing_service.route_poles if body.mode == "pole" else routing_service.route
+    result = await how(db, caller.tenant_id, design, body.start.model_dump(), body.end.model_dump())
     return {"success": True, "data": result}
 
 

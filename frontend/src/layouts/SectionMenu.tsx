@@ -7,6 +7,8 @@
 // ============================================================
 
 import { Link } from 'react-router-dom';
+import { ChevronRight } from 'lucide-react';
+import { useLayoutEffect, useRef } from 'react';
 import { GlassSelect, GlassSidebar } from '../components/glass';
 import type { ActiveNav, BadgeKey, NavArea } from './navigation';
 import styles from './Shell.module.css';
@@ -43,11 +45,11 @@ export function SectionMenu({ area, active, badges, open, onOpenChange }: Props 
       open={open}
       onOpenChange={onOpenChange}
       label={`${area.label} pages`}
-      title={area.label}
+      title={<span className={styles.sectionTitle}><area.icon size={18} aria-hidden="true" />{area.label}</span>}
       className={styles.sectionMenu}
       hideClose
     >
-      <ul style={{ listStyle: 'none' }}>
+      <ul className={styles.sectionList}>
         {area.pages.map(page => {
           const count = page.badge ? badges[page.badge] : 0;
           return (
@@ -57,13 +59,14 @@ export function SectionMenu({ area, active, badges, open, onOpenChange }: Props 
                 className={`liquid-glass-item ${styles.sectionLink}`}
                 aria-current={active.page?.id === page.id ? 'page' : undefined}
               >
-                <span style={{ flex: 1 }}>{page.label}</span>
+                <span className={styles.sectionLabel}>{page.label}</span>
                 {count > 0 && (
                   <span className={`${styles.count} ${styles.countAlert}`}>
                     <span aria-hidden="true">{count}</span>
                     <span className="sr-only">, {count} pending</span>
                   </span>
                 )}
+                {active.page?.id === page.id && <ChevronRight size={15} aria-hidden="true" />}
               </Link>
             </li>
           );
@@ -74,6 +77,12 @@ export function SectionMenu({ area, active, badges, open, onOpenChange }: Props 
 }
 
 export function SectionTabs({ area, active }: Omit<Props, 'badges'>) {
+  const activeTab = useRef<HTMLAnchorElement>(null);
+  const activePageId = active.page?.id;
+  useLayoutEffect(() => {
+    activeTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activePageId]);
+
   return (
     <nav className={styles.tabs} aria-label={`${area.label} pages`}>
       {area.pages.map(page => (
@@ -81,7 +90,8 @@ export function SectionTabs({ area, active }: Omit<Props, 'badges'>) {
           key={page.id}
           to={page.path}
           className={styles.tab}
-          aria-current={active.page?.id === page.id ? 'page' : undefined}
+          ref={activePageId === page.id ? activeTab : undefined}
+          aria-current={activePageId === page.id ? 'page' : undefined}
         >
           {page.label}
         </Link>

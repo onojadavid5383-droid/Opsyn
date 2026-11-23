@@ -338,6 +338,10 @@ export interface Project {
   /** C.3 (DC-28): engineering type or owns a design; computed by the API */
   engineering?: boolean;
   ticket_number?: string;
+  /** C.9: identifies the project's devices (FAT-KKO-0001); unique in the organisation while held */
+  abbreviation?: string | null;
+  /** C.9: freed once all the project's designs were handed over (kept as history) */
+  abbreviation_released?: boolean;
   owner_id?: string;
   department_id?: string;
   department?: Department;
@@ -1034,6 +1038,8 @@ export interface NetAsset {
   design_id:           string | null;
   lineage_id:          string;
   source_table:        string | null;
+  /** C.9: the code it had in its design, when the on-site id replaced it */
+  proposed_code?:      string | null;
   allowed_transitions: NetLifecycleStatus[];
   created_at:          string;
   updated_at:          string;
@@ -2005,14 +2011,14 @@ export interface ItemQuality {
 /** chunk 3.2: a field submission -- recorded, then reviewed; nothing changes before acceptance */
 export interface FieldSubmission {
   id: string;
-  kind: 'ASSET_POSITION' | 'CABLE_ROUTE' | 'SUBSTITUTION' | 'CONNECTION';
+  kind: 'ASSET_POSITION' | 'CABLE_ROUTE' | 'SUBSTITUTION' | 'CONNECTION' | 'DEVICE_ID';
   target_kind: 'asset' | 'cable' | null; target_id: string | null; target_code: string | null;
   payload: Record<string, unknown>;
   status: 'SUBMITTED' | 'ACCEPTED' | 'REJECTED';
   note: string | null; client_op_id: string | null; submitted_at: string; reviewed_at: string | null;
   review_note: string | null; stale: boolean;
   /** chunk 3.3: how it compares with the released design, and its variation */
-  measure?: { measure: 'moved_m' | 'length_change_m' | 'scope'; value?: number; limit?: number; designed_m?: number; captured_m?: number } | null;
+  measure?: { measure: 'moved_m' | 'length_change_m' | 'scope' | 'device_id'; value?: number; limit?: number; designed_m?: number; captured_m?: number } | null;
   needs_variation?: boolean;
   variation?: { id: string; status: DesignApprovalStatus; revision: number; payload: Record<string, unknown> } | null;
 }

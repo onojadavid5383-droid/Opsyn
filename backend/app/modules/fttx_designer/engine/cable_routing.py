@@ -474,18 +474,37 @@ class CableRouter:
                                  if g is not None and not g.isEmpty() and getattr(g, "_geom", None) is not None]
         self._building_tree = STRtree(self._building_shapes) if self._building_shapes else None
 
+    def _ensure_road_tree(self):
+        if self._road_tree is None:
+            from shapely.strtree import STRtree
+            self._road_shapes = [road.geometry._geom for road in self.roads.values()
+                                 if road.geometry is not None and not road.geometry.isEmpty()]
+            self._road_tree = STRtree(self._road_shapes) if self._road_shapes else None
+        return self._road_tree
+
+    def side_of_street(self, p: QgsPointXY) -> int:
+        """Which side of its nearest road centre-line a pole stands on: -1 or
+        +1, 0 within 1 m of the centre-line or with no roads."""
+        from shapely.geometry import Point
+        if self._ensure_road_tree() is None:
+            return 0
+        point = Point(p.x(), p.y())
+        road = self._road_shapes[int(self._road_tree.nearest(point))]
+        at = road.project(point)
+        here = road.interpolate(at)
+        if self.dist_calc.distance_points(p, QgsPointXY(here.x, here.y)) < 1.0:
+            return 0
+        a, b = road.interpolate(max(at - 1.0, 0.0)), road.interpolate(min(at + 1.0, road.length))
+        cross = (b.x - a.x) * (p.y() - a.y) - (b.y - a.y) * (p.x() - a.x)
+        return 1 if cross > 0 else -1 if cross < 0 else 0
+
     def straight_span_stays_in_street(self, a: QgsPointXY, b: QgsPointXY) -> bool:
         """A straight aerial span a-b keeps to the street: it crosses no
         building footprint, and no point of it is farther from a road
         centre-line than the farther of its two poles (poles stand at the
         street edge, so the span stays inside the street reserve)."""
         from shapely.geometry import LineString, Point
-        if self._road_tree is None:
-            from shapely.strtree import STRtree
-            self._road_shapes = [road.geometry._geom for road in self.roads.values()
-                                 if road.geometry is not None and not road.geometry.isEmpty()]
-            self._road_tree = STRtree(self._road_shapes) if self._road_shapes else None
-        if self._road_tree is None:
+        if self._ensure_road_tree() is None:
             return False
         line = LineString([(a.x(), a.y()), (b.x(), b.y())])
         if self._building_tree is not None:
@@ -571,6 +590,7 @@ class CableRouter:
             edge_paths=self._support_edge_paths,
             diagnostic=self.last_support_route_diagnostic,
             span_ok=self.straight_span_stays_in_street,
+            side_of=self.side_of_street,
         )
         if geometry is None or geometry.isEmpty():
             return QgsGeometry(), 0.0

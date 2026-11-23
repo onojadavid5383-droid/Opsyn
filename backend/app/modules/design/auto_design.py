@@ -222,6 +222,11 @@ async def queue_generate(db: AsyncSession, tid: uuid.UUID, caller: Any, design: 
     _ensure_hybrid_editable(design)
     await _refuse_if_busy_or_full(db, tid, design, replace)
     cfg = run_config(design.engine_config, overrides)
+    if not str(cfg.get("project_abbreviation") or "").strip():     # chunk C.9: the project's own, unless the run sets one
+        from app.modules.projects import abbreviation
+        tag = await abbreviation.held(db, design.project_id)
+        if tag:
+            cfg["project_abbreviation"] = tag
     if overrides:
         design.engine_config = {k: v for k, v in cfg.items() if k != "homepass_field_name"}
     inputs, notes = await build_run_inputs(db, tid, design)
@@ -397,6 +402,7 @@ async def apply_output(db: AsyncSession, tid: uuid.UUID, design_id: uuid.UUID, *
         output.output_layers or {}, fdt_capacity=profile.max_fdt_capacity, fat_ports=MAX_CUSTOMERS_PER_FAT,
         pon_architecture=cfg.pon_architecture.value, cascade=cfg.cascade_architecture.value,
         input_poles=input_poles(pole_fc),
+        b2b_route_mode="pole" if cfg.b2b_routing_mode.value == "pole_to_pole" else "road",
     )
 
     # What is there now is kept: the current version is frozen (Phase 8) before it is replaced

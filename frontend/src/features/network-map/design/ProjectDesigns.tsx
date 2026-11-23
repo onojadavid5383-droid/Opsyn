@@ -7,12 +7,19 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { formatDistanceToNow } from 'date-fns';
-import { Map as MapIcon, PencilRuler, Plus, Sparkles } from 'lucide-react';
+import { Map as MapIcon, Network, PencilRuler, Plus, Sparkles, Workflow } from 'lucide-react';
 import type { Design, DesignMethod } from '@shared';
 import { Badge } from '../../../components/ui';
 import { useCreateDesign, useProjectDesigns } from './designQueries';
 import { DESIGN_STATUS_LABEL, DESIGN_STATUS_TONE, designError, designHref, isEditable } from './designFormat';
 import d from './Design.module.css';
+
+// The method that made a design, as a plain label (not a control): Hybrid = auto design refined by hand
+const METHOD_LABEL = { auto: 'Hybrid', manual: 'Manual' } as const;
+// How FATs are fed (engine_config.cascade_architecture): the auto design's engine and the manual rules read the same value
+type Cascade = 'pcc' | 'legacy';
+const CASCADE_LABEL: Record<Cascade, string> = { pcc: 'Sequential', legacy: 'One to many' };
+const cascadeOf = (design: Design): Cascade => design.engine_config?.cascade_architecture === 'legacy' ? 'legacy' : 'pcc';
 
 const panelHref = (id: string, panel: 'auto' | 'manual' | 'boq') => `${designHref(id)}&panel=${panel}`;
 const openHref = (design: Design) => isEditable(design.status)
@@ -39,13 +46,14 @@ export function ProjectDesigns({ projectId }: { projectId: string }) {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [method, setMethod] = useState<DesignMethod | null>(null);
+  const [cascade, setCascade] = useState<Cascade | null>(null);
 
-  const closeForm = () => { setAdding(false); setName(''); setMethod(null); create.reset(); };
+  const closeForm = () => { setAdding(false); setName(''); setMethod(null); setCascade(null); create.reset(); };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !method || create.isPending) return;
-    create.mutate({ name: name.trim(), method }, { onSuccess: closeForm });
+    if (!name.trim() || !method || !cascade || create.isPending) return;
+    create.mutate({ name: name.trim(), method, engine_config: { cascade_architecture: cascade } }, { onSuccess: closeForm });
   };
 
   return (
@@ -94,8 +102,21 @@ export function ProjectDesigns({ projectId }: { projectId: string }) {
               <span><strong>Hybrid</strong><small>Generate a design from inputs and refine it by hand.</small></span>
             </label>
           </fieldset>
+          <fieldset className={d.designMethods} disabled={create.isPending}>
+            <legend>Cascading — how FDTs feed FATs</legend>
+            <label>
+              <input type="radio" name="design-cascade" checked={cascade === 'pcc'} onChange={() => setCascade('pcc')} />
+              <Workflow size={16} aria-hidden />
+              <span><strong>Sequential</strong><small>Each FDT output starts a wing of FATs in a chain: 1:9 → 1:9 → 1:9 → 1:8. A 1:2 has wings A–B, a 1:2 dual or 1:4 A–D, a 1:4 dual A–H. A 1:8 ends the wing.</small></span>
+            </label>
+            <label>
+              <input type="radio" name="design-cascade" checked={cascade === 'legacy'} onChange={() => setCascade('legacy')} />
+              <Network size={16} aria-hidden />
+              <span><strong>One to many</strong><small>The FDT connects directly to every FAT it feeds. FATs don't feed other FATs.</small></span>
+            </label>
+          </fieldset>
           <div className={d.newDesignRow}>
-            <button type="submit" className={d.solidBtn} disabled={!name.trim() || !method || create.isPending}>
+            <button type="submit" className={d.solidBtn} disabled={!name.trim() || !method || !cascade || create.isPending}>
               {create.isPending ? 'Creating…' : 'Create design'}
             </button>
             <button type="button" className={d.ghostBtn} onClick={closeForm} disabled={create.isPending}>Cancel</button>
@@ -131,6 +152,14 @@ export function ProjectDesigns({ projectId }: { projectId: string }) {
                 </p>
                 <p className={d.designMeta}>{inputsLine(design)}</p>
               </div>
+              {design.method && (
+                <span aria-label={`Design method: ${METHOD_LABEL[design.method]}`}>
+                  <Badge tone="neutral">{METHOD_LABEL[design.method]}</Badge>
+                </span>
+              )}
+              <span aria-label={`Cascading: ${CASCADE_LABEL[cascadeOf(design)]}`}>
+                <Badge tone="neutral">{CASCADE_LABEL[cascadeOf(design)]}</Badge>
+              </span>
               <Badge tone={DESIGN_STATUS_TONE[design.status]} dot>{DESIGN_STATUS_LABEL[design.status]}</Badge>
               <Link className={d.ghostBtn} to={openHref(design)} aria-label={`Open design: ${design.name}`}>
                 Open design

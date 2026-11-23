@@ -266,6 +266,7 @@ function AssetBody({ asset, catalogue, onZoomTo, onGoTo, onOpen, pane }: {
           <dl className={s.facts}>
             <dt>Latitude</dt><dd className={s.mono}>{asset.lat.toFixed(6)}</dd>
             <dt>Longitude</dt><dd className={s.mono}>{asset.lng.toFixed(6)}</dd>
+            {asset.proposed_code && <><dt>Project reference</dt><dd className={s.mono} title="Its code in the design, before the id on site replaced it">{asset.proposed_code}</dd></>}
           </dl>
           <div className={s.transition}>
             <button type="button" className={s.linkBtn} onClick={() => onZoomTo(asset.lng, asset.lat)}>

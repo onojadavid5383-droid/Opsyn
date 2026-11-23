@@ -11,3 +11,10 @@ All checks passed!
 1 failed, 6 passed in 89.95s (0:01:29)
 == GREEN
 7 passed in 141.74s (0:02:21)
+All checks passed!
+== RED (seed_writes_retired_registers)
+E   Failed: Seeding the test database failed, so admin_token/manager_token cannot authenticate and every permission test would be vacuous: (sqlalchemy.dialects.postgresql.asyncpg.Error) The legacy infrastructure records are retired: INSERT on infrastructure_sites is refused. Use the live network.
+E   Failed: Seeding the test database failed, so admin_token/manager_token cannot authenticate and every permission test would be vacuous: (sqlalchemy.dialects.postgresql.asyncpg.Error) The legacy infrastructure records are retired: INSERT on infrastructure_sites is refused. Use the live network.
+ERROR tests/integration/test_migration_rehearsal_db.py::test_a_fresh_install_seeds_at_head_without_touching_the_retired_registers
+== GREEN
+8 passed in 122.58s (0:02:02)

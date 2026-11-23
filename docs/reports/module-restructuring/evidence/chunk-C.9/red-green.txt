@@ -1,0 +1,18 @@
+== RED (availability_ignores_holder)
+1 failed, 6 passed in 5.10s
+== RED (no_unique_index)
+1 failed, 6 passed in 5.11s
+== RED (codes_ignore_tag)
+3 failed, 4 passed in 3.20s
+== RED (auto_run_ignores_project)
+2 failed, 5 passed in 4.84s
+== RED (device_id_no_clash_check)
+2 failed, 5 passed in 4.50s
+== RED (device_id_drops_proposed)
+2 failed, 5 passed in 4.71s
+== RED (release_ignores_open_designs)
+1 failed, 6 passed in 5.23s
+== RED (never_released)
+1 failed, 6 passed in 5.04s
+== GREEN
+7 passed in 6.09s

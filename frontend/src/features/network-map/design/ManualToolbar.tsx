@@ -20,8 +20,11 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { formatKm } from './designFormat';
-import { ADDABLE, DRAWABLE, SHORTCUTS, drawingPath, hint, pathLength, pathOf, type EditTool } from './editMachine';
+import { ADDABLE, DRAWABLE, SHORTCUTS, drawingPath, hint, nodeEditing, pathLength, pathOf, type EditTool } from './editMachine';
 import { useDesignMapStore } from './designStore';
+import { CorePrompt } from './CorePrompt';
+import { CascadeSetting } from './CascadeSetting';
+import { RouteChoice } from './RouteChoice';
 import { useOperationLog, useUndoRedo } from './designQueries';
 import d from './Design.module.css';
 import { ToolDropdown } from '../ToolDropdown';
@@ -40,7 +43,7 @@ const TOOLS: { tool: EditTool; label: string; icon: LucideIcon; key: string }[] 
   { tool: 'connect', label: 'Connect (feeds)', icon: GitFork, key: 'K' },
   { tool: 'split', label: 'Split a cable', icon: Scissors, key: 'X' },
   { tool: 'extend', label: 'Extend a cable', icon: Waypoints, key: 'E' },
-  { tool: 'redraw', label: 'Redraw a cable', icon: PencilLine, key: 'G' },
+  { tool: 'redraw', label: 'Edit a cable line', icon: PencilLine, key: 'G' },
   { tool: 'duct', label: 'Draw a duct', icon: Cylinder, key: '' },
   { tool: 'mount', label: 'Mount on a pole', icon: UtilityPole, key: '' },
   { tool: 'ducts', label: 'Run a cable through ducts', icon: Route, key: '' },
@@ -52,7 +55,7 @@ function typing(t: EventTarget | null) {
 }
 
 export function ManualToolbar({ designId, busy, canGenerate = true }: { designId: string; busy: boolean; canGenerate?: boolean }) {
-  const { edit, send, note, setNote, change, setDrawer } = useDesignMapStore();
+  const { edit, send, note, setNote, change, setDrawer, askCores, pickCable, answerCores } = useDesignMapStore();
   const log = useOperationLog(designId);
   const { undo, redo } = useUndoRedo(designId);
   const canUndo = !!log.data?.can_undo && !undo.isPending && !redo.isPending && !busy;
@@ -98,7 +101,7 @@ export function ManualToolbar({ designId, busy, canGenerate = true }: { designId
   }, [send, canUndo, canRedo, doUndo, doRedo, drawing]);
 
   const mutError = (undo.error ?? redo.error) as { detail?: string; message?: string } | null;
-  const measured = edit.tool === 'measure' && edit.points.length >= 2 ? pathLength(edit.points) : null;
+  const measured = (edit.tool === 'measure' || nodeEditing(edit)) && edit.points.length >= 2 ? pathLength(edit.points) : null;
   const { manualTools: slot } = useShellSlots();
   const options = (
       <section className={d.toolOptions} aria-label="Tool" aria-live="polite">
@@ -116,7 +119,7 @@ export function ManualToolbar({ designId, busy, canGenerate = true }: { designId
           <div className={d.chips} role="radiogroup" aria-label="Cable">
             {DRAWABLE.map(c => (
               <button key={c.category} type="button" role="radio" aria-checked={edit.subtype === c.category} className={d.chip}
-                onClick={() => send({ type: 'TOOL', tool: 'cable', subtype: c.category })}>
+                onClick={() => pickCable(c.category, Number(edit.preset?.fiber_count ?? 12))}>
                 <svg width={24} height={24} viewBox="0 0 24 24" aria-hidden><path d="M2 19 10 5 22 5" fill="none" stroke={CABLE_STYLE[c.category].color} strokeWidth={3} /></svg>
                 {c.label}</button>
             ))}
@@ -130,15 +133,14 @@ export function ManualToolbar({ designId, busy, canGenerate = true }: { designId
               onClick={() => send({ type: 'TOOL', tool: 'split', subtype: 'CLOSURE' })}>Place a closure</button>
           </div>
         )}
-        {(edit.tool === 'cable' || edit.tool === 'extend' || edit.tool === 'duct') && (
-          <label className={d.routeToggle}>
-            <input type="checkbox" checked={edit.route === 'road'}
-              onChange={e => send({ type: 'ROUTE', route: e.target.checked ? 'road' : 'straight' })} />
-            {edit.tool === 'cable' ? 'Follow the roads (when no bends are placed)' : 'Follow the roads'}
-          </label>
+        {((edit.tool === 'cable' && edit.subtype !== 'DROP') || edit.tool === 'extend' || edit.tool === 'duct') && (
+          <RouteChoice designId={designId} route={edit.route} poles={edit.tool !== 'duct'} send={send} />
         )}
 
         <p className={d.toolHint}>{hint(edit)}</p>
+        {(edit.tool === 'add' || edit.tool === 'cable' || edit.tool === 'connect' || edit.tool === 'extend') && (
+          <CascadeSetting designId={designId} />
+        )}
         {measured !== null && <p className={d.toolMeasure}>{formatKm(measured / 1000)} over {edit.points.length} points</p>}
         {edit.tool === 'ducts' && edit.picks.length > 0 && (
           <div className={d.choiceBtns}>
@@ -202,20 +204,23 @@ export function ManualToolbar({ designId, busy, canGenerate = true }: { designId
   const path = pathOf(edit);
   const length = path.length >= 2 ? pathLength(path) : 0;
   const placed = edit.tool === 'cable' ? edit.points.length : path.length;
+  const editingNodes = nodeEditing(edit);
   const drawBar = drawing ? (
     <div className={d.drawBar} role="toolbar" aria-label="Drawing">
       <button type="button" className={d.drawBtn} onClick={() => send({ type: 'UNDO_POINT' })}
-        disabled={!edit.points.length && !edit.picks.length} aria-label="Undo point" title="Undo point (Ctrl+Z)" aria-keyshortcuts="Control+Z">
+        disabled={editingNodes ? !edit.past?.length : !edit.points.length && !edit.picks.length}
+        aria-label={editingNodes ? 'Undo node edit' : 'Undo point'} title={`${editingNodes ? 'Undo node edit' : 'Undo point'} (Ctrl+Z)`} aria-keyshortcuts="Control+Z">
         <Undo2 size={17} aria-hidden />
       </button>
       <button type="button" className={d.drawBtn} onClick={() => send({ type: 'REDO_POINT' })}
-        disabled={!edit.redo.length} aria-label="Redo point" title="Redo point (Ctrl+Y)" aria-keyshortcuts="Control+Y">
+        disabled={editingNodes ? !edit.future?.length : !edit.redo.length}
+        aria-label={editingNodes ? 'Redo node edit' : 'Redo point'} title={`${editingNodes ? 'Redo node edit' : 'Redo point'} (Ctrl+Y)`} aria-keyshortcuts="Control+Y">
         <Redo2 size={17} aria-hidden />
       </button>
       <span className={d.drawSep} aria-hidden />
       <p className={d.drawText} aria-live="polite">
         <strong>{TOOLS.find(t => t.tool === edit.tool)?.label}</strong>
-        <span>{placed} {placed === 1 ? 'point' : 'points'}{length ? ` · ${formatKm(length / 1000)}` : ''}</span>
+        <span>{placed} {editingNodes ? 'nodes' : placed === 1 ? 'point' : 'points'}{length ? ` · ${formatKm(length / 1000)}` : ''}</span>
       </p>
       <span className={d.drawSep} aria-hidden />
       {edit.tool !== 'measure' && (
@@ -235,6 +240,7 @@ export function ManualToolbar({ designId, busy, canGenerate = true }: { designId
     <>
       {slot ? createPortal(palette, slot) : palette}
       {drawBar}
+      {askCores && <CorePrompt key={askCores} category={askCores} onChoose={answerCores} onCancel={() => answerCores(null)} />}
       {feedback}
 
 

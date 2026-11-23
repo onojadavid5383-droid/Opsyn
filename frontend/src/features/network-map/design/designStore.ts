@@ -29,12 +29,14 @@
 //                 of the design's layers
 //   found         the feature a table row took the map to (ringed); goes
 //                 with the table
+//   askCores      a trunk cable type was picked: "how many cores?" is up
+//                 (CorePrompt) before it is drawn
 // Reset whenever a different design is opened.
 // ============================================================
 
 import { create } from 'zustand';
 import type { DesignDelta, DesignInputLayerKey, DesignIssue, DesignOperationBody, DesignRerouted } from '@shared';
-import { INITIAL, reduce, type EditEvent, type EditState, type Step } from './editMachine';
+import { INITIAL, TRUNK_CABLES, reduce, type EditEvent, type EditState, type Step } from './editMachine';
 import { OUTPUT_ORDER, moveGroup } from './designOutputs';
 
 export type DesignTable = { source: 'input'; key: DesignInputLayerKey } | { source: 'output'; key: string } | null;
@@ -90,6 +92,11 @@ interface DesignMapState {
   toggleTable:   (table: DesignTable) => void;
   found:         GeoJSON.Geometry | null;
   setFound:      (g: GeoJSON.Geometry | null) => void;
+  askCores:      string | null;
+  /** Pick a cable type to draw: a trunk cable asks for its cores first, the rest start drawing */
+  pickCable:     (category: string, fiberCount: number) => void;
+  /** The cores were chosen (or null: cancelled) */
+  answerCores:   (cores: number | null) => void;
 }
 
 const FRESH = {
@@ -100,6 +107,7 @@ const FRESH = {
   mode: 'design' as DesignMode, asbuilt: null as AsBuiltCapture | null,
   hiddenOutputs: [] as string[], outputOrder: OUTPUT_ORDER, outputLabels: {} as Record<string, string>,
   table: null as DesignTable, found: null as GeoJSON.Geometry | null,
+  askCores: null as string | null,
 };
 
 export const useDesignMapStore = create<DesignMapState>((set, get) => ({
@@ -150,6 +158,16 @@ export const useDesignMapStore = create<DesignMapState>((set, get) => ({
     found: null,
   })),
   setFound: found => set({ found }),
+  pickCable: (category, fiberCount) => {
+    if (TRUNK_CABLES.includes(category)) { set({ askCores: category, manual: true }); return; }
+    set({ askCores: null });
+    get().send({ type: 'TOOL', tool: 'cable', subtype: category, preset: { fiber_count: fiberCount } });
+  },
+  answerCores: cores => {
+    const category = get().askCores;
+    set({ askCores: null });
+    if (category && cores) get().send({ type: 'TOOL', tool: 'cable', subtype: category, preset: { fiber_count: cores } });
+  },
   send: event => {
     const step = reduce(get().edit, event);
     const fresh = event.type === 'TOOL' || event.type === 'CANCEL';

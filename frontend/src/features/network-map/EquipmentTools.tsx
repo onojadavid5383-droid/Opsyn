@@ -11,6 +11,7 @@ import { markerDataUrl } from './markerImages';
 import { useDesignMapStore } from './design/designStore';
 import { useDesign } from './design/designQueries';
 import { isEditable } from './design/designFormat';
+import { RouteChoice } from './design/RouteChoice';
 import d from './design/Design.module.css';
 import { toolColor } from './toolColors';
 import type { LiveDrawSelection } from './LiveMapDraw';
@@ -22,7 +23,7 @@ const SPLITTERS = [
   { label: '1x4 dual FDT', type: 'FDT', outputs: 4, dual: true },
   { label: '1x8 FAT', type: 'FAT', outputs: 8, dual: false },
   { label: '1x9 FAT', type: 'FAT', outputs: 9, dual: false },
-  { label: '1x16', type: 'SPLITTER', outputs: 16, dual: false },
+  { label: '1x16 FAT', type: 'FAT', outputs: 16, dual: false },
 ] as const;
 const GROUPS = [
   { key: 'core', label: 'Core and active equipment', icon: Server },
@@ -46,7 +47,7 @@ const POLES = [
 export function EquipmentTools({ zoom: _zoom, onLiveDraw }: { zoom: number; onLiveDraw?: (selection: LiveDrawSelection) => void }) {
   const { manualTools } = useShellSlots();
   const registry = useLayerRegistry();
-  const { send, edit, manual } = useDesignMapStore();
+  const { send, edit, manual, pickCable } = useDesignMapStore();
   const [params] = useSearchParams();
   const designId = params.get('design');
   const design = useDesign(designId);
@@ -66,7 +67,7 @@ export function EquipmentTools({ zoom: _zoom, onLiveDraw }: { zoom: number; onLi
         aria-pressed={edit.tool === 'add' && edit.preset?.attributes?.equipment_variant === item.label}
         onClick={() => onLiveDraw ? onLiveDraw({
           mode: 'device', type: item.type, capacity: item.outputs * (item.dual ? 2 : 1),
-          attributes: item.type === 'SPLITTER' ? { split_ratio: `1:${item.outputs}`, output_ports: item.outputs } : {
+          attributes: {
             splitter_ratio: `1:${item.outputs}`,
             ...(item.type === 'FDT' ? { pon_architecture: item.dual ? 'DUAL' : 'SINGLE' } : {}),
           },
@@ -84,11 +85,10 @@ export function EquipmentTools({ zoom: _zoom, onLiveDraw }: { zoom: number; onLi
       }}>{[1,4,8,12,24,48,96].map(count => <option key={count} value={count}>{count} {count === 1 ? 'core' : 'cores'}</option>)}</select></label>}
       <div className={d.equipmentChoices}>{CABLES.map(item => <button type="button" key={item.category} disabled={!canPlace}
         aria-pressed={edit.tool === 'cable' && edit.subtype === item.category}
-        onClick={() => onLiveDraw ? onLiveDraw({ mode: 'cable', type: item.category }) : send({ type: 'TOOL', tool: 'cable', subtype: item.category, preset: { fiber_count: cores } })}>
+        onClick={() => onLiveDraw ? onLiveDraw({ mode: 'cable', type: item.category }) : pickCable(item.category, cores)}>
         <Cable size={20} color={toolColor(item.category)} aria-hidden />{item.label}
       </button>)}</div>
-      {editable && <label className={d.routeToggle}><input type="checkbox" checked={edit.route === 'road'}
-        onChange={event => send({ type: 'ROUTE', route: event.target.checked ? 'road' : 'straight' })} />Follow the roads</label>}
+      {editable && <RouteChoice designId={designId} route={edit.route} send={send} />}
       {onLiveDraw && <p>Select a cable to draw a planned route.</p>}
       {!canPlace && <p>Open an editable design to draw cables.</p>}
     </ToolDropdown>

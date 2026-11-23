@@ -843,6 +843,9 @@ async def _publish(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design
         design.status = "DEPLOYED"
     design.updated_at = datetime.datetime.now(datetime.timezone.utc)
     await db.flush()
+    if not remaining:   # chunk C.9: the project's abbreviation is freed once all its designs are handed over
+        from app.modules.projects import abbreviation
+        summary["abbreviation_released"] = await abbreviation.release_if_handed_over(db, design.project_id)
     await audit.summary(db, tid, design.id, "promoted", caller, None, summary)
     if modified or retired:     # the live rows' own audit entries carry no design: record which design changed them
         await audit.summary(db, tid, design.id, "live_assets_changed", caller, None,

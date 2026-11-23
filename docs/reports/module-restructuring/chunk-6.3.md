@@ -95,15 +95,44 @@ The head is read from `alembic heads` each time, so the rehearsal follows the ch
   | An upgrade infers what was never recorded (0139 gives every cable a link type) | 1 failed |
   | Each migration committed on its own (`transaction_per_migration=True`) | 2 failed |
   | A downgrade no longer refuses to lose data (0135) | 1 failed |
-  | **Green** | **7 passed** |
+  | A fresh install's seed writes the retired registers (U41) | caught (seeding fails) |
+  | **Green** | **8 passed** |
 
   In the first round, two of the mutations made the fixture error out, not a test fail. Snapshots after each step now
   record a database left in the wrong state, so each test fails on its own assertion.
-- **Backend gate (CI command):** **1719 passed**, 8 skipped, 1 xfailed, 0 failed (`gate-full.txt`), on the rebuilt
-  test image (with segno), head **0140**. Included: the rehearsal, and the cable-reroute session's new
-  `test_manual_design_db.py` test.
-  - **The run before it is invalid (U40):** `0140_design_method` (another session) was written partway through.
-    - One suite saw two heads while it was being written.
-    - The rehearsal compared against a reference database prepared before it existed.
-    - Result: 1712 passed, 1 failed, 4 errors (`gate-full-invalid-u40.txt`).
-- **Browser:** BROWSER_RESULT.
+- **Backend gate (CI command):** **1722 passed**, 8 skipped, 1 xfailed, 0 failed (`gate-full-2.txt`). This was
+  run on a freshly migrated `opsyn_test`, with the rebuilt test image (segno), at head **0140**. It includes:
+  - field collection's new tenant check, `test_tenant_sweep_field_collection.py` (U32);
+  - the cable-reroute session's core-plan test.
+  - **Earlier runs:**
+    - **1719 passed** (`gate-full.txt`), before `opsyn_test` was recreated.
+    - **Invalid:** 0140 was written mid-run (U40, `gate-full-invalid-u40.txt`).
+    - **Errored:** `opsyn_test` was found half torn down (91 tables, no `alembic_version`, cause unknown). After it
+      was recreated empty, the seed failed on the retired registers (U41: 856 errors). Separately, one run hung for
+      hours after the machine slept.
+- **Browser:** three clean full runs, **28 passed, 1 skipped** each (29 tests), each on a fresh build. No backend
+  reload and no 500 during any run. The machine was held awake for the duration (`keep-awake.ps1`, which changes no
+  power settings). Earlier batches are kept and don't count:
+  - **`interrupted-sleep/`:** the machine slept mid-run.
+  - **`batch1/`:**
+    - Run 1's app server stopped answering mid-run (no error logged).
+    - Runs 2 and 3 failed only on `construction-package` (the package number moved, below), and run 2 also on U34.
+  - **`batch2-slept/`:** the machine slept again.
+
+## Also fixed in this chunk
+
+- **U41, a seed defect from 6.2:**
+  - `scripts/seed.py` still wrote demo rows into the legacy registers, so a fresh install (head, then seed) failed
+    on 0138's guard.
+  - The seed now skips them once the registers are retired.
+  - The rehearsal gained a test, **a fresh install seeds at head without touching the retired registers**, so the
+    rehearsal is now 8 tests. Its red check, the seed writing the retired registers again, is caught.
+- **Design list (user, 2026-11-21):** each design shows the method that made it as a plain label, **Hybrid** or
+  **Manual**, not a control (`ProjectDesigns.tsx`). `design-runs.e2e.ts` checks the label and that it isn't a
+  button. The Codex session's design-method change had dropped the old label.
+- **`construction-package.e2e.ts`:** the package number now heads the Deployment drawer, a layout change by another
+  session. The test reads it there, and reads the BOQ from the package section (exact label).
+- **Test infrastructure:**
+  - `opsyn_test` was recreated.
+  - The test image is rebuilt with `docker buildx build` (Compose v5 needs a bake permission for this Dockerfile).
+

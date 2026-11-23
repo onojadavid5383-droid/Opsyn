@@ -18,6 +18,7 @@ from .artifact import PublicationArtifact, verify_artifact
 from .central import CentralAdapter, CentralError
 from .compiler import publication_form_id
 from .position import geopoint
+from .media_guard import inspect, neutral_name
 from .receipts import InboxScope
 
 
@@ -235,11 +236,14 @@ async def forward_position(db, scope: InboxScope, caller_id, work_item_id, recei
         if {m['name'] for m in media} != set(receipt['expected_media']):
             raise _error(409, 'Receipt evidence is incomplete or inconsistent.')
         for media_item in media:
-            if len(media_item['name']) > 200:
-                raise _error(422, 'Evidence filename exceeds the deployment service limit.')
+            # Defence in depth (the receipt guard already blocks these): the bytes decide the type, and the collector's
+            # filename/content type are never handed to the deployment evidence store or a reviewer's download.
+            content = bytes(media_item['content'])
+            verdict = inspect(content, image_only=False)
+            if not verdict.allowed:
+                raise _error(422, 'Evidence attachment was quarantined: ' + verdict.reason + '.')
             evidence = await quality.declare_evidence(db, UUID(scope.tenant_id), actor, design, 'asset', item['target_id'],
-                media_item['name'], media_item['media_type'].split(';', 1)[0].lower(),
-                len(media_item['content']), media_item['content_sha256'])
+                neutral_name(content, verdict.mime), verdict.mime, len(content), media_item['content_sha256'])
             await quality.upload_evidence(db, UUID(scope.tenant_id), design, evidence['id'], bytes(media_item['content']))
         await db.execute(text('''INSERT INTO fc_inbox.dispatches
             (tenant_id,receipt_id,work_item_id,submission_id,forwarded_by) VALUES (:t,:r,:w,:s,:u)'''),

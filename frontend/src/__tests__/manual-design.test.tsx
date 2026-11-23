@@ -18,7 +18,8 @@ vi.mock('../api/design.api', () => ({
 
 import { designApi } from '../api/design.api';
 import {
-  INITIAL, drawingPath, hint, pathLength, pathOf, pickRank, reduce, snapTargets, wantFor, type EditState, type EditTarget,
+  INITIAL, drawingPath, hint, insertNode, nodeEditing, pathLength, pathOf, pickRank, reduce, snapTargets, wantFor,
+  type EditState, type EditTarget,
 } from '../features/network-map/design/editMachine';
 import { useDesignMapStore } from '../features/network-map/design/designStore';
 import { ManualToolbar } from '../features/network-map/design/ManualToolbar';
@@ -66,25 +67,41 @@ describe('edit state machine', () => {
     expect(run(tool('move'), LIVE).error).toMatch(/device of this design/);
   });
 
-  it('draws cables between devices and points; drops go straight', () => {
+  it('ends a box-to-box cable on its second box at once, connected and named after both', () => {
     expect(run(tool('cable'), FDT, FAT).op).toEqual({
       op: 'DRAW_CABLE', cable_category: 'BOX_TO_BOX', route: 'road', from: { asset_id: 'fdt1' }, to: { asset_id: 'fat1' },
+      name: 'FDT-0001 to FAT-0001',
+    });
+    expect(hint(run(tool('cable'), FDT).state)).toMatch(/click the box it goes to and it ends there/);
+    // the first box again is not a second box: it stays a point
+    expect(run(tool('cable'), FDT, FDT).op).toBeUndefined();
+  });
+
+  it('ends other cables on the device it was finished on (double-click), connected and named after its ends', () => {
+    const finish = (st: EditState) => reduce(st, { type: 'FINISH' });
+    // a single click on a device only lays a point; finishing there (the double-click) connects it
+    const laid = run(tool('cable', 'DISTRIBUTION'), FDT, FAT);
+    expect(laid.op).toBeUndefined();
+    expect(finish(laid.state).op).toEqual({
+      op: 'DRAW_CABLE', cable_category: 'DISTRIBUTION', route: 'road', from: { asset_id: 'fdt1' }, to: { asset_id: 'fat1' },
+      name: 'FDT-0001 to FAT-0001',
     });
     const drop = tool('cable', 'DROP');
     expect(drop.route).toBe('straight');
-    // a spot is a point on the way: Finish (Enter / double-click) ends the drop there
-    const toSpot = run(drop, FAT, SPOT);
-    expect(toSpot.op).toBeUndefined();
-    expect(reduce(toSpot.state, { type: 'FINISH' }).op).toEqual({
+    // a bare spot: the drop ends there, unconnected and unnamed
+    expect(finish(run(drop, FAT, SPOT).state).op).toEqual({
       op: 'DRAW_CABLE', cable_category: 'DROP', route: 'straight', from: { asset_id: 'fat1' }, to: { lng: 3.392, lat: 6.632 },
     });
-    expect(run(tool('cable'), FDT, FDT).error).toMatch(/two different ends/);
+    // a customer it snapped to names it, but a customer is not a device: no asset end
+    const HP: EditTarget = { kind: 'point', lng: 3.3925, lat: 6.6325, snappedTo: 'C380' };
+    expect(finish(run(drop, FAT, HP).state).op).toMatchObject({ to: { lng: 3.3925, lat: 6.6325 }, name: 'FAT-0001 to C380' });
+    expect(finish(run(tool('cable', 'DISTRIBUTION'), FDT, FDT).state).error).toMatch(/two different ends/);
     expect(run(tool('cable'), CABLE).error).toMatch(/not on a cable/);
-    const straight = reduce(tool('cable'), { type: 'ROUTE', route: 'straight' }).state;
-    expect(run(straight, LIVE, FAT).op).toMatchObject({ route: 'straight', from: { asset_id: 'olt' } });
+    const straight = reduce(tool('cable', 'DISTRIBUTION'), { type: 'ROUTE', route: 'straight' }).state;
+    expect(finish(run(straight, LIVE, FAT).state).op).toMatchObject({ route: 'straight', from: { asset_id: 'olt' }, name: 'OLT-1 to FAT-0001' });
   });
 
-  it('lays a cable point by point: spots and poles bend it, a box ends it', () => {
+  it('lays a cable point by point; a pole takes a point but is never an end', () => {
     const POLE: EditTarget = { kind: 'asset', id: 'p1', code: 'NP-01', assetType: 'POLE', lng: 3.3912, lat: 6.6305 };
     const A: EditTarget = { kind: 'point', lng: 3.3905, lat: 6.6302 };
     const laid = run(tool('cable'), FDT, A, POLE);
@@ -92,14 +109,29 @@ describe('edit state machine', () => {
     expect(laid.state.points).toEqual([[3.3905, 6.6302], [3.3912, 6.6305]]);
     expect(pathOf(laid.state)).toEqual([[3.39, 6.63], [3.3905, 6.6302], [3.3912, 6.6305]]);
     expect(drawingPath(laid.state)).toBe(true);
-    expect(hint(laid.state)).toMatch(/2 points.*click a box to end there/);
-    // the box ends it, through every point placed
-    expect(reduce(laid.state, { type: 'CLICK', target: FAT }).op).toEqual({
-      op: 'DRAW_CABLE', cable_category: 'BOX_TO_BOX', route: 'straight', from: { asset_id: 'fdt1' }, to: { asset_id: 'fat1' },
-      via: [[3.3905, 6.6302], [3.3912, 6.6305]],                                    // exactly as laid: straight through the points
+    expect(hint(laid.state)).toMatch(/2 points.*click the box it goes to/);
+    // finished on the pole: the cable ends at the pole's spot, not connected to the pole, not named after it
+    const onPole = reduce(laid.state, { type: 'FINISH' }).op;
+    expect(onPole).not.toHaveProperty('name');                                       // nor named after the pole
+    expect(onPole).toMatchObject({
+      op: 'DRAW_CABLE', cable_category: 'BOX_TO_BOX', route: 'road', from: { asset_id: 'fdt1' }, to: { lng: 3.3912, lat: 6.6305 },
+      via: [[3.3905, 6.6302]],
     });
-    // or Finish ends it at the last point
-    expect(reduce(laid.state, { type: 'FINISH' }).op).toMatchObject({ to: { lng: 3.3912, lat: 6.6305 }, via: [[3.3905, 6.6302]] });
+    // on to a box: every point placed is kept, the box is the connected end (box-to-box: at once)
+    const toBox = run(laid.state, FAT).op;
+    expect(toBox).toEqual({
+      op: 'DRAW_CABLE', cable_category: 'BOX_TO_BOX', route: 'road', from: { asset_id: 'fdt1' }, to: { asset_id: 'fat1' },
+      via: [[3.3905, 6.6302], [3.3912, 6.6305]], name: 'FDT-0001 to FAT-0001',
+    });
+    // points keep the chosen route (each leg routed); the choice carries to the next cable, drops stay straight
+    const poles = reduce(tool('cable'), { type: 'ROUTE', route: 'pole' }).state;
+    expect(run(poles, FDT, A, FAT).op).toMatchObject({ route: 'pole', via: [[3.3905, 6.6302]] });
+    const next = reduce(poles, { type: 'TOOL', tool: 'cable' }).state;
+    expect(next.route).toBe('pole');
+    expect(reduce(poles, { type: 'TOOL', tool: 'cable', subtype: 'DROP' }).state.route).toBe('straight');
+    expect(reduce(poles, { type: 'TOOL', tool: 'duct' }).state.route).toBe('road');
+    // a cable started on a pole starts at its spot, not on the pole
+    expect(run(tool('cable'), POLE).state.picks[0]).toEqual({ kind: 'point', lng: 3.3912, lat: 6.6305 });
     expect(reduce(run(tool('cable'), FDT).state, { type: 'FINISH' }).error).toMatch(/Click where the cable goes/);
     // a double-click lands its two clicks on one spot: one point
     expect(run(tool('cable'), FDT, A, A).state.points).toHaveLength(1);
@@ -152,8 +184,30 @@ describe('edit state machine', () => {
     let s = run(tool('redraw'), CABLE, SPOT).state;
     expect(reduce(s, { type: 'FINISH' }).error).toMatch(/at least two/);
     s = reduce(s, { type: 'CLICK', target: { kind: 'point', lng: 3.393, lat: 6.633 } }).state;
-    expect(hint(s)).toMatch(/2 points/);
+    expect(hint(s)).toMatch(/2 nodes/);
     expect(reduce(s, { type: 'FINISH' }).op).toEqual({ op: 'EDIT_CABLE_GEOM', id: 'c1', coordinates: [[3.392, 6.632], [3.393, 6.633]] });
+  });
+
+  it('edits a cable line node by node, like Google Earth Pro', () => {
+    const line: [number, number][] = [[3.39, 6.63], [3.391, 6.63], [3.392, 6.631]];
+    let s = reduce(run(tool('redraw'), CABLE).state, { type: 'SET_POINTS', points: line, record: false }).state;
+    expect(nodeEditing(s)).toBe(true);
+    expect(hint(s)).toMatch(/3 nodes.*Drag a node.*right-click a node to delete/);
+    // a node dragged, one added on the nearest leg by a click, one deleted
+    s = reduce(s, { type: 'SET_POINTS', points: [[3.39, 6.63], [3.391, 6.6305], [3.392, 6.631]] }).state;
+    s = reduce(s, { type: 'CLICK', target: { kind: 'point', lng: 3.3905, lat: 6.6301 } }).state;
+    expect(s.points).toEqual([[3.39, 6.63], [3.3905, 6.6301], [3.391, 6.6305], [3.392, 6.631]]);
+    s = reduce(s, { type: 'DELETE_NODE', index: 2 }).state;
+    expect(s.points).toEqual([[3.39, 6.63], [3.3905, 6.6301], [3.392, 6.631]]);
+    // the ends stay on their boxes
+    expect(reduce(s, { type: 'DELETE_NODE', index: 0 }).error).toMatch(/ends stay on their boxes/);
+    // undo and redo whole node edits
+    s = reduce(s, { type: 'UNDO_POINT' }).state;
+    expect(s.points).toHaveLength(4);
+    s = reduce(s, { type: 'REDO_POINT' }).state;
+    expect(s.points).toHaveLength(3);
+    expect(reduce(s, { type: 'FINISH' }).op).toEqual({ op: 'EDIT_CABLE_GEOM', id: 'c1', coordinates: s.points });
+    expect(insertNode([[0, 0], [1, 0], [1, 1]], [1.1, 0.5])).toEqual([[0, 0], [1, 0], [1.1, 0.5], [1, 1]]);
   });
 
   it('measures without sending anything; Esc steps back, then to Select', () => {

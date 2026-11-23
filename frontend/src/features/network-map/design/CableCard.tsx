@@ -6,10 +6,11 @@
 // deletes at once, as the Delete tool does; Undo brings it back.
 // A WAI-ARIA menu like MapContextMenu: focus starts on the first button,
 // ←/→ or ↑/↓ move, Enter or click chooses, Esc or a click elsewhere closes
-// (Esc on the edit list steps back to the info first).
+// (Esc on the edit list steps back to the info first). It is kept inside
+// the map: opened near an edge, it shifts so all of it shows.
 // ============================================================
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, PencilLine, Trash2, type LucideIcon } from 'lucide-react';
 import { formatKm } from './designFormat';
 import d from './Design.module.css';
@@ -41,6 +42,18 @@ export function CableCard({ cable, x, y, edits, onDelete, onClose }: {
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(false);
+  const [pos, setPos] = useState({ left: x, top: y });
+
+  // Keep all of it on the map: shift left / up when it would run past the right or bottom edge
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const box = el?.offsetParent as HTMLElement | null;
+    if (!el || !box) return;
+    const pad = 8;
+    const left = Math.max(pad, Math.min(x, box.clientWidth - el.offsetWidth - pad));
+    const top = Math.max(pad, Math.min(y, box.clientHeight - el.offsetHeight - pad));
+    setPos(p => (p.left === left && p.top === top ? p : { left, top }));
+  }, [x, y, editing]);
 
   // Focus the first choice of whichever face is showing; a click outside closes
   useEffect(() => {
@@ -62,12 +75,13 @@ export function CableCard({ cable, x, y, edits, onDelete, onClose }: {
 
   const length = cable.length_m == null ? '—' : formatKm(cable.length_m / 1000);
   return (
-    <div ref={ref} className={d.cableCard} role="menu" aria-label={`Cable ${cable.code}`} style={{ left: x, top: y }} onKeyDown={onKeyDown}>
+    <div ref={ref} className={d.cableCard} role="menu" aria-label={`Cable ${cable.code}`} style={pos} onKeyDown={onKeyDown}>
       {!editing ? (
         <>
-          <p className={d.cableCardTitle}>{cable.code}</p>
+          <p className={d.cableCardTitle}>Cable</p>
           <dl className={d.cableCardInfo}>
             <dt>Name</dt><dd>{cable.name || cable.code}</dd>
+            {cable.name && cable.name !== cable.code && <><dt>Code</dt><dd>{cable.code}</dd></>}
             <dt>Type</dt><dd>{cableTypeLabel(cable.category)}</dd>
             <dt>Length</dt><dd>{length}</dd>
           </dl>

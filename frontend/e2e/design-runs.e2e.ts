@@ -52,4 +52,6 @@ test('design runs name their project; loose runs can be attached; designs show t
   await page.goto(`/projects/${REF_PROJECT}`);
   const item = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: REF_DESIGN_NAME, exact: true }) });
   // A plain label, not a control
-  await expect(item.getByLabel
+  await expect(item.getByLabel('Design method: Hybrid')).toHaveText('Hybrid');
+  await expect(item.getByRole('button', { name: /Hybrid/ })).toHaveCount(0);
+});

@@ -30,6 +30,7 @@ from .assignment_options import design_choices, connection_choices, target_choic
 from .issuance_workspace import issued_assignments, issued_assignment
 from .form_access import access_history, apply_access, request_access
 from .collector_choices import collector_choices
+from .media_guard import inspect, neutral_name
 from .collector_identity import (apply_identity, coordinator_setup, identity_events, list_identities,
                                 my_identities, replace_identity, request_identity, revoke_identity, self_setup)
 
@@ -57,9 +58,12 @@ async def _work(db, caller, work_id):
     return item
 
 
-def build_router(runtime: CollectionRuntime, *, inbox=None, publication_runtime=None, availability=None) -> APIRouter:
+def build_router(runtime: CollectionRuntime | None, *, inbox=None, publication_runtime=None, availability=None) -> APIRouter:
     async def available(response: Response):
         response.headers['Cache-Control'] = 'no-store'
+        if runtime is None:
+            raise HTTPException(503, 'Field collection is unavailable. Ask your administrator to configure the integration.',
+                                headers={'Cache-Control': 'no-store'})
         if availability is not None:
             availability.require_ready()
     router = APIRouter(dependencies=[Depends(available)])
@@ -311,11 +315,13 @@ def build_router(runtime: CollectionRuntime, *, inbox=None, publication_runtime=
                             db=Depends(get_db), caller=Depends(ready)):
         item = await _work(db, caller, work_item_id)
         content = await workspace_media(db, item, receipt_id, observation_id, name)
-        media_type = ('image/png' if content.startswith(b'\x89PNG\r\n\x1a\n') else
-                      'image/jpeg' if content.startswith(b'\xff\xd8\xff') else 'application/octet-stream')
-        return Response(content=content, media_type=media_type, headers={
+        verdict = inspect(content, image_only=False)
+        if not verdict.allowed:  # quarantined: never served, whatever its name or reported type
+            raise HTTPException(409, 'This attachment was quarantined (' + verdict.reason + '); it cannot be downloaded.')
+        return Response(content=content, media_type=verdict.mime, headers={
             'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
-            'Content-Disposition': "attachment; filename*=UTF-8''" + quote(name, safe='')})
+            'Content-Security-Policy': "default-src 'none'; sandbox",
+            'Content-Disposition': "attachment; filename*=UTF-8''" + quote(neutral_name(content, verdict.mime), safe='')})
 
     @router.get('/work-items/{work_item_id}/discovery')
     async def discovery(work_item_id: UUID, db=Depends(get_db), caller=Depends(ready)):
@@ -432,7 +438,7 @@ def build_router(runtime: CollectionRuntime, *, inbox=None, publication_runtime=
     return router
 
 
-def register_collection_api(app, runtime: CollectionRuntime, *, inbox=None, publication_runtime=None,
+def register_collection_api(app, runtime: CollectionRuntime | None, *, inbox=None, publication_runtime=None,
                             availability=None, prefix='/api/v1/field-collection'):
     """Explicit owner integration hook; never called automatically on import."""
     if getattr(app.state, 'field_collection_api_registered', False):

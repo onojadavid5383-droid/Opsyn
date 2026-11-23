@@ -1,6 +1,8 @@
 """Raw evidence preparation does not accept deployment or validate business facts."""
 from dataclasses import replace
+import struct
 import unittest
+import zlib
 import xml.etree.ElementTree as ET
 
 from app.modules.field_collection.artifact import build_artifact
@@ -10,7 +12,16 @@ from app.modules.field_collection.receipts import (
 from tests.unit.test_field_collection_artifact import publication
 
 CONNECTION = '00000000-0000-0000-0000-000000000055'
-INSTANCE = 'uuid:00000000-0000-0000-0000-000000000066'
+
+
+def png(width=4, height=4):
+    """A minimal, header-valid PNG: field photos must be real images (media guard)."""
+    ihdr = struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0)
+    chunk = struct.pack('>I', len(ihdr)) + b'IHDR' + ihdr + struct.pack('>I', zlib.crc32(b'IHDR' + ihdr))
+    return b'\x89PNG\r\n\x1a\n' + chunk + b'\x00\x00\x00\x00IEND\xaeB`\x82'
+
+
+INSTANCE ='uuid:00000000-0000-0000-0000-000000000066'
 
 
 def receipt_inputs():
@@ -24,7 +35,7 @@ def receipt_inputs():
     data.find('meta/instanceID').text = INSTANCE
     raw = ET.tostring(data, encoding='utf-8')
     source = SubmissionSnapshot(INSTANCE, INSTANCE, raw, (
-        Attachment('photo.png', b'photo', 'image/png'), Attachment('report.txt', b'report', 'text/plain'),
+        Attachment('photo.png', png(), 'image/png'), Attachment('report.txt', b'report', 'text/plain'),
     ), {'instanceId': INSTANCE})
     return artifact, InboxScope(form.tenant_id, CONNECTION, 7), source
 

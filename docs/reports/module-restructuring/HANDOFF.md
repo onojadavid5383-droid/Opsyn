@@ -1,6 +1,46 @@
 # Handoff: state at 2026-11-09 (for a new chat)
 
-## Current resumption update (2026-11-20, 6.2)
+## Current resumption update (2026-11-22, 6.4)
+
+6.4 is complete (no migration; head 0141).
+- **Contracts:** `integration-contracts.md` and `app/events/contracts.py`, tested.
+- **Bus emits:** they now wait for commit (`event_bus.emit(..., db=db)` is required, and a test enforces it).
+- **Pipelines:** a start notifies the first stage's department; an advance notifies once.
+- **Verification:** gate 1737; browser 3/3.
+- **Next:** 6.5 (scale against DC-12). The tools are drafted in the scratchpad `perf/` and go into `backend/scripts/perf/`.
+- **Audit note:** `backend/contract_tests/` isn't in the gate's paths.
+
+## Previous resumption update (2026-11-22, C.9)
+
+C.9 is complete (migration **0141**, head; dev DB migrated).
+- **Abbreviation:** a project abbreviation (optional, 2–10, unique while held, freed when all designs are DEPLOYED)
+  identifies its devices: `FAT-KKO-0001`, manual and auto.
+- **On-site id:** the field's `DEVICE_ID` submission replaces the proposed code once accepted, and the proposed code
+  is kept as `net_assets.proposed_code`.
+- **Verification:** gate 1729; browser 3/3 (29 of 30).
+- **Owed to field collection:** readiness '0140' and '0141', still to be added by that session. It was offline.
+- **Next:** 6.4 (integration contracts). Found while planning: in-process bus events fire **before** commit. The fix
+  defers them to after commit. Then 6.5 and 6.6 (release and rollback runbook, risk list). Then the agents' plans and
+  the whole-system audit.
+
+## Previous resumption update (2026-11-22, 6.3)
+
+6.3 is complete (no migration). Head is **0140** (Codex session: designs.selected_method); the dev DB is at 0140.
+- **Rehearsal:** `tests/integration/test_migration_rehearsal_db.py`, 8 tests, in the gate. It reads the head at run
+  time.
+- **Fixed:**
+  - U41: `scripts/seed.py` skips the legacy demo rows once they are retired.
+  - The design list shows Hybrid or Manual as a plain label.
+  - The `construction-package` e2e reads the package number from the Deployment header.
+- **Open:**
+  - U40's field-collection readiness '0140' line is approved but waits for that session.
+  - "Clear" is still owed to field collection and to the cable-reroute session (both were offline at the end of 6.3).
+- **Next:** C.9 (project abbreviation and device identity; plan in `chunk-C.9.md`), then 6.4, 6.5 and 6.6. Then the
+  user's 2026-11-21 order: carry every agent's plan to tested completion, then a whole-system audit against all
+  plans.
+- **Long runs:** keep the PC awake with `keep-awake.ps1` (scratchpad). Sleep has invalidated several runs.
+
+## Previous resumption update (2026-11-20, 6.2)
 
 6.2 is complete (migration **0138**; dev DB at **0139**, see below).
 - **What it does:** the legacy registers are read-only history (DC-3, retire only).

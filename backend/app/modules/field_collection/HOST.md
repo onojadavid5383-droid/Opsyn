@@ -1,7 +1,8 @@
 # Shared application installation
 
-The application factory reads `FIELD_COLLECTION_CONFIG_FILE`. Empty means no
-collection API routes. The narrow receipt-review error handler remains registered
+The application factory reads `FIELD_COLLECTION_CONFIG_FILE`. Empty means
+collection endpoints return HTTP 503 with setup guidance and execute no collection operations.
+The narrow receipt-review error handler remains registered
 for existing deployment routes and retained receipt review. A configured operator
 file constructs one controller; its lifespan runs after core DB-role/Redis setup
 and releases collection resources before host Redis cleanup. Startup performs
@@ -58,6 +59,10 @@ keys and no duplicate JSON keys. It contains references, never secret values:
   }
 }
 ```
+
+Development Compose forwards the optional FIELD_COLLECTION_CONFIG_FILE setting.
+Use a container path and mount the operator file and secret files read-only with
+a local Compose override. Recreate the backend service after changing the setting.
 
 Replace the illustrative tenant/origin/project with approved installation data.
 Optional `tls_ca_file`, Java/JAR paths and secret-file paths must be absolute.

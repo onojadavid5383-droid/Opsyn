@@ -11,6 +11,7 @@ import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { projectsApi, orgApi } from '../../api/index';
+import { useDebounce } from '../../hooks';
 import { Button, Badge, Select } from '../../components/ui';
 import NewTaskModal from '../tasks/components/NewTaskModal';
 import { Plus } from 'lucide-react';
@@ -69,6 +70,7 @@ export default function ProjectsPage({ category = 'engineering' }: { category?: 
   const [newNetworkOpen, setNewNetworkOpen] = useState(false);
   const [networkName, setNetworkName] = useState('');
   const [networkDescription, setNetworkDescription] = useState('');
+  const [networkAbbreviation, setNetworkAbbreviation] = useState('');
   const [networkType, setNetworkType] = useState<string>('infrastructure');
 
   // ── Filters ──────────────────────────────────────────────────
@@ -78,13 +80,24 @@ export default function ProjectsPage({ category = 'engineering' }: { category?: 
 
   const { data, isLoading } = useQuery({ queryKey: ['projects', category], queryFn: () => projectsApi.list({ category }) });
   const { data: depts }     = useQuery({ queryKey: ['departments'], queryFn: () => orgApi.getDepartments() });
+  // C.9: the abbreviation is checked while it is typed (valid, and not already held in the organisation)
+  const abbreviationTyped = useDebounce(networkAbbreviation.trim(), 300);
+  const abbreviationCheck = useQuery({
+    queryKey: ['projects', 'abbreviation', abbreviationTyped],
+    queryFn: () => projectsApi.abbreviationAvailable(abbreviationTyped),
+    enabled: abbreviationTyped.length > 0,
+  });
+  const abbreviationProblem = networkAbbreviation.trim() && abbreviationCheck.data && abbreviationCheck.data.value === abbreviationTyped.toUpperCase()
+    && !abbreviationCheck.data.available ? abbreviationCheck.data.message : null;
   const createNetworkProject = useMutation({
-    mutationFn: () => projectsApi.create({ name: networkName.trim(), description: networkDescription.trim() || undefined, project_type: networkType as 'infrastructure' }),
+    mutationFn: () => projectsApi.create({ name: networkName.trim(), description: networkDescription.trim() || undefined, project_type: networkType as 'infrastructure',
+      abbreviation: networkAbbreviation.trim() || null }),
     onSuccess: project => {
       void qc.invalidateQueries({ queryKey: ['projects'] });
       setNewNetworkOpen(false);
       setNetworkName('');
       setNetworkDescription('');
+      setNetworkAbbreviation('');
       navigate(`/projects/${project.id}?tab=designs`);
     },
   });
@@ -131,12 +144,21 @@ export default function ProjectsPage({ category = 'engineering' }: { category?: 
           <label style={{ display: 'grid', gap: 5, fontSize: 12 }}>Project name
             <input value={networkName} onChange={e => setNetworkName(e.target.value)} maxLength={200} required placeholder="e.g. Ikeja Phase 1 fibre rollout" />
           </label>
+          <label style={{ display: 'grid', gap: 5, fontSize: 12 }}>Abbreviation (optional)
+            <input value={networkAbbreviation} onChange={e => setNetworkAbbreviation(e.target.value.toUpperCase())} maxLength={10}
+              placeholder="e.g. KKO" aria-describedby="abbreviation-help" aria-invalid={abbreviationProblem ? true : undefined}
+              style={{ textTransform: 'uppercase', maxWidth: 160 }} />
+          </label>
+          <small id="abbreviation-help" style={{ marginTop: -6, color: abbreviationProblem ? 'var(--color-red)' : 'var(--color-text-muted)' }}
+            role={abbreviationProblem ? 'alert' : undefined}>
+            {abbreviationProblem ?? "Identifies this project's devices, e.g. FAT-KKO-0001. 2 to 10 letters or digits."}
+          </small>
           <label style={{ display: 'grid', gap: 5, fontSize: 12 }}>Description
             <textarea value={networkDescription} onChange={e => setNetworkDescription(e.target.value)} maxLength={2000} rows={2} placeholder="Area, scope, or delivery notes" />
           </label>
-          {createNetworkProject.isError && <p role="alert" style={{ color: 'var(--color-red)', margin: 0 }}>{(createNetworkProject.error as any)?.response?.data?.detail ?? 'Could not create the project.'}</p>}
+          {createNetworkProject.isError && <p role="alert" style={{ color: 'var(--color-red)', margin: 0 }}>{(() => { const d = (createNetworkProject.error as any)?.response?.data?.detail; return typeof d === 'string' ? d : d?.message ?? 'Could not create the project.'; })()}</p>}
           <div style={{ display: 'flex', gap: 8 }}>
-            <Button type="submit" variant="primary" size="sm" disabled={!networkName.trim() || createNetworkProject.isPending}>{createNetworkProject.isPending ? 'Creating…' : 'Create project and open designs'}</Button>
+            <Button type="submit" variant="primary" size="sm" disabled={!networkName.trim() || !!abbreviationProblem || createNetworkProject.isPending}>{createNetworkProject.isPending ? 'Creating…' : 'Create project and open designs'}</Button>
             <Button type="button" variant="ghost" size="sm" onClick={() => setNewNetworkOpen(false)}>Cancel</Button>
           </div>
         </form>}
@@ -257,6 +279,14 @@ export default function ProjectsPage({ category = 'engineering' }: { category?: 
                         padding: '1px 5px', borderRadius: 3,
                       }}>
                         {p.ticket_number}
+                      </span>
+                    )}
+                    {p.abbreviation && !p.abbreviation_released && (
+                      <span aria-label={`Abbreviation ${p.abbreviation}`} style={{
+                        fontSize: 10, fontFamily: 'var(--font-mono)', fontWeight: 700,
+                        color: 'var(--color-teal)', padding: '1px 5px', borderRadius: 3, border: '1px solid rgba(0,194,168,.3)',
+                      }}>
+                        {p.abbreviation}
                       </span>
                     )}
                     {p.auto_generated && (

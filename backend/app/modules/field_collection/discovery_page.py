@@ -28,6 +28,13 @@ def valid_cursor(value):
             and all(33 <= ord(c) <= 126 for c in value))
 
 
+def _canonical_uuid(value):
+    try:
+        return isinstance(value, str) and str(UUID(value)) == value
+    except ValueError:
+        return False
+
+
 def query(actor_id, reference_field, code_field, cursor=None):
     if (type(actor_id) is not int or actor_id < 1
             or any(not isinstance(k, str) or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,63}', k)
@@ -62,8 +69,11 @@ def parse_page(content, *, origin, path, actor_id, work_id, reference_field, cod
             if not isinstance(submitter, str) or submitter != str(actor_id):
                 raise ValueError('source ignored collector filter')
             reference = row[reference_field]
-            if not isinstance(reference, str) or str(UUID(reference)) != reference:
-                raise ValueError('unresolved work reference')
+            # A reference that is not a canonical UUID cannot name any assignment (e.g. a collector's typo, found by
+            # the 26C-L live test): it is scanned and skipped, never captured, and must not block the collector's other
+            # submissions. Every other check still refuses the whole page.
+            if not _canonical_uuid(reference):
+                continue
             if reference == str(work_id):
                 if row.get(code_field) != asset_code:
                     raise ValueError('reported box does not match assignment')

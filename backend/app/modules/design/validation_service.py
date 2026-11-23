@@ -21,7 +21,16 @@
 #   FDT_TOO_MANY_FATS   FATs fed > profile.max_fat_per_fdt                ERROR
 #   FDT_OVER_CAPACITY   customers under an FDT > profile.max_fdt_capacity ERROR
 #   WING_TOO_LONG       FATs in one wing > profile.max_fat_per_wing       ERROR
-#   FAT_NOT_FED         FAT with no FDT feeding it                        ERROR
+#   FAT_NOT_FED         FAT with no FDT feeding it, directly or up its    ERROR
+#                       cascade chain (FDT → FAT → FAT …)
+#   FAT_MULTIPLE_FEEDS  FAT fed from more than one box                    ERROR
+#   CASCADE_LOOP        FATs feeding each other round in a loop           ERROR
+#   CASCADE_FROM_TERMINAL  sequential cascading: a 1:8 (or 1:16) FAT      ERROR
+#                       feeds another FAT — it ends the wing
+#   CASCADE_NOT_ALLOWED one-to-many cascading: a FAT feeds another FAT    ERROR
+#   FDT_TOO_MANY_WINGS  sequential: a hand-placed FDT starts more wings   ERROR
+#                       than its splitter has (1:2 → 2, 1:2 dual/1:4 → 4,
+#                       1:4 dual → 8); cascade_rules.py
 #   FDT_NOT_FED         FDT with nothing feeding it                       WARNING
 #   CABLE_UNLINKED      cable with an end not attached to an asset        WARNING
 #                       (a drop needs only its FAT end; a feeder from a
@@ -55,6 +64,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.design import cascade_rules
 from app.modules.fttx_designer.config_io import config_from_dict
 from app.modules.fttx_designer.engine.config import MAX_CUSTOMERS_PER_FAT, get_capacity_profile
 
@@ -164,7 +174,7 @@ async def run_checks(db: AsyncSession, tid: uuid.UUID, design: Any) -> list[dict
                source_asset_id, dest_asset_id, ST_AsGeoJSON(geom, 7) AS g, attributes->>'pickup' AS pickup,
                attributes->>'length_exception' AS lx, (attributes->>'length_limit_m')::float8 AS lx_limit,
                (attributes->>'length_excess_m')::float8 AS lx_excess,
-               (attributes->>'exception_cost_estimate')::float8 AS lx_cost
+               (attributes->>'exception_cost_estimate')::float8 AS lx_cost, attributes->>'hand_drawn' AS hand
         FROM net_cables WHERE design_id = :d AND tenant_id = :tid AND deleted_at IS NULL
     """), p)).all():
         if r.cable_category == "DROP" and (r.len or 0) > drop_max:
@@ -201,26 +211,54 @@ async def run_checks(db: AsyncSession, tid: uuid.UUID, design: Any) -> list[dict
                                  f"{r.asset_code} is not attached to an asset at {'either end' if not r.source_asset_id and not r.dest_asset_id else 'one end'}.",
                                  cable_id=r.id, geom=r.g))
         if r.route_method == "MANUAL_GEOMETRY":
+            # why (attributes.hand_drawn, operations.py): no_roads, own_path, redrawn, no_route; older cables: unknown
             issues.append(_issue("WARNING", "HAND_DRAWN_ROUTE",
                                  f"{r.asset_code} is drawn by hand, not routed along the roads; check its length before ordering cable.",
-                                 rule="route_method", cable_id=r.id, geom=r.g))
+                                 rule="route_method", cable_id=r.id, geom=r.g, reason=r.hand or "unknown"))
 
     # ── FAT / FDT capacity and feeding (engine capacity profile) ──
     fed = (await db.execute(text("""
-        WITH fat AS (
-            SELECT a.id, a.asset_code, a.capacity, a.attributes,
-                   coalesce(a.used_capacity, CASE WHEN a.attributes->>'customers' ~ '^[0-9]+$'
-                                                   THEN (a.attributes->>'customers')::int END, 0) AS customers,
-                   ST_AsGeoJSON(a.geom, 7) AS g,
-                   (SELECT f.id FROM net_connections k JOIN net_assets f ON f.id = k.source_asset_id
-                    WHERE k.dest_asset_id = a.id AND k.deleted_at IS NULL AND f.asset_type = 'FDT' LIMIT 1) AS fdt_id,
-                   (SELECT f.id FROM net_assets f WHERE f.design_id = a.design_id AND f.asset_type = 'FDT'
-                      AND f.deleted_at IS NULL AND lower(f.asset_code) = lower(a.attributes->>'parent_fdt_code') LIMIT 1) AS fdt_by_code
-            FROM net_assets a
-            WHERE a.design_id = :d AND a.tenant_id = :tid AND a.asset_type = 'FAT' AND a.deleted_at IS NULL
-        )
-        SELECT *, coalesce(fdt_id, fdt_by_code) AS feeder FROM fat
+        SELECT a.id, a.asset_code, a.capacity, a.attributes,
+               coalesce(a.used_capacity, CASE WHEN a.attributes->>'customers' ~ '^[0-9]+$'
+                                               THEN (a.attributes->>'customers')::int END, 0) AS customers,
+               ST_AsGeoJSON(a.geom, 7) AS g,
+               (SELECT f.id FROM net_assets f WHERE f.design_id = a.design_id AND f.asset_type = 'FDT'
+                  AND f.deleted_at IS NULL AND lower(f.asset_code) = lower(a.attributes->>'parent_fdt_code') LIMIT 1) AS fdt_by_code
+        FROM net_assets a
+        WHERE a.design_id = :d AND a.tenant_id = :tid AND a.asset_type = 'FAT' AND a.deleted_at IS NULL
     """), p)).all()
+    # Every box feeding a FAT of this design: the cascade graph (FDT → FAT → FAT …)
+    feeds: dict[Any, list[Any]] = {}
+    for k in (await db.execute(text("""
+        SELECT k.dest_asset_id AS fat, s.id, s.asset_code, s.asset_type, s.attributes, s.creation_method
+        FROM net_connections k
+        JOIN net_assets t ON t.id = k.dest_asset_id AND t.design_id = :d AND t.asset_type = 'FAT' AND t.deleted_at IS NULL
+        JOIN net_assets s ON s.id = k.source_asset_id AND s.deleted_at IS NULL
+        WHERE k.deleted_at IS NULL AND s.asset_type IN ('FDT', 'FAT', 'SPLITTER')
+        ORDER BY k.created_at, k.id
+    """), p)).all():
+        if all(x.id != k.id for x in feeds.get(k.fat, [])):
+            feeds.setdefault(k.fat, []).append(k)
+
+    def chain_fdt(fat_id: Any) -> tuple[Any, bool]:
+        """(the FDT heading this FAT's chain or None, whether the chain loops back to this FAT)."""
+        seen, todo, loop = {fat_id}, [fat_id], False
+        while todo:
+            cur = todo.pop(0)
+            srcs = feeds.get(cur, [])
+            fdt = next((s for s in srcs if s.asset_type == "FDT"), None)
+            if fdt is not None:
+                return fdt.id, loop
+            for s in srcs:
+                if s.asset_type == "FAT":
+                    if s.id in seen:
+                        loop = loop or s.id == fat_id
+                    else:
+                        seen.add(s.id)
+                        todo.append(s.id)
+        return None, loop
+
+    m = cascade_rules.mode(design)
     per_fdt: dict[Any, list[Any]] = {}
     for f in fed:
         limit = f.capacity or MAX_CUSTOMERS_PER_FAT
@@ -228,26 +266,67 @@ async def run_checks(db: AsyncSession, tid: uuid.UUID, design: Any) -> list[dict
             issues.append(_issue("ERROR", "FAT_OVER_CAPACITY",
                                  f"{f.asset_code} serves {f.customers} customers; it has {limit} ports.",
                                  rule="fat_capacity", asset_id=f.id, geom=f.g, customers=f.customers, limit=limit))
-        if f.feeder is None:
+        head, loop = chain_fdt(f.id)
+        feeder = head or f.fdt_by_code
+        if loop:
+            issues.append(_issue("ERROR", "CASCADE_LOOP",
+                                 f"{f.asset_code} is fed round a loop of FATs; a cascade runs one way from its FDT.",
+                                 rule="cascade", asset_id=f.id, geom=f.g))
+        if feeder is None:
             issues.append(_issue("ERROR", "FAT_NOT_FED", f"{f.asset_code} is not fed by any FDT.", asset_id=f.id, geom=f.g))
         else:
-            per_fdt.setdefault(f.feeder, []).append(f)
+            per_fdt.setdefault(feeder, []).append(f)
+        srcs = feeds.get(f.id, [])
+        if len(srcs) > 1:
+            issues.append(_issue("ERROR", "FAT_MULTIPLE_FEEDS",
+                                 f"{f.asset_code} is fed from {len(srcs)} boxes ({', '.join(s.asset_code for s in srcs)}); "
+                                 "a FAT takes one feed.", rule="cascade", asset_id=f.id, geom=f.g))
+        for s in srcs:
+            if s.asset_type != "FAT":
+                continue
+            if m == cascade_rules.ONE_TO_MANY:
+                issues.append(_issue("ERROR", "CASCADE_NOT_ALLOWED",
+                                     f"{s.asset_code} feeds {f.asset_code}, but this design uses one-to-many cascading: "
+                                     "every FAT is fed directly by its FDT.", rule="cascade_architecture",
+                                     asset_id=f.id, geom=f.g))
+            elif cascade_rules.ends_cascade(s.attributes):
+                issues.append(_issue("ERROR", "CASCADE_FROM_TERMINAL",
+                                     f"{s.asset_code} is a {cascade_rules.ratio_label(s.attributes)} FAT and ends the cascade, "
+                                     f"but it feeds {f.asset_code}. Only a 1:9 cascades onward.", rule="cascade_architecture",
+                                     asset_id=f.id, geom=f.g, source=s.asset_code))
 
     for r in (await db.execute(text("""
-        SELECT a.id, a.asset_code, ST_AsGeoJSON(a.geom, 7) AS g,
+        SELECT a.id, a.asset_code, a.attributes, a.creation_method, ST_AsGeoJSON(a.geom, 7) AS g,
                EXISTS (SELECT 1 FROM net_connections k WHERE k.dest_asset_id = a.id AND k.deleted_at IS NULL) AS has_feed
         FROM net_assets a WHERE a.design_id = :d AND a.tenant_id = :tid AND a.asset_type = 'FDT' AND a.deleted_at IS NULL
     """), p)).all():
         fats = per_fdt.get(r.id, [])
-        if len(fats) > profile.max_fat_per_fdt:
+        # A hand-placed FDT's limits follow its own splitter: sequential = wings x FATs per wing;
+        # one to many = the profile's, doubled for a dual FDT. Engine FDTs keep the design's profile.
+        max_fats, max_customers = profile.max_fat_per_fdt, profile.max_fdt_capacity
+        if not cascade_rules.engine_made(r):
+            wings = cascade_rules.fdt_wings(r.attributes, design)
+            if m == cascade_rules.SEQUENTIAL:
+                max_fats = len(wings) * profile.max_fat_per_wing
+                max_customers = max_fats * MAX_CUSTOMERS_PER_FAT
+                heads = [f for f in fats if any(s.id == r.id for s in feeds.get(f.id, []))]
+                if len(heads) > len(wings):
+                    issues.append(_issue("ERROR", "FDT_TOO_MANY_WINGS",
+                                         f"{r.asset_code} starts {len(heads)} wings; its "
+                                         f"{cascade_rules.ratio_label(r.attributes)}{' dual' if cascade_rules.is_dual(r.attributes) else ''} "
+                                         f"splitter has {len(wings)} ({wings[0]}–{wings[-1]}).",
+                                         rule="cascade_architecture", asset_id=r.id, geom=r.g, wings=len(heads), limit=len(wings)))
+            elif cascade_rules.is_dual(r.attributes):
+                max_fats, max_customers = max_fats * 2, max_customers * 2
+        if len(fats) > max_fats:
             issues.append(_issue("ERROR", "FDT_TOO_MANY_FATS",
-                                 f"{r.asset_code} feeds {len(fats)} FATs; the limit is {profile.max_fat_per_fdt}.",
-                                 rule="max_fat_per_fdt", asset_id=r.id, geom=r.g, fats=len(fats), limit=profile.max_fat_per_fdt))
+                                 f"{r.asset_code} feeds {len(fats)} FATs; the limit is {max_fats}.",
+                                 rule="max_fat_per_fdt", asset_id=r.id, geom=r.g, fats=len(fats), limit=max_fats))
         customers = sum(f.customers for f in fats)
-        if customers > profile.max_fdt_capacity:
+        if customers > max_customers:
             issues.append(_issue("ERROR", "FDT_OVER_CAPACITY",
-                                 f"{r.asset_code} serves {customers} customers; its limit is {profile.max_fdt_capacity}.",
-                                 rule="max_fdt_capacity", asset_id=r.id, geom=r.g, customers=customers, limit=profile.max_fdt_capacity))
+                                 f"{r.asset_code} serves {customers} customers; its limit is {max_customers}.",
+                                 rule="max_fdt_capacity", asset_id=r.id, geom=r.g, customers=customers, limit=max_customers))
         wings: dict[str, int] = {}
         for f in fats:
             w = str((f.attributes or {}).get("wing") or "")

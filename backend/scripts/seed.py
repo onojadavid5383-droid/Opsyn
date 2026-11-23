@@ -304,92 +304,99 @@ async def seed():
         await db.flush()
 
         # ── Demo infrastructure ────────────────────────────────
-        print("\n  📡 Seeding demo infrastructure…")
-        from app.modules.infrastructure.models import (
-            InfrastructureSite, InfrastructureNode, InfrastructureRoute
-        )
+        # The legacy registers are retired from migration 0138 (chunk 6.2): read-only history, guarded by the
+        # database. A seed after that point writes no demo history into them; before it (the test databases seed
+        # at 0086), the demo rows are still loaded and later recorded as provenance.
+        legacy_retired = (await db.execute(text("SELECT to_regclass('infra_legacy_provenance') IS NOT NULL"))).scalar()
+        if legacy_retired:
+            print("\n  📡 Demo infrastructure skipped: the legacy registers are retired (use the live network)")
+        else:
+            print("\n  📡 Seeding demo infrastructure…")
+            from app.modules.infrastructure.models import (
+                InfrastructureSite, InfrastructureNode, InfrastructureRoute
+            )
 
-        # Lagos region
-        lagos = (await db.execute(
-            select(Region).where(Region.code == "LOS", Region.tenant_id == DEV_TENANT_ID)
-        )).scalars().first()
-        abuja = (await db.execute(
-            select(Region).where(Region.code == "ABJ", Region.tenant_id == DEV_TENANT_ID)
-        )).scalars().first()
-
-        site_map: dict[str, uuid.UUID] = {}
-        for s in DEMO_SITES:
-            existing_site = (await db.execute(
-                select(InfrastructureSite).where(
-                    InfrastructureSite.name == s["name"],
-                    InfrastructureSite.tenant_id == DEV_TENANT_ID,
-                )
+            # Lagos region
+            lagos = (await db.execute(
+                select(Region).where(Region.code == "LOS", Region.tenant_id == DEV_TENANT_ID)
             )).scalars().first()
-            if not existing_site:
-                region = lagos if "Lagos" in s["address"] or "Lekki" in s["address"] or "Ikeja" in s["address"] else abuja
-                site = InfrastructureSite(
-                    tenant_id=DEV_TENANT_ID,
-                    name=s["name"], site_type=s["site_type"],
-                    address=s["address"], latitude=s.get("lat"), longitude=s.get("lng"),
-                    region_id=region.id if region else None,
-                    status="active", created_by=admin_id,
-                )
-                db.add(site)
-                await db.flush()
-                site_map[s["name"]] = site.id
-                print(f"  ✓ Site: {s['name']}")
-            else:
-                site_map[s["name"]] = existing_site.id
-
-        node_map: dict[str, uuid.UUID] = {}
-        for n in DEMO_NODES:
-            existing_node = (await db.execute(
-                select(InfrastructureNode).where(
-                    InfrastructureNode.name == n["name"],
-                    InfrastructureNode.tenant_id == DEV_TENANT_ID,
-                )
+            abuja = (await db.execute(
+                select(Region).where(Region.code == "ABJ", Region.tenant_id == DEV_TENANT_ID)
             )).scalars().first()
-            if not existing_node:
-                node = InfrastructureNode(
-                    tenant_id=DEV_TENANT_ID,
-                    name=n["name"], node_type=n["node_type"],
-                    site_id=site_map.get(n["site_name"]),
-                    ip_address=n.get("ip"),
-                    status="active", created_by=admin_id,
-                )
-                db.add(node)
-                await db.flush()
-                node_map[n["name"]] = node.id
-                print(f"  ✓ Node: {n['name']} ({n['node_type']})")
-            else:
-                node_map[n["name"]] = existing_node.id
 
-        for r in DEMO_ROUTES:
-            fn_id = node_map.get(r["from_node"])
-            tn_id = node_map.get(r["to_node"])
-            if not fn_id or not tn_id:
-                print(f"  ! Skipping route {r['name']} — node not found")
-                continue
-            existing_route = (await db.execute(
-                select(InfrastructureRoute).where(
-                    InfrastructureRoute.from_node_id == fn_id,
-                    InfrastructureRoute.to_node_id == tn_id,
-                    InfrastructureRoute.tenant_id == DEV_TENANT_ID,
-                )
-            )).scalars().first()
-            if not existing_route:
-                route = InfrastructureRoute(
-                    tenant_id=DEV_TENANT_ID,
-                    from_node_id=fn_id,
-                    to_node_id=tn_id,
-                    cable_type=r["cable_type"],
-                    length_km=r["length_km"],
-                    status="active", created_by=admin_id,
-                    notes=r["name"],
-                )
-                db.add(route)
-                await db.flush()
-                print(f"  ✓ Route: {r['name']}")
+            site_map: dict[str, uuid.UUID] = {}
+            for s in DEMO_SITES:
+                existing_site = (await db.execute(
+                    select(InfrastructureSite).where(
+                        InfrastructureSite.name == s["name"],
+                        InfrastructureSite.tenant_id == DEV_TENANT_ID,
+                    )
+                )).scalars().first()
+                if not existing_site:
+                    region = lagos if "Lagos" in s["address"] or "Lekki" in s["address"] or "Ikeja" in s["address"] else abuja
+                    site = InfrastructureSite(
+                        tenant_id=DEV_TENANT_ID,
+                        name=s["name"], site_type=s["site_type"],
+                        address=s["address"], latitude=s.get("lat"), longitude=s.get("lng"),
+                        region_id=region.id if region else None,
+                        status="active", created_by=admin_id,
+                    )
+                    db.add(site)
+                    await db.flush()
+                    site_map[s["name"]] = site.id
+                    print(f"  ✓ Site: {s['name']}")
+                else:
+                    site_map[s["name"]] = existing_site.id
+
+            node_map: dict[str, uuid.UUID] = {}
+            for n in DEMO_NODES:
+                existing_node = (await db.execute(
+                    select(InfrastructureNode).where(
+                        InfrastructureNode.name == n["name"],
+                        InfrastructureNode.tenant_id == DEV_TENANT_ID,
+                    )
+                )).scalars().first()
+                if not existing_node:
+                    node = InfrastructureNode(
+                        tenant_id=DEV_TENANT_ID,
+                        name=n["name"], node_type=n["node_type"],
+                        site_id=site_map.get(n["site_name"]),
+                        ip_address=n.get("ip"),
+                        status="active", created_by=admin_id,
+                    )
+                    db.add(node)
+                    await db.flush()
+                    node_map[n["name"]] = node.id
+                    print(f"  ✓ Node: {n['name']} ({n['node_type']})")
+                else:
+                    node_map[n["name"]] = existing_node.id
+
+            for r in DEMO_ROUTES:
+                fn_id = node_map.get(r["from_node"])
+                tn_id = node_map.get(r["to_node"])
+                if not fn_id or not tn_id:
+                    print(f"  ! Skipping route {r['name']} — node not found")
+                    continue
+                existing_route = (await db.execute(
+                    select(InfrastructureRoute).where(
+                        InfrastructureRoute.from_node_id == fn_id,
+                        InfrastructureRoute.to_node_id == tn_id,
+                        InfrastructureRoute.tenant_id == DEV_TENANT_ID,
+                    )
+                )).scalars().first()
+                if not existing_route:
+                    route = InfrastructureRoute(
+                        tenant_id=DEV_TENANT_ID,
+                        from_node_id=fn_id,
+                        to_node_id=tn_id,
+                        cable_type=r["cable_type"],
+                        length_km=r["length_km"],
+                        status="active", created_by=admin_id,
+                        notes=r["name"],
+                    )
+                    db.add(route)
+                    await db.flush()
+                    print(f"  ✓ Route: {r['name']}")
 
         # ── Feature permissions (global, idempotent) ───────────
         await seed_global_feature_permissions(db)

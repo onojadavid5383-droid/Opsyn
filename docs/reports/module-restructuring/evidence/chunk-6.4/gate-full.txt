@@ -1,0 +1,490 @@
+ Container opsyn-mr-ci-test-db-1 Running 
+ Container opsyn-mr-ci-test-redis-1 Running 
+ Container opsyn-mr-ci-test-db-1 Waiting 
+ Container opsyn-mr-ci-test-redis-1 Waiting 
+ Container opsyn-mr-ci-test-db-1 Healthy 
+ Container opsyn-mr-ci-test-redis-1 Healthy 
+ Container opsyn-mr-ci-tests-run-c59315dc6626 Creating 
+ Container opsyn-mr-ci-tests-run-c59315dc6626 Created 
+All checks passed!
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+Preparing network-GIS test database 'opsyn_gis_test' on test-db
+  $ /opt/venv/bin/alembic upgrade 0086
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001, OPSYN INITIAL SCHEMA MIGRATION
+Revision: 0001
+Creates all tables from scratch.
+Run: alembic upgrade head
+INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, OPSYN PROJECT CLASSIFICATION MIGRATION
+Revision: 0002
+Adds project_type and owner_id to the projects table.
+Run: alembic upgrade head
+INFO  [alembic.runtime.migration] Running upgrade 0002 -> 0003, OPSYN TASK WORKFLOW ENGINE MIGRATION
+Revision: 0003
+INFO  [alembic.runtime.migration] Running upgrade 0003 -> 0021, OPSYN PIPELINE TEMPLATES MIGRATION
+Revision: 0021
+INFO  [alembic.runtime.migration] Running upgrade 0021 -> 0022, OPSYN PIPELINE TEMPLATE STAGES MIGRATION
+Revision: 0022
+INFO  [alembic.runtime.migration] Running upgrade 0022 -> 0023, OPSYN PROJECT STAGE COMMENTS MIGRATION
+Revision: 0023
+INFO  [alembic.runtime.migration] Running upgrade 0023 -> 0024, OPSYN PROJECT PIPELINE STAGES AND EXTEND PROJECTS MIGRATION
+Revision: 0024
+INFO  [alembic.runtime.migration] Running upgrade 0024 -> 0025, OPSYN ADD PROJECT UPDATED_AT COLUMN
+Revision: 0025
+Adds updated_at to the projects table.
+Run: alembic upgrade head
+INFO  [alembic.runtime.migration] Running upgrade 0025 -> 0026, OPSYN DEPARTMENT WORKFLOW BUILDER MIGRATION
+Revision: 0026
+INFO  [alembic.runtime.migration] Running upgrade 0026 -> 0027, OPSYN MULTI-TENANT ISOLATION — CREATE TENANTS TABLE
+Revision: 0027
+INFO  [alembic.runtime.migration] Running upgrade 0027 -> 0028, OPSYN MULTI-TENANT ISOLATION — ADD TENANT_ID TO ALL TABLES
+Revision: 0028
+INFO  [alembic.runtime.migration] Running upgrade 0028 -> 0029, OPSYN MULTI-TENANT ISOLATION — ENABLE ROW LEVEL SECURITY
+Revision: 0029
+INFO  [alembic.runtime.migration] Running upgrade 0029 -> 0030, OPSYN DEPARTMENT-DRIVEN RBAC — MIGRATION 0030
+Creates three tables for the department-based permission system:
+  feature_permissions     — global permission key registry (not tenant-scoped)
+  department_feature_grants — tenant-scoped grant: dept + feature + min_role_level
+  role_feature_overrides  — tenant-scoped role-level override per feature
+INFO  [alembic.runtime.migration] Running upgrade 0030 -> 0031, OPSYN ACTIVITY TIMELINE — MIGRATION 0031
+Creates a unified, immutable activity_timeline table that replaces the
+split audit trail across task_comments (SYSTEM type), TaskAuditEntry,
+and ProjectStageComment.
+INFO  [alembic.runtime.migration] Running upgrade 0031 -> 0032, OPSYN INFRASTRUCTURE MAP — MIGRATION 0032
+FTTx network asset registry:
+  infrastructure_sites  — physical locations (POPs, exchanges, cabinets)
+  infrastructure_nodes  — network equipment (OLTs, aggregation switches, core)
+  infrastructure_routes — fiber routes connecting nodes
+INFO  [alembic.runtime.migration] Running upgrade 0032 -> 0033, Add tenant_id to staff_onboarding_requests
+INFO  [alembic.runtime.migration] Running upgrade 0033 -> 0034, OPSYN TASK ENGINE CORRECTIONS — MIGRATION 0034
+Sprint 2 Stage 1 — S2.1.1
+INFO  [alembic.runtime.migration] Running upgrade 0034 -> 0035, OPSYN PROJECT TICKET NUMBERS — MIGRATION 0035
+Sprint 2 Stage 2 — S2.2.1
+INFO  [alembic.runtime.migration] Running upgrade 0035 -> 0036, OPSYN TWO-PHASE ONBOARDING — MIGRATION 0036
+Sprint 2 Stage 3 — S2.3.1
+INFO  [alembic.runtime.migration] Running upgrade 0036 -> 0037, OPSYN DYNAMIC FORM BUILDER — MIGRATION 0037
+Sprint 3 Stage 1 — S3.1.1
+INFO  [alembic.runtime.migration] Running upgrade 0037 -> 0038, OPSYN WEBHOOK RECEIVER — MIGRATION 0038
+Sprint 3 Stage 3 — S3.3
+INFO  [alembic.runtime.migration] Running upgrade 0038 -> 0039, SmartOLT integration tables + outage_incidents enhancements
+INFO  [alembic.runtime.migration] Running upgrade 0039 -> 0040, Shift scheduler tables + outage customer notification tables
+INFO  [alembic.runtime.migration] Running upgrade 0040 -> 0041, OPSYN INFRASTRUCTURE MONITORING — MIGRATION 0041
+Adds capacity/port tracking and monitoring configuration:
+  infra_ports              — per-node port utilisation data
+  infra_subscribers        — subscriber records tied to nodes/sites
+  infra_capacity_alerts    — triggered threshold breach events
+  infra_monitoring_config  — per-entity warn/critical thresholds
+  infra_alert_rules        — conditional trigger rules for alerting
+INFO  [alembic.runtime.migration] Running upgrade 0041 -> 0042, staff efficiency score
+INFO  [alembic.runtime.migration] Running upgrade 0042 -> 0043, task workflow engine — task_scope, soft delete, dual approval, pipeline_stage
+INFO  [alembic.runtime.migration] Running upgrade 0043 -> 0044, task assignment history — task_assignment_logs table
+INFO  [alembic.runtime.migration] Running upgrade 0044 -> 0045, task rejection log — task_rejection_logs table
+INFO  [alembic.runtime.migration] Running upgrade 0045 -> 0046, task department routing — task_department_routing table
+INFO  [alembic.runtime.migration] Running upgrade 0046 -> 0047, notification enhancements — structured categories + related entity links
+INFO  [alembic.runtime.migration] Running upgrade 0047 -> 0048, task approval records — task_completion_approvals table
+INFO  [alembic.runtime.migration] Running upgrade 0048 -> 0049, archive reference — FTS index + archive_references table
+INFO  [alembic.runtime.migration] Running upgrade 0049 -> 0050, project source task — links auto-generated projects back to source external task
+INFO  [alembic.runtime.migration] Running upgrade 0050 -> 0051, task reopened flag — adds is_reopened boolean to tasks table
+INFO  [alembic.runtime.migration] Running upgrade 0051 -> 0052, RLS for Phase 5 tables — task_department_routing, task_completion_approvals, archive_references
+INFO  [alembic.runtime.migration] Running upgrade 0052 -> 0053, Customer Module Phase 1 — extend form_schemas + create field_definitions
+INFO  [alembic.runtime.migration] Running upgrade 0053 -> 0054, Customer Module Phase 1 — create field_visibility_rules
+INFO  [alembic.runtime.migration] Running upgrade 0054 -> 0055, Customer Module Phase 1 — create customers table
+INFO  [alembic.runtime.migration] Running upgrade 0055 -> 0056, Customer Module Phase 1 — create customer_field_values
+INFO  [alembic.runtime.migration] Running upgrade 0056 -> 0057, Customer Module Phase 1 — create customer_form_submissions
+INFO  [alembic.runtime.migration] Running upgrade 0057 -> 0058, Customer Module Phase 1 — create payment_requests
+INFO  [alembic.runtime.migration] Running upgrade 0058 -> 0059, Customer Module Phase 1 — create payment_confirmations
+INFO  [alembic.runtime.migration] Running upgrade 0059 -> 0060, Customer Module Phase 1 — create project_stage_approvals
+INFO  [alembic.runtime.migration] Running upgrade 0060 -> 0061, Customer Module Phase 1 — create stage_field_completion
+INFO  [alembic.runtime.migration] Running upgrade 0061 -> 0062, Customer Module Phase 1 — create external_task_logs
+INFO  [alembic.runtime.migration] Running upgrade 0062 -> 0063, Customer Module Phase 1 — create customer_audit_log
+INFO  [alembic.runtime.migration] Running upgrade 0063 -> 0064, Customer Module Phase 1 — RLS policies on all new customer module tables
+INFO  [alembic.runtime.migration] Running upgrade 0064 -> 0065, Customer Module Phase 3 — add customer_id to projects
+INFO  [alembic.runtime.migration] Running upgrade 0065 -> 0066, Phase 4 — add requires_approval flag to pipeline_template_stages
+INFO  [alembic.runtime.migration] Running upgrade 0066 -> 0067, Infrastructure Management — Phase 1 (1/8): infrastructure_upload_sessions
+INFO  [alembic.runtime.migration] Running upgrade 0067 -> 0068, Infrastructure Management — Phase 1 (2/8): infrastructure_deletion_sessions
+INFO  [alembic.runtime.migration] Running upgrade 0068 -> 0069, Infrastructure Management — Phase 1 (3/8): cabinets
+INFO  [alembic.runtime.migration] Running upgrade 0069 -> 0070, Infrastructure Management — Phase 1 (4/8): olts
+INFO  [alembic.runtime.migration] Running upgrade 0070 -> 0071, Infrastructure Management — Phase 1 (5/8): splitter_boxes
+INFO  [alembic.runtime.migration] Running upgrade 0071 -> 0072, Infrastructure Management — Phase 1 (6/8): infrastructure_upload_staging
+INFO  [alembic.runtime.migration] Running upgrade 0072 -> 0073, Infrastructure Management — Phase 1 (7/8): infrastructure_audit_log
+INFO  [alembic.runtime.migration] Running upgrade 0073 -> 0074, Infrastructure Management — Phase 1 (8/8): RLS + GiST/GIN spatial indexes
+INFO  [alembic.runtime.migration] Running upgrade 0074 -> 0075, add is_deleted to users
+INFO  [alembic.runtime.migration] Running upgrade 0075 -> 0076, Rename legacy form tables to legacy_ prefix
+INFO  [alembic.runtime.migration] Running upgrade 0076 -> 0077, Form Builder Phase 1 — create form_schemas registry
+INFO  [alembic.runtime.migration] Running upgrade 0077 -> 0078, Form Builder Phase 1 — create form_schema_versions
+INFO  [alembic.runtime.migration] Running upgrade 0078 -> 0079, Form Builder Phase 1 — create field_definitions
+INFO  [alembic.runtime.migration] Running upgrade 0079 -> 0080, Form Builder Phase 1 — create form_associations
+INFO  [alembic.runtime.migration] Running upgrade 0080 -> 0081, Form Builder Phase 1 — create form_submissions with GIN indexes
+INFO  [alembic.runtime.migration] Running upgrade 0081 -> 0082, Form Builder Phase 1 — seed test schema for Phase 2 unit tests
+INFO  [alembic.runtime.migration] Running upgrade 0082 -> 0083, Form Builder Phase 9 — seed forms.admin permission
+INFO  [alembic.runtime.migration] Running upgrade 0083 -> 0084, Scope username uniqueness to the tenant
+INFO  [alembic.runtime.migration] Running upgrade 0084 -> 0085, FTTx Designer — Phase 3 (1/1): design run tables
+INFO  [alembic.runtime.migration] Running upgrade 0085 -> 0086, Command Center trends: point-in-time operational metric snapshots
+  scripts.seed done
+  network_gis_seed.sql loaded
+  $ /opt/venv/bin/alembic upgrade head
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade 0086 -> 0087, Network GIS Phase 1: unified asset core (net_assets, net_cables, net_ports)
+INFO  [alembic.runtime.migration] Running upgrade 0087 -> 0088, Network GIS Phase 2: imported cable geometry
+INFO  [alembic.runtime.migration] Running upgrade 0088 -> 0089, Network GIS Phase 3: explicit topology (net_connections) and fibres (net_fibers)
+INFO  [alembic.runtime.migration] Running upgrade 0089 -> 0090, Network GIS Phase 4: design container, per-design inputs, versions, issues
+INFO  [alembic.runtime.migration] Running upgrade 0090 -> 0091, Network GIS Phase 5 — auto design (Track A).
+INFO  [alembic.runtime.migration] Running upgrade 0091 -> 0092, Network GIS Phase 8 — versioning and the network audit trail.
+INFO  [alembic.runtime.migration] Running upgrade 0092 -> 0093, Network GIS Phase 9 — design and BOQ approval (standalone, decision D3).
+INFO  [alembic.runtime.migration] Running upgrade 0093 -> 0094, Network GIS Phase 10 — deployment, as-built, promotion to the live network.
+INFO  [alembic.runtime.migration] Running upgrade 0094 -> 0095, Dynamic Form Builder — schema_migration_history (audit trail for dynamic DDL).
+INFO  [alembic.runtime.migration] Running upgrade 0095 -> 0096, Infrastructure deletion — cascade preview columns.
+INFO  [alembic.runtime.migration] Running upgrade 0096 -> 0097, Make the tenant_isolation policy's uuid cast NULL-safe
+INFO  [alembic.runtime.migration] Running upgrade 0097 -> 0098, Persist pipeline logs directly on failed FTTx runs.
+INFO  [alembic.runtime.migration] Running upgrade 0098 -> 0099, Engineering module: BOQ and Products schema for Phase 1
+INFO  [alembic.runtime.migration] Running upgrade 0099 -> 0100, Store schema-defined infrastructure upload fields on assets.
+INFO  [alembic.runtime.migration] Running upgrade 0100 -> 0101, Import legacy task timeline comments into the task comment threads.
+INFO  [alembic.runtime.migration] Running upgrade 0101 -> 0102, Track the user who created each project for task approvals.
+INFO  [alembic.runtime.migration] Running upgrade 0102 -> 0103, Add immutable comments to shift handovers.
+INFO  [alembic.runtime.migration] Running upgrade 0103 -> 0104, Add approval workflow for shift reassignment requests.
+INFO  [alembic.runtime.migration] Running upgrade 0104 -> 0105, Register dedicated export permissions.
+INFO  [alembic.runtime.migration] Running upgrade 0105 -> 0106, Add export audit metadata and enforce append-only audit records.
+INFO  [alembic.runtime.migration] Running upgrade 0106 -> 0107, RLS deny-by-default -- one strict policy per tenant-scoped table.
+INFO  [alembic.runtime.migration] Running upgrade 0107 -> 0108, Restricted application role: opsyn_app.
+INFO  [alembic.runtime.migration] Running upgrade 0108 -> 0109, Persist one-time token redemption independently of the Redis cache.
+INFO  [alembic.runtime.migration] Running upgrade 0109 -> 0110, Tenant-safe references -- a lifecycle row can only reference a row of its own tenant.
+INFO  [alembic.runtime.migration] Running upgrade 0110 -> 0111, Promoted network rows keep their own lineage; the design they came from is recorded on its own.
+INFO  [alembic.runtime.migration] Running upgrade 0111 -> 0112, Design references to live assets -- reuse an existing pole instead of duplicating it.
+INFO  [alembic.runtime.migration] Running upgrade 0112 -> 0113, Designs propose MODIFY and RETIRE of live assets, besides REUSE.
+INFO  [alembic.runtime.migration] Running upgrade 0113 -> 0114, Frozen design versions are immutable in the database.
+INFO  [alembic.runtime.migration] Running upgrade 0114 -> 0115, Revision-bound BOQ baselines with feature lineage (decision DC-5).
+INFO  [alembic.runtime.migration] Running upgrade 0115 -> 0116, Route, installed and engineering cable lengths kept apart; BOQ allowances per design.
+INFO  [alembic.runtime.migration] Running upgrade 0116 -> 0117, Product catalogue: templates, mappings from design features, length classes.
+INFO  [alembic.runtime.migration] Running upgrade 0117 -> 0118, Priced BOQ: templates loaded into a design, reasoned adjustments, frozen rates.
+INFO  [alembic.runtime.migration] Running upgrade 0118 -> 0119, Master and child BOQs: numbering, parent chain, release to downstream teams.
+INFO  [alembic.runtime.migration] Running upgrade 0119 -> 0120, Persist the network tool group for catalogue products.
+INFO  [alembic.runtime.migration] Running upgrade 0120 -> 0121, Construction package (chunk 3.1, DC-9): a deployment becomes the released package.
+INFO  [alembic.runtime.migration] Running upgrade 0121 -> 0122, Field submissions (chunk 3.2): what the field captures is reviewed before it changes the working rows.
+INFO  [alembic.runtime.migration] Running upgrade 0122 -> 0123, Variations (chunk 3.3): a field submission outside tolerance needs an approved variation before acceptance.
+INFO  [alembic.runtime.migration] Running upgrade 0123 -> 0124, Tests, evidence and separation of duties (chunk 3.4, DC-10).
+INFO  [alembic.runtime.migration] Running upgrade 0124 -> 0125, As-built acceptance (chunk 3.5): revision B frozen, the as-built child BOQ, then handover.
+INFO  [alembic.runtime.migration] Running upgrade 0125 -> 0126, Durable handover batches and post-commit notification outbox (chunk 3.6).
+INFO  [alembic.runtime.migration] Running upgrade 0126 -> 0127, One pending variation per field submission, not per design (chunk 3.7).
+INFO  [alembic.runtime.migration] Running upgrade 0127 -> 0128, Material issue and return records per construction package line (chunk 4.2, DC-36).
+INFO  [alembic.runtime.migration] Running upgrade 0128 -> 0129, Inspections and defects on construction packages (chunk 4.3, DC-38, DC-39).
+INFO  [alembic.runtime.migration] Running upgrade 0129 -> if_collection_0001, Owned candidate installation after inspected lifecycle 0129; not shared registration.
+INFO  [alembic.runtime.migration] Running upgrade if_collection_0001 -> if_collection_0002, Shared-host deployment review access; preserve immutable v0001 assets.
+INFO  [alembic.runtime.migration] Running upgrade if_collection_0002 -> 0130, Several construction packages per design, their dependencies, partial handover (chunk 4.4, DC-40..42).
+INFO  [alembic.runtime.migration] Running upgrade 0130 -> 0131, Containment and support as explicit records (chunk 5.2, DC-43).
+INFO  [alembic.runtime.migration] Running upgrade 0131 -> 0132, Fibre terminations and splices: what a fibre is connected to at each end (chunk 5.3).
+INFO  [alembic.runtime.migration] Running upgrade 0132 -> 0133, Capacity reservations, allocations and observations (chunk 5.4).
+INFO  [alembic.runtime.migration] Running upgrade 0133 -> 0134, Maintenance change sets: controlled changes to live plant, from a ticket, with provenance (chunk 5.5, DC-44..46).
+INFO  [alembic.runtime.migration] Running upgrade 0134 -> if_collection_0003, IF-4B.26: audited collector form-access intents; slot agreed with the restructuring session (18 Nov).
+INFO  [alembic.runtime.migration] Running upgrade if_collection_0003 -> 0135, Import keywords per tenant, and handhole / manhole import layers (chunk C.7, DC-32).
+INFO  [alembic.runtime.migration] Running upgrade 0135 -> 0136, Add approved virtual cabinet layouts to live network assets.
+INFO  [alembic.runtime.migration] Running upgrade 0136 -> 0137, Record physical splice trays and uniquely assign splice positions.
+INFO  [alembic.runtime.migration] Running upgrade 0137 -> 0138, Retire the legacy infrastructure_* records (chunk 6.2, DC-3: retire, user 2026-11-18).
+INFO  [alembic.runtime.migration] Running upgrade 0138 -> 0139, Record guided connection confirmations and optional port termination positions.
+INFO  [alembic.runtime.migration] Running upgrade 0139 -> if_collection_0004, IF-4B.26C: collector identities and credential audit; slot agreed with the restructuring session (19 Nov);
+re-chained after 0139 (main's head on 20 Nov: 0136 virtual cabinet, 0137 splice trays, 0138 legacy retirement,
+0139 connection allocation).
+INFO  [alembic.runtime.migration] Running upgrade if_collection_0004 -> 0140, Store the design method selected at creation.
+INFO  [alembic.runtime.migration] Running upgrade 0140 -> 0141, Project abbreviation and device identity (chunk C.9, user 2026-11-21).
+Network-GIS test database ready
+........................................................................ [  4%]
+........................................................................ [  8%]
+........................................................................ [ 12%]
+.................sss.................................................... [ 16%]
+...............................s........................................ [ 20%]
+........................................................................ [ 24%]
+........................................................................ [ 28%]
+........................................................................ [ 32%]
+........................................................................ [ 37%]
+........................................................................ [ 41%]
+........................................................................ [ 45%]
+..............................................................x......... [ 49%]
+........................................................................ [ 53%]
+........................................................................ [ 57%]
+........................................................................ [ 61%]
+........................................................................ [ 65%]
+........................................................................ [ 70%]
+........................................................................ [ 74%]
+........................................................................ [ 78%]
+.....................................................s.................. [ 82%]
+........................................................................ [ 86%]
+....................s................................................... [ 90%]
+........................s.s............................................. [ 94%]
+........................................................................ [ 98%]
+..................                                                       [100%]
+=============================== warnings summary ===============================
+app/modules/infrastructure/router.py:70
+  /app/app/modules/infrastructure/router.py:70: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class SiteOut(BaseModel):
+
+app/modules/infrastructure/router.py:126
+  /app/app/modules/infrastructure/router.py:126: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class NodeOut(BaseModel):
+
+app/modules/infrastructure/router.py:178
+  /app/app/modules/infrastructure/router.py:178: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class RouteOut(BaseModel):
+
+app/modules/fttx_designer/router.py:73
+  /app/app/modules/fttx_designer/router.py:73: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class RunOut(BaseModel):
+
+app/modules/fttx_designer/router.py:156
+  /app/app/modules/fttx_designer/router.py:156: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class LayerOut(BaseModel):
+
+app/modules/fttx_designer/router.py:185
+  /app/app/modules/fttx_designer/router.py:185: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class ResultsOut(BaseModel):
+
+tests/unit/test_auth_session_security.py: 7 warnings
+tests/integration/test_app_role_isolation.py: 36 warnings
+tests/integration/test_approval_concurrency_db.py: 14 warnings
+tests/integration/test_approval_db.py: 24 warnings
+tests/integration/test_asbuilt_acceptance_db.py: 15 warnings
+tests/integration/test_asset_change_db.py: 12 warnings
+tests/integration/test_asset_reuse_db.py: 13 warnings
+tests/integration/test_asset_timeline_db.py: 31 warnings
+tests/integration/test_auto_design_db.py: 38 warnings
+tests/integration/test_b2b_length_exception_db.py: 3 warnings
+tests/integration/test_boq_backfill_migration_db.py: 5 warnings
+tests/integration/test_boq_baseline_db.py: 15 warnings
+tests/integration/test_boq_chain_db.py: 18 warnings
+tests/integration/test_boq_pdf_db.py: 7 warnings
+tests/integration/test_cable_lengths_allowances_db.py: 7 warnings
+tests/integration/test_capacity_db.py: 3 warnings
+tests/integration/test_catalogue_db.py: 1 warning
+tests/integration/test_change_sets_db.py: 3 warnings
+tests/integration/test_classification_acceptance_db.py: 16 warnings
+tests/integration/test_classified_compare_db.py: 5 warnings
+tests/integration/test_construction_package_db.py: 13 warnings
+tests/integration/test_containment_db.py: 4 warnings
+tests/integration/test_containment_lifecycle_db.py: 23 warnings
+tests/integration/test_create_platform_admin.py: 10 warnings
+tests/integration/test_deployment_db.py: 10 warnings
+tests/integration/test_design_db.py: 2 warnings
+tests/integration/test_design_methods_runs_db.py: 11 warnings
+tests/integration/test_dynamic_table_rls.py: 18 warnings
+tests/integration/test_evidence_download_db.py: 25 warnings
+tests/integration/test_fibre_paths_db.py: 3 warnings
+tests/integration/test_field_collection_packages_db.py: 7 warnings
+tests/integration/test_field_submissions_db.py: 7 warnings
+tests/integration/test_form_builder_migration_api.py: 184 warnings
+tests/integration/test_form_builder_migration_execution.py: 117 warnings
+tests/integration/test_form_builder_migration_service.py: 66 warnings
+tests/integration/test_frozen_versions_db.py: 5 warnings
+tests/integration/test_handover_batch_db.py: 49 warnings
+tests/integration/test_hybrid_recalc_db.py: 11 warnings
+tests/integration/test_import_keywords_db.py: 2 warnings
+tests/integration/test_infra_cascade_delete.py: 63 warnings
+tests/integration/test_inspections_defects_db.py: 16 warnings
+tests/integration/test_integration_contracts.py: 20 warnings
+tests/integration/test_integration_contracts_db.py: 14 warnings
+tests/integration/test_lifecycle_enforcement_db.py: 1 warning
+tests/integration/test_manual_design_db.py: 1 warning
+tests/integration/test_material_movements_db.py: 14 warnings
+tests/integration/test_network_catalogue_db.py: 8 warnings
+tests/integration/test_one_time_tokens.py: 46 warnings
+tests/integration/test_packages_db.py: 22 warnings
+tests/integration/test_platform_registration.py: 14 warnings
+tests/integration/test_priced_boq_db.py: 13 warnings
+tests/integration/test_progress_quantities_db.py: 14 warnings
+tests/integration/test_project_abbreviation_db.py: 42 warnings
+tests/integration/test_project_classification_db.py: 2 warnings
+tests/integration/test_recalc_db.py: 9 warnings
+tests/integration/test_reference_journey_db.py: 37 warnings
+tests/integration/test_reference_scenario_db.py: 71 warnings
+tests/integration/test_refresh_reuse_audit.py: 4 warnings
+tests/integration/test_release_gate_db.py: 11 warnings
+tests/integration/test_reuse_operation_db.py: 1 warning
+tests/integration/test_routes.py: 100 warnings
+tests/integration/test_s44.py: 92 warnings
+tests/integration/test_sprint3.py: 66 warnings
+tests/integration/test_sprint4.py: 63 warnings
+tests/integration/test_staff_tenant_scoping.py: 164 warnings
+tests/integration/test_task_analytics.py: 2 warnings
+tests/integration/test_task_router.py: 30 warnings
+tests/integration/test_tenant_sweep_api.py: 63 warnings
+tests/integration/test_tenant_sweep_field_collection.py: 13 warnings
+tests/integration/test_tests_evidence_duties_db.py: 19 warnings
+tests/integration/test_user_scope_grant.py: 93 warnings
+tests/integration/test_validation_paths_db.py: 8 warnings
+tests/integration/test_variations_db.py: 29 warnings
+tests/integration/test_versions_db.py: 5 warnings
+tests/integration/test_webhook_endpoints.py: 91 warnings
+tests/e2e/test_critical_flows.py: 72 warnings
+  /opt/venv/lib/python3.12/site-packages/sqlalchemy/sql/schema.py:4296: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    return util.wrap_callable(lambda ctx: fn(), fn)  # type: ignore[call-arg, no-any-return, no-untyped-call]  # noqa: E501
+
+tests/unit/test_task_service.py::test_ticket_number_format
+  /app/tests/unit/test_task_service.py:270: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    year = dt.datetime.utcnow().year
+
+tests/unit/test_task_service.py: 2 warnings
+tests/integration/test_routes.py: 2 warnings
+tests/integration/test_sprint4.py: 1 warning
+tests/integration/test_task_router.py: 2 warnings
+tests/integration/test_tenant_sweep_api.py: 8 warnings
+tests/integration/test_tenant_sweep_field_collection.py: 2 warnings
+tests/integration/test_webhook_endpoints.py: 1 warning
+tests/e2e/test_critical_flows.py: 4 warnings
+  /app/app/modules/tasks/service.py:29: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    year   = datetime.datetime.utcnow().year
+
+tests/unit/test_task_service.py::test_ticket_number_increments
+  /app/tests/unit/test_task_service.py:287: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    year = dt.datetime.utcnow().year
+
+tests/integration/test_classification_acceptance_db.py::test_completing_a_linked_task_changes_no_design_boq_or_inventory
+  /app/app/modules/tasks/service.py:1070: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now = datetime.datetime.utcnow()
+
+tests/integration/test_classification_acceptance_db.py::test_completing_a_linked_task_changes_no_design_boq_or_inventory
+  /app/app/modules/tasks/service.py:1164: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now = datetime.datetime.utcnow()
+
+tests/integration/test_classification_acceptance_db.py::test_completing_a_linked_task_changes_no_design_boq_or_inventory
+  /app/app/modules/tasks/service.py:1502: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    project.pipeline_completed_at = datetime.datetime.utcnow()
+
+tests/integration/test_integration_contracts.py::test_pipeline_start_and_advance_notify_the_receiving_department_once
+  /app/app/modules/projects/pipeline_service.py:94: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    stage_1.entered_at = datetime.utcnow()
+
+tests/integration/test_integration_contracts.py::test_pipeline_start_and_advance_notify_the_receiving_department_once
+  /app/app/modules/projects/pipeline_service.py:106: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    project.pipeline_started_at = datetime.utcnow()
+
+tests/integration/test_integration_contracts.py::test_pipeline_start_and_advance_notify_the_receiving_department_once
+  /app/app/modules/projects/pipeline_service.py:333: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    current_stage.exited_at = datetime.utcnow()
+
+tests/integration/test_integration_contracts.py::test_pipeline_start_and_advance_notify_the_receiving_department_once
+  /app/app/modules/projects/pipeline_service.py:352: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    next_stage.entered_at = datetime.utcnow()
+
+tests/integration/test_integration_contracts_db.py::test_the_v1_validator_refuses_a_changed_payload
+  tests/integration/test_integration_contracts_db.py:132: PytestWarning: The test <Function test_the_v1_validator_refuses_a_changed_payload> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_v1_validator_refuses_a_changed_payload():
+
+tests/integration/test_project_abbreviation_db.py: 4 warnings
+tests/integration/test_routes.py: 1 warning
+tests/integration/test_tenant_sweep_api.py: 4 warnings
+tests/integration/test_tenant_sweep_field_collection.py: 1 warning
+  /app/app/modules/all_modules.py:728: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    year   = datetime.datetime.utcnow().year
+
+tests/integration/test_routes.py: 10 warnings
+tests/integration/test_task_router.py: 5 warnings
+tests/e2e/test_critical_flows.py: 13 warnings
+  /app/app/modules/tasks/models.py:166: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now   = datetime.datetime.utcnow()
+
+tests/integration/test_routes.py: 2 warnings
+tests/integration/test_sprint4.py: 1 warning
+tests/integration/test_task_router.py: 2 warnings
+tests/integration/test_tenant_sweep_api.py: 8 warnings
+tests/integration/test_tenant_sweep_field_collection.py: 2 warnings
+tests/e2e/test_critical_flows.py: 4 warnings
+  /app/app/modules/tasks/service.py:271: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now      = datetime.datetime.utcnow()
+
+tests/integration/test_routes.py::TestTaskRoutes::test_create_task_returns_correct_bucket
+  /app/tests/integration/test_routes.py:173: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    past = (datetime.utcnow() - timedelta(days=2)).isoformat()
+
+tests/integration/test_routes.py::TestOutageRoutes::test_log_outage_minimal
+tests/integration/test_routes.py::TestOutageRoutes::test_log_and_resolve_outage
+tests/integration/test_sprint4.py::TestOutageStatusUpdate::test_outage_full_lifecycle
+tests/e2e/test_critical_flows.py::TestOutageFlow::test_log_and_resolve_outage
+  /app/app/modules/all_modules.py:281: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    sla_deadline         = _dt.datetime.utcnow() + _dt.timedelta(minutes=sla_mins),
+
+tests/integration/test_routes.py::TestOutageRoutes::test_log_and_resolve_outage
+tests/integration/test_sprint4.py::TestOutageStatusUpdate::test_outage_full_lifecycle
+tests/e2e/test_critical_flows.py::TestOutageFlow::test_log_and_resolve_outage
+  /app/app/modules/all_modules.py:305: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    inc.status = "resolved"; inc.resolved_at = datetime.datetime.utcnow()
+
+tests/integration/test_sprint3.py::TestDashboardSummary::test_dashboard_returns_full_structure
+tests/integration/test_sprint3.py::TestDashboardSummary::test_dashboard_staff_keys
+tests/integration/test_sprint3.py::TestDashboardSummary::test_dashboard_tasks_keys
+tests/integration/test_sprint3.py::TestDashboardSummary::test_dashboard_infrastructure_keys
+tests/integration/test_sprint3.py::TestDashboardSummary::test_dashboard_outages_keys
+tests/integration/test_sprint4.py::TestAppShellDataContract::test_dashboard_summary_complete
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_lists_show_nothing_of_tenant_a
+  /app/app/modules/dashboard/router.py:48: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now   = datetime.datetime.utcnow()
+
+tests/integration/test_tenant_safe_references_db.py::test_a_cross_tenant_reference_is_refused[net_connections_dest_asset_id_fkey-opsyn_app]
+  /usr/local/lib/python3.12/weakref.py:590: SAWarning: The garbage collector is trying to clean up non-checked-in connection <AdaptedConnection <asyncpg.connection.Connection object at 0x718b783eb3e0>>, which will be terminated.  Please ensure that SQLAlchemy pooled connections are returned to the pool explicitly, either by calling ``close()`` or by using appropriate context managers to manage their lifecycle.
+    return info.func(*info.args, **(info.kwargs or {}))
+
+tests/integration/test_tenant_safe_references_db.py::test_a_cross_tenant_reference_is_refused[net_connections_dest_asset_id_fkey-opsyn_app]
+  /usr/local/lib/python3.12/weakref.py:590: SAWarning: The garbage collector is trying to clean up non-checked-in connection <AdaptedConnection <asyncpg.connection.Connection object at 0x718b73862210>>, which will be terminated.  Please ensure that SQLAlchemy pooled connections are returned to the pool explicitly, either by calling ``close()`` or by using appropriate context managers to manage their lifecycle.
+    return info.func(*info.args, **(info.kwargs or {}))
+
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_admin_cannot_read_or_change_tenant_a_records
+  /opt/venv/lib/python3.12/site-packages/fastapi/openapi/utils.py:246: UserWarning: Duplicate Operation ID get_task_timeline_api_v1_tasks__task_id__timeline_get for function get_task_timeline at /app/app/modules/activity/router.py
+    warnings.warn(message, stacklevel=1)
+
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_admin_cannot_read_or_change_tenant_a_records
+  /opt/venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2350: UnsupportedFieldAttributeWarning: The 'alias' attribute with value 'from' was provided to the `Field()` function, which has no effect in the context it was used. 'alias' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+    warnings.warn(
+
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_admin_cannot_read_or_change_tenant_a_records
+  /opt/venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2350: UnsupportedFieldAttributeWarning: The 'alias' attribute with value 'to' was provided to the `Field()` function, which has no effect in the context it was used. 'alias' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+    warnings.warn(
+
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_lists_show_nothing_of_tenant_a
+  /app/app/modules/all_modules.py:1207: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    Task.deadline < datetime.datetime.utcnow(),
+
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_lists_show_nothing_of_tenant_a
+  /app/app/modules/all_modules.py:1290: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    today_start = datetime.datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_lists_show_nothing_of_tenant_a
+  /app/app/modules/all_modules.py:1305: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    Task.deadline < datetime.datetime.utcnow(),
+
+tests/integration/test_webhook_endpoints.py::test_external_task_with_valid_signature_creates_customer
+  /app/app/modules/customers/service.py:184: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    expires_at = datetime.datetime.utcnow() + datetime.timedelta(days=7),
+
+tests/integration/test_webhook_endpoints.py::test_external_task_with_valid_signature_creates_customer
+  /app/app/modules/customers/external_router.py:191: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    log.processed_at = datetime.datetime.utcnow()
+
+tests/integration/test_webhook_endpoints.py::test_hr_staff_hired_creates_inactive_user_with_base_role
+  /app/app/modules/webhooks/router.py:100: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    datetime.datetime.utcnow() + datetime.timedelta(days=deadline_days)
+
+tests/integration/test_webhook_endpoints.py::test_hr_staff_hired_creates_inactive_user_with_base_role
+  /app/app/modules/tasks/service.py:376: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now      = datetime.datetime.utcnow()
+
+tests/integration/test_webhook_endpoints.py::test_hr_staff_hired_creates_inactive_user_with_base_role
+  /app/app/modules/projects/auto_generator.py:20: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    year   = datetime.datetime.utcnow().year
+
+tests/integration/test_webhook_endpoints.py::test_hr_staff_hired_creates_inactive_user_with_base_role
+  /app/app/modules/projects/auto_generator.py:114: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now = datetime.datetime.utcnow()
+
+tests/integration/test_webhook_endpoints.py::test_smartolt_signed_alarm_creates_incident
+  /app/app/modules/smartolt/handler.py:138: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now   = datetime.datetime.utcnow()
+
+tests/e2e/test_critical_flows.py::TestTaskLifecycleFlow::test_task_create_and_appears_in_board
+  /app/tests/e2e/test_critical_flows.py:195: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    future_date = (datetime.utcnow() + timedelta(days=3)).isoformat()
+
+tests/e2e/test_critical_flows.py::TestTaskLifecycleFlow::test_task_status_update
+  /app/app/modules/tasks/router.py:539: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now = datetime.datetime.utcnow()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1737 passed, 8 skipped, 1 xfailed, 2300 warnings in 652.94s (0:10:52)

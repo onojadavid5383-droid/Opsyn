@@ -12,6 +12,11 @@ This is a navigation/coordination record in the main checkout. The isolated work
 
 ## Implementation notes and verification
 
+23 November 2026: main incorporates the worktree's readiness compatibility through 0142.
+The unconfigured development host now returns setup guidance on all six collection pages.
+See the canonical worktree's field-collection-host-integration-repair.md for evidence and
+the remaining operator setup.
+
 16 November 2026 takeover (updated 18 November): a new session continues this
 workstream in the worktree only. IF-4B.24 retargeted to main's 0134 and verified
 in disposable scope: 0130->0134 cycle, readiness negative and the fixed

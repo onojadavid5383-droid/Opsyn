@@ -5,7 +5,7 @@ import { ASSET_TYPES, iconVariant } from './symbology';
 export const EQUIPMENT_SYMBOLS: { key: string; type: NetAssetType }[] = [
   ...ASSET_TYPES.map(type => ({ key: type, type })),
   ...['1x2 FDT', '1x2 dual FDT', '1x4 FDT', '1x4 dual FDT'].map(key => ({ key, type: 'FDT' as const })),
-  ...['1x8 FAT', '1x9 FAT'].map(key => ({ key, type: 'FAT' as const })),
+  ...['1x8 FAT', '1x9 FAT', '1x16 FAT'].map(key => ({ key, type: 'FAT' as const })),
   { key: '1x16', type: 'SPLITTER' },
   ...['Concrete pole', 'Galvanized pole', 'Wooden pole'].map(key => ({ key, type: 'POLE' as const })),
 ];
@@ -16,7 +16,7 @@ export function equipmentStyleKey(properties: Record<string, unknown>): string {
   const explicit = EQUIPMENT_SYMBOLS.find(item => item.type === type && item.key === attrs.equipment_variant);
   if (explicit) return explicit.key;
   const ratio = String(attrs.engine_splitter_type || attrs.splitter_ratio || attrs.split_ratio || '').match(/1[:x](\d+)/i)?.[1];
-  if (type === 'FAT' && (ratio === '8' || ratio === '9')) return `1x${ratio} FAT`;
+  if (type === 'FAT' && (ratio === '8' || ratio === '9' || ratio === '16')) return `1x${ratio} FAT`;
   if (type === 'SPLITTER' && (ratio === '16' || attrs.output_ports === 16 || properties.capacity === 16)) return '1x16';
   if (type === 'FDT') {
     const ports = ratio ?? String(properties.capacity ?? '');

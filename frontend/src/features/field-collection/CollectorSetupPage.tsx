@@ -148,7 +148,7 @@ export default function CollectorSetupPage() {
         <Select label="Collector" value={collector} onChange={setCollector} disabled={busy || staff.isPending}
           placeholder="Choose a collector without an App User"
           options={staffRows.map(row => ({ value: row.id, label: row.username + (current.has(row.id) ? ' — already set up' : ''), disabled: current.has(row.id) }))} />
-        <Button type="submit" disabled={!collector || busy || frozen}>Create ODK App User</Button>
+        <Button type="submit" variant="primary" disabled={!collector || busy || frozen}>Create ODK App User</Button>
       </form>
       <DataTable caption="Collector App Users on this connection" columns={columns} data={rows} rowKey={row => row.id}
         rowLabel={row => `${row.username}, ${STATE[row.state]}`} isLoading={identities.isPending}

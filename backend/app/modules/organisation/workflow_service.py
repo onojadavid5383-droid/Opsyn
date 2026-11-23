@@ -251,7 +251,7 @@ async def publish_workflow(
         "name":        wf.name,
         "actor_id":    str(actor_id),
         "published_at": wf.published_at.isoformat(),
-    })
+    }, db=db)
 
     await audit_service.log(
         db=db,

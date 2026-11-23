@@ -8,6 +8,15 @@ import { collectionApi, collectionError, type CollectionReceipt, type Collection
 import s from './CollectionWorkspace.module.css';
 import CollectionBriefPanel from './CollectionBriefPanel';
 
+
+/** Collector-supplied names are shown, never trusted: invisible and bidi characters (which can disguise
+ * "photo\u202Egpj.exe" as a JPEG) are made visible, and downloads use a neutral name from the served type. */
+const isHidden = (code: number) => code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0xad || code === 0x61c
+  || code === 0x180e || (code >= 0x200b && code <= 0x200f) || (code >= 0x202a && code <= 0x202e)
+  || (code >= 0x2060 && code <= 0x206f) || code === 0xfeff || (code >= 0xfff9 && code <= 0xfffb);
+const EXTENSION: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'application/pdf': 'pdf', 'text/plain': 'txt' };
+function visibleName(name: string) { return Array.from(name, c => isHidden(c.codePointAt(0) ?? 0) ? '\ufffd' : c).join(''); }
+
 function useScope() {
   const user = useAuthStore(state => state.user);
   const tenant = useAuthStore(state => state.tenantId);
@@ -67,6 +76,7 @@ function position(value: { coordinates: number[] } | null): string {
 function Attachment({ workId, receiptId, media }: { workId: string; receiptId: string; media: ReceiptMedia }) {
   const [url, setUrl] = useState<string | null>(null);
   const [image, setImage] = useState(false);
+  const [kind, setKind] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const live = useRef(true);
@@ -83,16 +93,18 @@ function Attachment({ workId, receiptId, media }: { workId: string; receiptId: s
       if (!live.current) { URL.revokeObjectURL(next); return; }
       objectUrl.current = next;
       setImage(blob.type === 'image/png' || blob.type === 'image/jpeg');
+      setKind(blob.type);
       setUrl(next);
     } catch (failure) { if (live.current) setError(failure); }
     finally { if (live.current) setBusy(false); }
   }
+  const shown = visibleName(media.name);
   return <div className={s.attachment}>
-    <p className={s.fileName}>{media.name} <span className={s.muted}>({Math.ceil(media.bytes / 1024)} KB)</span></p>
+    <p className={s.fileName}><bdi>{shown}</bdi> <span className={s.muted}>({Math.ceil(media.bytes / 1024)} KB)</span></p>
     {error != null && <p role="alert">{collectionError(error)}</p>}
-    {!url ? <Button variant="secondary" loading={busy} onClick={() => void load()}>View attachment {media.name}</Button> : <>
-      {image && <img src={url} alt={`Retained field attachment ${media.name}`} className={s.photo} />}
-      <a href={url} download={media.name}>Download {media.name}</a>
+    {!url ? <Button variant="secondary" loading={busy} onClick={() => void load()}>View attachment {shown}</Button> : <>
+      {image && <img src={url} alt={`Retained field attachment ${shown}`} className={s.photo} />}
+      <a href={url} download={`field-evidence.${EXTENSION[kind] ?? 'bin'}`}>Download {shown}</a>
     </>}
   </div>;
 }

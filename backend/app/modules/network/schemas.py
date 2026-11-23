@@ -159,6 +159,8 @@ class AssetOut(BaseModel):
     design_id:        Optional[str] = None
     lineage_id:       str
     source_table:     Optional[str] = None
+    # chunk C.9: the code it had in its design, when the on-site id replaced it (traces it to the project)
+    proposed_code:    Optional[str] = None
     allowed_transitions: list[str]
     created_at:       str
     updated_at:       str

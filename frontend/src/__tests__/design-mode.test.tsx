@@ -142,7 +142,7 @@ describe('ProjectDesigns', () => {
     expect(screen.getByText('8 road segments')).toBeInTheDocument();
   });
 
-  it('requires a method and creates a hybrid design', async () => {
+  it('requires a method and a cascading rule, and creates a hybrid design', async () => {
     api.list.mockResolvedValue([]);
     api.create.mockResolvedValue(DESIGN);
     wrap(<ProjectDesigns projectId="p1" />);
@@ -150,8 +150,11 @@ describe('ProjectDesigns', () => {
     await userEvent.type(screen.getByLabelText('Design name'), '  Phase 1 ');
     expect(screen.getByRole('button', { name: 'Create design' })).toBeDisabled();
     await userEvent.click(screen.getByRole('radio', { name: /^Hybrid/ }));
+    expect(screen.getByRole('button', { name: 'Create design' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('radio', { name: /^One to many/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Create design' }));
-    await waitFor(() => expect(api.create).toHaveBeenCalledWith('p1', { name: 'Phase 1', method: 'auto' }));
+    await waitFor(() => expect(api.create).toHaveBeenCalledWith('p1',
+      { name: 'Phase 1', method: 'auto', engine_config: { cascade_architecture: 'legacy' } }));
   });
 
   it('opens a hybrid draft in the generation workflow', async () => {

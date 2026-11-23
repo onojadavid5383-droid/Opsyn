@@ -191,6 +191,7 @@ def adapt_engine_output(
     pon_architecture: str,
     cascade: str,
     input_poles: list[tuple[float, float, str | None]] = (),
+    b2b_route_mode: str = "road",
 ) -> Adapted:
     """Engine output layers → rows. ``input_poles``: (lng, lat, live asset
     code or None) of every pole the run was given, to mark existing poles."""
@@ -332,7 +333,8 @@ def adapt_engine_output(
               attributes={**{k: v for k, v in {"fdt_code": _s(p.get("fdt_id")), "wing": _s(p.get("wing")),
                                                "tap_sequence": _s(p.get("tap_sequence")), "cable_type": _s(p.get("cable_type")),
                                                "cable_arch": _s(p.get("cable_arch"))}.items() if v},
-                          **_length_exception(p)})
+                          # how the engine routed it, so a manual move re-routes it the same way (recalc.py)
+                          "route_mode": b2b_route_mode, **_length_exception(p)})
     for f in _features(layers, "b2c"):
         p = f.get("properties") or {}
         cable(f, "DROP", _s(p.get("name")), route_method="DIRECT", source=ref(p.get("fat_name")),
