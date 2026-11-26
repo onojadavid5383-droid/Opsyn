@@ -166,6 +166,26 @@ def send_invite_email(self, user_id: str, email: str, invite_token: str):
         raise self.retry(exc=exc, countdown=60)
 
 
+@celery_app.task(name="notifications.send_plain_email", bind=True, max_retries=3)
+def send_plain_email(self, email: str, subject: str, body: str):
+    """A short plain-text notice (field collection phase 9: a collector's package reassigned or closed)."""
+    from app.core.config import settings
+    try:
+        import smtplib
+        from email.mime.text import MIMEText
+
+        msg = MIMEText(body, "plain", "utf-8")
+        msg["Subject"] = subject
+        msg["From"] = f"{settings.FROM_NAME} <{settings.FROM_EMAIL}>"
+        msg["To"] = email
+        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT) as server:
+            server.starttls()
+            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+            server.sendmail(settings.FROM_EMAIL, [email], msg.as_string())
+    except Exception as exc:
+        raise self.retry(exc=exc, countdown=60)
+
+
 @celery_app.task(name="notifications.send_outage_alert", bind=True, max_retries=2)
 def send_outage_alert(self, incident_id: str, title: str, severity: str):
     """Send outage alert notification to NOC team leads."""

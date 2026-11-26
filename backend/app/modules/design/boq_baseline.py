@@ -35,7 +35,8 @@ from app.modules.design import boq_lines, boq_numbering, boq_pricing
 from app.modules.design.models import DesignVersion
 from app.modules.design.versions import unpack
 
-STATUS = {"PENDING": "submitted", "APPROVED": "approved", "REJECTED": "rejected", "WITHDRAWN": "withdrawn"}
+STATUS = {"PENDING": "submitted", "APPROVED": "approved", "REJECTED": "rejected", "WITHDRAWN": "withdrawn",
+          "REVOKED": "revoked"}                  # field collection phase 7 (0143): an as-built BOQ approval revoked
 
 
 async def lines_for_version(db: AsyncSession, version_id: Any) -> list[boq_lines.Line]:

@@ -1,6 +1,7 @@
 """Explicitly registered collection API; no startup or migration side effects."""
 from __future__ import annotations
 
+from typing import Literal
 from uuid import UUID, uuid4
 from urllib.parse import quote
 
@@ -13,7 +14,7 @@ from app.dependencies.permissions import check_permission
 from app.modules.approval.service import can
 
 from .central import CentralError
-from .api_contracts import ConnectionRequest, TransferRequest, ForwardRequest, ReviewRequest, IntakeBindingRequest, CaptureRequest, WorkIssuanceRequest, PreparePublicationRequest, DeliveryRequest, FormAccessRequest, CollectorIdentityRequest, CollectorReplaceRequest, DiscoveryRequest, DiscoveryJobRequest, DiscoveryJobStepRequest, PUBLIC_WORK
+from .api_contracts import ConnectionRequest, TransferRequest, ForwardRequest, ReviewRequest, IntakeBindingRequest, CaptureRequest, WorkIssuanceRequest, PreparePublicationRequest, DeliveryRequest, FormAccessRequest, CollectorIdentityRequest, CollectorReplaceRequest, CaptureFormRequest, PackageAssignmentRequest, EndAssignmentRequest, DiscoveryRequest, DiscoveryJobRequest, DiscoveryJobStepRequest, PUBLIC_WORK
 from .connections import CollectionRuntime, require_collection_schema
 from .deployment_bridge import forward_position, review_position
 from .receipts import InboxScope
@@ -21,6 +22,7 @@ from .review_guard import register_review_guard_handler
 from .intake import bind_intake, capture_assigned, receipt_status, require_intake_schema
 from .issuance import issue_work
 from .publication import prepare_publication, publish_prepared, publication_status
+from . import capture_publication
 from .delivery import deliver_assignment
 from .discovery import discovery_status, prepare_discovery, apply_discovery
 from .jobs import create_job, job_status, claim_job, step_job, cancel_job, list_jobs
@@ -215,6 +217,96 @@ def build_router(runtime: CollectionRuntime | None, *, inbox=None, publication_r
     @router.post('/publications/{publication_id}/publish')
     async def publish(publication_id: UUID, body: ForwardRequest, db=Depends(get_db), caller=Depends(publication_ready)):
         return {'success': True, 'data': await publish_prepared(db, caller.tenant_id, caller.id, publication_id, runtime, publication_runtime)}
+
+    # ── As-built capture forms (field collection phase 2) ──
+    async def package_viewer(caller=Depends(ready), db=Depends(get_db)):
+        for feature in ('fieldwork.assign', 'asbuilt.review', 'deployment.update'):
+            if await can(db, caller, feature):
+                return caller
+        raise HTTPException(403, 'Seeing capture forms needs field assignment, as-built review or deployment rights.')
+
+    @router.get('/packages/{deployment_id}/capture-form')
+    async def capture_form_preview(deployment_id: UUID, source: Literal['csv', 'entities'] = Query(...),
+                                   db=Depends(get_db), caller=Depends(package_viewer)):
+        return {'success': True, 'data': await capture_publication.preview(db, caller.tenant_id, deployment_id, source)}
+
+    @router.get('/packages/{deployment_id}/capture-form.xml')
+    async def capture_form_xml(deployment_id: UUID, source: Literal['csv', 'entities'] = Query(...),
+                               db=Depends(get_db), caller=Depends(package_viewer)):
+        out = await capture_publication.build(db, caller.tenant_id, deployment_id, source)
+        return Response(out['xml'], media_type='application/xml', headers={'Cache-Control': 'no-store'})
+
+    @router.get('/packages/{deployment_id}/capture-forms')
+    async def capture_forms(deployment_id: UUID, db=Depends(get_db), caller=Depends(package_viewer)):
+        return {'success': True, 'data': await capture_publication.published(db, caller.tenant_id, deployment_id)}
+
+    @router.post('/packages/{deployment_id}/capture-forms', status_code=201)
+    async def capture_form_publish(deployment_id: UUID, body: CaptureFormRequest, db=Depends(get_db),
+                                   caller=Depends(ready)):
+        return {'success': True, 'data': await capture_publication.publish(
+            db, caller.tenant_id, caller, deployment_id, body.connection_id, body.source, runtime)}
+
+    # ── Package assignments (field collection phase 3) ──
+    async def _access_after(db, caller, deployment_id):
+        """Central access follows the assignment; the assignment stands even when Central can't be reached."""
+        try:
+            return {'synced': await capture_publication.sync_access(db, caller.tenant_id, deployment_id, runtime)}
+        except HTTPException as error:
+            return {'error': str(error.detail)}
+
+    @router.get('/packages/{deployment_id}/assignments')
+    async def package_assignments(deployment_id: UUID, db=Depends(get_db), caller=Depends(package_viewer)):
+        from app.modules.deployment import assignments
+        return {'success': True, 'data': await assignments.listing(db, caller.tenant_id, deployment_id)}
+
+    @router.post('/packages/{deployment_id}/assignments', status_code=201)
+    async def package_assign(deployment_id: UUID, body: PackageAssignmentRequest, db=Depends(get_db),
+                             caller=Depends(ready)):
+        from app.modules.deployment import assignments
+        out = await assignments.assign(db, caller.tenant_id, caller, deployment_id, team_id=body.team_id,
+                                       user_id=body.user_id)
+        return {'success': True, 'data': {**out, 'access': await _access_after(db, caller, deployment_id)}}
+
+    @router.post('/package-assignments/{assignment_id}/end')
+    async def package_assignment_end(assignment_id: UUID, body: EndAssignmentRequest, db=Depends(get_db),
+                                     caller=Depends(ready)):
+        from app.modules.deployment import assignments
+        out = await assignments.end(db, caller.tenant_id, caller, assignment_id, body.reason)
+        # access stays open through the grace window; phase 9 removes it when the window closes
+        return {'success': True, 'data': {**out, 'access': await _access_after(db, caller, UUID(out['package_id']))}}
+
+    @router.post('/packages/{deployment_id}/form-access/sync')
+    async def package_access_sync(deployment_id: UUID, db=Depends(get_db), caller=Depends(ready)):
+        if not await can(db, caller, 'fieldwork.assign'):
+            raise HTTPException(403, "Changing form access needs the 'fieldwork.assign' permission.")
+        await capture_publication.require_package(db, caller.tenant_id, deployment_id)
+        return {'success': True, 'data': await capture_publication.sync_access(db, caller.tenant_id, deployment_id, runtime)}
+
+    @router.post('/packages/{deployment_id}/capture-intake')
+    async def package_capture_intake(deployment_id: UUID, db=Depends(get_db), caller=Depends(ready)):
+        """Phase 4: read the package's ODK capture submissions into the review queue."""
+        from . import capture_intake
+        if not (await can(db, caller, 'asbuilt.review') or await can(db, caller, 'deployment.update')):
+            raise HTTPException(403, 'Reading captures needs as-built review or deployment rights.')
+        return {'success': True, 'data': await capture_intake.pull(db, caller.tenant_id, deployment_id, runtime)}
+
+    @router.post('/grace/close')
+    async def grace_close(db=Depends(get_db), caller=Depends(ready)):
+        """Phase 9: remove Central access where a reassignment's 48-hour window has closed."""
+        if not await can(db, caller, 'fieldwork.assign'):
+            raise HTTPException(403, "Closing field access needs the 'fieldwork.assign' permission.")
+        return {'success': True, 'data': await capture_publication.close_expired(db, caller.tenant_id, runtime)}
+
+    @router.get('/progress')
+    async def field_progress(db=Depends(get_db), caller=Depends(ready)):
+        """Phase 10: captured vs proposed per street, package and project -- team leads see their teams' packages."""
+        from app.modules.deployment import field_progress as fp
+        return {'success': True, 'data': await fp.progress(db, caller.tenant_id, caller)}
+
+    @router.get('/me/packages')
+    async def my_packages(db=Depends(get_db), caller=Depends(ready)):
+        from app.modules.deployment import assignments
+        return {'success': True, 'data': await assignments.my_packages(db, caller.tenant_id, caller.id)}
 
     @router.get('/profiles')
     async def profiles(caller=Depends(administrator)):

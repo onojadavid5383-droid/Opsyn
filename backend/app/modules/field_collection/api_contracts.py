@@ -105,3 +105,22 @@ class DiscoveryJobRequest(BaseModel):
 class DiscoveryJobStepRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
     lease_token: UUID
+
+
+class CaptureFormRequest(BaseModel):
+    """Field collection phase 2: publish a package's as-built capture form, its item list from a CSV or a dataset."""
+    model_config = ConfigDict(extra='forbid')
+    connection_id: UUID
+    source: Literal['csv', 'entities']
+
+
+class PackageAssignmentRequest(BaseModel):
+    """Field collection phase 3: assign a construction package to a team or to one collector."""
+    model_config = ConfigDict(extra='forbid')
+    team_id: UUID | None = None
+    user_id: UUID | None = None
+
+
+class EndAssignmentRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    reason: str = Field(min_length=1, max_length=1000)

@@ -339,6 +339,116 @@ async def reject_submission(design_id: str, submission_id: str, body: ReviewRequ
     return {"success": True, "data": await submissions.reject(db, caller.tenant_id, caller, design, submission_id, body.note)}
 
 
+# ── As-built capture review (field collection phase 5; /move and /reroute register before /{action}): asbuilt.review; never one's own capture ──
+
+class CaptureMoveRequest(BaseModel):
+    geometry: dict[str, Any]
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+class RerouteRequest(BaseModel):
+    approved: bool
+
+
+@router.get("/designs/{design_id}/deployment/captures")
+async def capture_queue(design_id: str, package: Optional[str] = Query(None, max_length=64), db: AsyncSession = Depends(get_db),
+                        caller: User = Depends(check_permission("network.view"))):
+    from app.modules.deployment import capture_review
+    design = await design_service.load_design(db, caller.tenant_id, design_id)
+    return {"success": True, "data": await capture_review.queue(db, caller.tenant_id, design, package)}
+
+
+@router.get("/designs/{design_id}/deployment/captures/{submission_id}/placement")
+async def capture_placement(design_id: str, submission_id: str, db: AsyncSession = Depends(get_db),
+                            caller: User = Depends(check_permission("network.view"))):
+    """Phase 6: where an added box would go in its wing, and what it would flag (nothing is changed)."""
+    from app.modules.deployment import capture_review
+    from app.modules.design import asbuilt_chain
+    design = await design_service.load_design(db, caller.tenant_id, design_id)
+    capture = await capture_review._capture(db, design, submission_id)
+    if capture.payload.get("status") != "ADDED":
+        return {"success": True, "data": None}
+    return {"success": True, "data": await asbuilt_chain.plan(db, design, capture)}
+
+
+@router.post("/designs/{design_id}/deployment/captures/{submission_id}/move")
+async def capture_move(design_id: str, submission_id: str, body: CaptureMoveRequest, db: AsyncSession = Depends(get_db),
+                       caller: User = Depends(audited("asbuilt.review"))):
+    from app.modules.deployment import capture_review
+    design = await design_service.load_design(db, caller.tenant_id, design_id)
+    return {"success": True, "data": await capture_review.move(db, caller.tenant_id, caller, design, submission_id,
+                                                                body.geometry, body.reason)}
+
+
+@router.post("/designs/{design_id}/deployment/captures/{submission_id}/reroute")
+async def capture_reroute(design_id: str, submission_id: str, body: RerouteRequest, db: AsyncSession = Depends(get_db),
+                          caller: User = Depends(audited("asbuilt.review"))):
+    from app.modules.deployment import capture_review
+    design = await design_service.load_design(db, caller.tenant_id, design_id)
+    return {"success": True, "data": await capture_review.reroute(db, caller.tenant_id, caller, design, submission_id,
+                                                                   body.approved)}
+
+
+@router.post("/designs/{design_id}/deployment/captures/{submission_id}/{action}")
+async def capture_decide(design_id: str, submission_id: str, action: Literal["accept", "reject", "pick"], body: ReviewRequest,
+                         db: AsyncSession = Depends(get_db), caller: User = Depends(audited("asbuilt.review"))):
+    from app.modules.deployment import capture_review
+    design = await design_service.load_design(db, caller.tenant_id, design_id)
+    method = {"accept": capture_review.accept, "reject": capture_review.reject, "pick": capture_review.pick}[action]
+    return {"success": True, "data": await method(db, caller.tenant_id, caller, design, submission_id, body.note)}
+
+
+# ── As-built approval (field collection phase 7): submit, then decide through the approval routes; revoke ──
+
+class RevokeRequest(BaseModel):
+    reason: str = Field(min_length=1, max_length=2000)
+
+
+@router.get("/designs/{design_id}/deployment/asbuilt-approvals")
+async def asbuilt_approvals(design_id: str, package: Optional[str] = Query(None, max_length=64),
+                            db: AsyncSession = Depends(get_db), caller: User = Depends(check_permission("network.view"))):
+    from app.modules.deployment import asbuilt_approval
+    design = await design_service.load_design(db, caller.tenant_id, design_id)
+    dep = await service.open_deployment(db, design.id, package)
+    return {"success": True, "data": [] if dep is None else await asbuilt_approval.history(db, design, dep.id)}
+
+
+@router.post("/designs/{design_id}/deployment/asbuilt-approvals", status_code=201)
+async def asbuilt_submit(design_id: str, body: ReviewRequest, package: Optional[str] = Query(None, max_length=64),
+                         db: AsyncSession = Depends(get_db), caller: User = Depends(audited("asbuilt.review"))):
+    from app.modules.deployment import asbuilt_approval
+    design = await design_service.load_design(db, caller.tenant_id, design_id)
+    return {"success": True, "data": await asbuilt_approval.submit(db, caller.tenant_id, caller, design, package, body.note)}
+
+
+@router.post("/designs/{design_id}/deployment/asbuilt-approvals/{request_id}/revoke")
+async def asbuilt_revoke(design_id: str, request_id: str, body: RevokeRequest, db: AsyncSession = Depends(get_db),
+                         caller: User = Depends(audited("asbuilt.revoke"))):
+    from app.modules.deployment import asbuilt_approval
+    design = await design_service.load_design(db, caller.tenant_id, design_id)
+    return {"success": True, "data": await asbuilt_approval.revoke(db, caller.tenant_id, caller, design, request_id, body.reason)}
+
+
+@router.get("/designs/{design_id}/deployment/asbuilt-boq")
+async def asbuilt_boq_comparison(design_id: str, package: Optional[str] = Query(None, max_length=64),
+                                 db: AsyncSession = Depends(get_db), caller: User = Depends(check_permission("network.view"))):
+    """Phase 8: the package's proposed / as-built / difference, per line, per street and per changed cable."""
+    from app.modules.design import asbuilt_boq
+    design = await design_service.load_design(db, caller.tenant_id, design_id)
+    dep = await service.open_deployment(db, design.id, package)
+    if dep is None:
+        return {"success": True, "data": None}
+    return {"success": True, "data": await asbuilt_boq.for_package(db, caller.tenant_id, design, dep.id)}
+
+
+@router.post("/designs/{design_id}/deployment/asbuilt-boq", status_code=201)
+async def asbuilt_boq_resubmit(design_id: str, body: ReviewRequest, package: Optional[str] = Query(None, max_length=64),
+                               db: AsyncSession = Depends(get_db), caller: User = Depends(audited("asbuilt.review"))):
+    from app.modules.deployment import asbuilt_approval
+    design = await design_service.load_design(db, caller.tenant_id, design_id)
+    return {"success": True, "data": await asbuilt_approval.resubmit_boq(db, caller.tenant_id, caller, design, package, body.note)}
+
+
 @router.post("/designs/{design_id}/promote")
 async def promote(design_id: str, package: Optional[str] = Query(None, max_length=64), db: AsyncSession = Depends(get_db),
                   caller: User = Depends(audited("network.promote"))):

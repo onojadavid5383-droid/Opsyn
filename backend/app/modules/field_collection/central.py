@@ -115,6 +115,14 @@ class PublicationReceipt:
     reused: bool
 
 
+def _instance_ok(value) -> bool:
+    """A canonical uuid: instance id (receipts.source_id), as a yes/no."""
+    try:
+        return source_id(value) == value
+    except Exception:
+        return False
+
+
 class CentralAdapter:
     def __init__(self, config: CentralConfig, *, transport: httpx.AsyncBaseTransport | None = None):
         self.config = config
@@ -563,3 +571,165 @@ class CentralAdapter:
         if not await self._matching_existing(path, version, digest):
             raise CentralError('Central publication could not be confirmed by readback.')
         return receipt(False)
+
+    # ── As-built capture forms (field collection phase 2) ─────
+    # A capture form carries list attachments, so it goes through Central's draft: create (or replace) the draft,
+    # upload each attachment, publish it under its version, then confirm by readback. With entities, the package's
+    # dataset is created first so Central links the item list attachment to it.
+    # API: https://docs.getodk.org/central-api-form-management/#working-with-drafts and .../central-api-dataset-management/
+
+    async def _send(self, method: str, path: str, *, ok: tuple[int, ...] = (200, 201), **kwargs) -> httpx.Response:
+        try:
+            response = await self._client.request(method, path, follow_redirects=False, **kwargs)
+        except httpx.HTTPError:
+            raise CentralError('Central write outcome is uncertain; reconcile before retrying.') from None
+        if response.status_code not in ok:
+            raise CentralError(f'Central refused the request (HTTP {response.status_code}).')
+        return response
+
+    async def publish_capture_form(self, form_id: str, version: str, xml: bytes, files: dict[str, bytes],
+                                   datasets: tuple[str, ...] = ()) -> PublicationReceipt:
+        """Publish one package's capture form with its attachments; a form already published at this exact version
+        and XML is reused, never replaced."""
+        from .capture_form import VERSION
+        if not re.fullmatch(r'opsyn_cap_[a-z2-7]{1,54}', form_id or '') or not VERSION.fullmatch(version or ''):
+            raise CentralError('Capture form identity is invalid.')
+        names = list(files)
+        if any(not safe_filename(n) or not n.endswith(".csv") for n in names) or len(set(names)) != len(names):
+            raise CentralError('Capture form attachments must be distinct, safe CSV file names.')
+        digest = hashlib.sha256(xml).hexdigest()
+        base = f'/v1/projects/{self.config.project_id}/forms'
+        path = f'{base}/{form_id}'
+
+        def receipt(reused: bool) -> PublicationReceipt:
+            return PublicationReceipt(self.config.tenant_id, self.config.project_id, form_id, version, form_id, digest, reused)
+
+        exists = (await self._get(path)).status_code == 200
+        if exists:
+            try:
+                if await self._matching_existing(path, version, digest):
+                    return receipt(True)
+            except PublicationConflict:
+                pass                                    # an older version: a new draft replaces it below
+        headers = {'Content-Type': 'application/xml'}
+        if exists:
+            await self._send('POST', f'{path}/draft', content=xml, headers=headers)
+        else:
+            await self._send('POST', base, params={'publish': 'false'}, content=xml, headers=headers)
+        for name, content in files.items():
+            await self._send('POST', f'{path}/draft/attachments/{quote(name, safe="")}', content=content,
+                             headers={'Content-Type': 'text/csv'})
+        # an entity list attachment is linked to its dataset explicitly: Central (v2026.3.1, Nov 25 E2E) does not
+        # link a draft's <dataset>.csv on its own, and Collect then gets no item list
+        for name in datasets:
+            if not re.fullmatch(r'opsyn_items_[a-z2-7]{1,40}', name):
+                raise CentralError('Dataset name is invalid.')
+            await self._send('PATCH', f'{path}/draft/attachments/{quote(name + ".csv", safe="")}', json={'dataset': True})
+        await self._send('POST', f'{path}/draft/publish', params={'version': version})
+        if not await self._matching_existing(path, version, digest):
+            raise CentralError('Central publication could not be confirmed by readback.')
+        return receipt(False)
+
+    async def ensure_dataset(self, name: str, properties: tuple[str, ...]) -> bool:
+        """Create the dataset and its properties when missing; → True when it was created."""
+        if not re.fullmatch(r'opsyn_items_[a-z2-7]{1,40}', name or ''):
+            raise CentralError('Dataset name is invalid.')
+        path = f'/v1/projects/{self.config.project_id}/datasets'
+        created = (await self._get(f'{path}/{name}')).status_code == 404
+        if created:
+            await self._send('POST', path, json={'name': name})
+        current = (await self._get(f'{path}/{name}')).json()
+        have = {p.get('name') for p in current.get('properties') or [] if isinstance(p, dict)}
+        for prop in properties:
+            if prop not in have:
+                await self._send('POST', f'{path}/{name}/properties', json={'name': prop})
+        return created
+
+    async def sync_entities(self, name: str, rows: list[dict[str, str]], properties: tuple[str, ...]) -> dict[str, int]:
+        """Make the dataset hold one entity per row (its uuid the row's name). A field capture is never undone:
+        an entity marked captured on Central stays captured."""
+        if not re.fullmatch(r'opsyn_items_[a-z2-7]{1,40}', name or ''):
+            raise CentralError('Dataset name is invalid.')
+        path = f'/v1/projects/{self.config.project_id}/datasets/{name}/entities'
+        counts = {'created': 0, 'updated': 0, 'unchanged': 0}
+        for row in rows:
+            uuid = str(UUID(row['name']))
+            data = {k: row.get(k, '') for k in properties}
+            found = await self._get(f'{path}/{uuid}')
+            if found.status_code == 404:
+                await self._send('POST', path, json={'uuid': uuid, 'label': row['label'], 'data': data})
+                counts['created'] += 1
+                continue
+            try:
+                current = found.json()['currentVersion']
+                version, have, label = current['version'], current.get('data') or {}, current.get('label')
+            except (ValueError, KeyError, TypeError):
+                raise CentralError('Central returned invalid entity metadata.') from None
+            if have.get('captured') == 'yes':
+                data['captured'], row = 'yes', {**row, 'label': label}
+            if label == row['label'] and all(have.get(k, '') == v for k, v in data.items()):
+                counts['unchanged'] += 1
+                continue
+            await self._send('PATCH', f'{path}/{uuid}', params={'baseVersion': version},
+                             json={'label': row['label'], 'data': data})
+            counts['updated'] += 1
+        return counts
+
+    async def capture_form_access(self, form_id: str) -> set[int]:
+        """App Users granted the capture form (field collection phase 3)."""
+        if not re.fullmatch(r'opsyn_cap_[a-z2-7]{1,54}', form_id or ''):
+            raise CentralError('Capture form identity is invalid.')
+        return await self._form_grantees(f'/v1/projects/{self.config.project_id}/forms/{form_id}')
+
+    async def set_capture_form_access(self, actor_id: int, form_id: str, *, grant: bool) -> bool:
+        """Grant or revoke one App User's access to a package's capture form; same rules as set_form_access: read
+        first, write only on a difference, confirm by readback, never write blindly twice."""
+        if (not re.fullmatch(r'opsyn_cap_[a-z2-7]{1,54}', form_id or '') or type(actor_id) is not int
+                or not 1 <= actor_id <= 2**53-1 or type(grant) is not bool):
+            raise CentralError('Collector/form scope does not match the connection.')
+        base = f'/v1/projects/{self.config.project_id}/forms/{form_id}'
+        if (actor_id in await self._form_grantees(base)) == grant:
+            return False
+        try:
+            response = await self._client.request('POST' if grant else 'DELETE',
+                                                  f'{base}/assignments/app-user/{actor_id}', follow_redirects=False)
+            code = response.status_code
+        except httpx.HTTPError:
+            code = None
+        if code is not None and code not in (200, 201, 204, 409, 404):
+            raise AccessRefused(f'Central refused the access change (HTTP {code}).')
+        try:
+            confirmed = (actor_id in await self._form_grantees(base)) == grant
+        except CentralError:
+            confirmed = False
+        if not confirmed:
+            raise AccessUncertain('The Central access change could not be confirmed; reconcile before retrying.')
+        return True
+
+    async def capture_form_submissions(self, form_id: str) -> list[dict]:
+        """The capture form's submissions: instance id, Central submitter and creation time (phase 4). Bounded."""
+        if not re.fullmatch(r'opsyn_cap_[a-z2-7]{1,54}', form_id or ''):
+            raise CentralError('Capture form identity is invalid.')
+        listing = await self._download(f'/v1/projects/{self.config.project_id}/forms/{form_id}/submissions', 4194304)
+        if listing is None:
+            return []
+        try:
+            rows = json.loads(listing[0])
+            if not isinstance(rows, list) or len(rows) > 10000:
+                raise ValueError('invalid listing')
+            out = []
+            for row in rows:
+                instance, submitter = row.get('instanceId'), row.get('submitterId')
+                if not _instance_ok(instance) or type(submitter) is not int:
+                    raise ValueError('invalid submission row')
+                out.append({'instance_id': instance, 'submitter_id': submitter, 'created_at': row.get('createdAt')})
+            return out
+        except (ValueError, TypeError, AttributeError):
+            raise CentralError('Central returned an invalid submission listing.') from None
+
+    async def capture_submission_xml(self, form_id: str, instance_id: str) -> bytes | None:
+        if not re.fullmatch(r'opsyn_cap_[a-z2-7]{1,54}', form_id or '') or not _instance_ok(instance_id):
+            raise CentralError('Capture submission identity is invalid.')
+        got = await self._download(f'/v1/projects/{self.config.project_id}/forms/{form_id}/submissions/'
+                                   f'{quote(instance_id, safe="")}.xml', MAX_XML)
+        return None if got is None else got[0]

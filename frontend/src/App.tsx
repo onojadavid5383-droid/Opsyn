@@ -59,6 +59,10 @@ const CollectionWorkspacePage = lazy(() => import('./features/field-collection/C
 const CollectionConnectionsPage = lazy(() => import('./features/field-collection/CollectionConnectionsPage'));
 const CollectionDiscoveryPage = lazy(() => import('./features/field-collection/CollectionDiscoveryPage'));
 const CollectionPublicationsPage = lazy(() => import('./features/field-collection/CollectionPublicationsPage'));
+const CaptureFormPage = lazy(() => import('./features/field-collection/CaptureFormPage'));
+const MyPackagesPage = lazy(() => import('./features/field-collection/MyPackagesPage'));
+const CaptureReviewPage = lazy(() => import('./features/field-collection/CaptureReviewPage'));
+const FieldProgressPage = lazy(() => import('./features/field-collection/FieldProgressPage'));
 const CollectionAssignmentsPage = lazy(() => import('./features/field-collection/CollectionAssignmentsPage'));
 const CollectorSetupPage = lazy(() => import('./features/field-collection/CollectorSetupPage'));
 const MyOdkSetupPage = lazy(() => import('./features/field-collection/MyOdkSetupPage'));
@@ -226,6 +230,10 @@ export default function App() {
               <Route path="field-collection/connections" element={<CollectionConnectionsPage />} />
               <Route path="field-collection/publications" element={<CollectionPublicationsPage />} />
               <Route path="field-collection/publications/:publicationId" element={<CollectionPublicationsPage />} />
+              <Route path="field-collection/packages/:packageId/capture-form" element={<CaptureFormPage />} />
+              <Route path="field-collection/my-packages" element={<MyPackagesPage />} />
+              <Route path="field-collection/designs/:designId/review" element={<CaptureReviewPage />} />
+              <Route path="field-collection/progress" element={<FieldProgressPage />} />
               <Route path="field-collection/assignments" element={<CollectionAssignmentsPage />} />
               <Route path="field-collection/assignments/new" element={<CollectionAssignmentsPage />} />
               <Route path="field-collection/assignments/:assignmentId" element={<CollectionAssignmentsPage />} />

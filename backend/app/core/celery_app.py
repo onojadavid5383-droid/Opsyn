@@ -24,6 +24,7 @@ celery_app = Celery(
         "app.tasks.metric_snapshots",
         "app.tasks.export_monitor",
         "app.tasks.handover_events",
+        "app.tasks.fieldwork_grace",
     ],
 )
 
@@ -38,6 +39,11 @@ celery_app.conf.update(
     worker_prefetch_multiplier=1,
     result_expires=3600,
     beat_schedule={
+        # field collection phase 9: reassignment grace windows that closed
+        "expire-fieldwork-grace": {
+            "task": "fieldwork.expire_grace",
+            "schedule": 600.0,
+        },
         "deliver-handover-events": {
             "task": "network.deliver_handover_events",
             "schedule": 30.0,

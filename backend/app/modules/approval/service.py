@@ -47,6 +47,10 @@ BOQ_STEPS = (("BOQ_REVIEW", "boq.review", "BOQ review"), ("BOQ_APPROVAL", "boq.a
 # chunk 3.3: a change after release outside tolerance (its subject is the field submission)
 VARIATION_STEPS = (("VARIATION_REVIEW", "design.review", "Engineering review of the variation"),
                    ("VARIATION_APPROVAL", "design.approve", "Variation approval"))
+# field collection phase 7: a package's as-built design (its subject is the package), then its as-built BOQ
+# step keys stay short: the audit action is "approved_" + the key (network_audit_log.action is 30 characters)
+ASBUILT_DESIGN_STEPS = (("ASBUILT_DESIGN", "asbuilt.approve_design", "As-built design approval"),)
+ASBUILT_BOQ_STEPS = (("ASBUILT_BOQ", "asbuilt.approve_boq", "As-built BOQ approval"),)
 SUBMITTABLE = ("DRAFT", "GENERATED", "MODIFIED", "REJECTED")
 
 
@@ -317,11 +321,11 @@ async def submit_boq(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Desi
 
 
 async def submit_asbuilt_boq(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design, deployment: Any,
-                             note: str | None) -> dict[str, Any]:
+                             note: str | None, steps: tuple = BOQ_STEPS) -> dict[str, Any]:
     """The as-built child BOQ (chunk 3.5, DC-17, DC-22): raised by as-built acceptance for the as-built revision B. It is a
     complete BOQ of what was installed -- cables at their installed length, every line at today's catalogue price --
     a child of the project's latest approved BOQ, naming the package it closes. It needs approval like any BOQ."""
-    from app.modules.design import boq_service
+    from app.modules.design import asbuilt_boq, boq_service
     # chunk 4.4: what THIS package installed (a design can have several packages)
     boq = await boq_service.compute_boq(db, tid, design, installed=True, deployment_id=deployment.id)
     priced = boq["priced"]
@@ -334,14 +338,17 @@ async def submit_asbuilt_boq(db: AsyncSession, tid: uuid.UUID, caller: Any, desi
                          "package_number": deployment.package_number, "quantities": boq["quantities"],
                          "streets": boq["streets"], "notes": boq["notes"], "frozen_at": _now().isoformat(),
                          "priced": priced["lines"], "amount": priced["amount"], "currency": priced["currency"],
-                         "warnings": priced["warnings"]}, BOQ_STEPS)
+                         "warnings": priced["warnings"],
+                         # field collection phase 8: proposed / as-built / difference, for the capture flow's BOQ
+                         **({"comparison": await asbuilt_boq.comparison(db, design.id, deployment.id)}
+                            if steps == ASBUILT_BOQ_STEPS else {})}, steps)
     base = await boq_baseline.write(db, tid, req, design.project_id)
     await db.execute(text("UPDATE project_boq SET as_built_deployment_id = :dep WHERE id = :b"),
                      {"dep": deployment.id, "b": base["id"]})
     await audit.summary(db, tid, design.id, "asbuilt_boq_submitted", caller, None,
                         {"revision": revision, "version_no": version_no, "baseline": base["id"],
                          "package": deployment.package_number, "content_hash": base["content_hash"]})
-    await _notify(db, tid, await holders(db, tid, "boq.review"), f"As-built BOQ to review: {design.name}",
+    await _notify(db, tid, await holders(db, tid, steps[0][1]), f"As-built BOQ to review: {design.name}",
                   f"The as-built BOQ of {deployment.package_number} ({design.name}, version {version_no}) waits for review.",
                   design, caller)
     return await request_out(db, req, caller)
@@ -374,13 +381,14 @@ async def decide(db: AsyncSession, tid: uuid.UUID, caller: Any, request_id: str,
     # a variation's subject is a field submission; an as-built BOQ belongs to its package's as-built revision, which
     # stops being the current one as soon as another package of the design is accepted (chunk 4.4)
     as_built = r.subject_type == "BOQ" and bool((r.payload or {}).get("as_built"))
-    if r.subject_type != "VARIATION" and not as_built and r.subject_id != current_version:
+    if r.subject_type not in ("VARIATION", "ASBUILT_DESIGN") and not as_built and r.subject_id != current_version:
         raise _bad("This request is for an earlier version of the design; it can no longer be decided",
                    status.HTTP_409_CONFLICT)
     if not await can(db, caller, step.feature_key):
         raise _bad(f"{step.label} needs the '{step.feature_key}' permission", status.HTTP_403_FORBIDDEN)
     admin = (caller.role.level if getattr(caller, "role", None) else 1) >= 5
-    if r.submitted_by == caller.id and not admin:
+    # field collection decision D1: a package's reviewer may also approve its as-built design
+    if r.submitted_by == caller.id and not admin and r.subject_type != "ASBUILT_DESIGN":
         raise _bad("You submitted this, so someone else has to decide it", status.HTTP_403_FORBIDDEN)
     decision = decision.upper()
     if decision not in ("APPROVE", "REJECT"):
@@ -394,7 +402,7 @@ async def decide(db: AsyncSession, tid: uuid.UUID, caller: Any, request_id: str,
         UPDATE approval_steps SET status = :s, decided_by = :by, decided_at = clock_timestamp(), comment = :c WHERE id = :id
     """), {"s": "APPROVED" if decision == "APPROVE" else "REJECTED", "by": caller.id, "c": comment, "id": step.id})
     what = ("Design" if r.subject_type == "DESIGN_VERSION" else f"BOQ revision {r.revision}" if r.subject_type == "BOQ"
-            else f"Variation {r.revision}")
+            else f"As-built design {r.revision}" if r.subject_type == "ASBUILT_DESIGN" else f"Variation {r.revision}")
 
     if decision == "REJECT":
         await db.execute(text("UPDATE approval_steps SET status = 'CANCELLED' WHERE request_id = :r AND status = 'WAITING'"),
@@ -432,6 +440,9 @@ async def decide(db: AsyncSession, tid: uuid.UUID, caller: Any, request_id: str,
             if r.subject_type == "DESIGN_VERSION":
                 design.status = "APPROVED"
                 await set_lifecycle(db, design.id, "APPROVED")
+            if r.subject_type == "ASBUILT_DESIGN":     # points applied, boxes placed, cables rerouted, revision B
+                from app.modules.deployment import asbuilt_approval
+                await asbuilt_approval.on_design_approved(db, tid, caller, design, r)
             await _notify(db, tid, [r.submitted_by], f"{what} approved: {design.name}",
                           f"{what} of {design.name} is approved.", design, caller)
     design.updated_at = _now()

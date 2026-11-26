@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.design.models import Design
 
 KINDS = ("ASSET_POSITION", "CABLE_ROUTE", "SUBSTITUTION", "CONNECTION", "DEVICE_ID")
+# ASBUILT_CAPTURE (field collection phase 4) is recorded by deployment/captures.submit_capture, not submit()
 # chunk 3.3 (DC-33): what the field may change without a variation. A tenant overrides any of them in
 # tenants.settings -> 'field_tolerances'. Substitutions and connection changes are scope changes: always a variation.
 TOLERANCES = {"position_m": 2.0, "cable_length_m": 5.0, "cable_length_pct": 5.0}
@@ -182,7 +183,10 @@ def _out(r: Any, code: str | None, stale: bool, variation: Any = None) -> dict[s
             "target_id": str(r.target_id) if r.target_id else None, "target_code": code, "payload": r.payload,
             "status": r.status, "note": r.note, "client_op_id": r.client_op_id,
             "submitted_at": r.submitted_at.isoformat(), "reviewed_at": r.reviewed_at.isoformat() if r.reviewed_at else None,
-            "review_note": r.review_note, "stale": stale}
+            "review_note": r.review_note, "stale": stale,
+            # field collection phase 4 (0143): the device's capture time, what the reviewer must look at, history
+            "captured_at": r.captured_at.isoformat() if getattr(r, "captured_at", None) else None,
+            "flags": getattr(r, "flags", None) or [], "superseded_by": str(r.superseded_by) if getattr(r, "superseded_by", None) else None}
 
 
 async def _describe(db: AsyncSession, r: Any) -> dict[str, Any]:
@@ -280,6 +284,9 @@ async def accept(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design, 
             UPDATE net_assets SET proposed_code = coalesce(proposed_code, asset_code), asset_code = :c, updated_at = now()
             WHERE id = :id
         """), {"c": p["device_id"], "id": r.target_id})
+    elif r.kind == "ASBUILT_CAPTURE":                 # field collection phase 4: one bundle, staged only
+        from app.modules.deployment import captures
+        await captures.accept_capture(db, design, r)
     elif r.kind == "SUBSTITUTION":
         await db.execute(text("""
             UPDATE net_assets SET
