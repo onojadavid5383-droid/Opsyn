@@ -8,7 +8,8 @@
 // ============================================================
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { FttxCapabilities, FttxDesignRun, FttxDesignRunLayer } from '../api/fttx-designer.api';
 
@@ -16,7 +17,7 @@ vi.mock('../api/fttx-designer.api', async (importOriginal) => {
   const real = await importOriginal<typeof import('../api/fttx-designer.api')>();
   return {
     ...real,
-    fttxDesignerApi: { getRun: vi.fn(), listLayers: vi.fn(), updateRunConfig: vi.fn(), getCapabilities: vi.fn() },
+    fttxDesignerApi: { getRun: vi.fn(), listLayers: vi.fn(), updateRunConfig: vi.fn(), getCapabilities: vi.fn(), uploadSurvey: vi.fn() },
   };
 });
 
@@ -101,5 +102,35 @@ describe('Upload Layers', () => {
     expect(await screen.findByText('2 of 3 required uploaded')).toBeInTheDocument();
     expect(screen.getByText('Poles').closest('div')!).toHaveTextContent('Required');
     expect(screen.getByRole('button', { name: /Save and Continue/ })).toBeDisabled();
+  });
+});
+
+describe('Survey upload (underground only)', () => {
+  it('is offered for an underground run and shows what the survey gave, as text', async () => {
+    api.getRun.mockResolvedValue(run('ready', { deployment_type: 'underground', homepass_field_name: 'Name' }));
+    api.listLayers.mockResolvedValue([layer('road'), layer('homepass')]);
+    api.uploadSurvey.mockResolvedValue({
+      layer: { ...layer('survey'), original_filename: 'r01.kmz' }, chambers: 5, segments: 4,
+      issues: [{ code: 'INVALID_NAMING', severity: 'critical', message: "'<img src=x onerror=alert(1)>' is not a chamber name", placemark: null },
+               { code: 'NAME_NORMALISED', severity: 'info', message: 'normalised', placemark: null }],
+    });
+    renderWizard();
+    expect(await screen.findByText('Existing infrastructure survey')).toBeInTheDocument();
+    const file = new File(['<kml/>'], 'r01.kmz', { type: 'application/vnd.google-earth.kmz' });
+    await userEvent.upload(screen.getByLabelText('Upload Survey'), file);
+    expect(api.uploadSurvey).toHaveBeenCalledWith('run1', file);
+    expect(await screen.findByText('5 chamber(s) and 4 link(s) read.')).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'Survey issues' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1);              // info items are not listed
+    expect(within(list).getByText(/<img src=x onerror=alert\(1\)>/)).toBeInTheDocument();   // shown as text
+    expect(document.querySelector('img[src="x"]')).toBeNull();
+  });
+
+  it('is not offered for an aerial run', async () => {
+    api.getRun.mockResolvedValue(run('ready', { deployment_type: 'aerial', homepass_field_name: 'Name' }));
+    api.listLayers.mockResolvedValue([layer('road'), layer('homepass'), layer('pole')]);
+    renderWizard();
+    expect(await screen.findByText('3 of 3 required uploaded')).toBeInTheDocument();
+    expect(screen.queryByText('Existing infrastructure survey')).not.toBeInTheDocument();
   });
 });

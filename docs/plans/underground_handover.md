@@ -211,3 +211,66 @@ Work:
 2. Connectivity reconstruction into `DuctRoute`s classified confirmed/inferred.
    `UndergroundStrategy.load_structures` uses surveyed chambers (coordinates untouched) instead of only proposed ones.
 3. Add the upload route and wizard upload card. Run tests P1-E01…E11 and P1-S01…S17.
+
+---
+
+## Phase 1 — Survey import and connectivity (2026-11-27, Claude)
+
+**State:** done for the engine, the API and the wizard (commits `b7c95c7`, `d967ccb` and the Phase 1 UI commit).
+An underground run can take a Google Earth survey. Its chambers become existing structures, its links existing
+ducts, and its issues are reported.
+
+### What was built
+
+| Piece | Where | Notes |
+|---|---|---|
+| Safe reader | `engine/survey/kml_reader.py` | `defusedxml` (no DTDs, entities or external refs). KMZ in memory only: ≤200 entries, ≤50 MB expanded, ratio ≤100 for entries ≥1 MB. `..`, absolute, drive and symlink entries refused. Root `.kml` only (`doc.kml` preferred), nested archives ignored. `NetworkLink`/overlays reported, never fetched. Points only. Finite lon/lat. Name ≤256 and description ≤4096 chars. ≤50,000 placemarks |
+| Names and keywords | `engine/survey/naming.py` | NFKC + upper + `_`/space→`-` + 3-digit padding = INFO. Non-ASCII after NFKC (look-alikes, U+2010, zero-width) → `INVALID_NAMING` critical. Keywords are exact upper-case tokens, so prose is never read as an instruction. Integers 0–64. `CONNECT`/`CROSS=<code>:<ways>`. Targeted `OCCUPIED`/`BLOCKED=<code>:<n>` |
+| Connectivity | `engine/survey/connectivity.py` | Sequences by (route, side). **D1** gap links inferred + `MISSING_SEQUENCE`, never a fabricated chamber. **D2** ways precedence. `BREAK`, and `END` (nothing past it is linked). `CONFIRMED` makes a link confirmed. `UNKNOWN` capacity. Explicit links merge with sequential ones (never duplicated). Explicit links resolve inside this survey only (M13). Geodesic lengths. Separation >150 m → warning. Occupied + blocked > ways → `INVALID_OCCUPANCY` critical, availability `None`, never negative |
+| Storage | `engine/survey/serialize.py` | Parsed at upload. Stored as the run's `survey` layer (GeoJSON points with lon/lat, name, description, folders, placemark index) in `fttx_design_run_layers`. No migration. Reader issues are kept in the foreign member `opsyn_survey_read_issues`. Raw XML is never stored |
+| Upload API | `POST /fttx-designer/runs/{id}/survey` (multipart) in `router.py` | `fttx_designer.edit`. Tenant-scoped run lookup (another tenant's run is 404). Editable status only. **Underground runs only (409)**. `read_upload_capped` at 20 MB **before** parsing (413). Parsed in a threadpool. 400 on a refused file, with nothing stored. Filename reduced to its basename, printable, ≤200 chars. Response previews `chambers`, `segments` and `issues`. `GET …/layers/survey/geojson` is readable. The JSON route `POST …/layers/survey` stays refused (400) |
+| Engine use | `engine/strategies/underground.py` | Surveyed chambers are `status="existing"` with IDs = survey codes, at their surveyed position (reprojected). Survey links are `DuctRoute(status="existing")` with connectivity, capacity status, blocked, available and geometry confidence. Proposed chambers skip surveyed positions (<4.5 m). **Strict mode + survey = no proposed civil infrastructure** (`load_structures` and `augment_structures`). Issues go to the `ug_survey_issues` layer and Validation Results. The BOQ buys **proposed items only**, plus `Existing Chambers Reused` and `Existing Duct Reused` rows |
+| Wizard | `FttxDesignerWizardPage.tsx` (`SurveyUploadCard`), `api/fttx-designer.api.ts` (`uploadSurvey`) | Underground runs only. `.kml,.kmz`. Shows chambers/links read and every critical/warning issue as plain text |
+
+### Decisions taken (revisit here)
+- D1, D2 and D3 as recorded at the end of Phase 0.5.
+- `WAYS` is per sequence (route + side). If chambers disagree, the lowest-numbered chamber's value is used and
+  `CONTRADICTORY_WAYS` is raised.
+- `INVALID_KEYWORD` is **critical** on chamber placemarks. The bad keyword is ignored, the chamber is kept.
+- Duplicate chamber code: the first is kept and later ones are ignored (`DUPLICATE_CHAMBER_ID` critical).
+- Whitespace around XML text is trimmed by the reader itself (not reported).
+- A survey may be uploaded only once the run is set to Underground, so aerial runs never carry one.
+
+### Tests
+- `tests/unit/test_ug_phase1_survey.py` (47): P1-E01…E10, M01…M14, prose and caps.
+- `tests/unit/test_ug_phase1_run.py` (17): engine end to end with a survey on the grid (existing chambers stay
+  within about 1 cm of the surveyed position, links, strict mode, BOQ reuse, issues reaching validation), the
+  survey round trip, and the upload route (gates, size cap before parsing, hostile files store nothing, filename
+  sanitised, JSON route refused).
+- Backend `pytest tests/unit` on `opsyn-ug-ci`: **1141 passed, 4 skipped, 1 xfailed (the T-junction test), 0
+  failed**. Aerial references unchanged. `ruff check app` clean.
+- Frontend: `src/__tests__/fttx-underground-switch.test.tsx` now 9 tests (survey card offered only for
+  underground, counts shown, critical issue rendered as text, no injected element). `npx vitest run` → 553
+  passed, 2 failed: the same pre-existing `shell.test.tsx` pair (see Phase 0.5). `tsc` clean.
+
+### Not done / gaps carried forward
+- **Survey geometry is straight lines.** Following corridors is Phase 2, and so is the road-side check
+  (`ROAD_SIDE_MISMATCH`, P2-E08) and the chamber-to-road association (`AMBIGUOUS_ROAD_ASSOCIATION`, P2-E07).
+- Proposed ducts aren't joined to surveyed chambers (Phase 5 expansion).
+- Non-chamber survey points (homepasses, `NO_DIG`/`NO_CROSS` obstructions, `ENTRY`) are parsed and kept on the
+  model, but nothing uses them yet: obstructions in Phase 2/5, entries in Phase 4.
+- `SIZE` is recorded in the chamber remarks only. The chamber catalogue is Phase 3.
+- **No audit row for survey uploads.** The FTTx designer router writes no audit rows for any upload today
+  (pre-existing). SEC-AUDIT-01 is listed for the Phase 9 security pass.
+- **Not run:** a Playwright journey (needs the dev stack on the main checkout), and DB integration tests for the
+  upload route (no new table; endpoint logic covered with stubs).
+
+### Next concrete steps — plan Phase 2 (road intelligence and corridors)
+1. Road width per segment from OSM-style attributes on the uploaded road layer: `width`, `width:carriageway`,
+   `est_width`, `lanes` × lane width, class default, manual override. Record `width_source` and `confidence`.
+   Parse hostile values (P2-S01).
+2. Corridors at ±(width/2 + setback) per side, with corridor IDs that never join across a road. Fix T-junction
+   noding (P0-F05) or work around it.
+3. Survey links follow corridors (replacing `straight_line`). Add `ROAD_SIDE_MISMATCH` and
+   `AMBIGUOUS_ROAD_ASSOCIATION`.
+4. Fixtures F06–F10. Keep aerial byte-identical: corridors are only built for underground runs.

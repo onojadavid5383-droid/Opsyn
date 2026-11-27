@@ -18,7 +18,8 @@ export type FttxRunStatusValue =
   | 'draft' | 'layers_pending' | 'ready' | 'queued'
   | 'running' | 'cancelling' | 'completed' | 'failed' | 'cancelled';
 
-export type FttxLayerKey = 'road' | 'homepass' | 'pole' | 'building' | 'pickup';
+/** 'survey' is written only by uploadSurvey (a parsed .kml/.kmz), never by uploadLayer. */
+export type FttxLayerKey = 'road' | 'homepass' | 'pole' | 'building' | 'pickup' | 'survey';
 
 /** Minimal local GeoJSON typing — this project has no @types/geojson
  * dependency, so this is deliberately narrow (only what the wizard
@@ -109,6 +110,15 @@ export function layerKeysInOrder(config: Record<string, unknown> | null | undefi
   return [...required, ...FTTX_ALL_LAYER_KEYS.filter(k => !required.includes(k))];
 }
 
+/** POST /fttx-designer/runs/{id}/survey: what the uploaded survey gives (plan Phase 1). */
+export interface FttxSurveyIssue { code: string; severity: 'critical' | 'warning' | 'info'; message: string; placemark: string | null }
+export interface FttxSurveyUpload {
+  layer: FttxDesignRunLayer;
+  chambers: number;
+  segments: number;
+  issues: FttxSurveyIssue[];
+}
+
 /** GET /fttx-designer/capabilities: what this server can run. */
 export interface FttxCapabilities {
   available_deployments: string[];
@@ -186,6 +196,15 @@ export function downloadDedReport(report: FttxDedReport): void {
 export const fttxDesignerApi = {
   getCapabilities: () =>
     apiClient.get<FttxCapabilities>('/fttx-designer/capabilities').then(r => r.data),
+
+  /** Multipart: the server checks and parses the file; only its placemarks are stored. */
+  uploadSurvey: (runId: string, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return apiClient.post<FttxSurveyUpload>(`/fttx-designer/runs/${runId}/survey`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120_000,
+    }).then(r => r.data);
+  },
 
   listRuns: () =>
     apiClient.get<FttxDesignRun[]>('/fttx-designer/runs').then(r => r.data),

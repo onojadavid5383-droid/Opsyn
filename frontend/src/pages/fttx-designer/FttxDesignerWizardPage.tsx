@@ -28,6 +28,7 @@ import {
   layerKeysInOrder,
   requiredLayerKeys,
   type FttxLayerKey,
+  type FttxSurveyUpload,
   type FttxDesignRun,
   type FttxDesignRunLayer,
 } from '../../api/fttx-designer.api';
@@ -58,6 +59,7 @@ const LAYER_LABELS: Record<FttxLayerKey, string> = {
   pole:     'Poles',
   building: 'Buildings',
   pickup:   'Pickup Points',
+  survey:   'Survey',
 };
 const LAYER_HINTS: Record<FttxLayerKey, string> = {
   road:     'Line layer — the road network the design routes cable along.',
@@ -65,6 +67,7 @@ const LAYER_HINTS: Record<FttxLayerKey, string> = {
   pole:     'Point layer — aerial attachment structures. Not used by underground runs.',
   building: 'Optional — used for route/crossing avoidance.',
   pickup:   'Optional — feeder pickup point locations; auto-generated if omitted.',
+  survey:   'Optional — Google Earth survey (.kml/.kmz) of existing handholes and manholes.',
 };
 
 
@@ -210,7 +213,7 @@ function LayerUploadCard({
   const isRequired = requiredLayerKeys(run.config).includes(layerKey);
   const inputId = `fttx-layer-upload-${layerKey}`;
 
-  const Icon = { road: Route, homepass: House, pole: UtilityPole, building: Building2, pickup: MapPin }[layerKey];
+  const Icon = { road: Route, homepass: House, pole: UtilityPole, building: Building2, pickup: MapPin, survey: MapPinned }[layerKey];
   const error = uploadMutation.error as ApiError | Error | null;
   return (
     <div className={s.uploadRow} data-uploaded={Boolean(uploaded)} aria-busy={uploadMutation.isPending}>
@@ -349,6 +352,54 @@ function HomepassFieldSelector({ run, homepassLayer }: { run: FttxDesignRun; hom
   );
 }
 
+// Underground runs only: the existing-infrastructure survey. The server parses and checks the file;
+// the card shows what it gave (chambers, links) and every issue, as plain text.
+function SurveyUploadCard({
+  run, uploaded, onUploaded,
+}: {
+  run: FttxDesignRun;
+  uploaded?: FttxDesignRunLayer;
+  onUploaded: () => Promise<unknown>;
+}) {
+  const toast = useToast();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [result, setResult] = useState<FttxSurveyUpload | null>(null);
+  const upload = useMutation({
+    mutationKey: ['fttx-layer-edit', run.id],
+    mutationFn: (file: File) => fttxDesignerApi.uploadSurvey(run.id, file),
+    onSuccess: (out) => {
+      setResult(out);
+      toast.success('Survey uploaded', `${out.chambers} chamber(s), ${out.segments} link(s)`);
+      return onUploaded();
+    },
+    onError: (e: ApiError | Error) => toast.error('Could not upload the survey', (e as ApiError)?.detail ?? e.message),
+  });
+  const error = upload.error as ApiError | Error | null;
+  const issues = result?.issues.filter(i => i.severity !== 'info') ?? [];
+  return (
+    <div className={s.uploadRow} data-uploaded={Boolean(uploaded)} aria-busy={upload.isPending}>
+      <span className={s.uploadIcon}><MapPinned size={19} strokeWidth={1.6} aria-hidden="true" /></span>
+      <div className={s.uploadDetails}>
+        <div className={s.uploadTitle}><strong>Existing infrastructure survey</strong><span className={s.uploadRequirement}>Optional</span></div>
+        <p className={s.uploadHint}>{LAYER_HINTS.survey}</p>
+        {uploaded && <div className={s.uploadFile} aria-live="polite"><CircleCheck size={13} aria-hidden="true" />
+          <span>{uploaded.original_filename ?? 'survey'}</span>
+          {uploaded.feature_count != null && <small>{uploaded.feature_count.toLocaleString()} placemarks</small>}</div>}
+        {result && <p className={s.uploadHint} aria-live="polite">{result.chambers} chamber(s) and {result.segments} link(s) read.</p>}
+        {issues.length > 0 && <ul aria-label="Survey issues">
+          {issues.map((issue, index) => <li key={index}><Badge variant={issue.severity === 'critical' ? 'danger' : 'warning'}>{issue.severity}</Badge> {issue.message}</li>)}
+        </ul>}
+        {error && <p className={s.uploadError} role="alert">{(error as ApiError).detail ?? error.message}</p>}
+      </div>
+      <input ref={fileRef} id={`fttx-survey-upload-${run.id}`} type="file" accept=".kml,.kmz" hidden aria-label="Upload Survey"
+        onChange={e => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.target.value = ''; }} />
+      <Button variant="secondary" onClick={() => fileRef.current?.click()} disabled={upload.isPending}>
+        {upload.isPending ? <><Spinner size="xs" /> Uploading…</> : <><Upload size={14} aria-hidden="true" /> {uploaded ? 'Replace' : 'Upload'}</>}
+      </Button>
+    </div>
+  );
+}
+
 function StepLayers({
   run, layers, onContinue,
 }: {
@@ -406,6 +457,7 @@ function StepLayers({
           </div>
         ))}
       </div>
+      {run.config?.deployment_type === 'underground' && <SurveyUploadCard run={run} uploaded={byKey.get('survey')} onUploaded={refresh} />}
       {continueError && <p className={s.uploadError} role="alert">{continueError}</p>}
       <div className={s.uploadFooter}><span>GeoJSON files (.geojson or .json)</span><Button variant="primary" onClick={() => continueMutation.mutate()} disabled={!canContinue}>
         {continueMutation.isPending ? <><Spinner size="xs" /> Checking…</> : 'Save and Continue'}
