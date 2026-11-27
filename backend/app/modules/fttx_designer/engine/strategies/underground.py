@@ -370,6 +370,12 @@ def _build_underground_boq(
     Duct couplers (no.)           number of duct route segments
     End caps (no.)                number of structures × duct_ways
     """
+    # Purchased quantities count proposed infrastructure only. Surveyed (existing) chambers and ducts are
+    # reused: reported on their own rows, never bought (plan §18.3; opsyn-gis-lifecycle §3).
+    reused_routes   = [r for r in duct_routes if r.status == "existing"]
+    duct_routes     = [r for r in duct_routes if r.status != "existing"]
+    reused_chambers = sum(1 for s in structures if s.status == "existing")
+    structures      = [s for s in structures if s.status != "existing"]
     total_duct_m   = sum(r.length for r in duct_routes)
     n_handholes    = sum(1 for s in structures if s.structure_type == "handhole")
     n_manholes     = sum(1 for s in structures if s.structure_type == "manhole")
@@ -387,6 +393,11 @@ def _build_underground_boq(
         ("Duct Couplers",           n_segments,                        "no."),
         ("End Caps",                n_structures * config.ug_duct_ways,"no."),
     ]
+    if reused_chambers or reused_routes:
+        items += [
+            ("Existing Chambers Reused", reused_chambers,                                "no."),
+            ("Existing Duct Reused",     round(sum(r.length for r in reused_routes), 2), "m"),
+        ]
 
     boq_layer.startEditing()
     for item_name, qty, unit in items:
@@ -431,7 +442,9 @@ def _build_underground_boq(
 UG_HANDHOLE_FIELDS = ["HH_ID", "Status", "Capacity", "Route_ID", "Host_Device", "Chainage", "Offset", "Remarks"]
 UG_MANHOLE_FIELDS = ["MH_ID", "Status", "Capacity", "Route_ID", "Host_Device", "Chainage", "Remarks"]
 UG_DUCT_FIELDS = ["Route_ID", "Start_Node", "End_Node", "Length", "Duct_Type", "Duct_Size", "Number_of_Ways",
-                  "Cable_Type", "Installation_Method", "Occupied", "Spare", "Status"]
+                  "Cable_Type", "Installation_Method", "Occupied", "Spare", "Status", "Blocked", "Available",
+                  "Connectivity", "Capacity_Status", "Geometry_Confidence", "Crossing"]
+UG_SURVEY_ISSUE_FIELDS = ["Severity", "Code", "Message", "Placemark"]
 
 
 class UndergroundStrategy:
@@ -450,13 +463,82 @@ class UndergroundStrategy:
         self._logger: Optional['PerformanceLogger'] = None
 
     def load_structures(self, layers, roads, dist_calc, config, logger) -> List[SupportStructure]:
+        """Surveyed chambers (existing, at their surveyed positions) plus proposed ones.
+
+        Strict routing mode uses the survey only. Otherwise proposed chambers from the road topology are
+        added, except within the dedup distance of a surveyed one: a surveyed chamber is never moved or
+        duplicated (plan §17.2).
+        """
         self._roads, self._dist_calc, self._logger = roads, dist_calc, logger
-        self._structures = place_ug_structures(roads, self._topo, [], [], config, dist_calc, logger)
-        logger.log(f"UndergroundStrategy: {len(self._structures)} proposed {config.ug_infrastructure_type}s")
+        existing = self._load_survey(layers.get('survey'), config, logger)
+        self._structures = list(existing)
+        if not (existing and config.ug_routing_mode == "strict"):
+            dedup = TOPOLOGY_SNAP_TOLERANCE * 3
+            for p in place_ug_structures(roads, self._topo, [], [], config, dist_calc, logger):
+                if not any(dist_calc.distance_points(p.geometry, e.geometry) < dedup for e in existing):
+                    self._structures.append(self._new_structure(len(self._structures), p.geometry))
+        logger.log(f"UndergroundStrategy: {len(existing)} surveyed + "
+                   f"{len(self._structures) - len(existing)} proposed {config.ug_infrastructure_type}s")
         return self._structures
 
+    def _load_survey(self, survey_layer, config, logger) -> List[SupportStructure]:
+        """Chambers and links from the run's survey layer (plan Phase 1)."""
+        self._survey = None
+        self._survey_routes = []
+        if survey_layer is None or survey_layer.featureCount() == 0:
+            return []
+        from ..survey import SurveyRead, build_survey_model
+        from ..survey.kml_reader import Placemark
+        points: Dict[int, 'QgsPointXY'] = {}
+        placemarks = []
+        for feat in survey_layer.getFeatures():
+            index = int(feat.attribute("placemark"))
+            points[index] = feat.geometry().asPoint()          # reprojected into the run's metric CRS
+            folders = tuple(p for p in str(feat.attribute("folders") or "").split(" / ") if p)
+            placemarks.append(Placemark(index, str(feat.attribute("name") or ""),
+                                        str(feat.attribute("description") or ""), folders,
+                                        float(feat.attribute("lon")), float(feat.attribute("lat"))))
+        placemarks.sort(key=lambda pm: pm.index)
+        model = build_survey_model(SurveyRead(placemarks, []), default_ways=config.ug_duct_ways)
+        self._survey = model
+        by_code: Dict[str, SupportStructure] = {}
+        for code, chamber in model.chambers.items():
+            sid = len(by_code)
+            flags = sorted(chamber.keywords.flags)
+            remarks = " ".join(flags + ([f"SIZE={chamber.keywords.size}"] if chamber.keywords.size else []))
+            pt = points[chamber.placemark]
+            if chamber.name.kind == "MH":
+                s = ManholeStructure(id=sid, geometry=pt, status="existing", mh_id=code, remarks=remarks)
+            else:
+                s = HandholeStructure(id=sid, geometry=pt, status="existing", hh_id=code, remarks=remarks)
+            s.route_id = f"{chamber.name.route}-{chamber.name.side}"
+            by_code[code] = s
+        for seg in model.segments:
+            a, b = by_code[seg.start], by_code[seg.end]
+            self._survey_routes.append(DuctRoute(
+                start_structure=a, end_structure=b,
+                geometry=QgsGeometry.fromPolylineXY([a.geometry, b.geometry]), length=seg.length_m,
+                duct_type=config.ug_duct_type, duct_diameter=config.ug_duct_diameter_mm, duct_ways=seg.total_ways,
+                installation_method="existing", spare_pct=config.ug_spare_capacity_pct, occupied=seg.occupied,
+                status="existing", route_id=f"{seg.start}>{seg.end}", blocked=seg.blocked,
+                connectivity=seg.connectivity, capacity_status=seg.capacity_status,
+                geometry_confidence=seg.geometry_confidence, crossing=seg.crossing))
+        for issue in model.issues:
+            text = f"[SURVEY {issue.code}] {issue.message}"
+            if issue.severity == "critical":
+                logger.error(text)
+            elif issue.severity == "warning":
+                logger.log(f"WARNING {text}")
+        logger.log(f"UndergroundStrategy: survey gave {len(by_code)} chambers, {len(self._survey_routes)} links, "
+                   f"{sum(i.severity == 'critical' for i in model.issues)} critical issue(s)")
+        return list(by_code.values())
+
     def augment_structures(self, fdts, closures, dist_calc, logger) -> None:
-        """Add chambers at FDT and closure sites, skipping any within the dedup distance of one already placed."""
+        """Add chambers at FDT and closure sites, skipping any within the dedup distance of one already placed.
+        Strict mode with a survey proposes no civil infrastructure at all (plan §3.1)."""
+        if self._config.ug_routing_mode == "strict" and getattr(self, "_survey", None) is not None:
+            logger.log("UndergroundStrategy.augment_structures: strict mode, survey only: nothing added")
+            return
         dedup = TOPOLOGY_SNAP_TOLERANCE * 3
         added = 0
         points = [s.geometry for s in self._structures]
@@ -488,31 +570,51 @@ class UndergroundStrategy:
 
     def create_extra_output_layers(self, crs, project, config) -> Dict[str, 'QgsVectorLayer']:
         logger = self._logger or PerformanceLogger()
-        if self._cable_router is not None and len(self._structures) >= 2:
-            self._duct_routes = route_duct_segments_with_ledger(
-                self._structures, self._roads, self._cable_router, config, self._ledger, logger)
+        survey_routes = list(getattr(self, "_survey_routes", []))
+        proposed = [s for s in self._structures if s.status != "existing"]
+        proposed_routes: List[DuctRoute] = []
+        if self._cable_router is not None and len(proposed) >= 2:
+            # Proposed ducts join proposed chambers only; linking them into the surveyed network is plan Phase 5.
+            proposed_routes = route_duct_segments_with_ledger(
+                proposed, self._roads, self._cable_router, config, self._ledger, logger)
+        self._duct_routes = survey_routes + proposed_routes
         handholes, manholes = [], []
         for s in self._structures:
             geom = QgsGeometry.fromPointXY(s.geometry)
             common = {"Status": s.status, "Capacity": s.capacity or 0, "Route_ID": s.route_id or "",
                       "Host_Device": s.host_device or "", "Chainage": round(s.chainage, 3), "Remarks": s.remarks}
             if s.structure_type == "manhole":
-                manholes.append({"geometry": geom, "MH_ID": getattr(s, "mh_id", "") or f"MH-{s.id + 1:04d}", **common})
+                manholes.append({"geometry": geom, "MH_ID": _code(s), **common})
             elif s.structure_type == "handhole":
-                handholes.append({"geometry": geom, "HH_ID": getattr(s, "hh_id", "") or f"HH-{s.id + 1:04d}",
-                                  "Offset": round(s.offset, 3), **common})
-        ducts = [{"geometry": r.geometry, "Route_ID": r.route_id, "Start_Node": str(r.start_structure.id),
-                  "End_Node": str(r.end_structure.id), "Length": round(r.length, 3), "Duct_Type": r.duct_type,
+                handholes.append({"geometry": geom, "HH_ID": _code(s), "Offset": round(s.offset, 3), **common})
+        ducts = [{"geometry": r.geometry, "Route_ID": r.route_id, "Start_Node": _code(r.start_structure),
+                  "End_Node": _code(r.end_structure), "Length": round(r.length, 3), "Duct_Type": r.duct_type,
                   "Duct_Size": r.duct_diameter, "Number_of_Ways": r.duct_ways, "Cable_Type": "",
                   "Installation_Method": r.installation_method, "Occupied": r.occupied,
-                  "Spare": r.spare_ways(), "Status": r.status} for r in self._duct_routes]
+                  "Spare": r.spare_ways(), "Status": r.status, "Blocked": r.blocked, "Available": _available(r),
+                  "Connectivity": r.connectivity, "Capacity_Status": r.capacity_status,
+                  "Geometry_Confidence": r.geometry_confidence, "Crossing": r.crossing} for r in self._duct_routes]
+        issues = []
+        model = getattr(self, "_survey", None)
+        if model is not None:
+            chambers = {c.code: c for c in model.chambers.values()}
+            chambers.update({c.raw_name: c for c in model.chambers.values()})
+            structures = {_code(s): s for s in self._structures}
+            for issue in model.issues:
+                chamber = chambers.get(issue.placemark or "")
+                host = structures.get(chamber.code) if chamber else None
+                issues.append({"geometry": QgsGeometry.fromPointXY(host.geometry) if host else None,
+                               "Severity": issue.severity, "Code": issue.code, "Message": issue.message,
+                               "Placemark": issue.placemark or ""})
         return {
             "ug_handholes": QgsVectorLayer.from_records(handholes, field_names=UG_HANDHOLE_FIELDS, crs=crs,
-                                                        layer_id="Proposed_Handholes"),
+                                                        layer_id="Underground_Handholes"),
             "ug_manholes": QgsVectorLayer.from_records(manholes, field_names=UG_MANHOLE_FIELDS, crs=crs,
-                                                       layer_id="Proposed_Manholes"),
+                                                       layer_id="Underground_Manholes"),
             "ug_duct_routes": QgsVectorLayer.from_records(ducts, field_names=UG_DUCT_FIELDS, crs=crs,
                                                           layer_id="Underground_Duct_Route"),
+            "ug_survey_issues": QgsVectorLayer.from_records(issues, field_names=UG_SURVEY_ISSUE_FIELDS, crs=crs,
+                                                            layer_id="Underground_Survey_Issues"),
         }
 
     def extend_boq(self, output_layers, config, logger) -> None:
@@ -527,3 +629,14 @@ class UndergroundStrategy:
                 feat.setAttribute("total_structures", poles)
             feat.setAttribute("total_poles", 0)
         _build_underground_boq(boq, self._structures, self._duct_routes, config, logger)
+
+
+def _code(s: SupportStructure) -> str:
+    return getattr(s, "hh_id", "") or getattr(s, "mh_id", "") or f"S-{s.id + 1:04d}"
+
+
+def _available(r: DuctRoute):
+    """Empty ways (plan §10.1): total - occupied - blocked; None when the survey's counts are impossible."""
+    if r.capacity_status == "invalid":
+        return None
+    return max(0, r.duct_ways - r.occupied - r.blocked)

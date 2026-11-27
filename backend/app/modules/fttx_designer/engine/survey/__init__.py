@@ -6,8 +6,9 @@ other points, candidate duct segments and validation issues.
 """
 from .connectivity import SurveyChamber, SurveyIssue, SurveyModel, SurveyPoint, SurveySegment, build_survey_model
 from .kml_reader import Placemark, SurveyFileError, SurveyRead, read_survey
+from .serialize import survey_from_geojson, survey_to_geojson
 
 __all__ = [
     "Placemark", "SurveyChamber", "SurveyFileError", "SurveyIssue", "SurveyModel", "SurveyPoint", "SurveyRead",
-    "SurveySegment", "build_survey_model", "read_survey",
+    "SurveySegment", "build_survey_model", "read_survey", "survey_from_geojson", "survey_to_geojson",
 ]

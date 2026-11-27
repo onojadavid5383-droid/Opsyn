@@ -277,6 +277,12 @@ class DuctRoute:
     occupied: int = 0
     status: str = "proposed"
     route_id: str = ""
+    # Survey-derived ducts (plan §7, §10.1; Phase 1). Proposed ducts keep these defaults.
+    blocked: int = 0
+    connectivity: str = "proposed"       # "confirmed" | "inferred" | "proposed" (§7.2)
+    capacity_status: str = "proposed"    # "surveyed" | "assumed" | "unknown" | "invalid" | "proposed"
+    geometry_confidence: str = "routed"  # "straight_line" for survey links until corridors (Phase 2)
+    crossing: bool = False
 
     def spare_ways(self) -> int:
         """Ways held in reserve: CEILING(duct_ways x spare_pct %), plan §10.3 (was the floor)."""

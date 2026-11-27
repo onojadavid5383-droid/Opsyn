@@ -33,7 +33,7 @@ import tempfile
 import uuid
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -49,12 +49,19 @@ from app.modules.fttx_designer.config_io import InvalidFttxConfigError, config_f
 from app.modules.fttx_designer.ded_report import generate_ded_report
 from app.modules.fttx_designer.geojson_io import GeoJsonLayerError, to_wgs84
 from app.modules.fttx_designer.homepass_field import homepass_field_problem, property_stats, run_homepass_total
+from app.modules.fttx_designer.engine.survey import (
+    SurveyFileError, build_survey_model, read_survey, survey_to_geojson,
+)
 from app.modules.fttx_designer.models import FttxDesignRun, FttxDesignRunLayer, FttxDesignRunOutput
+from app.modules.infrastructure.xlsx_safety import read_upload_capped
 from app.tasks.fttx_design_run import run_fttx_design_task
 
 router = APIRouter()
 
 _VALID_LAYER_KEYS = {"road", "homepass", "pole", "building", "pickup"}
+# The survey is never uploaded as GeoJSON: only POST .../survey (parsed and checked) writes it.
+_READABLE_LAYER_KEYS = _VALID_LAYER_KEYS | {"survey"}
+_SURVEY_MAX_BYTES = 20 * 1024 * 1024
 # Required uploads follow the run's deployment type (underground plan Phase 0.5): poles are aerial
 # support structures, so an underground run doesn't need them. Anything else needs what aerial needs.
 _REQUIRED_LAYER_KEYS = {"road", "homepass", "pole"}
@@ -514,6 +521,87 @@ async def upload_layer(
     return LayerOut.from_orm_obj(layer)
 
 
+class SurveyIssueOut(BaseModel):
+    code: str
+    severity: str
+    message: str
+    placemark: Optional[str] = None
+
+
+class SurveyUploadOut(BaseModel):
+    layer: LayerOut
+    chambers: int
+    segments: int
+    issues: List[SurveyIssueOut]
+
+
+def _safe_filename(name: Optional[str]) -> Optional[str]:
+    """Just the file's own name: no directories, no control characters, at most 200 characters."""
+    if not name:
+        return None
+    base = name.replace("\\", "/").rsplit("/", 1)[-1]
+    cleaned = "".join(ch for ch in base if ch.isprintable())
+    return cleaned[:200] or None
+
+
+@router.post("/fttx-designer/runs/{run_id}/survey", status_code=status.HTTP_201_CREATED,
+             response_model=SurveyUploadOut)
+async def upload_survey(
+    run_id: uuid.UUID,
+    file: UploadFile = File(..., description="Google Earth survey (.kml or .kmz)"),
+    db: AsyncSession = Depends(get_db),
+    caller: User = Depends(check_permission("fttx_designer.edit")),
+) -> SurveyUploadOut:
+    """Upload (or replace) an underground run's Google Earth survey (plan §5, Phase 1).
+
+    The file is size-capped before it is read, then parsed by ``read_survey``
+    (no DTDs or entities, in-memory KMZ with archive limits, external
+    references never fetched). Only the parsed placemarks are stored, as the
+    run's ``survey`` layer. The response previews what the survey gives: its
+    chambers, candidate links and validation issues.
+    """
+    run = await _get_run_or_404(db, run_id, caller.tenant_id)
+    if run.status not in ("draft", "layers_pending", "ready"):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail=f"Cannot upload a survey for a run in status '{run.status}'")
+    if _deployment(run.config) != "underground":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="A survey file is for underground runs: set the deployment type to Underground first.")
+    data = await read_upload_capped(file, _SURVEY_MAX_BYTES)
+    filename = _safe_filename(file.filename)
+    try:
+        read = await run_in_threadpool(read_survey, data, filename or "")
+    except SurveyFileError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    try:
+        default_ways = config_from_dict(run.config).ug_duct_ways
+    except InvalidFttxConfigError:
+        default_ways = 4
+    model = build_survey_model(read, default_ways=default_ways)
+    geojson = survey_to_geojson(read)
+
+    existing = (await db.execute(
+        select(FttxDesignRunLayer).where(FttxDesignRunLayer.run_id == run_id, FttxDesignRunLayer.layer_key == "survey")
+    )).scalar_one_or_none()
+    if existing is not None:
+        existing.original_filename, existing.feature_count = filename, len(geojson["features"])
+        existing.geojson, existing.uploaded_by = geojson, caller.id
+        existing.uploaded_at = datetime.datetime.now(datetime.timezone.utc)
+        layer = existing
+    else:
+        layer = FttxDesignRunLayer(run_id=run_id, tenant_id=caller.tenant_id, layer_key="survey",
+                                   original_filename=filename, feature_count=len(geojson["features"]),
+                                   geojson=geojson, uploaded_by=caller.id)
+        db.add(layer)
+    uploaded_keys = set(await _uploaded_layer_keys(db, run_id)) | {"survey"}
+    run.status = _status_for_uploads(run.status, uploaded_keys, _required_layer_keys(run.config))
+    await db.commit()
+    await db.refresh(layer)
+    return SurveyUploadOut(
+        layer=LayerOut.from_orm_obj(layer), chambers=len(model.chambers), segments=len(model.segments),
+        issues=[SurveyIssueOut(**vars(i)) for i in model.issues])
+
+
 @router.get("/fttx-designer/runs/{run_id}/layers", response_model=List[LayerOut])
 async def list_layers(
     run_id: uuid.UUID,
@@ -539,7 +627,7 @@ async def get_layer_geojson(
     Kept separate from the layer-list response so large uploads are only
     fetched when someone opens that layer's attribute table or map overlay.
     """
-    if layer_key not in _VALID_LAYER_KEYS:
+    if layer_key not in _READABLE_LAYER_KEYS:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Layer not found")
     await _get_run_or_404(db, run_id, caller.tenant_id)
     layer = (await db.execute(
