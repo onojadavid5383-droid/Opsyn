@@ -19,6 +19,12 @@ log = structlog.get_logger(__name__)
 
 SEVERITY_RANK = {"critical": 4, "high": 3, "warning": 2, "low": 1}
 
+# Termii's bulk endpoint accepts at most 100 numbers per request.
+SMS_BATCH_SIZE = 100
+# Country code applied to local numbers written with a leading 0
+# (e.g. 08012345678 -> 2348012345678). Termii is a Nigerian provider.
+DEFAULT_COUNTRY_CODE = "234"
+
 
 @celery_app.task(name="notifications.send_outage_notifications", bind=True, max_retries=2, default_retry_delay=60)
 def send_outage_notifications(self, outage_id: str, tenant_id: str) -> None:
@@ -95,6 +101,51 @@ def _default_template() -> str:
     )
 
 
+def normalize_phone(raw) -> str | None:
+    """Return a Termii-style international number (digits only, no '+'),
+    or None if `raw` can't be one. Accepts '+234 801 234 5678',
+    '0801-234-5678', '2348012345678'."""
+    if not raw or not isinstance(raw, str):
+        return None
+    digits = "".join(ch for ch in raw if ch.isdigit())
+    if not raw.strip().startswith("+") and digits.startswith("0"):
+        digits = DEFAULT_COUNTRY_CODE + digits[1:]
+    if not (10 <= len(digits) <= 15) or digits.startswith("0"):
+        return None
+    return digits
+
+
+async def _affected_phones(db, outage) -> list[str]:
+    """Phone numbers of the outage's affected customers (same tenant, not
+    deleted), normalised and de-duplicated, in a stable order."""
+    from sqlalchemy import select
+    from app.modules.customers.models import Customer
+
+    ids = []
+    for raw in outage.affected_customer_ids or []:
+        try:
+            ids.append(uuid.UUID(str(raw)))
+        except (ValueError, TypeError):
+            continue
+    if not ids:
+        return []
+
+    rows = (await db.execute(
+        select(Customer.phone).where(
+            Customer.id.in_(ids),
+            Customer.tenant_id == outage.tenant_id,
+            Customer.is_deleted.is_(False),
+        )
+    )).scalars().all()
+
+    phones: list[str] = []
+    for p in rows:
+        n = normalize_phone(p)
+        if n and n not in phones:
+            phones.append(n)
+    return phones
+
+
 async def _dispatch_channel(db, outage, rule, channel: str, message: str) -> None:
     """Send notification via the specified channel and log the result."""
     from app.modules.shifts.models import OutageNotificationLog
@@ -102,14 +153,22 @@ async def _dispatch_channel(db, outage, rule, channel: str, message: str) -> Non
 
     status        = "sent"
     error_message = None
+    recipient     = None
 
     try:
-        if channel == "sms":
-            await _send_sms(message, settings)
+        if channel in ("sms", "whatsapp"):
+            phones = await _affected_phones(db, outage)
+            recipient = f"{len(phones)} affected customer(s)"
+            if not phones:
+                status        = "skipped"
+                error_message = "No affected customers with a valid phone number."
+            elif channel == "sms":
+                await _send_sms(message, phones, settings)
+            else:
+                await _send_whatsapp(message, phones, settings)
         elif channel == "email":
+            recipient = getattr(settings, "OUTAGE_NOTIFICATION_EMAIL", None)
             await _send_email(message, outage, settings)
-        elif channel == "whatsapp":
-            await _send_whatsapp(message, settings)
         else:
             status        = "skipped"
             error_message = f"Unknown channel: {channel}"
@@ -123,7 +182,7 @@ async def _dispatch_channel(db, outage, rule, channel: str, message: str) -> Non
         outage_id     = outage.id,
         rule_id       = rule.id,
         channel       = channel,
-        recipient     = "broadcast",
+        recipient     = recipient,
         status        = status,
         error_message = error_message,
     )
@@ -131,8 +190,8 @@ async def _dispatch_channel(db, outage, rule, channel: str, message: str) -> Non
     await db.flush()
 
 
-async def _send_sms(message: str, settings) -> None:
-    """Send SMS via Termii API."""
+async def _send_sms(message: str, phones: list[str], settings) -> None:
+    """Send SMS to the given numbers via Termii's bulk API, in batches."""
     import httpx
     termii_key = getattr(settings, "TERMII_API_KEY", None)
     if not termii_key:
@@ -140,42 +199,44 @@ async def _send_sms(message: str, settings) -> None:
         return
 
     async with httpx.AsyncClient(timeout=10) as client:
-        resp = await client.post(
-            "https://api.ng.termii.com/api/sms/send/bulk",
-            json={
-                "api_key": termii_key,
-                "to":      "broadcast",
-                "from":    getattr(settings, "TERMII_SENDER_ID", "Opsyn"),
-                "sms":     message,
-                "type":    "plain",
-                "channel": "generic",
-            },
-        )
-        if resp.status_code not in (200, 201):
-            raise RuntimeError(f"Termii SMS failed: {resp.status_code} {resp.text[:200]}")
+        for i in range(0, len(phones), SMS_BATCH_SIZE):
+            resp = await client.post(
+                "https://api.ng.termii.com/api/sms/send/bulk",
+                json={
+                    "api_key": termii_key,
+                    "to":      phones[i:i + SMS_BATCH_SIZE],
+                    "from":    getattr(settings, "TERMII_SENDER_ID", "Opsyn"),
+                    "sms":     message,
+                    "type":    "plain",
+                    "channel": "generic",
+                },
+            )
+            if resp.status_code not in (200, 201):
+                raise RuntimeError(f"Termii SMS failed: {resp.status_code} {resp.text[:200]}")
 
 
-async def _send_whatsapp(message: str, settings) -> None:
-    """Send WhatsApp via Termii API."""
+async def _send_whatsapp(message: str, phones: list[str], settings) -> None:
+    """Send WhatsApp to each number via Termii (single-recipient endpoint)."""
     import httpx
     termii_key = getattr(settings, "TERMII_API_KEY", None)
     if not termii_key:
         return
 
     async with httpx.AsyncClient(timeout=10) as client:
-        resp = await client.post(
-            "https://api.ng.termii.com/api/sms/send",
-            json={
-                "api_key": termii_key,
-                "to":      "broadcast",
-                "from":    getattr(settings, "TERMII_SENDER_ID", "Opsyn"),
-                "sms":     message,
-                "type":    "plain",
-                "channel": "whatsapp",
-            },
-        )
-        if resp.status_code not in (200, 201):
-            raise RuntimeError(f"Termii WhatsApp failed: {resp.status_code} {resp.text[:200]}")
+        for phone in phones:
+            resp = await client.post(
+                "https://api.ng.termii.com/api/sms/send",
+                json={
+                    "api_key": termii_key,
+                    "to":      phone,
+                    "from":    getattr(settings, "TERMII_SENDER_ID", "Opsyn"),
+                    "sms":     message,
+                    "type":    "plain",
+                    "channel": "whatsapp",
+                },
+            )
+            if resp.status_code not in (200, 201):
+                raise RuntimeError(f"Termii WhatsApp failed: {resp.status_code} {resp.text[:200]}")
 
 
 async def _send_email(message: str, outage, settings) -> None:

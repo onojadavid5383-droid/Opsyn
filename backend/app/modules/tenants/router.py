@@ -95,6 +95,17 @@ async def update_tenant_settings(
     if caller.role.level < 5:
         raise HTTPException(status_code=403, detail="Admin access required.")
 
+    # The plan is a commercial setting (limits, billing), owned by the platform
+    # operator -- a tenant's own admin must not be able to upgrade themselves.
+    if payload.plan is not None:
+        try:
+            await require_platform_admin(caller)
+        except HTTPException:
+            raise HTTPException(
+                status_code=403,
+                detail="Only platform administrators can change a tenant's plan.",
+            )
+
     from app.core.context import tenant_id_ctx
     tenant_id = tenant_id_ctx.get()
     if not tenant_id:

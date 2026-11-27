@@ -62,6 +62,8 @@ export default function DeptInboxPage() {
   const [assignModal, setAssignModal] = useState<AssignModalState | null>(null);
   const [assigneeId,  setAssigneeId]  = useState('');
   const [assignNote,  setAssignNote]  = useState('');
+  const [teamFilter,  setTeamFilter]  = useState('');
+  const [skillFilter, setSkillFilter] = useState('');
 
   const { data, isLoading } = useQuery({
     queryKey: ['dept-inbox'],
@@ -69,9 +71,19 @@ export default function DeptInboxPage() {
     refetchInterval: 60000,
   });
 
+  // Unfiltered roster: source of the team/skill filter options.
   const { data: staffData } = useQuery({
     queryKey: ['dept-staff'],
     queryFn:  () => tasksApi.getDeptStaff(undefined, 100),
+  });
+
+  // G-03: when a team or skill filter is set, the server narrows the list
+  // (it sees the whole department, not just the first 100 loaded here).
+  const filtering = !!(teamFilter || skillFilter);
+  const { data: filteredStaffData, isFetching: filteringStaff } = useQuery({
+    queryKey: ['dept-staff', teamFilter, skillFilter],
+    queryFn:  () => tasksApi.getDeptStaff(undefined, 100, { team_id: teamFilter, skill: skillFilter }),
+    enabled:  filtering,
   });
 
   const assign = useMutation({
@@ -79,15 +91,32 @@ export default function DeptInboxPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['dept-inbox'] });
       toast.success('Task assigned');
-      setAssignModal(null);
-      setAssigneeId('');
+      closeAssign();
       setAssignNote('');
     },
     onError: (e: ApiError) => toast.error('Assignment failed', e?.response?.data?.detail ?? e?.message),
   });
 
   const tasks    = toArr(data?.items ?? data);
-  const staffList = toArr(staffData);
+  const allStaff  = toArr(staffData);
+  const staffList = filtering ? toArr(filteredStaffData) : allStaff;
+
+  const teamOptions = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const s of allStaff) if (s.team_id) m.set(s.team_id, s.team_name ?? 'Unnamed team');
+    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [allStaff]);
+  const skillOptions = useMemo(
+    () => [...new Set(allStaff.map((s: any) => s.skill_category).filter(Boolean) as string[])].sort(),
+    [allStaff],
+  );
+
+  const closeAssign = () => {
+    setAssignModal(null);
+    setAssigneeId('');
+    setTeamFilter('');
+    setSkillFilter('');
+  };
 
   const stats = useMemo(() => {
     const total   = tasks.length;
@@ -227,11 +256,11 @@ export default function DeptInboxPage() {
       {assignModal && (
         <Modal
           open
-          onClose={() => setAssignModal(null)}
+          onClose={closeAssign}
           title="Assign Task to Staff"
           footer={
             <>
-              <Button variant="secondary" onClick={() => setAssignModal(null)}>Cancel</Button>
+              <Button variant="secondary" onClick={closeAssign}>Cancel</Button>
               <Button
                 variant="primary"
                 onClick={() => assign.mutate()}
@@ -246,6 +275,35 @@ export default function DeptInboxPage() {
           <div style={{ fontSize: 12, color: 'var(--color-text-muted)', marginBottom: 14 }}>
             Assigning: <strong style={{ color: 'var(--color-text-primary)' }}>{assignModal.taskTitle}</strong>
           </div>
+          {(teamOptions.length > 0 || skillOptions.length > 0) && (
+            <div style={{ display: 'flex', gap: 10, marginBottom: 12 }}>
+              {teamOptions.length > 0 && (
+                <Select
+                  label="Team"
+                  value={teamFilter}
+                  onChange={v => { setTeamFilter(v); setAssigneeId(''); }}
+                  options={[{ label: 'All teams', value: '' },
+                            ...teamOptions.map(([id, name]) => ({ label: name, value: id }))]}
+                  style={{ flex: 1 }}
+                />
+              )}
+              {skillOptions.length > 0 && (
+                <Select
+                  label="Skill"
+                  value={skillFilter}
+                  onChange={v => { setSkillFilter(v); setAssigneeId(''); }}
+                  options={[{ label: 'Any skill', value: '' },
+                            ...skillOptions.map(sk => ({ label: sk, value: sk }))]}
+                  style={{ flex: 1 }}
+                />
+              )}
+            </div>
+          )}
+          {filtering && !filteringStaff && staffList.length === 0 && (
+            <div style={{ fontSize: 11, color: 'var(--color-amber)', marginBottom: 8 }}>
+              No staff match these filters.
+            </div>
+          )}
           <Select
             label="Select Staff Member *"
             value={assigneeId}
@@ -258,8 +316,9 @@ export default function DeptInboxPage() {
                 const workload = overdue > 0
                   ? `${active} active, ${overdue} overdue ⚠`
                   : `${active} active`;
+                const tags = [s.team_name, s.skill_category].filter(Boolean).join(' · ');
                 return {
-                  label: `${s.full_name} — ${workload}`,
+                  label: `${s.full_name}${tags ? ` (${tags})` : ''} — ${workload}`,
                   value: s.user_id,
                 };
               }),

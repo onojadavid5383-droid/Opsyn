@@ -202,3 +202,47 @@ describe('DeptInboxPage — empty state', () => {
     });
   });
 });
+
+// ══════════════════════════════════════════════════════════════
+//  Team / skill filters in the assign modal (gap remediation 5.3)
+// ══════════════════════════════════════════════════════════════
+
+describe('DeptInboxPage — team/skill assignment filters', () => {
+  it('filters the staff picker by skill through the API', async () => {
+    const { tasksApi } = await import('../api/tasks.api');
+    const fn = tasksApi.getDeptStaff as ReturnType<typeof vi.fn>;
+    const original = fn.getMockImplementation();
+    const roster = [
+      { user_id: 'u1', full_name: 'Alice Tech', staff_code: 'A01', job_title: 'Technician',
+        team_id: 't1', team_name: 'North', skill_category: 'Splicing', active_task_count: 1, overdue_task_count: 0 },
+      { user_id: 'u2', full_name: 'Bob Tech', staff_code: 'B02', job_title: 'Engineer',
+        team_id: 't2', team_name: 'South', skill_category: 'Radio', active_task_count: 0, overdue_task_count: 0 },
+    ];
+    fn.mockImplementation(async (_s?: string, _n?: number, f?: { team_id?: string; skill?: string }) =>
+      roster.filter(r => (!f?.skill || r.skill_category === f.skill) && (!f?.team_id || r.team_id === f.team_id)));
+    try {
+      renderPage();
+      await waitFor(() => screen.getByText('Investigate fiber cut in Zone 4'));
+      await userEvent.click(screen.getByRole('button', { name: /assign to staff/i }));
+      await waitFor(() => screen.getByText(/assign task to staff/i));
+
+      // Team, Skill, then Staff
+      await waitFor(() => expect(screen.getAllByRole('combobox')).toHaveLength(3));
+      const [, skillBox] = screen.getAllByRole('combobox');
+      await userEvent.click(skillBox);
+      await userEvent.click(await screen.findByRole('option', { name: 'Splicing' }));
+
+      await waitFor(() => expect(fn).toHaveBeenCalledWith(undefined, 100, { team_id: '', skill: 'Splicing' }));
+
+      const staffBox = screen.getAllByRole('combobox')[2];
+      await userEvent.click(staffBox);
+      await waitFor(async () => {
+        const options = (await screen.findAllByRole('option')).map(o => o.textContent ?? '');
+        expect(options.some(o => o.includes('Alice Tech') && o.includes('North · Splicing'))).toBe(true);
+        expect(options.some(o => o.includes('Bob Tech'))).toBe(false);
+      });
+    } finally {
+      fn.mockImplementation(original!);
+    }
+  });
+});

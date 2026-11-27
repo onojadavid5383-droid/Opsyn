@@ -1068,12 +1068,16 @@ async def department_inbox(
 
 @router.get("/staff/department")
 async def get_department_staff(
-    search: Optional[str] = Query(None),
-    size:   int           = Query(50, ge=1, le=200),
-    db:     AsyncSession  = Depends(get_db),
-    caller: User          = Depends(get_current_user),
+    search:  Optional[str]       = Query(None),
+    team_id: Optional[uuid.UUID] = Query(None, description="Only staff in this team"),
+    skill:   Optional[str]       = Query(None, max_length=100,
+                                         description="Match skill_category (exact) or specialization (contains)"),
+    size:    int                 = Query(50, ge=1, le=200),
+    db:      AsyncSession        = Depends(get_db),
+    caller:  User                = Depends(get_current_user),
 ):
-    """Return staff in caller's department with workload counts (F.1.1)."""
+    """Return staff in caller's department with workload counts (F.1.1),
+    optionally narrowed by team and skill for assignment (G-03)."""
     sp = caller.staff_profile
     if not sp or not sp.department_id:
         raise HTTPException(status_code=422, detail="You are not assigned to a department.")
@@ -1122,7 +1126,21 @@ async def get_department_staff(
             func.lower(StaffProfile.first_name + " " + StaffProfile.last_name).like(pattern),
             func.lower(StaffProfile.staff_code).like(pattern),
         ))
-    q = q.limit(size)
+    if team_id:
+        q = q.where(StaffProfile.team_id == team_id)
+    if skill and skill.strip():
+        s_low = skill.strip().lower()
+        # Escape LIKE wildcards so the filter matches the text literally.
+        s_like = "%" + s_low.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        q = q.where(or_(
+            func.lower(StaffProfile.skill_category) == s_low,
+            func.lower(StaffProfile.specialization).like(s_like, escape="\\"),
+        ))
+    # Least-loaded first, so the natural pick is the one with capacity.
+    q = q.order_by(
+        func.coalesce(active_subq.c.active_count, 0).asc(),
+        StaffProfile.first_name.asc(),
+    ).limit(size)
 
     rows = (await db.execute(q)).all()
     data = []
@@ -1134,6 +1152,10 @@ async def get_department_staff(
             "staff_code":         prof.staff_code,
             "job_title":          prof.job_title,
             "full_name":          prof.full_name,
+            "team_id":            str(prof.team_id) if prof.team_id else None,
+            "team_name":          prof.team.name if prof.team_id and prof.team else None,
+            "skill_category":     prof.skill_category,
+            "specialization":     prof.specialization,
             "active_task_count":  int(active_count),
             "overdue_task_count": int(overdue_count),
         })
@@ -1395,8 +1417,12 @@ async def reassign_task(
     req:     ReassignRequest = ...,
     db:      AsyncSession    = Depends(get_db),
     caller:  User            = Depends(get_current_user),
+    request: Request         = ...,
 ):
-    task = await task_workflow_service.reassign_task(db, task_id, req.to_user_id, caller, reason=req.reason)
+    task = await task_workflow_service.reassign_task(
+        db, task_id, req.to_user_id, caller, reason=req.reason,
+        ip_address=get_client_ip(request),
+    )
     await db.commit()
     return {"success": True, "data": _task_dict(task)}
 
@@ -1413,6 +1439,7 @@ async def forward_task(
 ):
     task = await task_workflow_service.forward_task(
         db, task_id, req.to_user_id, caller, note=req.note,
+        ip_address=get_client_ip(request),
     )
     await db.commit()
     return {"success": True, "data": _task_dict(task)}
@@ -1441,8 +1468,12 @@ async def forward_dept(
     req:     ForwardDeptRequest = ...,
     db:      AsyncSession      = Depends(get_db),
     caller:  User              = Depends(get_current_user),
+    request: Request           = ...,
 ):
-    task = await task_workflow_service.forward_dept(db, task_id, req.to_dept_id, caller, note=req.note)
+    task = await task_workflow_service.forward_dept(
+        db, task_id, req.to_dept_id, caller, note=req.note,
+        ip_address=get_client_ip(request),
+    )
     await db.commit()
     return {"success": True, "data": _task_dict(task)}
 
@@ -1453,8 +1484,11 @@ async def return_dept(
     req:     ReturnDeptRequest = ...,
     db:      AsyncSession      = Depends(get_db),
     caller:  User              = Depends(get_current_user),
+    request: Request           = ...,
 ):
-    task = await task_workflow_service.return_dept(db, task_id, req.reason, caller)
+    task = await task_workflow_service.return_dept(
+        db, task_id, req.reason, caller, ip_address=get_client_ip(request),
+    )
     await db.commit()
     return {"success": True, "data": _task_dict(task)}
 

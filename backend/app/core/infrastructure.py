@@ -130,10 +130,14 @@ class AuditMiddleware(BaseHTTPMiddleware):
                 and resp.status_code < 400):
             try:
                 import structlog
+                # client_ip: every mutation, including state-machine actions
+                # (start/block/archive/comments) whose TaskAuditEntry rows have
+                # no IP column, is attributable to an address here.
                 structlog.get_logger().info("api_mutation",
                     actor=request.state.user_id,
                     method=request.method, path=request.url.path,
-                    status=resp.status_code)
+                    status=resp.status_code,
+                    client_ip=request.client.host if request.client else None)
             except Exception:
                 # Intentionally silent: this block *is* the logger. Logging a
                 # logging failure would recurse, and telemetry must never break

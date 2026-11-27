@@ -76,6 +76,20 @@ async def validate_deletion_file(
             errors=["File content does not match .xlsx format — file must be a valid Excel workbook"],
         )
 
+    # Same limits as the import path: size cap, then zip-bomb / XXE guard.
+    from app.modules.infrastructure.upload_service import MAX_UPLOAD_SIZE_BYTES
+    from app.modules.infrastructure.xlsx_safety import check_xlsx_archive
+    if len(file_bytes) > MAX_UPLOAD_SIZE_BYTES:
+        return DeletionValidationResult(
+            valid=False, asset_type=asset_type, total_rows=0,
+            errors=[f"File exceeds the maximum of {MAX_UPLOAD_SIZE_BYTES // (1024 * 1024)} MB"],
+        )
+    archive_errors = check_xlsx_archive(file_bytes)
+    if archive_errors:
+        return DeletionValidationResult(
+            valid=False, asset_type=asset_type, total_rows=0, errors=archive_errors,
+        )
+
     try:
         wb = openpyxl.load_workbook(io.BytesIO(file_bytes), read_only=True, data_only=True)
     except Exception as exc:

@@ -16,6 +16,7 @@ celery_app = Celery(
         "app.tasks.smartolt_polling",
         "app.tasks.sla_checker",
         "app.tasks.customer_notifications",
+        "app.tasks.channel_dispatch",
         "app.tasks.infrastructure_sync",
         "app.tasks.capacity_monitor",
         "app.tasks.staff_efficiency",

@@ -215,6 +215,11 @@ async def _notify_department(
     related_project_id: Optional[uuid.UUID] = None,
     exclude_user_ids: Optional[list[uuid.UUID]] = None,
 ) -> None:
+    # One team-channel post per department-wide event (Slack/Teams, if the
+    # tenant configured them) -- not one per recipient below.
+    from app.modules.notifications.channels import queue_channel_announcement
+    queue_channel_announcement(db, tenant_id, title, body, action_url)
+
     members = await _get_dept_members(db, dept_id)
     exclude = set(str(uid) for uid in (exclude_user_ids or []))
     for user in members:
@@ -550,10 +555,12 @@ class TaskWorkflowService:
         to_user_id:  uuid.UUID,
         caller:      User,
         reason:      Optional[str] = None,
+        ip_address:  Optional[str] = None,
     ) -> Task:
         task = await self._get_task_or_404(db, task_id)
         self._assert_not_deleted(task)
         await self._assert_can_assign(caller, task)
+        await self._load_target_user(db, to_user_id, task, caller)
 
         old_assignee = task.assignee_user_id
         task.assignee_user_id = to_user_id
@@ -594,6 +601,7 @@ class TaskWorkflowService:
             db, caller.id, "task.reassigned", "task", task.id, caller.tenant_id,
             before_state={"assignee_user_id": str(old_assignee) if old_assignee else None},
             after_state={"assignee_user_id": str(to_user_id), "reason": reason},
+            ip_address=ip_address,
         )
 
         return await self._reload(db, task.id)
@@ -607,6 +615,7 @@ class TaskWorkflowService:
         to_user_id: uuid.UUID,
         caller:     User,
         note:       Optional[str] = None,
+        ip_address: Optional[str] = None,
     ) -> Task:
         task = await self._get_task_or_404(db, task_id)
         self._assert_not_deleted(task)
@@ -660,6 +669,7 @@ class TaskWorkflowService:
         await _log_audit_event(
             db, caller.id, "task.forward", "task", task.id, caller.tenant_id,
             after_state={"to_user_id": str(to_user_id), "note": note},
+            ip_address=ip_address,
         )
 
         return await self._reload(db, task.id)
@@ -690,6 +700,9 @@ class TaskWorkflowService:
                 status_code=403,
                 detail="Only the current assignee or a manager can push back this task.",
             )
+
+        if to_user_id:
+            await self._load_target_user(db, to_user_id, task, caller)
 
         before = _task_snapshot(task)
         old_assignee = task.assignee_user_id
@@ -842,8 +855,23 @@ class TaskWorkflowService:
         caller:     User,
         ip_address: Optional[str] = None,
     ) -> Task:
+        if not note or len(note.strip()) < 20:
+            raise HTTPException(
+                status_code=422,
+                detail="An escalation note of at least 20 characters is required.",
+            )
+
         task = await self._get_task_or_404(db, task_id)
         self._assert_not_deleted(task)
+        self._assert_can_escalate(caller, task)
+
+        from app.modules.notifications.channels import queue_channel_announcement
+        queue_channel_announcement(
+            db, caller.tenant_id,
+            f"Task escalated: {task.ticket_number} {task.title}",
+            f"Escalated by {caller.username}. Note: {note}",
+            f"/tasks/{task.id}",
+        )
 
         mgr = await _get_dept_manager(db, task.department_id) if task.department_id else None
         if mgr:
@@ -883,6 +911,7 @@ class TaskWorkflowService:
         to_dept_id: uuid.UUID,
         caller:     User,
         note:       Optional[str] = None,
+        ip_address: Optional[str] = None,
     ) -> Task:
         task = await self._get_task_or_404(db, task_id)
         self._assert_not_deleted(task)
@@ -947,6 +976,7 @@ class TaskWorkflowService:
             db, caller.id, "task.forward_dept", "task", task.id, caller.tenant_id,
             before_state={"department_id": str(old_dept) if old_dept else None},
             after_state={"department_id": str(to_dept_id), "note": note},
+            ip_address=ip_address,
         )
 
         return await self._reload(db, task.id)
@@ -959,6 +989,7 @@ class TaskWorkflowService:
         task_id: uuid.UUID,
         reason:  str,
         caller:  User,
+        ip_address: Optional[str] = None,
     ) -> Task:
         if not reason or len(reason.strip()) < 10:
             raise HTTPException(
@@ -1044,6 +1075,7 @@ class TaskWorkflowService:
                 "from_dept": str(from_dept) if from_dept else None,
                 "to_dept": str(previous.department_id), "reason": reason,
             },
+            ip_address=ip_address,
         )
 
         return await self._reload(db, task.id)
@@ -1523,6 +1555,49 @@ class TaskWorkflowService:
                 status_code=403,
                 detail="Only managers, team leads, or admins can assign department tasks.",
             )
+
+    @staticmethod
+    def _assert_can_escalate(caller: User, task: Task) -> None:
+        """Escalation is for people involved in the task: its assignee, its
+        creator, members of its department, or Team Lead+ (role >= 3)."""
+        role_level = caller.role.level if caller.role else 1
+        if role_level >= 3:
+            return
+        if caller.id in (task.assignee_user_id, task.created_by):
+            return
+        sp = caller.staff_profile
+        if sp and sp.department_id and sp.department_id == task.department_id:
+            return
+        raise HTTPException(
+            status_code=403,
+            detail="Only the assignee, the creator, or members of the task's department can escalate it.",
+        )
+
+    async def _load_target_user(
+        self, db: AsyncSession, to_user_id: uuid.UUID, task: Task, caller: User,
+    ) -> User:
+        """Validate a user a task is being handed to (reassign / push-back).
+
+        Must exist in the caller's tenant, be active and not deleted, and sit in
+        the task's department -- unless the caller is Manager+ (role >= 4),
+        who may hand work across departments. Returns 422 instead of letting a
+        bad id surface later as a foreign-key 500."""
+        target = (await db.execute(
+            select(User).options(selectinload(User.staff_profile))
+            .where(User.id == to_user_id, User.tenant_id == caller.tenant_id)
+        )).scalar_one_or_none()
+        if not target or getattr(target, "is_deleted", False):
+            raise HTTPException(status_code=422, detail="Target user not found.")
+        if not target.is_active:
+            raise HTTPException(status_code=422, detail="Target user is not active.")
+        role_level = caller.role.level if caller.role else 1
+        target_dept = target.staff_profile.department_id if target.staff_profile else None
+        if task.department_id and target_dept != task.department_id and role_level < 4:
+            raise HTTPException(
+                status_code=422,
+                detail="Target user must be in the task's department.",
+            )
+        return target
 
     @staticmethod
     def _assert_not_deleted(task: Task) -> None:

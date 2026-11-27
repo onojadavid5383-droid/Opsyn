@@ -13,6 +13,7 @@ import { useAuthStore } from '../../store/auth.store';
 import { Button } from '../../components/ui';
 import { GlassModal, GlassSelect } from '../../components/glass';
 import { PageHeader } from '../../components/layout/Page';
+import { CATEGORIES, TYPE_ICONS, getCategoryForType } from './notificationCategories';
 
 const toArr = (d: any): any[] => Array.isArray(d) ? d : (d?.items ?? []);
 
@@ -23,87 +24,6 @@ function useToast() {
     error: (title: string) => addToast({ type: 'error', title }),
   };
 }
-
-// ── Category definitions ──────────────────────────────────────
-
-const CATEGORIES: Array<{ key: string; label: string; color: string; types: string[] }> = [
-  {
-    key:   'task',
-    label: 'Task Activity',
-    color: 'var(--color-teal)',
-    types: ['task_assigned', 'task_overdue', 'deadline_reminder', 'task_created', 'task_done',
-            'task_started', 'task_blocked', 'task_unblocked', 'state_change', 'task_restored',
-            'task_deleted', 'task_archived'],
-  },
-  {
-    key:   'mention',
-    label: 'Mentions',
-    color: 'var(--color-indigo)',
-    types: ['mention', 'archive_ref'],
-  },
-  {
-    key:   'approval',
-    label: 'Approvals',
-    color: 'var(--color-green)',
-    types: ['approval_needed', 'done_approved', 'done_rejected', 'task_completed',
-            'onboarding_pending', 'onboarding_approved', 'onboarding_rejected',
-            'shift_reassignment_requested', 'shift_reassignment_approved', 'shift_reassignment_rejected', 'shift_reassigned'],
-  },
-  {
-    key:   'transfer',
-    label: 'Dept Transfers',
-    color: 'var(--color-amber)',
-    types: ['dept_transfer', 'task_forwarded', 'task_pushed_back', 'task_escalated',
-            'task_returned', 'forward_dept', 'return_dept'],
-  },
-  {
-    key:   'system',
-    label: 'System',
-    color: 'var(--color-text-muted)',
-    types: [],   // catch-all
-  },
-];
-
-function getCategoryForType(type: string) {
-  for (const cat of CATEGORIES.slice(0, -1)) {
-    if (cat.types.includes(type)) return cat;
-  }
-  return CATEGORIES[CATEGORIES.length - 1]; // system
-}
-
-const TYPE_ICONS: Record<string, string> = {
-  task_assigned:       '✅',
-  task_overdue:        '⏰',
-  deadline_reminder:   '⏳',
-  task_created:        '📝',
-  task_done:           '✔️',
-  task_started:        '▶️',
-  task_blocked:        '🚫',
-  task_unblocked:      '🔓',
-  mention:             '💬',
-  archive_ref:         '📎',
-  approval_needed:     '⏳',
-  done_approved:       '✅',
-  done_rejected:       '❌',
-  task_completed:      '🎉',
-  onboarding_pending:  '📋',
-  onboarding_approved: '✅',
-  onboarding_rejected: '❌',
-  shift_reassignment_requested: '🕒',
-  shift_reassignment_approved:  '✅',
-  shift_reassignment_rejected:  '❌',
-  shift_reassigned:             '🔁',
-  dept_transfer:       '🔀',
-  task_forwarded:      '➡️',
-  task_pushed_back:    '⬅️',
-  task_escalated:      '🔺',
-  task_returned:       '↩️',
-  outage_critical:     '🔴',
-  outage_warning:      '⚠️',
-  outage_resolved:     '✅',
-  role_changed:        '⭐',
-  staff_created:       '👤',
-};
 
 export default function NotificationsPage() {
   const toast    = useToast();
