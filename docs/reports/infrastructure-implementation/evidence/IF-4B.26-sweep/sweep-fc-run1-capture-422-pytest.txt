@@ -1,0 +1,111 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-8.4.2, pluggy-1.7.0 -- /opt/venv/bin/python
+rootdir: /workspace-source
+configfile: pytest.ini
+plugins: asyncio-0.24.0, anyio-4.16.0
+asyncio: mode=Mode.AUTO, default_loop_scope=None
+collecting ... collected 2 items
+
+::test_fc_records_exist_for_tenant_a_and_the_detector_sees_them PASSED   [ 50%]
+::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records FAILED [100%]
+
+=================================== FAILURES ===================================
+______ test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records ______
+/if-reports/pilot/test_tenant_sweep_fc.py:63: in test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+    assert leaks == [], '\n'.join(leaks)
+E   AssertionError: POST /api/v1/field-collection/work-items/{work_item_id}/capture: 422 -- not refused as a tenant-A record (expected 404): {"success":false,"detail":[{"field":"body.instance_id","message":"Value error, Central instance/revision ID must be a canonical uuid: identifier.","code":"value
+E   assert ['POST /api/v...code":"value'] == []
+E     
+E     Left contains one more item: 'POST /api/v1/field-collection/work-items/{work_item_id}/capture: 422 -- not refused as a tenant-A record (expected 40...instance_id","message":"Value error, Central instance/revision ID must be a canonical uuid: identifier.","code":"value'
+E     
+E     Full diff:
+E     - []
+E     + [
+E     +     'POST /api/v1/field-collection/work-items/{work_item_id}/capture: 422 -- '...
+E     
+E     ...Full output truncated (5 lines hidden), use '-vv' to show
+---------------------------- Captured stdout setup -----------------------------
+2026-11-18 13:56:09 [warning  ] slow_request                   duration_ms=1221.11 method=POST path=/api/v1/auth/login
+2026-11-18 13:56:10 [warning  ] slow_request                   duration_ms=791.94 method=POST path=/api/v1/network/assets
+2026-11-18 13:56:10 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/assets status=201
+2026-11-18 13:56:10 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/assets status=201
+2026-11-18 13:56:10 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/cables status=201
+2026-11-18 13:56:10 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/projects status=201
+2026-11-18 13:56:11 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/projects/8e5fa729-a64c-493a-9186-6fb1a1e361d6/designs status=201
+2026-11-18 13:56:11 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/tasks status=201
+2026-11-18 13:56:11 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/change-sets status=201
+2026-11-18 13:56:12 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/tasks status=201
+2026-11-18 13:56:13 [warning  ] slow_request                   duration_ms=824.52 method=POST path=/api/v1/auth/login
+----------------------------- Captured stdout call -----------------------------
+2026-11-18 13:56:29 [warning  ] slow_request                   duration_ms=14600.08 method=GET path=/api/v1/field-collection/issued-assignments/a61ed1c7-e0fd-4572-8c72-0fe08d575c13
+2026-11-18 13:56:31 [warning  ] slow_request                   duration_ms=561.4 method=GET path=/api/v1/field-collection/work-items/a61ed1c7-e0fd-4572-8c72-0fe08d575c13/receipts
+=============================== warnings summary ===============================
+: 26 warnings
+  /opt/venv/lib/python3.12/site-packages/sqlalchemy/sql/schema.py:4296: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    return util.wrap_callable(lambda ctx: fn(), fn)  # type: ignore[call-arg, no-any-return, no-untyped-call]  # noqa: E501
+
+::test_fc_records_exist_for_tenant_a_and_the_detector_sees_them
+::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+  /workspace-source/app/modules/all_modules.py:726: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    year   = datetime.datetime.utcnow().year
+
+::test_fc_records_exist_for_tenant_a_and_the_detector_sees_them
+::test_fc_records_exist_for_tenant_a_and_the_detector_sees_them
+::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+  /workspace-source/app/modules/tasks/service.py:29: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    year   = datetime.datetime.utcnow().year
+
+::test_fc_records_exist_for_tenant_a_and_the_detector_sees_them
+::test_fc_records_exist_for_tenant_a_and_the_detector_sees_them
+::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+  /workspace-source/app/modules/tasks/service.py:271: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now      = datetime.datetime.utcnow()
+
+::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+  /opt/venv/lib/python3.12/site-packages/fastapi/openapi/utils.py:246: UserWarning: Duplicate Operation ID get_task_timeline_api_v1_tasks__task_id__timeline_get for function get_task_timeline at /workspace-source/app/modules/activity/router.py
+    warnings.warn(message, stacklevel=1)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+==================================== PASSES ====================================
+________ test_fc_records_exist_for_tenant_a_and_the_detector_sees_them _________
+---------------------------- Captured stdout setup -----------------------------
+
+🌱 Opsyn full database seed — Powered by SlimTech
+───────────────────────────────────────────────────────
+  · Dev tenant exists
+  ↳ Applying FTTx template (roles, depts, feature permissions)…
+  ✓ FTTx template applied
+  · Admin exists/updated: admin@opsyn.ng (password unchanged)
+  · User updated: manager@opsyn.ng (password unchanged)
+
+  📡 Seeding demo infrastructure…
+  ✓ Feature permissions seeded
+
+✅ Seed complete — Opsyn is ready.
+
+   Default credentials (accounts created by this run; existing accounts keep their password):
+   Admin:   admin@opsyn.ng   / opsyn_admin_2026
+   Manager: manager@opsyn.ng / opsyn_manager_2026
+
+   Frontend: http://localhost:5173
+   API docs: http://localhost:8000/api/docs
+
+2026-11-18 13:55:57 [warning  ] slow_request                   duration_ms=1061.84 method=POST path=/api/v1/auth/login
+2026-11-18 13:55:57 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/assets status=201
+2026-11-18 13:55:57 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/assets status=201
+2026-11-18 13:55:58 [warning  ] slow_request                   duration_ms=669.59 method=POST path=/api/v1/network/cables
+2026-11-18 13:55:58 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/cables status=201
+2026-11-18 13:55:58 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/projects status=201
+2026-11-18 13:55:59 [warning  ] slow_request                   duration_ms=991.35 method=POST path=/api/v1/projects/bb0ca7d6-d3f4-4019-abb7-5ebf15cb7f43/designs
+2026-11-18 13:55:59 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/projects/bb0ca7d6-d3f4-4019-abb7-5ebf15cb7f43/designs status=201
+2026-11-18 13:55:59 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/tasks status=201
+2026-11-18 13:56:00 [warning  ] slow_request                   duration_ms=626.06 method=POST path=/api/v1/network/change-sets
+2026-11-18 13:56:00 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/change-sets status=201
+2026-11-18 13:56:00 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/tasks status=201
+2026-11-18 13:56:02 [warning  ] slow_request                   duration_ms=840.97 method=POST path=/api/v1/auth/login
+=========================== short test summary info ============================
+PASSED ::test_fc_records_exist_for_tenant_a_and_the_detector_sees_them
+FAILED ::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+============= 1 failed, 1 passed, 37 warnings in 61.95s (0:01:01) ==============

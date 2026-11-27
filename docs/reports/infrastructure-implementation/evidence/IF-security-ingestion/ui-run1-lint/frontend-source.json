@@ -1,0 +1,17 @@
+{
+  "frontend_snapshot": "C:\\Users\\David\\Desktop\\Devop\\gis\\.worktrees\\opsyn-infra-field-collection\\.if-tools\\security-ui\\b563bbc8d19f4a21\\frontend",
+  "main_files": 440,
+  "owned_overlay": [
+    "src/features/field-collection/CollectionWorkspacePage.tsx",
+    "src/features/field-collection/CollectionWorkspacePage.test.tsx"
+  ],
+  "shared_edited": [],
+  "owned_sha256": {
+    "src/features/field-collection/CollectionWorkspacePage.tsx": "c5ccfba7824f2b884b977e8974c3718a907ab1ff13a4c790f4cb4554e9390d3f",
+    "src/features/field-collection/CollectionWorkspacePage.test.tsx": "0e2dd707ef709117b63d920b38356a5470a2313beeac7feca3f66fcb30901976"
+  },
+  "main_shared_before_sha256": {},
+  "main_written": false,
+  "node_modules": "junction to main",
+  "private_dotenv_excluded": true
+}

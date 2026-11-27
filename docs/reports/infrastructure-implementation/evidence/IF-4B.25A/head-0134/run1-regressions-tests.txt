@@ -1,0 +1,398 @@
+test_capability_owner_tenant_and_request_bounds_apply_before_source_io (test_field_collection_collectors_db.CollectorChoicesJourney.test_capability_owner_tenant_and_request_bounds_apply_before_source_io) ... Executing <Task pending name='Task-1' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.343 seconds
+Executing <Task pending name='Task-1' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.117 seconds
+Executing <Task pending name='Task-1' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.163 seconds
+Executing <Task pending name='Task-1' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.116 seconds
+09:00:40 [INFO] Run log: /tmp/fttx_run_20261118_090040.log
+[FTTx] Run log: /tmp/fttx_run_20261118_090040.log
+09:00:40 [INFO] BOQ cable audit: 2 b2b cables for 1 FDTs (PCC wing-runs), street_cable_segments_counted=2
+Executing <Task pending name='Task-1' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.115 seconds
+Executing <Task pending name='Task-1' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.220 seconds
+Executing <Task pending name='Task-1' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.229 seconds
+Executing <Task pending name='Task-1' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.114 seconds
+Executing <Task pending name='Task-1' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.103 seconds
+Executing <Task pending name='Task-1' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.110 seconds
+Executing <Task pending name='Task-1' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[_chain_future.<locals>._call_check_cancel() at /usr/local/lib/python3.12/asyncio/futures.py:389, Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.129 seconds
+Executing <Task pending name='Task-1' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.598 seconds
+Executing <Task pending name='Task-1' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.127 seconds
+Executing <Task pending name='Task-26' coro=<CollectorChoicesJourney.asyncTearDown() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:36> wait_for=<_GatheringFuture pending cb=[Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/tasks.py:712> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.103 seconds
+ok
+test_minimal_pages_make_no_writes_and_choices_issue_replay_with_existing_form_checks (test_field_collection_collectors_db.CollectorChoicesJourney.test_minimal_pages_make_no_writes_and_choices_issue_replay_with_existing_form_checks) ... Executing <Task pending name='Task-39' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.118 seconds
+09:01:27 [INFO] Run log: /tmp/fttx_run_20261118_090127.log
+[FTTx] Run log: /tmp/fttx_run_20261118_090127.log
+09:01:27 [INFO] BOQ cable audit: 2 b2b cables for 1 FDTs (PCC wing-runs), street_cable_segments_counted=2
+Executing <Task pending name='Task-39' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.114 seconds
+Executing <Task pending name='Task-39' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.115 seconds
+Executing <Task pending name='Task-39' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.116 seconds
+Executing <Task pending name='Task-39' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.107 seconds
+Executing <Task pending name='Task-39' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.162 seconds
+Executing <Task pending name='Task-39' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.189 seconds
+Executing <Task pending name='Task-39' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[_chain_future.<locals>._call_check_cancel() at /usr/local/lib/python3.12/asyncio/futures.py:389, Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.134 seconds
+Executing <Task pending name='Task-39' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.310 seconds
+FAIL
+Executing <Task pending name='Task-68' coro=<CollectorChoicesJourney.asyncTearDown() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:36> wait_for=<_GatheringFuture pending cb=[Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/tasks.py:712> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.101 seconds
+test_owner_loss_during_source_wait_refuses_already_fetched_choices (test_field_collection_collectors_db.CollectorChoicesJourney.test_owner_loss_during_source_wait_refuses_already_fetched_choices) ... Executing <Task pending name='Task-82' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.271 seconds
+Executing <Task pending name='Task-82' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.136 seconds
+09:02:22 [INFO] Run log: /tmp/fttx_run_20261118_090222.log
+[FTTx] Run log: /tmp/fttx_run_20261118_090222.log
+09:02:22 [INFO] BOQ cable audit: 2 b2b cables for 1 FDTs (PCC wing-runs), street_cable_segments_counted=2
+Executing <Task pending name='Task-82' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[_chain_future.<locals>._call_check_cancel() at /usr/local/lib/python3.12/asyncio/futures.py:389, Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.121 seconds
+Executing <Task pending name='Task-82' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.265 seconds
+Executing <Task pending name='Task-98' coro=<CollectorChoicesJourney.asyncTearDown() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:36> wait_for=<_GatheringFuture pending cb=[Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/tasks.py:712> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.112 seconds
+ok
+test_owner_permission_staff_and_connection_are_rechecked_after_source_io (test_field_collection_collectors_db.CollectorChoicesJourney.test_owner_permission_staff_and_connection_are_rechecked_after_source_io) ... 09:03:06 [INFO] Run log: /tmp/fttx_run_20261118_090306.log
+[FTTx] Run log: /tmp/fttx_run_20261118_090306.log
+09:03:06 [INFO] BOQ cable audit: 2 b2b cables for 1 FDTs (PCC wing-runs), street_cable_segments_counted=2
+Executing <Task pending name='Task-111' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.139 seconds
+Executing <Task pending name='Task-111' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[_chain_future.<locals>._call_check_cancel() at /usr/local/lib/python3.12/asyncio/futures.py:389, Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.131 seconds
+Executing <Task pending name='Task-111' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.253 seconds
+Executing <Task pending name='Task-136' coro=<CollectorChoicesJourney.asyncTearDown() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:36> wait_for=<_GatheringFuture pending cb=[Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/tasks.py:712> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.147 seconds
+Executing <Task pending name='Task-136' coro=<CollectorChoicesJourney.asyncTearDown() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:36> wait_for=<_GatheringFuture pending cb=[Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/tasks.py:712> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.109 seconds
+Executing <Task pending name='Task-136' coro=<CollectorChoicesJourney.asyncTearDown() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:36> wait_for=<_GatheringFuture pending cb=[Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/tasks.py:712> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.117 seconds
+ok
+test_pause_profile_drift_and_provider_refusal_are_explicit_and_sanitized (test_field_collection_collectors_db.CollectorChoicesJourney.test_pause_profile_drift_and_provider_refusal_are_explicit_and_sanitized) ... Executing <Task pending name='Task-149' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.124 seconds
+09:03:53 [INFO] Run log: /tmp/fttx_run_20261118_090353.log
+[FTTx] Run log: /tmp/fttx_run_20261118_090353.log
+09:03:53 [INFO] BOQ cable audit: 2 b2b cables for 1 FDTs (PCC wing-runs), street_cable_segments_counted=2
+Executing <Task pending name='Task-149' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.151 seconds
+Executing <Task pending name='Task-149' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> wait_for=<Future pending cb=[_chain_future.<locals>._call_check_cancel() at /usr/local/lib/python3.12/asyncio/futures.py:389, Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.159 seconds
+Executing <Task pending name='Task-149' coro=<CollectorChoicesJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:16> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.650 seconds
+ERROR
+Executing <Task pending name='Task-164' coro=<CollectorChoicesJourney.asyncTearDown() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:36> wait_for=<_GatheringFuture pending cb=[Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/tasks.py:712> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.103 seconds
+Executing <Task pending name='Task-164' coro=<CollectorChoicesJourney.asyncTearDown() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:36> wait_for=<_GatheringFuture pending cb=[Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/tasks.py:712> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.124 seconds
+Executing <Task pending name='Task-164' coro=<CollectorChoicesJourney.asyncTearDown() running at /if_work/backend/tests/integration/test_field_collection_collectors_db.py:36> wait_for=<_GatheringFuture pending cb=[Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/tasks.py:712> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.127 seconds
+test_pause_profile_drift_and_provider_refusal_are_explicit_and_sanitized (test_field_collection_collectors_db.CollectorChoicesJourney.test_pause_profile_drift_and_provider_refusal_are_explicit_and_sanitized) ... ERROR
+test_bounded_targets_inactive_staff_and_closed_package_choices (test_field_collection_assignment_options_db.AssignmentOptionsJourney.test_bounded_targets_inactive_staff_and_closed_package_choices) ... Executing <Task pending name='Task-177' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:20> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.113 seconds
+09:04:38 [INFO] Run log: /tmp/fttx_run_20261118_090438.log
+[FTTx] Run log: /tmp/fttx_run_20261118_090438.log
+09:04:38 [INFO] BOQ cable audit: 2 b2b cables for 1 FDTs (PCC wing-runs), street_cable_segments_counted=2
+Executing <Task pending name='Task-177' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:20> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.119 seconds
+Executing <Task pending name='Task-177' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:20> wait_for=<Future pending cb=[_chain_future.<locals>._call_check_cancel() at /usr/local/lib/python3.12/asyncio/futures.py:389, Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.115 seconds
+Executing <Task pending name='Task-177' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:20> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.281 seconds
+Executing <Task pending name='Task-206' coro=<AssignmentOptionsJourney.asyncTearDown() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:29> wait_for=<_GatheringFuture pending cb=[Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/tasks.py:712> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.103 seconds
+Executing <Task pending name='Task-206' coro=<AssignmentOptionsJourney.asyncTearDown() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:29> wait_for=<_GatheringFuture pending cb=[Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/tasks.py:712> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.105 seconds
+ok
+test_current_capability_and_project_owner_are_both_required (test_field_collection_assignment_options_db.AssignmentOptionsJourney.test_current_capability_and_project_owner_are_both_required) ... 09:05:22 [INFO] Run log: /tmp/fttx_run_20261118_090522.log
+[FTTx] Run log: /tmp/fttx_run_20261118_090522.log
+09:05:22 [INFO] BOQ cable audit: 2 b2b cables for 1 FDTs (PCC wing-runs), street_cable_segments_counted=2
+Executing <Task pending name='Task-218' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:20> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.150 seconds
+Executing <Task pending name='Task-218' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:20> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.269 seconds
+Executing <Task pending name='Task-218' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:20> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.124 seconds
+Executing <Task pending name='Task-218' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:20> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.101 seconds
+Executing <Task pending name='Task-218' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:20> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.102 seconds
+Executing <Task pending name='Task-218' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:20> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.127 seconds
+Executing <Task pending name='Task-218' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:20> wait_for=<Future pending cb=[_chain_future.<locals>._call_check_cancel() at /usr/local/lib/python3.12/asyncio/futures.py:389, Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.116 seconds
+Executing <Task pending name='Task-218' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:20> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.264 seconds
+Executing <Task pending name='starlette.middleware.base.BaseHTTPMiddleware.__call__.<locals>.call_next.<locals>.coro' coro=<TaskHandle._run_coro() running at /opt/venv/lib/python3.12/site-packages/anyio/_core/_tasks.py:327> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[TaskGroup._spawn.<locals>.task_done() at /opt/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py:894] created at /opt/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py:968> took 0.104 seconds
+Executing <Task pending name='Task-247' coro=<AssignmentOptionsJourney.asyncTearDown() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:29> wait_for=<_GatheringFuture pending cb=[Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/tasks.py:712> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.108 seconds
+Executing <Task pending name='Task-247' coro=<AssignmentOptionsJourney.asyncTearDown() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:29> wait_for=<_GatheringFuture pending cb=[Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/tasks.py:712> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.105 seconds
+Executing <Task pending name='Task-247' coro=<AssignmentOptionsJourney.asyncTearDown() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:29> wait_for=<_GatheringFuture pending cb=[Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/tasks.py:712> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.103 seconds
+ok
+test_export_scope_privacy_retired_profiles_and_closed_forms (test_field_collection_assignment_options_db.AssignmentOptionsJourney.test_export_scope_privacy_retired_profiles_and_closed_forms) ... Executing <Task pending name='Task-259' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:20> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.218 seconds
+09:06:10 [INFO] Run log: /tmp/fttx_run_20261118_090610.log
+[FTTx] Run log: /tmp/fttx_run_20261118_090610.log
+09:06:10 [INFO] BOQ cable audit: 2 b2b cables for 1 FDTs (PCC wing-runs), street_cable_segments_counted=2
+Executing <Task pending name='Task-259' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:20> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.133 seconds
+Executing <Task pending name='Task-259' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:20> wait_for=<Future pending cb=[_chain_future.<locals>._call_check_cancel() at /usr/local/lib/python3.12/asyncio/futures.py:389, Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.115 seconds
+Executing <Task pending name='Task-259' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:20> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.272 seconds
+Executing <Task pending name='Task-271' coro=<AssignmentOptionsJourney.test_export_scope_privacy_retired_profiles_and_closed_forms() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:189> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.149 seconds
+Executing <Task pending name='Task-287' coro=<AssignmentOptionsJourney.asyncTearDown() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:29> wait_for=<_GatheringFuture pending cb=[Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/tasks.py:712> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.110 seconds
+ok
+test_returned_choices_issue_and_replay_the_same_pinned_assignment (test_field_collection_assignment_options_db.AssignmentOptionsJourney.test_returned_choices_issue_and_replay_the_same_pinned_assignment) ... Executing <Task pending name='Task-298' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:20> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.137 seconds
+09:06:56 [INFO] Run log: /tmp/fttx_run_20261118_090656.log
+[FTTx] Run log: /tmp/fttx_run_20261118_090656.log
+09:06:56 [INFO] BOQ cable audit: 2 b2b cables for 1 FDTs (PCC wing-runs), street_cable_segments_counted=2
+Executing <Task pending name='Task-298' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:20> wait_for=<Future pending cb=[_chain_future.<locals>._call_check_cancel() at /usr/local/lib/python3.12/asyncio/futures.py:389, Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.111 seconds
+Executing <Task pending name='Task-298' coro=<AssignmentOptionsJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:20> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.606 seconds
+FAIL
+Executing <Task pending name='Task-319' coro=<AssignmentOptionsJourney.asyncTearDown() running at /if_work/backend/tests/integration/test_field_collection_assignment_options_db.py:29> wait_for=<_GatheringFuture pending cb=[Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/tasks.py:712> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.107 seconds
+test_current_owner_capability_and_tenant_boundaries_apply_to_history (test_field_collection_issuance_workspace_db.IssuanceWorkspaceJourney.test_current_owner_capability_and_tenant_boundaries_apply_to_history) ... Executing <Task pending name='Task-331' coro=<DeliveryFixture.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_delivery_db.py:25> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.135 seconds
+09:07:37 [INFO] Run log: /tmp/fttx_run_20261118_090737.log
+[FTTx] Run log: /tmp/fttx_run_20261118_090737.log
+09:07:37 [INFO] BOQ cable audit: 2 b2b cables for 1 FDTs (PCC wing-runs), street_cable_segments_counted=2
+Executing <Task pending name='Task-331' coro=<DeliveryFixture.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_delivery_db.py:25> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.251 seconds
+Executing <Task pending name='starlette.middleware.base.BaseHTTPMiddleware.__call__.<locals>.call_next.<locals>.coro' coro=<TaskHandle._run_coro() running at /opt/venv/lib/python3.12/site-packages/anyio/_core/_tasks.py:327> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[TaskGroup._spawn.<locals>.task_done() at /opt/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py:894] created at /opt/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py:968> took 0.109 seconds
+ok
+test_unassigned_issuer_reads_safe_metadata_but_not_field_evidence (test_field_collection_issuance_workspace_db.IssuanceWorkspaceJourney.test_unassigned_issuer_reads_safe_metadata_but_not_field_evidence) ... Executing <Task pending name='Task-374' coro=<DeliveryFixture.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_delivery_db.py:25> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.158 seconds
+09:08:22 [INFO] Run log: /tmp/fttx_run_20261118_090822.log
+[FTTx] Run log: /tmp/fttx_run_20261118_090822.log
+09:08:22 [INFO] BOQ cable audit: 2 b2b cables for 1 FDTs (PCC wing-runs), street_cable_segments_counted=2
+Executing <Task pending name='Task-374' coro=<DeliveryFixture.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_delivery_db.py:25> wait_for=<Future pending cb=[_chain_future.<locals>._call_check_cancel() at /usr/local/lib/python3.12/asyncio/futures.py:389, Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.129 seconds
+Executing <Task pending name='Task-374' coro=<DeliveryFixture.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_delivery_db.py:25> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.483 seconds
+Executing <Task pending name='Task-374' coro=<DeliveryFixture.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_delivery_db.py:25> wait_for=<Future pending cb=[shield.<locals>._outer_done_callback() at /usr/local/lib/python3.12/asyncio/tasks.py:922, Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.110 seconds
+Executing <Task pending name='starlette.middleware.base.BaseHTTPMiddleware.__call__.<locals>.call_next.<locals>.coro' coro=<TaskHandle._run_coro() running at /opt/venv/lib/python3.12/site-packages/anyio/_core/_tasks.py:327> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[TaskGroup._spawn.<locals>.task_done() at /opt/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py:894] created at /opt/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py:968> took 0.533 seconds
+Executing <Task pending name='starlette.middleware.base.BaseHTTPMiddleware.__call__.<locals>.call_next.<locals>.coro' coro=<TaskHandle._run_coro() running at /opt/venv/lib/python3.12/site-packages/anyio/_core/_tasks.py:327> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[TaskGroup._spawn.<locals>.task_done() at /opt/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py:894] created at /opt/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py:968> took 0.195 seconds
+Executing <Task pending name='starlette.middleware.base.BaseHTTPMiddleware.__call__.<locals>.call_next.<locals>.coro' coro=<TaskHandle._run_coro() running at /opt/venv/lib/python3.12/site-packages/anyio/_core/_tasks.py:327> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[TaskGroup._spawn.<locals>.task_done() at /opt/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py:894] created at /opt/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py:968> took 0.114 seconds
+Executing <Task pending name='Task-407' coro=<CollectionApiFixture.asyncTearDown() running at /if_work/backend/tests/integration/test_field_collection_api_db.py:72> wait_for=<_GatheringFuture pending cb=[Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/tasks.py:712> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.103 seconds
+Executing <Task pending name='Task-407' coro=<CollectionApiFixture.asyncTearDown() running at /if_work/backend/tests/integration/test_field_collection_api_db.py:72> wait_for=<_GatheringFuture pending cb=[Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/tasks.py:712> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.109 seconds
+ok
+
+======================================================================
+ERROR: test_pause_profile_drift_and_provider_refusal_are_explicit_and_sanitized (test_field_collection_collectors_db.CollectorChoicesJourney.test_pause_profile_drift_and_provider_refusal_are_explicit_and_sanitized)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 605, in _prepare_and_execute
+    self._rows = deque(await prepared_stmt.fetch(*parameters))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 176, in fetch
+    data = await self.__bind_execute(args, 0, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 241, in __bind_execute
+    data, status, _ = await self.__do_execute(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 230, in __do_execute
+    return await executor(protocol)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "asyncpg/protocol/protocol.pyx", line 207, in bind_execute
+asyncpg.exceptions.InsufficientPrivilegeError: permission denied for table connections
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 656, in execute
+    await_(self._prepare_and_execute(operation, parameters))
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 618, in _prepare_and_execute
+    self._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 568, in _handle_exception
+    self._adapt_connection._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 847, in _handle_exception
+    super()._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/connectors/asyncio.py", line 412, in _handle_exception
+    self._handle_exception_no_connection(self.dbapi, error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 840, in _handle_exception_no_connection
+    raise translated_error from error
+sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.ProgrammingError: permission denied for table connections
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/if_work/backend/tests/integration/test_field_collection_collectors_db.py", line 103, in test_pause_profile_drift_and_provider_refusal_are_explicit_and_sanitized
+    await self.db.execute(text('UPDATE fc_inbox.connections SET active=true,project_id=project_id+1 WHERE id=:c'),{'c':self.connection_id})
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py", line 651, in execute
+    result = await greenlet_spawn(
+             ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 210, in greenlet_spawn
+    result = context.throw(*sys.exc_info())
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2473, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2373, in _execute_internal
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1463, in execute
+    return meth(
+           ^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 533, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1683, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1837, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1977, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2347, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 656, in execute
+    await_(self._prepare_and_execute(operation, parameters))
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 618, in _prepare_and_execute
+    self._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 568, in _handle_exception
+    self._adapt_connection._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 847, in _handle_exception
+    super()._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/connectors/asyncio.py", line 412, in _handle_exception
+    self._handle_exception_no_connection(self.dbapi, error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 840, in _handle_exception_no_connection
+    raise translated_error from error
+sqlalchemy.exc.ProgrammingError: (sqlalchemy.dialects.postgresql.asyncpg.ProgrammingError) permission denied for table connections
+[SQL: UPDATE fc_inbox.connections SET active=true,project_id=project_id+1 WHERE id=$1]
+[parameters: (UUID('6dcfc3cf-4092-44b0-b807-190d446f23ab'),)]
+(Background on this error at: https://sqlalche.me/e/21/f405)
+
+======================================================================
+ERROR: test_pause_profile_drift_and_provider_refusal_are_explicit_and_sanitized (test_field_collection_collectors_db.CollectorChoicesJourney.test_pause_profile_drift_and_provider_refusal_are_explicit_and_sanitized)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 581, in _prepare_and_execute
+    prepared_stmt, attributes = await adapt_connection._prepare(
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 819, in _prepare
+    prepared_stmt = await self._connection.prepare(
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 636, in prepare
+    return await self._prepare(
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 654, in _prepare
+    stmt = await self._get_statement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 433, in _get_statement
+    statement = await self._protocol.prepare(
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "asyncpg/protocol/protocol.pyx", line 166, in prepare
+asyncpg.exceptions.InFailedSQLTransactionError: current transaction is aborted, commands ignored until end of transaction block
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 656, in execute
+    await_(self._prepare_and_execute(operation, parameters))
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 618, in _prepare_and_execute
+    self._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 568, in _handle_exception
+    self._adapt_connection._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 847, in _handle_exception
+    super()._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/connectors/asyncio.py", line 412, in _handle_exception
+    self._handle_exception_no_connection(self.dbapi, error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 840, in _handle_exception_no_connection
+    raise translated_error from error
+sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.Error: current transaction is aborted, commands ignored until end of transaction block
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/if_work/backend/tests/integration/test_field_collection_collectors_db.py", line 32, in asyncTearDown
+    await self.db.execute(text('UPDATE users SET is_active=true WHERE id=:u'),{'u':self.engineer.id})
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py", line 651, in execute
+    result = await greenlet_spawn(
+             ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 210, in greenlet_spawn
+    result = context.throw(*sys.exc_info())
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2473, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2373, in _execute_internal
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1463, in execute
+    return meth(
+           ^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 533, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1683, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1837, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1977, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2347, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 656, in execute
+    await_(self._prepare_and_execute(operation, parameters))
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 618, in _prepare_and_execute
+    self._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 568, in _handle_exception
+    self._adapt_connection._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 847, in _handle_exception
+    super()._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/connectors/asyncio.py", line 412, in _handle_exception
+    self._handle_exception_no_connection(self.dbapi, error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 840, in _handle_exception_no_connection
+    raise translated_error from error
+sqlalchemy.exc.DBAPIError: (sqlalchemy.dialects.postgresql.asyncpg.Error) current transaction is aborted, commands ignored until end of transaction block
+[SQL: UPDATE users SET is_active=true WHERE id=$1]
+[parameters: (UUID('fce3701e-aece-40a1-8fc0-0dc562835e18'),)]
+(Background on this error at: https://sqlalche.me/e/21/dbapi)
+
+======================================================================
+FAIL: test_minimal_pages_make_no_writes_and_choices_issue_replay_with_existing_form_checks (test_field_collection_collectors_db.CollectorChoicesJourney.test_minimal_pages_make_no_writes_and_choices_issue_replay_with_existing_form_checks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/if_work/backend/tests/integration/test_field_collection_collectors_db.py", line 82, in test_minimal_pages_make_no_writes_and_choices_issue_replay_with_existing_form_checks
+    self.assertEqual(denied.status_code,403,denied.text)
+AssertionError: 201 != 403 : {"success":true,"data":{"id":"782fba6f-361b-40f9-a0f2-159b3b3befff","connection_id":"ec3e419f-bab1-4c67-b341-d9e7852c27c1","design_id":"8d711d1f-c4c3-43f4-b43f-fc7869e560e2","target_id":"03134884-67a4-49c4-8330-b23d169fd17f","form_id":"opsyn_dfbznghsmybfdbdtucjbfhxpmwnge5d4gky4cpevt6sqeptesh4a","form_version":"1","assigned_user_id":"fce3701e-aece-40a1-8fc0-0dc562835e18","reviewer_user_id":"00000000-0000-0000-0000-000000000002","active":true,"reference_field":"work_item_ref","reused":false}}
+
+======================================================================
+FAIL: test_returned_choices_issue_and_replay_the_same_pinned_assignment (test_field_collection_assignment_options_db.AssignmentOptionsJourney.test_returned_choices_issue_and_replay_the_same_pinned_assignment)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/if_work/backend/tests/integration/test_field_collection_assignment_options_db.py", line 79, in test_returned_choices_issue_and_replay_the_same_pinned_assignment
+    self.assertEqual(([row['id'] for row in first_page['data']],first_page['has_more']),(visible,False))
+AssertionError: Tuples differ: (['5c4a0a37-5817-4e39-890d-543011fa83f4'], True) != (['5c4a0a37-5817-4e39-890d-543011fa83f4'], False)
+
+First differing element 1:
+True
+False
+
+- (['5c4a0a37-5817-4e39-890d-543011fa83f4'], True)
+?                                            ^^^
+
++ (['5c4a0a37-5817-4e39-890d-543011fa83f4'], False)
+?                                            ^^^^
+
+
+----------------------------------------------------------------------
+Ran 11 tests in 513.427s
+
+FAILED (failures=2, errors=2)

@@ -1,0 +1,34 @@
+test_already_in_requested_state_makes_no_write (tests.unit.test_field_collection_form_access.FormAccessContract.test_already_in_requested_state_makes_no_write) ... Executing <Task finished name='Task-2' coro=<FormAccessContract.test_already_in_requested_state_makes_no_write() done, defined at /if_work/backend/tests/unit/test_field_collection_form_access.py:63> result=None created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.122 seconds
+ok
+test_grant_and_revoke_write_once_and_confirm_by_readback (tests.unit.test_field_collection_form_access.FormAccessContract.test_grant_and_revoke_write_once_and_confirm_by_readback) ... ok
+test_grant_requires_the_exact_published_version_but_revoke_does_not (tests.unit.test_field_collection_form_access.FormAccessContract.test_grant_requires_the_exact_published_version_but_revoke_does_not) ... ok
+test_invalid_scope_never_contacts_provider (tests.unit.test_field_collection_form_access.FormAccessContract.test_invalid_scope_never_contacts_provider) ... Executing <Task finished name='Task-17' coro=<FormAccessContract.test_invalid_scope_never_contacts_provider() done, defined at /if_work/backend/tests/unit/test_field_collection_form_access.py:107> result=None created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.329 seconds
+ok
+test_lost_request_is_uncertain_and_never_rewritten_blindly (tests.unit.test_field_collection_form_access.FormAccessContract.test_lost_request_is_uncertain_and_never_rewritten_blindly) ... ok
+test_lost_response_after_success_is_confirmed_without_a_second_write (tests.unit.test_field_collection_form_access.FormAccessContract.test_lost_response_after_success_is_confirmed_without_a_second_write) ... ok
+test_missing_form_or_malformed_grants_change_nothing (tests.unit.test_field_collection_form_access.FormAccessContract.test_missing_form_or_malformed_grants_change_nothing) ... ok
+test_refusal_is_sanitized_and_not_retried (tests.unit.test_field_collection_form_access.FormAccessContract.test_refusal_is_sanitized_and_not_retried) ... Executing <Task finished name='Task-37' coro=<FormAccessContract.test_refusal_is_sanitized_and_not_retried() done, defined at /if_work/backend/tests/unit/test_field_collection_form_access.py:91> result=None created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.257 seconds
+ok
+test_unreadable_confirmation_is_uncertain_even_if_the_write_applied (tests.unit.test_field_collection_form_access.FormAccessContract.test_unreadable_confirmation_is_uncertain_even_if_the_write_applied) ... ok
+test_auth_failure_redirect_and_server_errors_do_not_leak_secrets (tests.unit.test_field_collection_central.CentralContractJourney.test_auth_failure_redirect_and_server_errors_do_not_leak_secrets) ... ok
+test_capture_is_revision_pinned_and_keeps_missing_media (tests.unit.test_field_collection_central.CentralContractJourney.test_capture_is_revision_pinned_and_keeps_missing_media) ... ok
+test_capture_rejects_bad_manifest_and_oversized_bytes (tests.unit.test_field_collection_central.CentralContractJourney.test_capture_rejects_bad_manifest_and_oversized_bytes) ... ok
+test_collector_authority_requires_current_matching_project_token (tests.unit.test_field_collection_central.CentralContractJourney.test_collector_authority_requires_current_matching_project_token) ... Executing <Task finished name='Task-62' coro=<CentralContractJourney.test_collector_authority_requires_current_matching_project_token() done, defined at /if_work/backend/tests/unit/test_field_collection_central.py:29> result=None created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.205 seconds
+ok
+test_configuration_is_explicit_and_token_not_in_repr (tests.unit.test_field_collection_central.CentralContractJourney.test_configuration_is_explicit_and_token_not_in_repr) ... ok
+test_create_conflict_reconciles_the_existing_form (tests.unit.test_field_collection_central.CentralContractJourney.test_create_conflict_reconciles_the_existing_form) ... ok
+test_create_retry_and_readback_are_idempotent (tests.unit.test_field_collection_central.CentralContractJourney.test_create_retry_and_readback_are_idempotent) ... ok
+test_existing_different_form_or_version_never_overwritten (tests.unit.test_field_collection_central.CentralContractJourney.test_existing_different_form_or_version_never_overwritten) ... ok
+test_lost_post_response_reconciles_without_second_write (tests.unit.test_field_collection_central.CentralContractJourney.test_lost_post_response_reconciles_without_second_write) ... ok
+test_wrong_tenant_or_unbound_validation_makes_no_request (tests.unit.test_field_collection_central.CentralContractJourney.test_wrong_tenant_or_unbound_validation_makes_no_request) ... ok
+test_invalid_bounds_never_contact_provider_and_failures_are_sanitized (tests.unit.test_field_collection_collectors.CollectorDirectoryContract.test_invalid_bounds_never_contact_provider_and_failures_are_sanitized) ... ok
+test_malformed_or_wrong_scope_fails_without_partial_directory (tests.unit.test_field_collection_collectors.CollectorDirectoryContract.test_malformed_or_wrong_scope_fails_without_partial_directory) ... Executing <Task finished name='Task-101' coro=<CollectorDirectoryContract.test_malformed_or_wrong_scope_fails_without_partial_directory() done, defined at /if_work/backend/tests/unit/test_field_collection_collectors.py:30> result=None created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.398 seconds
+ok
+test_minimal_ordered_pages_and_revoked_accounts_discard_credentials (tests.unit.test_field_collection_collectors.CollectorDirectoryContract.test_minimal_ordered_pages_and_revoked_accounts_discard_credentials) ... ok
+test_unpaged_source_is_bounded_by_bytes_and_rows (tests.unit.test_field_collection_collectors.CollectorDirectoryContract.test_unpaged_source_is_bounded_by_bytes_and_rows) ... Executing <Task finished name='Task-111' coro=<CollectorDirectoryContract.test_unpaged_source_is_bounded_by_bytes_and_rows() done, defined at /if_work/backend/tests/unit/test_field_collection_collectors.py:39> result=None created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.101 seconds
+ok
+
+----------------------------------------------------------------------
+Ran 23 tests in 3.337s
+
+OK

@@ -1,0 +1,7 @@
+{
+  "tests/unit/test_field_collection_collectors.py": "4c92f896851e64a7ad152728448417e4049a8de1450960333fe886422daf1732",
+  "tests/unit/test_field_collection_assignment_paging.py": "e8f4c5ed742d23a48860a4dec6b63118e3df4f1e723ed4d67338f71a298d55d9",
+  "tests/integration/test_field_collection_collectors_db.py": "1ffce0f37a35cbfbb5eb9174a968dcb891c9ad7f161c0e714b3f05d335fc122f",
+  "tests/integration/test_field_collection_assignment_options_db.py": "57a5cc47209821d7030ed1f3507355372cd1df0c82da6406ccef95f2d57b1853",
+  "tests/integration/test_field_collection_issuance_workspace_db.py": "96ba5025396d6c63e717d1631ebb81e662789c072ea8229cbfa32356ef9c3d7a"
+}

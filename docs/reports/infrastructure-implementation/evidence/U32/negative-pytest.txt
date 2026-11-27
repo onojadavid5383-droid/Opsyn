@@ -1,0 +1,97 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-8.4.2, pluggy-1.7.0 -- /opt/venv/bin/python
+rootdir: /workspace-source
+configfile: pytest.ini
+plugins: asyncio-0.24.0, anyio-4.16.0
+asyncio: mode=Mode.AUTO, default_loop_scope=None
+collecting ... collected 1 item
+
+::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records FAILED [100%]
+
+=================================== FAILURES ===================================
+______ test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records ______
+/tmp/negative/test_u32_negative.py:164: in test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+    assert leaks == [], '\n'.join(leaks)
+E   AssertionError: GET /api/v1/field-collection/issued-assignments/{work_item_id}/form-access: 200 shows ['3b66d05f-d918-4c29-bf6f-714462331279', '8878b1a4-4a27-449c-b0ca-93c6c421c109', 'dd37ecf3-4baa-4516-810d-36075b9f796b', 'sweep_fc_ceb8d134']
+E     POST /api/v1/field-collection/issued-assignments/{work_item_id}/form-access: 201 shows ['3b66d05f-d918-4c29-bf6f-714462331279', '8878b1a4-4a27-449c-b0ca-93c6c421c109', 'sweep_fc_ceb8d134']
+E     POST /api/v1/field-collection/issued-assignments/{work_item_id}/form-access/{access_id}/apply: 409 -- not refused as a tenant-A record: {"success":false,"detail":"The exact published collection artifact must be registered first."}
+E     POST /api/v1/field-collection/collector-identities/{identity_id}/apply: 200 shows ['3b66d05f-d918-4c29-bf6f-714462331279', 'e7661992-e33c-4b59-9640-2a5e73aa8763']
+E     POST /api/v1/field-collection/collector-identities/{identity_id}/revoke: 200 shows ['3b66d05f-d918-4c29-bf6f-714462331279', 'e7661992-e33c-4b59-9640-2a5e73aa8763']
+E     POST /api/v1/field-collection/collector-identities/{identity_id}/replace: 409 -- not refused as a tenant-A record: {"success":false,"detail":"Only an active App User can be replaced."}
+E     GET /api/v1/field-collection/collector-identities/{identity_id}/events: 200 shows ['e7661992-e33c-4b59-9640-2a5e73aa8763']
+E     GET /api/v1/field-collection/collector-identities/{identity_id}/setup-qr: 409 -- not refused as a tenant-A record: {"success":false,"detail":"This App User is not active; no setup code is available."}
+E     GET /api/v1/field-collection/publications/{publication_id}: 200 shows ['3b66d05f-d918-4c29-bf6f-714462331279', 'eb51563b-b4ef-47c5-b272-bb3cbb09f5d7', 'sweep_fc_ceb8d134']
+E     PATCH /api/v1/field-collection/connections/{connection_id}: 200 shows ['3b66d05f-d918-4c29-bf6f-714462331279']
+E     GET /api/v1/field-collection/work-items/{work_item_id}: 200 shows ['3b66d05f-d918-4c29-bf6f-714462331279', '8878b1a4-4a27-449c-b0ca-93c6c421c109', 'sweep_fc_ceb8d134']
+E     GET /api/v1/field-collection/work-items/{work_item_id}/receipts: 200 shows ['2d7046ec-0b0a-4a94-9acb-46d7a820c86f', 'uuid:827f8969-40b9-454b-8359-b9a2ecad73f0']
+E     GET /api/v1/field-collection/work-items/{work_item_id}/receipts/{receipt_id}: 200 shows ['2d7046ec-0b0a-4a94-9acb-46d7a820c86f', 'uuid:827f8969-40b9-454b-8359-b9a2ecad73f0']
+E     POST /api/v1/field-collection/work-items/{work_item_id}/intake-binding: 409 -- not refused as a tenant-A record: {"success":false,"detail":"The exact published collection artifact must be registered first."}
+E     GET /api/v1/field-collection/work-items/{work_item_id}/intake-binding: 200 shows ['8878b1a4-4a27-449c-b0ca-93c6c421c109']
+E     POST /api/v1/field-collection/work-items/{work_item_id}/receipts/{receipt_id}/review: 409 -- not refused as a tenant-A record: {"success":false,"detail":"The receipt has not been forwarded."}
+E   assert ["GET /api/v1...aced."}', ...] == []
+E     
+E     Left contains 16 more items, first extra item: "GET /api/v1/field-collection/issued-assignments/{work_item_id}/form-access: 200 shows ['3b66d05f-d918-4c29-bf6f-714462331279', '8878b1a4-4a27-449c-b0ca-93c6c421c109', 'dd37ecf3-4baa-4516-810d-36075b9f796b', 'sweep_fc_ceb8d134']"
+E     
+E     Full diff:
+E     - []
+E     + [
+E     +     'GET '...
+E     
+E     ...Full output truncated (51 lines hidden), use '-vv' to show
+---------------------------- Captured stdout setup -----------------------------
+
+🌱 Opsyn full database seed — Powered by SlimTech
+───────────────────────────────────────────────────────
+  · Dev tenant exists
+  ↳ Applying FTTx template (roles, depts, feature permissions)…
+  ✓ FTTx template applied
+  · Admin exists/updated: admin@opsyn.ng (password unchanged)
+  · User updated: manager@opsyn.ng (password unchanged)
+
+  📡 Seeding demo infrastructure…
+  ✓ Feature permissions seeded
+
+✅ Seed complete — Opsyn is ready.
+
+   Default credentials (accounts created by this run; existing accounts keep their password):
+   Admin:   admin@opsyn.ng   / opsyn_admin_2026
+   Manager: manager@opsyn.ng / opsyn_manager_2026
+
+   Frontend: http://localhost:5173
+   API docs: http://localhost:8000/api/docs
+
+2026-11-21 07:54:32 [warning  ] slow_request                   duration_ms=691.11 method=POST path=/api/v1/auth/login
+2026-11-21 07:54:33 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/assets status=201
+2026-11-21 07:54:33 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/assets status=201
+2026-11-21 07:54:33 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/cables status=201
+2026-11-21 07:54:33 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/projects status=201
+2026-11-21 07:54:33 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/projects/de7a6e7f-c044-40a7-baaa-6dbd4e3a22d3/designs status=201
+2026-11-21 07:54:33 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/tasks status=201
+2026-11-21 07:54:34 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/change-sets status=201
+2026-11-21 07:54:34 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/tasks status=201
+2026-11-21 07:54:35 [warning  ] slow_request                   duration_ms=558.34 method=POST path=/api/v1/auth/login
+----------------------------- Captured stdout call -----------------------------
+2026-11-21 07:54:36 [error    ] unhandled_exception            error=tenant B reached the publication runtime (policy) path=http://testserver/api/v1/field-collection/publications/eb51563b-b4ef-47c5-b272-bb3cbb09f5d7/publish
+=============================== warnings summary ===============================
+: 13 warnings
+  /opt/venv/lib/python3.12/site-packages/sqlalchemy/sql/schema.py:4296: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    return util.wrap_callable(lambda ctx: fn(), fn)  # type: ignore[call-arg, no-any-return, no-untyped-call]  # noqa: E501
+
+::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+  /workspace-source/app/modules/all_modules.py:726: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    year   = datetime.datetime.utcnow().year
+
+::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+  /workspace-source/app/modules/tasks/service.py:29: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    year   = datetime.datetime.utcnow().year
+
+::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+  /workspace-source/app/modules/tasks/service.py:271: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now      = datetime.datetime.utcnow()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED ::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+======================= 1 failed, 18 warnings in 15.72s ========================

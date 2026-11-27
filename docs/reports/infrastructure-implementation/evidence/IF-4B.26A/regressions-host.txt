@@ -1,0 +1,3 @@
+ Container opsyn-if-access-tests-run-70152df8fe44 Creating 
+ Container opsyn-if-access-tests-run-70152df8fe44 Created 
+{"mode": "regressions", "tests_run": 23, "failures": 0, "errors": 0, "skipped": 0, "database": "if_bridge_6443e344e8c14d9e", "source_files": 458, "schema_head": "if_collection_0003"}

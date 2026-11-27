@@ -1,0 +1,4 @@
+All checks passed!
+
+ Container opsyn-if-schema-compatibility-tests-run-56afed4953b8 Creating 
+ Container opsyn-if-schema-compatibility-tests-run-56afed4953b8 Created 

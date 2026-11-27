@@ -1,0 +1,31 @@
+{
+  "database": "if_bridge_4f46adbbb4b947f1",
+  "heads": [
+    "0135"
+  ],
+  "head_parent": "if_collection_0003",
+  "start": "0130",
+  "stamped": "0135",
+  "readiness_at_0135": "ok",
+  "design_import_keywords": {
+    "rls": true,
+    "forced": true,
+    "policies": 1,
+    "qual": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+    "chk": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+    "app_dml": true,
+    "raw_any": false
+  },
+  "fc_inbox_tables": 22,
+  "probe_readiness_at_0135_without_collector_grants": "ok",
+  "checks": {
+    "single_head_0135": true,
+    "upgraded_to_0135": true,
+    "readiness_ok_at_0135": true,
+    "keywords_forced_rls": true,
+    "keywords_tenant_policy": true,
+    "keywords_app_dml": true,
+    "keywords_raw_none": true
+  },
+  "all_checks_pass": true
+}

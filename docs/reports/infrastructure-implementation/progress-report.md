@@ -4,6 +4,61 @@ Date: 14 November 2026 (Africa/Lagos).
 
 ## Implemented
 
+### 23 November 2026 host integration repair
+
+Main now includes the worktree's readiness support through 0142 and accepts the optional
+collection operator file through development Compose. Chromium verified the setup guidance
+and retry on all six collection screens on the unconfigured host.
+[Diagnosis, results and setup status](field-collection-host-integration-repair.md).
+
+Latest IF-4B.26 (18 November): collector form-access provisioning is verified in the worktree.
+The issuing coordinator explicitly grants or revokes the assigned App User's access to the exact
+form, as a durable intent followed by an audited apply. Outcomes are decided by readback, with no
+blind re-write; a shared grant is never revoked. A new table comes with the coordinated
+`if_collection_0003` migration. Results: 23/23 unit, migration cycle with nonempty-downgrade
+refusal, 23/23 real-DB journeys, negative controls (backend and UI), 52/52 UI, 462/462 full
+Vitest, and a 5/5 browser journey (grant -> instructions; shared revoke refused; revoke ->
+refused). [Note](IF-4B.26-implementation-note.md). Copied into main 18 November (single head if_collection_0003).
+
+Latest IF-4B.25B (18 November): the assignment UI now picks the collector's Central App
+User by name from the 25A directory, replacing the typed numeric ID. Inactive accounts are
+disabled; a denial clears the form; other directory failures stay inline. Results:
+47/47 feature, 26/26 navigation, typecheck/lint/build, and two negative controls caught
+and restored. A real browser journey at 0134 passed 3/3: the issued body and the persisted
+work item carry #123 with one issuance, owner loss shows no directory names, and the
+chosen collector gets instructions. [Note](IF-4B.25B-implementation-note.md). The three
+frontend files were copied into main on 18 November (user-approved; hashes verified).
+
+Latest IF-4B.25A (18 November): the read-only collector directory API is verified at
+**0134** in disposable scope. The capture is the IF-4B.24 snapshot of main plus four owned
+files. Results: 9/9 unit; 11/11 real JWT/restricted-role/PostGIS journeys (collector,
+assignment-options, issuance workspace) on a fresh clone; the post-I/O recheck negative
+control fails as intended (200 instead of 403) and the restored suite passes. Run 1's
+three test defects are recorded (the form grant is enforced at delivery, not issuance;
+connection metadata is immutable to the app role). Also fixes **U31** (choices
+filtered after paging could return empty pages with `has_more`), with before/after
+proof. [Note](IF-4B.25A-implementation-note.md). No UI, no provisioning. The restructuring
+session's tenant sweep passes 4/4 against current main plus the owned files (all 38
+routes registered; no tenant-B provider I/O). The four files were copied into main on
+18 November (user-approved; hashes verified; main originals backed up). Next: IF-4B.25B (selection in the assignment UI).
+
+Latest IF-4B.24 (16-18 November): collection compatibility retargeted to main's
+**0134** and verified in disposable scope. 0130->0134 upgrade/downgrade/re-upgrade
+cycle passes (nine new forced-RLS tables; fc_inbox objects, 21 policies and review
+guard unchanged; exact rows restored; only the known CHECK array-order delta);
+readiness negative refuses as intended; source DB unchanged. The review-guard
+error was a stale probe after main's chunk 4.4 (`require_any_open`), fixed; the
+lockless control shows the wait is not attributable to the design lock alone.
+Assignment-options tests now follow cursors (shared tenant outgrew page 1).
+Final fresh-clone 28-case run: **27 pass, 0 failures, one sanitized
+`startup_unavailable`** in the 0134 startup case during heavy host contention
+(2.4x slower run); that case then passed 3/3 alone on fresh clones. Not a clean
+single 28/28 run; cause most likely, not provably, contention.
+[Note](IF-4B.24-implementation-note.md), evidence `evidence/IF-4B.24/head-0134/`.
+Nonempty-downgrade guard not re-exercised; duct intake stays disabled. Next:
+IF-4B.25A collector directory. Message the restructuring session before any copy
+into main.
+
 Latest IF-4B.23B: coordinator issuance/history and assignment UI are integrated
 and verified at schema **0130**: **three native, 43 feature, 26 navigation and
 four actual browser journeys pass**, with owner/retry negative-restored, lint,

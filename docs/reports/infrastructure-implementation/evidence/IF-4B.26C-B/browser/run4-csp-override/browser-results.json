@@ -1,0 +1,31 @@
+{
+  "journeys": [
+    {
+      "journey": "coordinator creates the collector App User in the UI (intent then apply); DB ACTIVE",
+      "passed": true
+    },
+    {
+      "journey": "coordinator shows the setup code from an object URL; hidden on close; no token in page/storage",
+      "passed": true
+    },
+    {
+      "journey": "collector sees and saves (PNG, after warning) only their own code; coordinator route refused (403)",
+      "passed": true
+    },
+    {
+      "journey": "coordinator replaces: old App User revoked on Central, new one active; collector code works again",
+      "passed": true
+    },
+    {
+      "journey": "coordinator revokes; Central token gone; collector is offered no code",
+      "passed": true
+    }
+  ],
+  "failures": [
+    "AssertionError"
+  ],
+  "actual_shared_factory_jwt_rbac": true,
+  "schema_head": "if_collection_0004",
+  "controlled_central_transport": true,
+  "physical_client_claimed": false
+}

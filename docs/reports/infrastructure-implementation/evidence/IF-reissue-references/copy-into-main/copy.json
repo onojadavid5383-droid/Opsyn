@@ -1,0 +1,74 @@
+{
+  "landed": "2026-11-25 09:29:00 UTC",
+  "approved_by_user": true,
+  "peer_clear": true,
+  "new": [
+    "backend/app/modules/field_collection/reissue.py"
+  ],
+  "edited": [
+    "backend/app/modules/field_collection/intake_values.py",
+    "backend/app/modules/field_collection/discovery_page.py",
+    "backend/app/modules/field_collection/central.py",
+    "backend/app/modules/field_collection/discovery.py",
+    "backend/app/modules/field_collection/intake.py",
+    "backend/app/modules/field_collection/workspace.py",
+    "backend/tests/unit/test_field_collection_intake.py",
+    "backend/tests/unit/test_field_collection_discovery.py",
+    "frontend/src/features/field-collection/collection.api.ts",
+    "frontend/src/features/field-collection/CollectionWorkspacePage.tsx",
+    "frontend/src/features/field-collection/CollectionWorkspacePage.test.tsx"
+  ],
+  "main_lines_replaced": {
+    "backend/app/modules/field_collection/intake_values.py": 2,
+    "backend/app/modules/field_collection/discovery_page.py": 2,
+    "backend/app/modules/field_collection/central.py": 2,
+    "backend/app/modules/field_collection/discovery.py": 1,
+    "backend/app/modules/field_collection/intake.py": 1,
+    "backend/app/modules/field_collection/workspace.py": 2,
+    "backend/tests/unit/test_field_collection_intake.py": 0,
+    "backend/tests/unit/test_field_collection_discovery.py": 0,
+    "frontend/src/features/field-collection/collection.api.ts": 0,
+    "frontend/src/features/field-collection/CollectionWorkspacePage.tsx": 0,
+    "frontend/src/features/field-collection/CollectionWorkspacePage.test.tsx": 0
+  },
+  "main_before_sha256": {
+    "backend/app/modules/field_collection/intake_values.py": "8c76fe3b8c4149a6b77473e28c52af8ab2a4ecd574965d75c904a6d7dc1c93d8",
+    "backend/app/modules/field_collection/discovery_page.py": "b2926a0373b3fb216617e5ec0ca327bb321f32839b9e8d25a8b1d1134e5236f6",
+    "backend/app/modules/field_collection/central.py": "55fa1eca38eabc53fd3184a520e90d7db13d88a5ff33da183b41a8a5dfb0c9d6",
+    "backend/app/modules/field_collection/discovery.py": "e723f779225117fa643e0824f2afc92420c94f4b325b9622601141b358e893f5",
+    "backend/app/modules/field_collection/intake.py": "7ab01b8c362a84b7e3a859850a563b5f28a5d51806fe8745511ce723c1ccca7d",
+    "backend/app/modules/field_collection/workspace.py": "1002fd30eced42d1054c01f5ab7ca728e766a468e1d82cc7d3916a93d434a100",
+    "backend/tests/unit/test_field_collection_intake.py": "b1d194c10b445bad0a99302c053c91092fa6dc01b1be82c7bb424de937b7d0a7",
+    "backend/tests/unit/test_field_collection_discovery.py": "9ee3c9cd13668c8dfd613fa8a3a346224c8d423295a183276a895b82dac2a943",
+    "frontend/src/features/field-collection/collection.api.ts": "2aa5108a923585262cb20e520deb0c232ba0c21fa437bf2e2014610b53c01a2d",
+    "frontend/src/features/field-collection/CollectionWorkspacePage.tsx": "2db3b235b27c980931eb0a800a8f337c402dd05835958d67303d570679cb0dff",
+    "frontend/src/features/field-collection/CollectionWorkspacePage.test.tsx": "0e2dd707ef709117b63d920b38356a5470a2313beeac7feca3f66fcb30901976"
+  },
+  "main_after_sha256": {
+    "backend/app/modules/field_collection/intake_values.py": "624a14f91d45dea395e27a6ee75f9b56f772be3cd35a6960981273b55a920d73",
+    "backend/app/modules/field_collection/discovery_page.py": "959a2d15848a53cce5dc140042b58b38ecec8fb3d13cd29ef092f365298294ee",
+    "backend/app/modules/field_collection/central.py": "2abfabb6275b3ea07464b520afa14ff814b7f0d189e3a5840f002e5bad46d503",
+    "backend/app/modules/field_collection/discovery.py": "9775917bd6a61104893089d63a6db6d29dc11a98bf7fcf766a931eb9460d4249",
+    "backend/app/modules/field_collection/intake.py": "7cb841104bc761497300fcf9233c0aeddad6b2c4d29c79077ece185814e1e9f6",
+    "backend/app/modules/field_collection/workspace.py": "e303043ac510ff65a220bd3b011a1a9cebad55ac72b685f68c3880ade2e6b1da",
+    "backend/tests/unit/test_field_collection_intake.py": "e4ef85ec757d9532f322d5a1354ef3b0815f04f03a431db7d699581bf614ccbc",
+    "backend/tests/unit/test_field_collection_discovery.py": "d6d2a67e8dfe9008ff752423b3c716caf5724c01e6c2c0e35551d1394cccc032",
+    "frontend/src/features/field-collection/collection.api.ts": "32f68bee918792d18879aef3e2a8ef02d67d03f92a67f31efe8bbad138ca78ad",
+    "frontend/src/features/field-collection/CollectionWorkspacePage.tsx": "1f9808bfab3f2f6e49ce39fc14cec0a88f9d49bf4c0bbd861afa1b5cdc8c28cd",
+    "frontend/src/features/field-collection/CollectionWorkspacePage.test.tsx": "0e164208efc34b7326d718b0dbb2f1f6b184cc156c266bbb7caa4c2cba7137a1",
+    "backend/app/modules/field_collection/reissue.py": "f36706e211b3081851aaace3b527e24bf2f88b5c77e10c628ebc2e9d098d7170"
+  },
+  "line_endings_kept": {
+    "backend/app/modules/field_collection/intake_values.py": "LF",
+    "backend/app/modules/field_collection/discovery_page.py": "LF",
+    "backend/app/modules/field_collection/central.py": "CRLF",
+    "backend/app/modules/field_collection/discovery.py": "CRLF",
+    "backend/app/modules/field_collection/intake.py": "CRLF",
+    "backend/app/modules/field_collection/workspace.py": "LF",
+    "backend/tests/unit/test_field_collection_intake.py": "LF",
+    "backend/tests/unit/test_field_collection_discovery.py": "CRLF",
+    "frontend/src/features/field-collection/collection.api.ts": "LF",
+    "frontend/src/features/field-collection/CollectionWorkspacePage.tsx": "CRLF",
+    "frontend/src/features/field-collection/CollectionWorkspacePage.test.tsx": "LF"
+  }
+}

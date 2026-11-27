@@ -1,0 +1,11 @@
+{
+  "tests_run": 28,
+  "failures": 0,
+  "errors": 1,
+  "skipped": 0,
+  "database": "if_bridge_6e7bd49cc1184f5a",
+  "source_files": 440,
+  "schema_head": "0131",
+  "actual_jwt_restricted_postgis": true,
+  "controlled_central_transport": true
+}

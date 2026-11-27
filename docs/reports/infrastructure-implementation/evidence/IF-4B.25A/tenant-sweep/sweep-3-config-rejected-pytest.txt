@@ -1,0 +1,15 @@
+ImportError while loading conftest '/workspace-source/tests/conftest.py'.
+tests/conftest.py:46: in <module>
+    from main import app, setup_rate_limiter
+main.py:218: in <module>
+    app = create_app()
+          ^^^^^^^^^^^^
+main.py:146: in create_app
+    collection = build_host_collection(settings.FIELD_COLLECTION_CONFIG_FILE, AsyncSessionLocal)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app/modules/field_collection/host_config.py:113: in build_host_collection
+    config, secrets = load_operator_config(config_file)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app/modules/field_collection/host_config.py:97: in load_operator_config
+    raise InstallationError('operator_configuration') from None
+E   app.modules.field_collection.startup.InstallationError: Collection startup refused (operator_configuration).

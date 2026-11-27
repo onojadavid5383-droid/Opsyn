@@ -1,7 +1,7 @@
 name: opsyn-if-assignment-options
 services:
   tests:
-    image: opsyn-mr-ci-tests:latest
+    image: opsyn-if-tests:pinned
     healthcheck:
       disable: true
     entrypoint: [python, /if-reports/pilot/verify_assignment_options.py]

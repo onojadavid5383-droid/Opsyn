@@ -1,0 +1,10 @@
+{
+  "main_after_sha256": {
+    "app/modules/field_collection/assignment_options.py": "611e8e15fd0ae81c984cb670ed23f35213719521abdfadcd22e888519ef16a8b",
+    "app/modules/field_collection/central.py": "68a9382e7808a411bfa1eadf10175eb260752817b96a3de311bb244b81d4625a",
+    "app/modules/field_collection/collector_choices.py": "81aa6ebca848487ea7c7d21ee8bb94530c5dba7cc0e6d6cea5eb9528f9a35fcf",
+    "app/modules/field_collection/router.py": "1308d7eb3b5ee3c0b965e870e5c64f3d1c1105ece1b11b10f08caaa8dedc14fb"
+  },
+  "equals_swept_delta": true,
+  "files_written": 4
+}

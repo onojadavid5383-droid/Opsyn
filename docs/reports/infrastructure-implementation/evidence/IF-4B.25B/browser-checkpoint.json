@@ -1,0 +1,10 @@
+{
+  "work_id": "5d9466f4-a421-469d-a46f-93fc46763c4e",
+  "idempotency_key": "56758bb7-5301-42c3-8ee3-132a30f18cb7",
+  "central_actor_id": 123,
+  "persisted": {
+    "actor": 123,
+    "issuances": 1
+  },
+  "delivery_status": 201
+}

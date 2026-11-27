@@ -1,0 +1,11 @@
+{
+  "mode": "onboarding",
+  "tests_run": 9,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "database": "if_bridge_68c857f7e0fc4db3",
+  "source_files": 464,
+  "schema_head": "if_collection_0004",
+  "segno": "1.6.6"
+}

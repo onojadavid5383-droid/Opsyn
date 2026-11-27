@@ -1,0 +1,27 @@
+ Container opsyn-if-tenant-sweep-tests-run-21d9189dce00 Creating 
+ Container opsyn-if-tenant-sweep-tests-run-21d9189dce00 Created 
+{"mode": "sweep-fc", "database": "if_bridge_1276b7cfc8544223", "pytest_exit": 0}
+r=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/projects status=201
+2026-11-18 13:28:12 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/projects/c751cbe5-cddb-4c55-ad2b-6ddce8c67e64/designs status=201
+2026-11-18 13:28:12 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/tasks status=201
+2026-11-18 13:28:12 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/change-sets status=201
+2026-11-18 13:28:12 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/tasks status=201
+2026-11-18 13:28:14 [warning  ] slow_request                   duration_ms=583.27 method=POST path=/api/v1/auth/login
+______ test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records ______
+---------------------------- Captured stdout setup -----------------------------
+2026-11-18 13:28:16 [warning  ] slow_request                   duration_ms=794.54 method=POST path=/api/v1/auth/login
+2026-11-18 13:28:16 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/assets status=201
+2026-11-18 13:28:16 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/assets status=201
+2026-11-18 13:28:16 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/cables status=201
+2026-11-18 13:28:16 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/projects status=201
+2026-11-18 13:28:17 [warning  ] slow_request                   duration_ms=722.68 method=POST path=/api/v1/projects/31071431-147e-4c7f-8dd5-3d72da2991a3/designs
+2026-11-18 13:28:17 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/projects/31071431-147e-4c7f-8dd5-3d72da2991a3/designs status=201
+2026-11-18 13:28:17 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/tasks status=201
+2026-11-18 13:28:17 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/change-sets status=201
+2026-11-18 13:28:17 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/tasks status=201
+2026-11-18 13:28:19 [warning  ] slow_request                   duration_ms=745.77 method=POST path=/api/v1/auth/login
+=========================== short test summary info ============================
+PASSED ::test_fc_records_exist_for_tenant_a_and_the_detector_sees_them
+PASSED ::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+======================= 2 passed, 36 warnings in 16.34s ========================
+

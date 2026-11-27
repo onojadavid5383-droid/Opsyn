@@ -1,0 +1,7 @@
+{
+  "stage": "unit",
+  "exit_code": 0,
+  "duration_seconds": 99.979,
+  "isolated_source": true,
+  "private_dotenv_loaded": false
+}

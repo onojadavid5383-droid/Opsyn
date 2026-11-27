@@ -1,0 +1,4 @@
+{
+  "tests/unit/test_field_collection_collectors.py": "4c92f896851e64a7ad152728448417e4049a8de1450960333fe886422daf1732",
+  "tests/integration/test_field_collection_collectors_db.py": "1ffce0f37a35cbfbb5eb9174a968dcb891c9ad7f161c0e714b3f05d335fc122f"
+}

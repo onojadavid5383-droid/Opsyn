@@ -1,0 +1,6 @@
+{
+  "file": "app/modules/field_collection/discovery_page.py",
+  "verified_sha256": "6a768ae46c4819380287505db26259667fe03a5f713f2239f7e64412f35828ec",
+  "live_sha256": "b2926a0373b3fb216617e5ec0ca327bb321f32839b9e8d25a8b1d1134e5236f6",
+  "reason": "26C-L: one mistyped reference ('Shjxjxhxbxbhx') refused every discovery page; such rows are now skipped"
+}

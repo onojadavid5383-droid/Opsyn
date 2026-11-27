@@ -1,0 +1,10 @@
+ Container opsyn-if-collectors-0134-tests-run-5187a3b6d511 Creating 
+ Container opsyn-if-collectors-0134-tests-run-5187a3b6d511 Created 
+Traceback (most recent call last):
+  File "/if-reports/pilot/verify_collectors_0134.py", line 104, in <module>
+    raise SystemExit(run())
+                     ^^^^^
+  File "/if-reports/pilot/verify_collectors_0134.py", line 58, in run
+    from alembic import command
+ImportError: cannot import name 'command' from 'alembic' (/workspace-source/alembic/__init__.py)
+

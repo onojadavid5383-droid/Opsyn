@@ -1,0 +1,12 @@
+[
+  "                                  work_item_id=str(item['id']), code_field=item['code_field'], asset_code=asset['asset_code']):",
+  "                       work_item_id: str, code_field: str, asset_code: str) -> bool:",
+  "                asset_code=asset_code, cursor=cursor)",
+  "                code_field=item['code_field'], asset_code=asset['asset_code'], cursor=checkpoint['cursor'])",
+  "            and prepared.reported_values.get(reference_field) == work_item_id",
+  "            if reference == str(work_id):",
+  "        s.payload->'geometry' AS reported_position,ST_AsGeoJSON(a.geom)::json AS current_position",
+  "    async def discover_page(self, artifact, *, actor_id, work_id, reference_field, code_field, asset_code, cursor=None):",
+  "    return {**row, 'media': [dict(value) for value in media]}",
+  "def parse_page(content, *, origin, path, actor_id, work_id, reference_field, code_field, asset_code, cursor=None):"
+]

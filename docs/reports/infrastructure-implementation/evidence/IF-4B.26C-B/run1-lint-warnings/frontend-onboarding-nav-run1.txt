@@ -1,0 +1,12 @@
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+ RUN  v5.0.5 C:/Users/David/Desktop/Devop/gis/.worktrees/opsyn-infra-field-collection/.if-tools/onboarding-ui/b9c1bf6353c94067/frontend
+
+
+ Test Files  3 passed (3)
+      Tests  3 passed (3)
+   Start at  14:31:57
+   Duration  6.03s (environment 54%, setup 32%, import 8%, transform 5%, worker 1%)
+

@@ -1,0 +1,31 @@
+{
+  "database": "if_bridge_6d39db367fec4d6c",
+  "single_head": "if_collection_0003",
+  "catalog": {
+    "relrowsecurity": true,
+    "relforcerowsecurity": true,
+    "policies": [
+      {
+        "qual": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+        "check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+        "name": "tenant_isolation",
+        "cmd": "*"
+      }
+    ],
+    "app_select": true,
+    "app_insert": true,
+    "app_delete": false,
+    "app_updates": [
+      "outcome",
+      "resolved_at"
+    ],
+    "raw_any": false
+  },
+  "downgrade_empty_dropped": true,
+  "readiness_without_table": "schema_shape",
+  "readiness_at_head": "ok",
+  "nonempty_downgrade_refused": true,
+  "table_kept_after_refusal": true,
+  "head_after_refusal": "if_collection_0003",
+  "all_checks_pass": true
+}

@@ -1,0 +1,35 @@
+ Container opsyn-if-tenant-sweep-tests-run-62056a761a8e Creating 
+ Container opsyn-if-tenant-sweep-tests-run-62056a761a8e Created 
+{"mode": "sweep-fc", "database": "if_bridge_7bef99b9e0924eae", "pytest_exit": 1}
+ion_records
+  /opt/venv/lib/python3.12/site-packages/_pytest/fixtures.py:1182: PytestRemovedIn9Warning: 'test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records' requested an async fixture 'db_engine', with no plugin or hook that handled it. This is usually an error, as pytest does not natively support it. This will turn into an error in pytest 9.
+  See: https://docs.pytest.org/en/stable/deprecations.html#sync-test-depending-on-async-fixture
+    warnings.warn(
+
+::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+  /opt/venv/lib/python3.12/site-packages/_pytest/fixtures.py:1182: PytestRemovedIn9Warning: 'test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records' requested an async fixture 'db_session', with no plugin or hook that handled it. This is usually an error, as pytest does not natively support it. This will turn into an error in pytest 9.
+  See: https://docs.pytest.org/en/stable/deprecations.html#sync-test-depending-on-async-fixture
+    warnings.warn(
+
+::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+  /opt/venv/lib/python3.12/site-packages/_pytest/fixtures.py:1182: PytestRemovedIn9Warning: 'test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records' requested an async fixture 'client', with no plugin or hook that handled it. This is usually an error, as pytest does not natively support it. This will turn into an error in pytest 9.
+  See: https://docs.pytest.org/en/stable/deprecations.html#sync-test-depending-on-async-fixture
+    warnings.warn(
+
+::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+  /opt/venv/lib/python3.12/site-packages/_pytest/fixtures.py:1182: PytestRemovedIn9Warning: 'test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records' requested an async fixture 'admin_token', with no plugin or hook that handled it. This is usually an error, as pytest does not natively support it. This will turn into an error in pytest 9.
+  See: https://docs.pytest.org/en/stable/deprecations.html#sync-test-depending-on-async-fixture
+    warnings.warn(
+
+::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+  /opt/venv/lib/python3.12/site-packages/_pytest/fixtures.py:1182: PytestRemovedIn9Warning: 'test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records' requested an async fixture 'world', with no plugin or hook that handled it. This is usually an error, as pytest does not natively support it. This will turn into an error in pytest 9.
+  See: https://docs.pytest.org/en/stable/deprecations.html#sync-test-depending-on-async-fixture
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED ::test_fc_records_exist_for_tenant_a_and_the_detector_sees_them - Fail...
+FAILED ::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+======================== 2 failed, 14 warnings in 3.07s ========================
+
+

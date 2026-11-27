@@ -1,0 +1,58 @@
+{
+  "fc_inbox_tables": true,
+  "fc_inbox_policies": true,
+  "review_guard": true,
+  "raw_role_public_writes": [
+    0,
+    0
+  ],
+  "raw_role_new_table_grants": 0,
+  "fc_inbox_policy_count": 21,
+  "new_tables_forced_rls": [
+    [
+      "net_cable_ducts",
+      true,
+      true
+    ],
+    [
+      "net_capacity_claims",
+      true,
+      true
+    ],
+    [
+      "net_capacity_observations",
+      true,
+      true
+    ],
+    [
+      "net_change_items",
+      true,
+      true
+    ],
+    [
+      "net_change_sets",
+      true,
+      true
+    ],
+    [
+      "net_ducts",
+      true,
+      true
+    ],
+    [
+      "net_fiber_ends",
+      true,
+      true
+    ],
+    [
+      "net_splices",
+      true,
+      true
+    ],
+    [
+      "net_supports",
+      true,
+      true
+    ]
+  ]
+}

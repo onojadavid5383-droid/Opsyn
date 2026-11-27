@@ -1,0 +1,35 @@
+
+ RUN  v5.0.5 C:/Users/David/Desktop/Devop/gis/.worktrees/opsyn-infra-field-collection/.if-tools/collectors-ui/ae7b2d40756645ac/frontend
+
+ ❯ src/features/field-collection/CollectionAssignmentsPage.test.tsx (13 tests | 1 failed) 13419ms
+   ❯ coordinator collection assignments (13)
+     × offers directory App Users by name and ID, never an inactive one, with no manual ID entry 614ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 12 passed (13)
+   Start at  12:31:13
+   Duration  17.78s (tests 77%, environment 9%, import 7%, setup 4%, transform 3%)
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/field-collection/CollectionAssignmentsPage.test.tsx > coordinator collection assignments > offers directory App Users by name and ID, never an inactive one, with no manual ID entry
+Error: [2mexpect([22m[31melement[39m[2m).toHaveAttribute([22m[32m[32m"aria-disabled"[32m[39m[2m, [22m[32m[32m"true"[32m[39m[2m) // element.getAttribute("aria-disabled") === "true"[22m
+
+Expected the element to have attribute:
+[32m  aria-disabled="true"[39m
+Received:
+[31m  null[39m
+ ❯ src/features/field-collection/CollectionAssignmentsPage.test.tsx:177:82
+    175|     const list = within(await screen.findByRole('listbox', { name: /^C…
+    176|     expect(list.getByRole('option', { name: 'Field crew 123 (#123)' })…
+    177|     expect(list.getByRole('option', { name: 'Retired crew (#300) — ina…
+       |                                                                                  ^
+    178|     expect(screen.getByText(/not linked to staff accounts/)).toBeInThe…
+    179|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

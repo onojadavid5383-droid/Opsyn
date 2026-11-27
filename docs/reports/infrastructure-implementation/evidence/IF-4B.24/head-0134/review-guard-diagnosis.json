@@ -1,0 +1,10 @@
+{
+  "case": "ApplicationReviewJourney.test_review_and_different_forward_serialize_on_existing_design_lock",
+  "before_fix": {"runs": 3, "errors": 3, "symptom": "5 s timeout waiting for review to reach deployment._require_open"},
+  "root_cause": "Main chunk 4.4 (0130, ~13 Nov) changed deployment/submissions.accept to enter via deployment.require_any_open, which takes the design row lock first and calls _require_open only when no package is IN_PROGRESS. The test probe watched _require_open, which the normal review path no longer reaches. Present in every IF capture since 2026-11-13 19:20; the case was not in the 23B regression set. Not caused by 0131-0134.",
+  "product_lock_order_changed": false,
+  "fix": "Probe require_any_open (ignoring the forward task's own calls); added assertion that review is still pending 0.5 s after entry while forward holds its locks.",
+  "after_fix": {"runs": 3, "passed": 3, "restored_run_passed": true},
+  "lockless_negative_control": {"mutation": "in-memory require_any_open without design FOR UPDATE", "result": "test still passed",
+    "meaning": "Another lock (likely the target row FOR UPDATE in accept) also serializes review behind forward; the test proves serialization and no deadlock but cannot attribute the wait to the design lock specifically."}
+}

@@ -1,0 +1,46 @@
+name: opsyn-if-collectors-browser
+services:
+  backend:
+    image: opsyn-if-tests:pinned
+    healthcheck:
+      disable: true
+    entrypoint: [python, /if-reports/pilot/serve_collectors_browser.py]
+    working_dir: /tmp
+    environment:
+      PYTHONDONTWRITEBYTECODE: '1'
+      REDIS_URL: redis://if-redis:6379/11
+      CELERY_BROKER_URL: redis://if-redis:6379/14
+      CELERY_RESULT_BACKEND: redis://if-redis:6379/15
+      SMTP_HOST: 127.0.0.1
+      SMTP_PORT: '9'
+      SMTP_PASSWORD: ''
+      SENTRY_DSN: ''
+    volumes:
+      - type: bind
+        source: ${IF_CB_SOURCE}
+        target: /workspace-source
+        read_only: true
+      - type: bind
+        source: ${IF_CB_ROOT}
+        target: /if_work
+        read_only: true
+      - type: bind
+        source: ${IF_CB_TOOLS}
+        target: /field-tools
+        read_only: true
+      - type: bind
+        source: ${IF_CB_REPORTS}
+        target: /if-reports
+      - type: bind
+        source: ${IF_CB_PRIVATE}
+        target: /workspace-private
+    ports:
+      - 127.0.0.1:18092:8000
+    networks: [isolated, http]
+    cpus: 1.0
+    mem_limit: 1536m
+networks:
+  http: {}
+  isolated:
+    external: true
+    name: opsyn-if-application-isolated

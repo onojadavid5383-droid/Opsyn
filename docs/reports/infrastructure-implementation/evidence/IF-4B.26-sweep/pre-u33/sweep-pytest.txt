@@ -1,0 +1,1850 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-8.4.2, pluggy-1.7.0 -- /opt/venv/bin/python
+rootdir: /workspace-source
+configfile: pytest.ini
+plugins: asyncio-0.24.0, anyio-4.16.0
+asyncio: mode=Mode.AUTO, default_loop_scope=None
+collecting ... collected 4 items
+
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_admin_cannot_read_or_change_tenant_a_records PASSED [ 25%]
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_lists_show_nothing_of_tenant_a PASSED [ 50%]
+tests/integration/test_tenant_sweep_api.py::test_every_route_needs_a_token_except_the_public_ones PASSED [ 75%]
+tests/integration/test_tenant_sweep_api.py::test_the_sweep_would_see_a_leak PASSED [100%]
+
+=============================== warnings summary ===============================
+app/modules/infrastructure/router.py:69
+  /workspace-source/app/modules/infrastructure/router.py:69: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class SiteOut(BaseModel):
+
+app/modules/infrastructure/router.py:125
+  /workspace-source/app/modules/infrastructure/router.py:125: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class NodeOut(BaseModel):
+
+app/modules/infrastructure/router.py:177
+  /workspace-source/app/modules/infrastructure/router.py:177: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class RouteOut(BaseModel):
+
+app/modules/fttx_designer/router.py:73
+  /workspace-source/app/modules/fttx_designer/router.py:73: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class RunOut(BaseModel):
+
+app/modules/fttx_designer/router.py:156
+  /workspace-source/app/modules/fttx_designer/router.py:156: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class LayerOut(BaseModel):
+
+app/modules/fttx_designer/router.py:185
+  /workspace-source/app/modules/fttx_designer/router.py:185: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class ResultsOut(BaseModel):
+
+tests/integration/test_tenant_sweep_api.py: 63 warnings
+  /opt/venv/lib/python3.12/site-packages/sqlalchemy/sql/schema.py:4296: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    return util.wrap_callable(lambda ctx: fn(), fn)  # type: ignore[call-arg, no-any-return, no-untyped-call]  # noqa: E501
+
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_admin_cannot_read_or_change_tenant_a_records
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_lists_show_nothing_of_tenant_a
+tests/integration/test_tenant_sweep_api.py::test_every_route_needs_a_token_except_the_public_ones
+tests/integration/test_tenant_sweep_api.py::test_the_sweep_would_see_a_leak
+  /workspace-source/app/modules/all_modules.py:726: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    year   = datetime.datetime.utcnow().year
+
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_admin_cannot_read_or_change_tenant_a_records
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_admin_cannot_read_or_change_tenant_a_records
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_lists_show_nothing_of_tenant_a
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_lists_show_nothing_of_tenant_a
+tests/integration/test_tenant_sweep_api.py::test_every_route_needs_a_token_except_the_public_ones
+tests/integration/test_tenant_sweep_api.py::test_every_route_needs_a_token_except_the_public_ones
+tests/integration/test_tenant_sweep_api.py::test_the_sweep_would_see_a_leak
+tests/integration/test_tenant_sweep_api.py::test_the_sweep_would_see_a_leak
+  /workspace-source/app/modules/tasks/service.py:29: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    year   = datetime.datetime.utcnow().year
+
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_admin_cannot_read_or_change_tenant_a_records
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_admin_cannot_read_or_change_tenant_a_records
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_lists_show_nothing_of_tenant_a
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_lists_show_nothing_of_tenant_a
+tests/integration/test_tenant_sweep_api.py::test_every_route_needs_a_token_except_the_public_ones
+tests/integration/test_tenant_sweep_api.py::test_every_route_needs_a_token_except_the_public_ones
+tests/integration/test_tenant_sweep_api.py::test_the_sweep_would_see_a_leak
+tests/integration/test_tenant_sweep_api.py::test_the_sweep_would_see_a_leak
+  /workspace-source/app/modules/tasks/service.py:271: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now      = datetime.datetime.utcnow()
+
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_admin_cannot_read_or_change_tenant_a_records
+  /opt/venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2350: UnsupportedFieldAttributeWarning: The 'alias' attribute with value 'from' was provided to the `Field()` function, which has no effect in the context it was used. 'alias' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+    warnings.warn(
+
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_admin_cannot_read_or_change_tenant_a_records
+  /opt/venv/lib/python3.12/site-packages/pydantic/_internal/_generate_schema.py:2350: UnsupportedFieldAttributeWarning: The 'alias' attribute with value 'to' was provided to the `Field()` function, which has no effect in the context it was used. 'alias' is field-specific metadata, and can only be attached to a model field using `Annotated` metadata or by assignment. This may have happened because an `Annotated` type alias using the `type` statement was used, or if the `Field()` function was attached to a single member of a union type.
+    warnings.warn(
+
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_lists_show_nothing_of_tenant_a
+  /workspace-source/app/modules/all_modules.py:1158: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    Task.deadline < datetime.datetime.utcnow(),
+
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_lists_show_nothing_of_tenant_a
+  /workspace-source/app/modules/all_modules.py:1241: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    today_start = datetime.datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_lists_show_nothing_of_tenant_a
+  /workspace-source/app/modules/all_modules.py:1256: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    Task.deadline < datetime.datetime.utcnow(),
+
+tests/integration/test_tenant_sweep_api.py::test_tenant_b_lists_show_nothing_of_tenant_a
+  /workspace-source/app/modules/dashboard/router.py:48: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now   = datetime.datetime.utcnow()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+==================================== PASSES ====================================
+__________ test_tenant_b_admin_cannot_read_or_change_tenant_a_records __________
+---------------------------- Captured stdout setup -----------------------------
+
+🌱 Opsyn full database seed — Powered by SlimTech
+───────────────────────────────────────────────────────
+  · Dev tenant exists
+  ↳ Applying FTTx template (roles, depts, feature permissions)…
+  ✓ FTTx template applied
+  · Admin exists/updated: admin@opsyn.ng (password unchanged)
+  · User updated: manager@opsyn.ng (password unchanged)
+
+  📡 Seeding demo infrastructure…
+  ✓ Feature permissions seeded
+
+✅ Seed complete — Opsyn is ready.
+
+   Default credentials (accounts created by this run; existing accounts keep their password):
+   Admin:   admin@opsyn.ng   / opsyn_admin_2026
+   Manager: manager@opsyn.ng / opsyn_manager_2026
+
+   Frontend: http://localhost:5173
+   API docs: http://localhost:8000/api/docs
+
+2026-11-18 13:24:51 [warning  ] slow_request                   duration_ms=1328.43 method=POST path=/api/v1/auth/login
+2026-11-18 13:24:52 [warning  ] slow_request                   duration_ms=1424.97 method=POST path=/api/v1/network/assets
+2026-11-18 13:24:52 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/assets status=201
+2026-11-18 13:24:52 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/assets status=201
+2026-11-18 13:24:53 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/cables status=201
+2026-11-18 13:24:53 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/projects status=201
+2026-11-18 13:24:53 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/projects/0528d694-7154-4781-a72e-28e06a6a68cd/designs status=201
+2026-11-18 13:24:53 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/tasks status=201
+2026-11-18 13:24:54 [warning  ] slow_request                   duration_ms=967.01 method=POST path=/api/v1/network/change-sets
+2026-11-18 13:24:54 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/change-sets status=201
+2026-11-18 13:24:55 [warning  ] slow_request                   duration_ms=798.33 method=GET path=/api/v1/network/assets/e97e3a43-c2f4-46af-a463-453ef2e49b04/ports
+2026-11-18 13:24:56 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/tasks status=201
+2026-11-18 13:24:59 [warning  ] slow_request                   duration_ms=2116.86 method=POST path=/api/v1/auth/login
+_________________ test_tenant_b_lists_show_nothing_of_tenant_a _________________
+---------------------------- Captured stdout setup -----------------------------
+2026-11-18 13:25:08 [warning  ] slow_request                   duration_ms=902.9 method=POST path=/api/v1/auth/login
+2026-11-18 13:25:08 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/assets status=201
+2026-11-18 13:25:08 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/assets status=201
+2026-11-18 13:25:09 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/cables status=201
+2026-11-18 13:25:09 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/projects status=201
+2026-11-18 13:25:09 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/projects/6830b232-e95f-46ff-8eab-5b3d78637422/designs status=201
+2026-11-18 13:25:09 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/tasks status=201
+2026-11-18 13:25:10 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/change-sets status=201
+2026-11-18 13:25:10 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/tasks status=201
+2026-11-18 13:25:12 [warning  ] slow_request                   duration_ms=625.12 method=POST path=/api/v1/auth/login
+------------------------------ Captured log call -------------------------------
+ERROR    opsyn.security:export_security.py:208 export.audit_write_failed
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 605, in _prepare_and_execute
+    self._rows = deque(await prepared_stmt.fetch(*parameters))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 176, in fetch
+    data = await self.__bind_execute(args, 0, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 241, in __bind_execute
+    data, status, _ = await self.__do_execute(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 230, in __do_execute
+    return await executor(protocol)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "asyncpg/protocol/protocol.pyx", line 207, in bind_execute
+asyncpg.exceptions.ForeignKeyViolationError: insert or update on table "audit_logs" violates foreign key constraint "audit_logs_actor_id_fkey"
+DETAIL:  Key (actor_id)=(1675187e-543a-4bca-85af-fcbe884cbf21) is not present in table "users".
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 656, in execute
+    await_(self._prepare_and_execute(operation, parameters))
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 618, in _prepare_and_execute
+    self._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 568, in _handle_exception
+    self._adapt_connection._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 847, in _handle_exception
+    super()._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/connectors/asyncio.py", line 412, in _handle_exception
+    self._handle_exception_no_connection(self.dbapi, error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 840, in _handle_exception_no_connection
+    raise translated_error from error
+sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.ForeignKeyViolationError: insert or update on table "audit_logs" violates foreign key constraint "audit_logs_actor_id_fkey"
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/workspace-source/app/core/export_security.py", line 206, in record_export_event
+    await db.commit()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py", line 1308, in commit
+    await greenlet_spawn(self.sync_session.commit)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 212, in greenlet_spawn
+    result = context.switch(value)
+             ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2095, in commit
+    trans.commit(_to_root=True)
+  File "<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction.commit>", line 2, in commit
+    return target(fn, self, _to_root=_to_root)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 1330, in commit
+    self._prepare_impl()
+  File "<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction._prepare_impl>", line 2, in _prepare_impl
+    return target(fn, self)
+           ^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 1304, in _prepare_impl
+    self.session.flush()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4543, in flush
+    self._flush(objects)
+  File "<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>", line 2, in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/deprecations.py", line 281, in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4686, in _flush
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/langhelpers.py", line 166, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4647, in _flush
+    flush_context.execute()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py", line 467, in execute
+    rec.execute(self)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py", line 643, in execute
+    util.preloaded.orm_persistence._save_obj(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py", line 92, in _save_obj
+    _emit_insert_statements(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py", line 1237, in _emit_insert_statements
+    result = connection.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1463, in execute
+    return meth(
+           ^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 533, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1683, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1837, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1977, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2347, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 656, in execute
+    await_(self._prepare_and_execute(operation, parameters))
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 618, in _prepare_and_execute
+    self._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 568, in _handle_exception
+    self._adapt_connection._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 847, in _handle_exception
+    super()._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/connectors/asyncio.py", line 412, in _handle_exception
+    self._handle_exception_no_connection(self.dbapi, error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 840, in _handle_exception_no_connection
+    raise translated_error from error
+sqlalchemy.exc.IntegrityError: (sqlalchemy.dialects.postgresql.asyncpg.ForeignKeyViolationError) insert or update on table "audit_logs" violates foreign key constraint "audit_logs_actor_id_fkey"
+[SQL: INSERT INTO audit_logs (id, tenant_id, actor_id, action, target_type, target_id, after_state, ip_address, user_agent, request_id, role_level, endpoint, filters, columns, row_count, status, created_at) VALUES ($1::UUID, $2::UUID, $3::UUID, $4::VARCHAR, $5::VARCHAR, $6::UUID, $7::JSONB, $8::VARCHAR, $9::VARCHAR, $10::VARCHAR, $11::INTEGER, $12::VARCHAR, $13::JSONB, $14::JSONB, $15::INTEGER, $16::VARCHAR, $17::TIMESTAMP WITHOUT TIME ZONE)]
+[parameters: (UUID('44188c3e-c77e-45e7-b8f6-239ee80f96f9'), UUID('3a542484-8339-4579-b4e9-f5c09af1201c'), UUID('1675187e-543a-4bca-85af-fcbe884cbf21'), 'export.failed', 'form-builder', None, '{"response_code": 422}', '127.0.0.1', 'python-httpx/0.27.2', '07415bf7-a07d-48d2-8d30-c05989e1bc10', 5, '/api/v1/form-builder/submissions/export', '{}', '[]', 0, 'failed', datetime.datetime(2026, 11, 18, 13, 25, 15, 548532))]
+(Background on this error at: https://sqlalche.me/e/21/gkpj)
+____________ test_every_route_needs_a_token_except_the_public_ones _____________
+---------------------------- Captured stdout setup -----------------------------
+2026-11-18 13:25:21 [warning  ] slow_request                   duration_ms=817.12 method=POST path=/api/v1/auth/login
+2026-11-18 13:25:21 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/assets status=201
+2026-11-18 13:25:21 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/assets status=201
+2026-11-18 13:25:22 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/cables status=201
+2026-11-18 13:25:22 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/projects status=201
+2026-11-18 13:25:22 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/projects/32974526-b83b-4a60-9c60-f3951653cbb0/designs status=201
+2026-11-18 13:25:22 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/tasks status=201
+2026-11-18 13:25:22 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/change-sets status=201
+2026-11-18 13:25:23 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/tasks status=201
+2026-11-18 13:25:24 [warning  ] slow_request                   duration_ms=630.88 method=POST path=/api/v1/auth/login
+------------------------------ Captured log setup ------------------------------
+ERROR    sqlalchemy.pool.impl.AsyncAdaptedQueuePool:base.py:374 Exception closing connection <AdaptedConnection <asyncpg.connection.Connection object at 0x757412130d70>>
+RuntimeError: Task <Task pending name='Task-974' coro=<_wrap_asyncgen_fixture.<locals>._asyncgen_fixture_wrapper.<locals>.setup() running at /opt/venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:325> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181]> got Future <Future pending cb=[Protocol._on_waiter_completed()]> attached to a different loop
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/pool/base.py", line 372, in _close_connection
+    self._dialect.do_close(connection)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 960, in do_close
+    dbapi_connection.close()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 931, in close
+    await_(self._connection.close())
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 1467, in close
+    await self._protocol.close(timeout)
+  File "asyncpg/protocol/protocol.pyx", line 649, in close
+  File "/usr/local/lib/python3.12/asyncio/selector_events.py", line 836, in abort
+    self._force_close(None)
+  File "/usr/local/lib/python3.12/asyncio/selector_events.py", line 906, in _force_close
+    self._loop.call_soon(self._call_connection_lost, exc)
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 799, in call_soon
+    self._check_closed()
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 545, in _check_closed
+    raise RuntimeError('Event loop is closed')
+RuntimeError: Event loop is closed
+------------------------------ Captured log call -------------------------------
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+ERROR    opsyn.security:export_security.py:208 export.audit_write_failed
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 605, in _prepare_and_execute
+    self._rows = deque(await prepared_stmt.fetch(*parameters))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 176, in fetch
+    data = await self.__bind_execute(args, 0, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 241, in __bind_execute
+    data, status, _ = await self.__do_execute(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 230, in __do_execute
+    return await executor(protocol)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "asyncpg/protocol/protocol.pyx", line 207, in bind_execute
+asyncpg.exceptions.NotNullViolationError: null value in column "tenant_id" of relation "audit_logs" violates not-null constraint
+DETAIL:  Failing row contains (f7129b8f-1ca3-4578-9c4a-fb957827e600, null, export.denied, infrastructure, null, null, {"response_code": 401}, 127.0.0.1, python-httpx/0.27.2, 2026-11-18 13:25:25.313107+00, null, a32cdd37-4881-4078-a10d-3604b337253f, null, /api/v1/infrastructure/upload-types/dc984758-b0af-49cc-8885-7eb0..., {}, [], 0, denied).
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 656, in execute
+    await_(self._prepare_and_execute(operation, parameters))
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 618, in _prepare_and_execute
+    self._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 568, in _handle_exception
+    self._adapt_connection._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 847, in _handle_exception
+    super()._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/connectors/asyncio.py", line 412, in _handle_exception
+    self._handle_exception_no_connection(self.dbapi, error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 840, in _handle_exception_no_connection
+    raise translated_error from error
+sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.NotNullViolationError: null value in column "tenant_id" of relation "audit_logs" violates not-null constraint
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/workspace-source/app/core/export_security.py", line 206, in record_export_event
+    await db.commit()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py", line 1308, in commit
+    await greenlet_spawn(self.sync_session.commit)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 212, in greenlet_spawn
+    result = context.switch(value)
+             ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2095, in commit
+    trans.commit(_to_root=True)
+  File "<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction.commit>", line 2, in commit
+    return target(fn, self, _to_root=_to_root)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 1330, in commit
+    self._prepare_impl()
+  File "<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction._prepare_impl>", line 2, in _prepare_impl
+    return target(fn, self)
+           ^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 1304, in _prepare_impl
+    self.session.flush()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4543, in flush
+    self._flush(objects)
+  File "<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>", line 2, in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/deprecations.py", line 281, in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4686, in _flush
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/langhelpers.py", line 166, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4647, in _flush
+    flush_context.execute()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py", line 467, in execute
+    rec.execute(self)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py", line 643, in execute
+    util.preloaded.orm_persistence._save_obj(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py", line 92, in _save_obj
+    _emit_insert_statements(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py", line 1237, in _emit_insert_statements
+    result = connection.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1463, in execute
+    return meth(
+           ^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 533, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1683, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1837, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1977, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2347, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 656, in execute
+    await_(self._prepare_and_execute(operation, parameters))
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 618, in _prepare_and_execute
+    self._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 568, in _handle_exception
+    self._adapt_connection._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 847, in _handle_exception
+    super()._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/connectors/asyncio.py", line 412, in _handle_exception
+    self._handle_exception_no_connection(self.dbapi, error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 840, in _handle_exception_no_connection
+    raise translated_error from error
+sqlalchemy.exc.IntegrityError: (sqlalchemy.dialects.postgresql.asyncpg.NotNullViolationError) null value in column "tenant_id" of relation "audit_logs" violates not-null constraint
+[SQL: INSERT INTO audit_logs (id, tenant_id, actor_id, action, target_type, target_id, after_state, ip_address, user_agent, request_id, role_level, endpoint, filters, columns, row_count, status, created_at) VALUES ($1::UUID, $2::UUID, $3::UUID, $4::VARCHAR, $5::VARCHAR, $6::UUID, $7::JSONB, $8::VARCHAR, $9::VARCHAR, $10::VARCHAR, $11::INTEGER, $12::VARCHAR, $13::JSONB, $14::JSONB, $15::INTEGER, $16::VARCHAR, $17::TIMESTAMP WITHOUT TIME ZONE)]
+[parameters: (UUID('f7129b8f-1ca3-4578-9c4a-fb957827e600'), None, None, 'export.denied', 'infrastructure', None, '{"response_code": 401}', '127.0.0.1', 'python-httpx/0.27.2', 'a32cdd37-4881-4078-a10d-3604b337253f', None, '/api/v1/infrastructure/upload-types/dc984758-b0af-49cc-8885-7eb0f1620ee1/template', '{}', '[]', 0, 'denied', datetime.datetime(2026, 11, 18, 13, 25, 25, 313107))]
+(Background on this error at: https://sqlalche.me/e/21/gkpj)
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+ERROR    opsyn.security:export_security.py:208 export.audit_write_failed
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 605, in _prepare_and_execute
+    self._rows = deque(await prepared_stmt.fetch(*parameters))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 176, in fetch
+    data = await self.__bind_execute(args, 0, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 241, in __bind_execute
+    data, status, _ = await self.__do_execute(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 230, in __do_execute
+    return await executor(protocol)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "asyncpg/protocol/protocol.pyx", line 207, in bind_execute
+asyncpg.exceptions.NotNullViolationError: null value in column "tenant_id" of relation "audit_logs" violates not-null constraint
+DETAIL:  Failing row contains (7820c98d-9601-424b-8662-3167b5fb3d72, null, export.denied, infrastructure, null, null, {"response_code": 401}, 127.0.0.1, python-httpx/0.27.2, 2026-11-18 13:25:25.384231+00, null, 16497518-198f-435e-81d8-ab19bc3de671, null, /api/v1/infrastructure/upload/5b4d303a-b3c9-43c7-8d83-2dba0fcdfe..., {}, [], 0, denied).
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 656, in execute
+    await_(self._prepare_and_execute(operation, parameters))
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 618, in _prepare_and_execute
+    self._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 568, in _handle_exception
+    self._adapt_connection._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 847, in _handle_exception
+    super()._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/connectors/asyncio.py", line 412, in _handle_exception
+    self._handle_exception_no_connection(self.dbapi, error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 840, in _handle_exception_no_connection
+    raise translated_error from error
+sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.NotNullViolationError: null value in column "tenant_id" of relation "audit_logs" violates not-null constraint
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/workspace-source/app/core/export_security.py", line 206, in record_export_event
+    await db.commit()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py", line 1308, in commit
+    await greenlet_spawn(self.sync_session.commit)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 212, in greenlet_spawn
+    result = context.switch(value)
+             ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2095, in commit
+    trans.commit(_to_root=True)
+  File "<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction.commit>", line 2, in commit
+    return target(fn, self, _to_root=_to_root)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 1330, in commit
+    self._prepare_impl()
+  File "<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction._prepare_impl>", line 2, in _prepare_impl
+    return target(fn, self)
+           ^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 1304, in _prepare_impl
+    self.session.flush()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4543, in flush
+    self._flush(objects)
+  File "<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>", line 2, in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/deprecations.py", line 281, in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4686, in _flush
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/langhelpers.py", line 166, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4647, in _flush
+    flush_context.execute()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py", line 467, in execute
+    rec.execute(self)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py", line 643, in execute
+    util.preloaded.orm_persistence._save_obj(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py", line 92, in _save_obj
+    _emit_insert_statements(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py", line 1237, in _emit_insert_statements
+    result = connection.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1463, in execute
+    return meth(
+           ^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 533, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1683, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1837, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1977, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2347, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 656, in execute
+    await_(self._prepare_and_execute(operation, parameters))
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 618, in _prepare_and_execute
+    self._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 568, in _handle_exception
+    self._adapt_connection._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 847, in _handle_exception
+    super()._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/connectors/asyncio.py", line 412, in _handle_exception
+    self._handle_exception_no_connection(self.dbapi, error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 840, in _handle_exception_no_connection
+    raise translated_error from error
+sqlalchemy.exc.IntegrityError: (sqlalchemy.dialects.postgresql.asyncpg.NotNullViolationError) null value in column "tenant_id" of relation "audit_logs" violates not-null constraint
+[SQL: INSERT INTO audit_logs (id, tenant_id, actor_id, action, target_type, target_id, after_state, ip_address, user_agent, request_id, role_level, endpoint, filters, columns, row_count, status, created_at) VALUES ($1::UUID, $2::UUID, $3::UUID, $4::VARCHAR, $5::VARCHAR, $6::UUID, $7::JSONB, $8::VARCHAR, $9::VARCHAR, $10::VARCHAR, $11::INTEGER, $12::VARCHAR, $13::JSONB, $14::JSONB, $15::INTEGER, $16::VARCHAR, $17::TIMESTAMP WITHOUT TIME ZONE)]
+[parameters: (UUID('7820c98d-9601-424b-8662-3167b5fb3d72'), None, None, 'export.denied', 'infrastructure', None, '{"response_code": 401}', '127.0.0.1', 'python-httpx/0.27.2', '16497518-198f-435e-81d8-ab19bc3de671', None, '/api/v1/infrastructure/upload/5b4d303a-b3c9-43c7-8d83-2dba0fcdfe33/error-report', '{}', '[]', 0, 'denied', datetime.datetime(2026, 11, 18, 13, 25, 25, 384231))]
+(Background on this error at: https://sqlalche.me/e/21/gkpj)
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+ERROR    opsyn.security:export_security.py:208 export.audit_write_failed
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 605, in _prepare_and_execute
+    self._rows = deque(await prepared_stmt.fetch(*parameters))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 176, in fetch
+    data = await self.__bind_execute(args, 0, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 241, in __bind_execute
+    data, status, _ = await self.__do_execute(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 230, in __do_execute
+    return await executor(protocol)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "asyncpg/protocol/protocol.pyx", line 207, in bind_execute
+asyncpg.exceptions.NotNullViolationError: null value in column "tenant_id" of relation "audit_logs" violates not-null constraint
+DETAIL:  Failing row contains (c8c96715-2550-47c1-8593-80b17a3432a0, null, export.denied, form-builder, null, null, {"response_code": 401}, 127.0.0.1, python-httpx/0.27.2, 2026-11-18 13:25:26.358544+00, null, 2b63dd07-7181-4685-a19f-f3615677fefb, null, /api/v1/form-builder/submissions/export, {}, [], 0, denied).
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 656, in execute
+    await_(self._prepare_and_execute(operation, parameters))
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 618, in _prepare_and_execute
+    self._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 568, in _handle_exception
+    self._adapt_connection._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 847, in _handle_exception
+    super()._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/connectors/asyncio.py", line 412, in _handle_exception
+    self._handle_exception_no_connection(self.dbapi, error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 840, in _handle_exception_no_connection
+    raise translated_error from error
+sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.NotNullViolationError: null value in column "tenant_id" of relation "audit_logs" violates not-null constraint
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/workspace-source/app/core/export_security.py", line 206, in record_export_event
+    await db.commit()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py", line 1308, in commit
+    await greenlet_spawn(self.sync_session.commit)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 212, in greenlet_spawn
+    result = context.switch(value)
+             ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2095, in commit
+    trans.commit(_to_root=True)
+  File "<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction.commit>", line 2, in commit
+    return target(fn, self, _to_root=_to_root)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 1330, in commit
+    self._prepare_impl()
+  File "<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction._prepare_impl>", line 2, in _prepare_impl
+    return target(fn, self)
+           ^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 1304, in _prepare_impl
+    self.session.flush()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4543, in flush
+    self._flush(objects)
+  File "<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>", line 2, in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/deprecations.py", line 281, in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4686, in _flush
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/langhelpers.py", line 166, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4647, in _flush
+    flush_context.execute()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py", line 467, in execute
+    rec.execute(self)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py", line 643, in execute
+    util.preloaded.orm_persistence._save_obj(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py", line 92, in _save_obj
+    _emit_insert_statements(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py", line 1237, in _emit_insert_statements
+    result = connection.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1463, in execute
+    return meth(
+           ^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 533, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1683, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1837, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1977, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2347, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 656, in execute
+    await_(self._prepare_and_execute(operation, parameters))
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 618, in _prepare_and_execute
+    self._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 568, in _handle_exception
+    self._adapt_connection._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 847, in _handle_exception
+    super()._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/connectors/asyncio.py", line 412, in _handle_exception
+    self._handle_exception_no_connection(self.dbapi, error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 840, in _handle_exception_no_connection
+    raise translated_error from error
+sqlalchemy.exc.IntegrityError: (sqlalchemy.dialects.postgresql.asyncpg.NotNullViolationError) null value in column "tenant_id" of relation "audit_logs" violates not-null constraint
+[SQL: INSERT INTO audit_logs (id, tenant_id, actor_id, action, target_type, target_id, after_state, ip_address, user_agent, request_id, role_level, endpoint, filters, columns, row_count, status, created_at) VALUES ($1::UUID, $2::UUID, $3::UUID, $4::VARCHAR, $5::VARCHAR, $6::UUID, $7::JSONB, $8::VARCHAR, $9::VARCHAR, $10::VARCHAR, $11::INTEGER, $12::VARCHAR, $13::JSONB, $14::JSONB, $15::INTEGER, $16::VARCHAR, $17::TIMESTAMP WITHOUT TIME ZONE)]
+[parameters: (UUID('c8c96715-2550-47c1-8593-80b17a3432a0'), None, None, 'export.denied', 'form-builder', None, '{"response_code": 401}', '127.0.0.1', 'python-httpx/0.27.2', '2b63dd07-7181-4685-a19f-f3615677fefb', None, '/api/v1/form-builder/submissions/export', '{}', '[]', 0, 'denied', datetime.datetime(2026, 11, 18, 13, 25, 26, 358544))]
+(Background on this error at: https://sqlalche.me/e/21/gkpj)
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+ERROR    opsyn.security:export_security.py:208 export.audit_write_failed
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 605, in _prepare_and_execute
+    self._rows = deque(await prepared_stmt.fetch(*parameters))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 176, in fetch
+    data = await self.__bind_execute(args, 0, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 241, in __bind_execute
+    data, status, _ = await self.__do_execute(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 230, in __do_execute
+    return await executor(protocol)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "asyncpg/protocol/protocol.pyx", line 207, in bind_execute
+asyncpg.exceptions.NotNullViolationError: null value in column "tenant_id" of relation "audit_logs" violates not-null constraint
+DETAIL:  Failing row contains (701f48e8-ab27-4fd4-a435-c4a439e1e08c, null, export.denied, form-builder, null, null, {"response_code": 401}, 127.0.0.1, python-httpx/0.27.2, 2026-11-18 13:25:26.397884+00, null, 900e0373-9d61-4355-9ee9-87fcd9368a7b, null, /api/v1/form-builder/submissions/5b39dee8-ba01-463c-aa5b-c3968fe..., {}, [], 0, denied).
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 656, in execute
+    await_(self._prepare_and_execute(operation, parameters))
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 618, in _prepare_and_execute
+    self._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 568, in _handle_exception
+    self._adapt_connection._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 847, in _handle_exception
+    super()._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/connectors/asyncio.py", line 412, in _handle_exception
+    self._handle_exception_no_connection(self.dbapi, error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 840, in _handle_exception_no_connection
+    raise translated_error from error
+sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.NotNullViolationError: null value in column "tenant_id" of relation "audit_logs" violates not-null constraint
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/workspace-source/app/core/export_security.py", line 206, in record_export_event
+    await db.commit()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py", line 1308, in commit
+    await greenlet_spawn(self.sync_session.commit)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 212, in greenlet_spawn
+    result = context.switch(value)
+             ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2095, in commit
+    trans.commit(_to_root=True)
+  File "<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction.commit>", line 2, in commit
+    return target(fn, self, _to_root=_to_root)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 1330, in commit
+    self._prepare_impl()
+  File "<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction._prepare_impl>", line 2, in _prepare_impl
+    return target(fn, self)
+           ^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 1304, in _prepare_impl
+    self.session.flush()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4543, in flush
+    self._flush(objects)
+  File "<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>", line 2, in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/deprecations.py", line 281, in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4686, in _flush
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/langhelpers.py", line 166, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4647, in _flush
+    flush_context.execute()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py", line 467, in execute
+    rec.execute(self)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py", line 643, in execute
+    util.preloaded.orm_persistence._save_obj(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py", line 92, in _save_obj
+    _emit_insert_statements(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py", line 1237, in _emit_insert_statements
+    result = connection.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1463, in execute
+    return meth(
+           ^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 533, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1683, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1837, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1977, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2347, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 656, in execute
+    await_(self._prepare_and_execute(operation, parameters))
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 618, in _prepare_and_execute
+    self._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 568, in _handle_exception
+    self._adapt_connection._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 847, in _handle_exception
+    super()._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/connectors/asyncio.py", line 412, in _handle_exception
+    self._handle_exception_no_connection(self.dbapi, error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 840, in _handle_exception_no_connection
+    raise translated_error from error
+sqlalchemy.exc.IntegrityError: (sqlalchemy.dialects.postgresql.asyncpg.NotNullViolationError) null value in column "tenant_id" of relation "audit_logs" violates not-null constraint
+[SQL: INSERT INTO audit_logs (id, tenant_id, actor_id, action, target_type, target_id, after_state, ip_address, user_agent, request_id, role_level, endpoint, filters, columns, row_count, status, created_at) VALUES ($1::UUID, $2::UUID, $3::UUID, $4::VARCHAR, $5::VARCHAR, $6::UUID, $7::JSONB, $8::VARCHAR, $9::VARCHAR, $10::VARCHAR, $11::INTEGER, $12::VARCHAR, $13::JSONB, $14::JSONB, $15::INTEGER, $16::VARCHAR, $17::TIMESTAMP WITHOUT TIME ZONE)]
+[parameters: (UUID('701f48e8-ab27-4fd4-a435-c4a439e1e08c'), None, None, 'export.denied', 'form-builder', None, '{"response_code": 401}', '127.0.0.1', 'python-httpx/0.27.2', '900e0373-9d61-4355-9ee9-87fcd9368a7b', None, '/api/v1/form-builder/submissions/5b39dee8-ba01-463c-aa5b-c3968fee68c7/export', '{}', '[]', 0, 'denied', datetime.datetime(2026, 11, 18, 13, 25, 26, 397884))]
+(Background on this error at: https://sqlalche.me/e/21/gkpj)
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+ERROR    opsyn.security:export_security.py:208 export.audit_write_failed
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 605, in _prepare_and_execute
+    self._rows = deque(await prepared_stmt.fetch(*parameters))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 176, in fetch
+    data = await self.__bind_execute(args, 0, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 241, in __bind_execute
+    data, status, _ = await self.__do_execute(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 230, in __do_execute
+    return await executor(protocol)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "asyncpg/protocol/protocol.pyx", line 207, in bind_execute
+asyncpg.exceptions.NotNullViolationError: null value in column "tenant_id" of relation "audit_logs" violates not-null constraint
+DETAIL:  Failing row contains (4121cca8-7b91-4e49-a3ee-0378b7f464be, null, export.denied, audit-logs, null, null, {"response_code": 401}, 127.0.0.1, python-httpx/0.27.2, 2026-11-18 13:25:26.864838+00, null, df47e8dc-7b84-431c-894f-ef3cc11ca6bd, null, /api/v1/audit-logs/export, {}, [], 0, denied).
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 656, in execute
+    await_(self._prepare_and_execute(operation, parameters))
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 618, in _prepare_and_execute
+    self._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 568, in _handle_exception
+    self._adapt_connection._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 847, in _handle_exception
+    super()._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/connectors/asyncio.py", line 412, in _handle_exception
+    self._handle_exception_no_connection(self.dbapi, error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 840, in _handle_exception_no_connection
+    raise translated_error from error
+sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.NotNullViolationError: null value in column "tenant_id" of relation "audit_logs" violates not-null constraint
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/workspace-source/app/core/export_security.py", line 206, in record_export_event
+    await db.commit()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py", line 1308, in commit
+    await greenlet_spawn(self.sync_session.commit)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 212, in greenlet_spawn
+    result = context.switch(value)
+             ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2095, in commit
+    trans.commit(_to_root=True)
+  File "<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction.commit>", line 2, in commit
+    return target(fn, self, _to_root=_to_root)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 1330, in commit
+    self._prepare_impl()
+  File "<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction._prepare_impl>", line 2, in _prepare_impl
+    return target(fn, self)
+           ^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 1304, in _prepare_impl
+    self.session.flush()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4543, in flush
+    self._flush(objects)
+  File "<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>", line 2, in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/deprecations.py", line 281, in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4686, in _flush
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/langhelpers.py", line 166, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4647, in _flush
+    flush_context.execute()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py", line 467, in execute
+    rec.execute(self)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py", line 643, in execute
+    util.preloaded.orm_persistence._save_obj(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py", line 92, in _save_obj
+    _emit_insert_statements(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py", line 1237, in _emit_insert_statements
+    result = connection.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1463, in execute
+    return meth(
+           ^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 533, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1683, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1837, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1977, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2347, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 656, in execute
+    await_(self._prepare_and_execute(operation, parameters))
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 618, in _prepare_and_execute
+    self._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 568, in _handle_exception
+    self._adapt_connection._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 847, in _handle_exception
+    super()._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/connectors/asyncio.py", line 412, in _handle_exception
+    self._handle_exception_no_connection(self.dbapi, error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 840, in _handle_exception_no_connection
+    raise translated_error from error
+sqlalchemy.exc.IntegrityError: (sqlalchemy.dialects.postgresql.asyncpg.NotNullViolationError) null value in column "tenant_id" of relation "audit_logs" violates not-null constraint
+[SQL: INSERT INTO audit_logs (id, tenant_id, actor_id, action, target_type, target_id, after_state, ip_address, user_agent, request_id, role_level, endpoint, filters, columns, row_count, status, created_at) VALUES ($1::UUID, $2::UUID, $3::UUID, $4::VARCHAR, $5::VARCHAR, $6::UUID, $7::JSONB, $8::VARCHAR, $9::VARCHAR, $10::VARCHAR, $11::INTEGER, $12::VARCHAR, $13::JSONB, $14::JSONB, $15::INTEGER, $16::VARCHAR, $17::TIMESTAMP WITHOUT TIME ZONE)]
+[parameters: (UUID('4121cca8-7b91-4e49-a3ee-0378b7f464be'), None, None, 'export.denied', 'audit-logs', None, '{"response_code": 401}', '127.0.0.1', 'python-httpx/0.27.2', 'df47e8dc-7b84-431c-894f-ef3cc11ca6bd', None, '/api/v1/audit-logs/export', '{}', '[]', 0, 'denied', datetime.datetime(2026, 11, 18, 13, 25, 26, 864838))]
+(Background on this error at: https://sqlalche.me/e/21/gkpj)
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+ERROR    opsyn.security:export_security.py:208 export.audit_write_failed
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 605, in _prepare_and_execute
+    self._rows = deque(await prepared_stmt.fetch(*parameters))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 176, in fetch
+    data = await self.__bind_execute(args, 0, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 241, in __bind_execute
+    data, status, _ = await self.__do_execute(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 230, in __do_execute
+    return await executor(protocol)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "asyncpg/protocol/protocol.pyx", line 207, in bind_execute
+asyncpg.exceptions.NotNullViolationError: null value in column "tenant_id" of relation "audit_logs" violates not-null constraint
+DETAIL:  Failing row contains (a22a6c1c-d560-497e-8428-08ac0736b55d, null, export.denied, reports, null, null, {"response_code": 401}, 127.0.0.1, python-httpx/0.27.2, 2026-11-18 13:25:26.912723+00, null, 6671b268-f031-4159-a91a-dfdf46159b6c, null, /api/v1/reports/export/csv, {}, [], 0, denied).
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 656, in execute
+    await_(self._prepare_and_execute(operation, parameters))
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 618, in _prepare_and_execute
+    self._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 568, in _handle_exception
+    self._adapt_connection._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 847, in _handle_exception
+    super()._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/connectors/asyncio.py", line 412, in _handle_exception
+    self._handle_exception_no_connection(self.dbapi, error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 840, in _handle_exception_no_connection
+    raise translated_error from error
+sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.NotNullViolationError: null value in column "tenant_id" of relation "audit_logs" violates not-null constraint
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/workspace-source/app/core/export_security.py", line 206, in record_export_event
+    await db.commit()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py", line 1308, in commit
+    await greenlet_spawn(self.sync_session.commit)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 212, in greenlet_spawn
+    result = context.switch(value)
+             ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2095, in commit
+    trans.commit(_to_root=True)
+  File "<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction.commit>", line 2, in commit
+    return target(fn, self, _to_root=_to_root)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 1330, in commit
+    self._prepare_impl()
+  File "<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction._prepare_impl>", line 2, in _prepare_impl
+    return target(fn, self)
+           ^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 1304, in _prepare_impl
+    self.session.flush()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4543, in flush
+    self._flush(objects)
+  File "<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>", line 2, in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/deprecations.py", line 281, in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4686, in _flush
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/langhelpers.py", line 166, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4647, in _flush
+    flush_context.execute()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py", line 467, in execute
+    rec.execute(self)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py", line 643, in execute
+    util.preloaded.orm_persistence._save_obj(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py", line 92, in _save_obj
+    _emit_insert_statements(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py", line 1237, in _emit_insert_statements
+    result = connection.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1463, in execute
+    return meth(
+           ^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 533, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1683, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1837, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1977, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2347, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 656, in execute
+    await_(self._prepare_and_execute(operation, parameters))
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 618, in _prepare_and_execute
+    self._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 568, in _handle_exception
+    self._adapt_connection._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 847, in _handle_exception
+    super()._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/connectors/asyncio.py", line 412, in _handle_exception
+    self._handle_exception_no_connection(self.dbapi, error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 840, in _handle_exception_no_connection
+    raise translated_error from error
+sqlalchemy.exc.IntegrityError: (sqlalchemy.dialects.postgresql.asyncpg.NotNullViolationError) null value in column "tenant_id" of relation "audit_logs" violates not-null constraint
+[SQL: INSERT INTO audit_logs (id, tenant_id, actor_id, action, target_type, target_id, after_state, ip_address, user_agent, request_id, role_level, endpoint, filters, columns, row_count, status, created_at) VALUES ($1::UUID, $2::UUID, $3::UUID, $4::VARCHAR, $5::VARCHAR, $6::UUID, $7::JSONB, $8::VARCHAR, $9::VARCHAR, $10::VARCHAR, $11::INTEGER, $12::VARCHAR, $13::JSONB, $14::JSONB, $15::INTEGER, $16::VARCHAR, $17::TIMESTAMP WITHOUT TIME ZONE)]
+[parameters: (UUID('a22a6c1c-d560-497e-8428-08ac0736b55d'), None, None, 'export.denied', 'reports', None, '{"response_code": 401}', '127.0.0.1', 'python-httpx/0.27.2', '6671b268-f031-4159-a91a-dfdf46159b6c', None, '/api/v1/reports/export/csv', '{}', '[]', 0, 'denied', datetime.datetime(2026, 11, 18, 13, 25, 26, 912723))]
+(Background on this error at: https://sqlalche.me/e/21/gkpj)
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+ERROR    opsyn.security:export_security.py:208 export.audit_write_failed
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 605, in _prepare_and_execute
+    self._rows = deque(await prepared_stmt.fetch(*parameters))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 176, in fetch
+    data = await self.__bind_execute(args, 0, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 241, in __bind_execute
+    data, status, _ = await self.__do_execute(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/prepared_stmt.py", line 230, in __do_execute
+    return await executor(protocol)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "asyncpg/protocol/protocol.pyx", line 207, in bind_execute
+asyncpg.exceptions.NotNullViolationError: null value in column "tenant_id" of relation "audit_logs" violates not-null constraint
+DETAIL:  Failing row contains (23bf973e-0d50-417f-91ed-6b28d08aa23a, null, export.denied, customers, null, null, {"response_code": 401}, 127.0.0.1, python-httpx/0.27.2, 2026-11-18 13:25:27.376429+00, null, 1f468193-8860-4a9f-84dd-2aa874227b68, null, /api/v1/customers/export, {}, [], 0, denied).
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 656, in execute
+    await_(self._prepare_and_execute(operation, parameters))
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 618, in _prepare_and_execute
+    self._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 568, in _handle_exception
+    self._adapt_connection._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 847, in _handle_exception
+    super()._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/connectors/asyncio.py", line 412, in _handle_exception
+    self._handle_exception_no_connection(self.dbapi, error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 840, in _handle_exception_no_connection
+    raise translated_error from error
+sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.NotNullViolationError: null value in column "tenant_id" of relation "audit_logs" violates not-null constraint
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/workspace-source/app/core/export_security.py", line 206, in record_export_event
+    await db.commit()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py", line 1308, in commit
+    await greenlet_spawn(self.sync_session.commit)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 212, in greenlet_spawn
+    result = context.switch(value)
+             ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2095, in commit
+    trans.commit(_to_root=True)
+  File "<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction.commit>", line 2, in commit
+    return target(fn, self, _to_root=_to_root)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 1330, in commit
+    self._prepare_impl()
+  File "<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction._prepare_impl>", line 2, in _prepare_impl
+    return target(fn, self)
+           ^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 1304, in _prepare_impl
+    self.session.flush()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4543, in flush
+    self._flush(objects)
+  File "<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>", line 2, in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/deprecations.py", line 281, in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4686, in _flush
+    with util.safe_reraise():
+         ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/langhelpers.py", line 166, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 4647, in _flush
+    flush_context.execute()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py", line 467, in execute
+    rec.execute(self)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py", line 643, in execute
+    util.preloaded.orm_persistence._save_obj(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py", line 92, in _save_obj
+    _emit_insert_statements(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py", line 1237, in _emit_insert_statements
+    result = connection.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1463, in execute
+    return meth(
+           ^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 533, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1683, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1837, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1977, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2347, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1958, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 656, in execute
+    await_(self._prepare_and_execute(operation, parameters))
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 618, in _prepare_and_execute
+    self._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 568, in _handle_exception
+    self._adapt_connection._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 847, in _handle_exception
+    super()._handle_exception(error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/connectors/asyncio.py", line 412, in _handle_exception
+    self._handle_exception_no_connection(self.dbapi, error)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 840, in _handle_exception_no_connection
+    raise translated_error from error
+sqlalchemy.exc.IntegrityError: (sqlalchemy.dialects.postgresql.asyncpg.NotNullViolationError) null value in column "tenant_id" of relation "audit_logs" violates not-null constraint
+[SQL: INSERT INTO audit_logs (id, tenant_id, actor_id, action, target_type, target_id, after_state, ip_address, user_agent, request_id, role_level, endpoint, filters, columns, row_count, status, created_at) VALUES ($1::UUID, $2::UUID, $3::UUID, $4::VARCHAR, $5::VARCHAR, $6::UUID, $7::JSONB, $8::VARCHAR, $9::VARCHAR, $10::VARCHAR, $11::INTEGER, $12::VARCHAR, $13::JSONB, $14::JSONB, $15::INTEGER, $16::VARCHAR, $17::TIMESTAMP WITHOUT TIME ZONE)]
+[parameters: (UUID('23bf973e-0d50-417f-91ed-6b28d08aa23a'), None, None, 'export.denied', 'customers', None, '{"response_code": 401}', '127.0.0.1', 'python-httpx/0.27.2', '1f468193-8860-4a9f-84dd-2aa874227b68', None, '/api/v1/customers/export', '{}', '[]', 0, 'denied', datetime.datetime(2026, 11, 18, 13, 25, 27, 376429))]
+(Background on this error at: https://sqlalche.me/e/21/gkpj)
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+WARNING  opsyn.security:infrastructure.py:44 auth.denied
+_______________________ test_the_sweep_would_see_a_leak ________________________
+---------------------------- Captured stdout setup -----------------------------
+2026-11-18 13:25:30 [warning  ] slow_request                   duration_ms=877.88 method=POST path=/api/v1/auth/login
+2026-11-18 13:25:30 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/assets status=201
+2026-11-18 13:25:30 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/assets status=201
+2026-11-18 13:25:30 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/cables status=201
+2026-11-18 13:25:31 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/projects status=201
+2026-11-18 13:25:31 [warning  ] slow_request                   duration_ms=526.3 method=POST path=/api/v1/projects/a15edc28-5d0a-46dc-95c5-9f73b991b9a9/designs
+2026-11-18 13:25:31 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/projects/a15edc28-5d0a-46dc-95c5-9f73b991b9a9/designs status=201
+2026-11-18 13:25:31 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/tasks status=201
+2026-11-18 13:25:31 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/change-sets status=201
+2026-11-18 13:25:31 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/tasks status=201
+2026-11-18 13:25:33 [warning  ] slow_request                   duration_ms=679.97 method=POST path=/api/v1/auth/login
+------------------------------ Captured log setup ------------------------------
+ERROR    sqlalchemy.pool.impl.AsyncAdaptedQueuePool:base.py:374 Exception closing connection <AdaptedConnection <asyncpg.connection.Connection object at 0x75741249b2f0>>
+RuntimeError: Task <Task pending name='Task-1121' coro=<_wrap_asyncgen_fixture.<locals>._asyncgen_fixture_wrapper.<locals>.setup() running at /opt/venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:325> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181]> got Future <Future pending cb=[Protocol._on_waiter_completed()]> attached to a different loop
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/pool/base.py", line 372, in _close_connection
+    self._dialect.do_close(connection)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 960, in do_close
+    dbapi_connection.close()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 931, in close
+    await_(self._connection.close())
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 1467, in close
+    await self._protocol.close(timeout)
+  File "asyncpg/protocol/protocol.pyx", line 649, in close
+  File "/usr/local/lib/python3.12/asyncio/selector_events.py", line 836, in abort
+    self._force_close(None)
+  File "/usr/local/lib/python3.12/asyncio/selector_events.py", line 906, in _force_close
+    self._loop.call_soon(self._call_connection_lost, exc)
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 799, in call_soon
+    self._check_closed()
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 545, in _check_closed
+    raise RuntimeError('Event loop is closed')
+RuntimeError: Event loop is closed
+=========================== short test summary info ============================
+PASSED tests/integration/test_tenant_sweep_api.py::test_tenant_b_admin_cannot_read_or_change_tenant_a_records
+PASSED tests/integration/test_tenant_sweep_api.py::test_tenant_b_lists_show_nothing_of_tenant_a
+PASSED tests/integration/test_tenant_sweep_api.py::test_every_route_needs_a_token_except_the_public_ones
+PASSED tests/integration/test_tenant_sweep_api.py::test_the_sweep_would_see_a_leak
+======================= 4 passed, 95 warnings in 51.64s ========================

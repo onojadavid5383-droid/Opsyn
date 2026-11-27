@@ -1,0 +1,42 @@
+test_review_and_different_forward_serialize_on_existing_design_lock (test_field_collection_application_db.ApplicationReviewJourney.test_review_and_different_forward_serialize_on_existing_design_lock) ... Executing <Task pending name='Task-1' coro=<ReviewGuardJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_review_guard_db.py:29> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.501 seconds
+Executing <Task pending name='Task-1' coro=<ReviewGuardJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_review_guard_db.py:29> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.156 seconds
+14:39:46 [INFO] Run log: /tmp/fttx_run_20261116_143946.log
+[FTTx] Run log: /tmp/fttx_run_20261116_143946.log
+14:39:46 [INFO] BOQ cable audit: 2 b2b cables for 1 FDTs (PCC wing-runs), street_cable_segments_counted=2
+Executing <Task pending name='Task-1' coro=<ReviewGuardJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_review_guard_db.py:29> wait_for=<Future pending cb=[shield.<locals>._outer_done_callback() at /usr/local/lib/python3.12/asyncio/tasks.py:922, Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.130 seconds
+Executing <Task pending name='starlette.middleware.base.BaseHTTPMiddleware.__call__.<locals>.call_next.<locals>.coro' coro=<TaskHandle._run_coro() running at /opt/venv/lib/python3.12/site-packages/anyio/_core/_tasks.py:327> wait_for=<Future pending cb=[_chain_future.<locals>._call_check_cancel() at /usr/local/lib/python3.12/asyncio/futures.py:389, Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[TaskGroup._spawn.<locals>.task_done() at /opt/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py:894] created at /opt/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py:968> took 0.276 seconds
+ERROR
+
+======================================================================
+ERROR: test_review_and_different_forward_serialize_on_existing_design_lock (test_field_collection_application_db.ApplicationReviewJourney.test_review_and_different_forward_serialize_on_existing_design_lock)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/asyncio/tasks.py", line 520, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/locks.py", line 212, in wait
+    await fut
+asyncio.exceptions.CancelledError
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/if_work/backend/tests/integration/test_field_collection_review_guard_db.py", line 212, in test_review_and_different_forward_serialize_on_existing_design_lock
+    await asyncio.wait_for(reviewing.wait(), timeout=5)
+  File "/usr/local/lib/python3.12/asyncio/tasks.py", line 519, in wait_for
+    async with timeouts.timeout(timeout):
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/asyncio/timeouts.py", line 115, in __aexit__
+    raise TimeoutError from exc_val
+TimeoutError
+
+----------------------------------------------------------------------
+Ran 1 test in 46.424s
+
+FAILED (errors=1)

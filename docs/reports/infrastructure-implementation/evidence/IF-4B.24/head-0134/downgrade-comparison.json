@@ -1,0 +1,14 @@
+{
+  "stage": "downgrade",
+  "head": [
+    "0130"
+  ],
+  "tables_before": 145,
+  "tables_after": 145,
+  "added_tables": [],
+  "removed_tables": [],
+  "row_count_changes": [],
+  "row_hash_changes": [],
+  "security_equal_to_0130": false,
+  "source_database_unchanged": true
+}

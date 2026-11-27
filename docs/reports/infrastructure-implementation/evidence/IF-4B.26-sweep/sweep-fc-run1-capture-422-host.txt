@@ -1,0 +1,44 @@
+ Container opsyn-if-tenant-sweep-tests-run-ca6302de2803 Creating 
+ Container opsyn-if-tenant-sweep-tests-run-ca6302de2803 Created 
+{"mode": "sweep-fc", "database": "if_bridge_184aa7122dcf4f6e", "pytest_exit": 1}
+----- Captured stdout setup -----------------------------
+
+🌱 Opsyn full database seed — Powered by SlimTech
+───────────────────────────────────────────────────────
+  · Dev tenant exists
+  ↳ Applying FTTx template (roles, depts, feature permissions)…
+  ✓ FTTx template applied
+  · Admin exists/updated: admin@opsyn.ng (password unchanged)
+  · User updated: manager@opsyn.ng (password unchanged)
+
+  📡 Seeding demo infrastructure…
+  ✓ Feature permissions seeded
+
+✅ Seed complete — Opsyn is ready.
+
+   Default credentials (accounts created by this run; existing accounts keep their password):
+   Admin:   admin@opsyn.ng   / opsyn_admin_2026
+   Manager: manager@opsyn.ng / opsyn_manager_2026
+
+   Frontend: http://localhost:5173
+   API docs: http://localhost:8000/api/docs
+
+2026-11-18 13:55:57 [warning  ] slow_request                   duration_ms=1061.84 method=POST path=/api/v1/auth/login
+2026-11-18 13:55:57 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/assets status=201
+2026-11-18 13:55:57 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/assets status=201
+2026-11-18 13:55:58 [warning  ] slow_request                   duration_ms=669.59 method=POST path=/api/v1/network/cables
+2026-11-18 13:55:58 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/cables status=201
+2026-11-18 13:55:58 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/projects status=201
+2026-11-18 13:55:59 [warning  ] slow_request                   duration_ms=991.35 method=POST path=/api/v1/projects/bb0ca7d6-d3f4-4019-abb7-5ebf15cb7f43/designs
+2026-11-18 13:55:59 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/projects/bb0ca7d6-d3f4-4019-abb7-5ebf15cb7f43/designs status=201
+2026-11-18 13:55:59 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/tasks status=201
+2026-11-18 13:56:00 [warning  ] slow_request                   duration_ms=626.06 method=POST path=/api/v1/network/change-sets
+2026-11-18 13:56:00 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/network/change-sets status=201
+2026-11-18 13:56:00 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/tasks status=201
+2026-11-18 13:56:02 [warning  ] slow_request                   duration_ms=840.97 method=POST path=/api/v1/auth/login
+=========================== short test summary info ============================
+PASSED ::test_fc_records_exist_for_tenant_a_and_the_detector_sees_them
+FAILED ::test_tenant_b_admin_cannot_reach_tenant_a_field_collection_records
+============= 1 failed, 1 passed, 37 warnings in 61.95s (0:01:01) ==============
+
+

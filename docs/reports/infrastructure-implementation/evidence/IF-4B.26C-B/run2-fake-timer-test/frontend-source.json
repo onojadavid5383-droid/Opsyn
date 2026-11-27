@@ -1,0 +1,35 @@
+{
+  "frontend_snapshot": "C:\\Users\\David\\Desktop\\Devop\\gis\\.worktrees\\opsyn-infra-field-collection\\.if-tools\\onboarding-ui\\062dd344cb004b5f\\frontend",
+  "main_files": 417,
+  "owned_overlay": [
+    "src/features/field-collection/collection.onboarding.api.ts",
+    "src/features/field-collection/setupCode.ts",
+    "src/features/field-collection/SetupCodeView.tsx",
+    "src/features/field-collection/CollectorSetupPage.tsx",
+    "src/features/field-collection/MyOdkSetupPage.tsx",
+    "src/features/field-collection/CollectorSetupPage.test.tsx",
+    "src/features/field-collection/onboarding.navigation.test.ts"
+  ],
+  "shared_edited": [
+    "src/App.tsx",
+    "src/layouts/navigation.ts"
+  ],
+  "owned_sha256": {
+    "src/features/field-collection/collection.onboarding.api.ts": "5b0f54af486253995e68fea8053eb3bc9b74971e8781060c0c529bc7c524ad5d",
+    "src/features/field-collection/setupCode.ts": "ab568e746e9477971036f6000711d00469b18130e2cc6e53c8ba2aacddddd2f0",
+    "src/features/field-collection/SetupCodeView.tsx": "d449b7501d5df00e311d4d110a40c3d9f38a928220c3c8fc84ca945653486140",
+    "src/features/field-collection/CollectorSetupPage.tsx": "9f0d6c37b83f5e9afa76451f0549e4eeed5492725c3a636ca8e8bea66a3c2781",
+    "src/features/field-collection/MyOdkSetupPage.tsx": "cc1f117f536d69637c513198df5d5ed3f1443cc594a107e4e47caeda0e178e10",
+    "src/features/field-collection/CollectorSetupPage.test.tsx": "91a7d1a666c4f45f6a61457a369503e7ef6737bc4e0d40b7bf8477290d666b5c",
+    "src/features/field-collection/onboarding.navigation.test.ts": "92d29d24d986f9a6095a29c7fd518670b52eee7b1c8906f8933de93d7f0a3244",
+    "src/App.tsx": "fc4a7f3dfff0a81d2c659019945c8b47f741cd921bb8cdd746ca4948d8b5e4e9",
+    "src/layouts/navigation.ts": "13a32c4807b79d4325532152ef5c0b66a2c76e00c33bb7f38b5de8b95e8c026b"
+  },
+  "main_shared_before_sha256": {
+    "src/App.tsx": "9c0380e6388e2befe263e7006a926c5830824efb867dbc6f117892fcd6aedfed",
+    "src/layouts/navigation.ts": "eddec0a4c11532d8afbab140da13c8577232c812e6b73896bd208542cb9b3354"
+  },
+  "main_written": false,
+  "node_modules": "junction to main",
+  "private_dotenv_excluded": true
+}

@@ -1,0 +1,3 @@
+ Container opsyn-if-collectors-0134-tests-run-5cfe81d674f3 Creating 
+ Container opsyn-if-collectors-0134-tests-run-5cfe81d674f3 Created 
+{"mode": "regressions", "tests_run": 11, "failures": 0, "errors": 0, "skipped": 0, "database": "if_bridge_9ede310af3804751", "source_files": 450, "schema_head": "0134", "test_image": "opsyn-if-tests:pinned"}

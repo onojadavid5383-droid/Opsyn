@@ -1,0 +1,10 @@
+ Container opsyn-if-access-tests-run-6770ef3b7364 Creating 
+ Container opsyn-if-access-tests-run-6770ef3b7364 Created 
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade 0130 -> 0131, Containment and support as explicit records (chunk 5.2, DC-43).
+INFO  [alembic.runtime.migration] Running upgrade 0131 -> 0132, Fibre terminations and splices: what a fibre is connected to at each end (chunk 5.3).
+INFO  [alembic.runtime.migration] Running upgrade 0132 -> 0133, Capacity reservations, allocations and observations (chunk 5.4).
+INFO  [alembic.runtime.migration] Running upgrade 0133 -> 0134, Maintenance change sets: controlled changes to live plant, from a ticket, with provenance (chunk 5.5, DC-44..46).
+INFO  [alembic.runtime.migration] Running upgrade 0134 -> if_collection_0003, IF-4B.26: audited collector form-access intents; slot agreed with the restructuring session (18 Nov).
+{"mode": "upgrade", "database": "if_bridge_9b86b01334504e64", "head": "if_collection_0003"}

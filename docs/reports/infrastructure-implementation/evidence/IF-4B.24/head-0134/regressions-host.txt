@@ -1,0 +1,4 @@
+ Container opsyn-if-schema-0134-tests-run-1137fb72de20 Creating 
+ Container opsyn-if-schema-0134-tests-run-1137fb72de20 Created 
+{"mode": "regressions", "tests_run": 28, "failures": 1, "errors": 0, "skipped": 0, "database": "if_bridge_fb7b5c84c85946c7", "source_files": 449, "schema_head": "0134", "test_image": "opsyn-if-tests:pinned", "actual_jwt_restricted_postgis": true, "controlled_central_transport": true}
+

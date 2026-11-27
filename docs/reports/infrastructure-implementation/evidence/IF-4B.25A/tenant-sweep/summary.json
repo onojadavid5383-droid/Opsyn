@@ -1,0 +1,43 @@
+{
+  "gate": "tests/integration/test_tenant_sweep_api.py (restructuring session, chunk 6.1), unmodified",
+  "sweep_test_sha256": "6d82975f6e842276a09f13f4f7d8ef01004a7b64a2d7abac93421ebf03944a28",
+  "result": "4 passed, 0 failed, 0 crashes",
+  "database": "if_bridge_ccf79d0a3273404a",
+  "source": "main backend now (622 files, head 0134) + 4 owned IF files",
+  "registered_field_collection_routes": 38,
+  "provider_calls_by_tenant_b": 0,
+  "coverage": {
+    "token_required_test": "all 38 field-collection routes",
+    "tenant_b_lists_test": [
+      "200 GET /api/v1/field-collection/connections",
+      "200 GET /api/v1/field-collection/issuance-options/designs",
+      "200 GET /api/v1/field-collection/issued-assignments",
+      "200 GET /api/v1/field-collection/profiles",
+      "200 GET /api/v1/field-collection/publication-policies",
+      "200 GET /api/v1/field-collection/publications",
+      "200 GET /api/v1/field-collection/work-items",
+      "422 GET /api/v1/field-collection/issuance-options/collectors",
+      "422 GET /api/v1/field-collection/issuance-options/connections",
+      "422 GET /api/v1/field-collection/issuance-options/publications",
+      "422 GET /api/v1/field-collection/issuance-options/staff",
+      "422 GET /api/v1/field-collection/issuance-options/targets"
+    ],
+    "tenant_b_record_probe": "0 field-collection routes: the sweep ids map has no work_item_id/connection_id/publication_id/job_id/receipt_id/observation_id/page_id"
+  },
+  "limits": [
+    "list-probe leak markers are the sweep world records (assets, cables, projects, designs, tasks, change sets), not field-collection records",
+    "requests run as superuser by the gate design; collection startup verification alone uses opsyn_app (startup refuses a superuser app role: runtime_role)"
+  ],
+  "harness_sha256": {
+    "prepare_tenant_sweep.py": "799add7b29ecfeb7a9bd61284f4e74d112088b899398c0646563f1c3fbda1bd3",
+    "tenant_sweep_host.py": "6d5238e4d0b5fbfb08b5dac1a8446460d9af2ba6c04a47212d30fc208de4572d",
+    "verify_tenant_sweep.py": "51ae867c7406ce7818d39f324cf8fc17e0722e155238ea1b0cb4a07cdec7d9cc",
+    "compose.tenant-sweep.yml": "19f33736227a6a6363ef55900d7d66c8eaf667fa2fe3908276e809454364ee80"
+  },
+  "history": {
+    "sweep-1": "4 setup errors: collection startup refused runtime_role (superuser app session); harness fixed",
+    "sweep-2": "4 passed, but /publication-policies answered the deliberate not-configured 503 (no validator in host config)",
+    "sweep-3-config-rejected": "host config rejected: validator requires export policies (StartupConfig)",
+    "sweep-4": "4 passed on a fully configured host; every field-collection list route 200/422, no 5xx"
+  }
+}

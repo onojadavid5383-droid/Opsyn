@@ -1,0 +1,46 @@
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+ RUN  v5.0.5 C:/Users/David/Desktop/Devop/gis/.worktrees/opsyn-infra-field-collection/.if-tools/onboarding-ui/062dd344cb004b5f/frontend
+
+ ❯ src/features/field-collection/CollectorSetupPage.test.tsx (10 tests | 1 failed) 7201ms
+   ❯ Collector setup (coordinator) (7)
+     × shows a setup code from an object URL, removes it after the view time and never caches it 589ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/field-collection/CollectorSetupPage.test.tsx > Collector setup (coordinator) > shows a setup code from an object URL, removes it after the view time and never caches it
+AssertionError: expected <img src="blob:setup-code" …(4)></img> to be null
+
+- Expected:
+null
+
++ Received:
+<img
+  alt="ODK Collect setup code"
+  height="280"
+  referrerpolicy="no-referrer"
+  src="blob:setup-code"
+  width="280"
+/>
+
+ ❯ src/features/field-collection/CollectorSetupPage.test.tsx:106:75
+    104|     expect(api.setupCode).toHaveBeenCalledWith('identity-1');
+    105|     await act(async () => { await vi.advanceTimersByTimeAsync((VIEW_SE…
+    106|     expect(screen.queryByRole('img', { name: 'ODK Collect setup code' …
+       |                                                                           ^
+    107|     expect(screen.getByText('The view closed. The credential is still …
+    108|     expect(revoked).toHaveBeenCalledWith('blob:setup-code');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 10 passed (11)
+      Tests  1 failed | 62 passed (63)
+   Start at  14:34:52
+   Duration  86.04s (tests 43%, environment 24%, import 16%, setup 11%, transform 5%)
+
+    Isolate  11 workers spawned · ~2.23s startup each (spawn + environment, per file)
+             at least ~22.28s faster with isolate: false — reuses workers across files instead of one per file
+

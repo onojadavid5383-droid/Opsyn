@@ -1,0 +1,20 @@
+{
+  "constraints": {
+    "removed": [
+      [
+        "public",
+        "field_defects",
+        "field_defects_target_kind_check",
+        "CHECK (((target_kind)::text = ANY (ARRAY[('package'::character varying)::text, ('asset'::character varying)::text, ('cable'::character varying)::text])))"
+      ]
+    ],
+    "added": [
+      [
+        "public",
+        "field_defects",
+        "field_defects_target_kind_check",
+        "CHECK (((target_kind)::text = ANY (ARRAY[('asset'::character varying)::text, ('cable'::character varying)::text, ('package'::character varying)::text])))"
+      ]
+    ]
+  }
+}

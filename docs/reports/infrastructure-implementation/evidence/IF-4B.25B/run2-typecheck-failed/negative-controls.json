@@ -1,0 +1,21 @@
+{
+  "inactive-offered": {
+    "exit_code": 1,
+    "expected_failure": "offers directory App Users by name and ID",
+    "caught": true,
+    "failed_lines": [
+      "× offers directory App Users by name and ID, never an inactive one, with no manual ID entry 612ms",
+      "FAIL  src/features/field-collection/CollectionAssignmentsPage.test.tsx > coordinator collection assignments > offers directory App Users by name and ID, never an inactive one, with no manual ID entry"
+    ]
+  },
+  "denial-kept-inline": {
+    "exit_code": 1,
+    "expected_failure": "clears the whole form when the directory read is denied",
+    "caught": true,
+    "failed_lines": [
+      "× clears the whole form when the directory read is denied 1472ms",
+      "FAIL  src/features/field-collection/CollectionAssignmentsPage.test.tsx > coordinator collection assignments > clears the whole form when the directory read is denied"
+    ]
+  },
+  "restored": true
+}

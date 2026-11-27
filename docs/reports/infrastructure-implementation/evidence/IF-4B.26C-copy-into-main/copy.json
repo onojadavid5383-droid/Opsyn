@@ -1,0 +1,53 @@
+{
+  "landed": "2026-11-20 13:46:41 UTC",
+  "approved_by_user": true,
+  "peer_clear": true,
+  "files_written": 20,
+  "main_before_sha256": {
+    "backend/app/modules/field_collection/central.py": "29f311f1d904ec5c0f390fc83498302d0c7b7d367b05acc183391d9f59052627",
+    "backend/app/modules/field_collection/readiness.py": "8773ae56d7b6058f8885c8f4cc02a6406010baba9565b301718c7d0d05562062",
+    "backend/app/modules/field_collection/router.py": "0d13d818c863324805bb99fe06eb8addbe5cf187b0c067e746673ea9b2f4c36a",
+    "backend/app/modules/field_collection/api_contracts.py": "35142bfc6c8a63a3150ea967a9da43a1c43f762a8fba9cfa60e1d1d148873833",
+    "backend/app/modules/field_collection/issuance.py": "e16dce67f33981d36f00ea8cf31c317fd864c2a75f86a36d36990452b0c34c56",
+    "backend/app/modules/field_collection/collector_identity.py": null,
+    "backend/app/modules/field_collection/setup_qr.py": null,
+    "backend/app/modules/field_collection/installation_v0004.py": null,
+    "backend/app/modules/field_collection/migrations/versions/if_collection_0004.py": null,
+    "frontend/src/features/field-collection/collection.onboarding.api.ts": null,
+    "frontend/src/features/field-collection/setupCode.ts": null,
+    "frontend/src/features/field-collection/SetupCodeView.tsx": null,
+    "frontend/src/features/field-collection/CollectorSetupPage.tsx": null,
+    "frontend/src/features/field-collection/MyOdkSetupPage.tsx": null,
+    "frontend/src/features/field-collection/CollectorSetupPage.test.tsx": null,
+    "frontend/src/features/field-collection/onboarding.navigation.test.ts": null,
+    "frontend/src/App.tsx": "9c0380e6388e2befe263e7006a926c5830824efb867dbc6f117892fcd6aedfed",
+    "frontend/src/layouts/navigation.ts": "eddec0a4c11532d8afbab140da13c8577232c812e6b73896bd208542cb9b3354",
+    "backend/requirements.in": "6afc1047a3a190199070753edb8fa07a062ca914f3f2860960ab45f0f20ab12e",
+    "backend/requirements.txt": "bda14c8c689d433bba199d973a9c028e8177f4eb6505bfe72f78506574d72010"
+  },
+  "main_after_sha256": {
+    "backend/app/modules/field_collection/central.py": "e33eb67b29bec15689efc3e26c2954c9c8b2efa4fb4adea246fad60b33782148",
+    "backend/app/modules/field_collection/readiness.py": "37e040832b4b0c08d88f0481abb723ceb995f500ebf2c1ba89b4fdd952a46542",
+    "backend/app/modules/field_collection/router.py": "652a1ae88149d4990948cb4d90e64c732a83ec8c4b5ea0526ce8f91a7b8a1bfb",
+    "backend/app/modules/field_collection/api_contracts.py": "6e750762ed2de96be53fa624d697b80fd1dada1a4bce62b6a34ed77db918d1e5",
+    "backend/app/modules/field_collection/issuance.py": "9b4d40a7ee9824f989fd2f12c8cedc05dab7d63e64b986bb1c2c82317138b3fb",
+    "backend/app/modules/field_collection/collector_identity.py": "eac6e4ba0c78ec249d0e9ac049a5f31645a43a7fe8b03abcf65e1e2b38edc015",
+    "backend/app/modules/field_collection/setup_qr.py": "a0621a9ea524894142d3edbe4832cee195c6876ff618bc91c31cc0474c2c1cac",
+    "backend/app/modules/field_collection/installation_v0004.py": "00290e9f728100be7c606f6c8e4c0390ebf51d5ad0f609ca7198ed847b4bdf5a",
+    "backend/app/modules/field_collection/migrations/versions/if_collection_0004.py": "9cfe4074589880a1bb58d8b7bf3e12e387441f5414315b5501bd0fb48f511ece",
+    "frontend/src/features/field-collection/collection.onboarding.api.ts": "5b0f54af486253995e68fea8053eb3bc9b74971e8781060c0c529bc7c524ad5d",
+    "frontend/src/features/field-collection/setupCode.ts": "ab568e746e9477971036f6000711d00469b18130e2cc6e53c8ba2aacddddd2f0",
+    "frontend/src/features/field-collection/SetupCodeView.tsx": "d449b7501d5df00e311d4d110a40c3d9f38a928220c3c8fc84ca945653486140",
+    "frontend/src/features/field-collection/CollectorSetupPage.tsx": "64e5af7b48c80266b96cf499e6d561f2c7477253afe295e036f6bdfd24b48626",
+    "frontend/src/features/field-collection/MyOdkSetupPage.tsx": "cc1f117f536d69637c513198df5d5ed3f1443cc594a107e4e47caeda0e178e10",
+    "frontend/src/features/field-collection/CollectorSetupPage.test.tsx": "8aee73662e8372c500a7ed4f97784d334682a391a7500d316a9d8d2b9609bee9",
+    "frontend/src/features/field-collection/onboarding.navigation.test.ts": "92d29d24d986f9a6095a29c7fd518670b52eee7b1c8906f8933de93d7f0a3244",
+    "frontend/src/App.tsx": "fc4a7f3dfff0a81d2c659019945c8b47f741cd921bb8cdd746ca4948d8b5e4e9",
+    "frontend/src/layouts/navigation.ts": "13a32c4807b79d4325532152ef5c0b66a2c76e00c33bb7f38b5de8b95e8c026b",
+    "backend/requirements.in": "0cf97ad492b7555ee7449cdb3456ba13a9633af837ee520c0c2be1b34ad8499c",
+    "backend/requirements.txt": "ede308561f5215497e8831b3761b7216e4b920cf6cd6afc250f33622711dfe02"
+  },
+  "heads_before": [
+    "0139"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "frontend_snapshot": "C:\\Users\\David\\Desktop\\Devop\\gis\\.worktrees\\opsyn-infra-field-collection\\.if-tools\\collectors-ui\\1afb8c74f4444e9f\\frontend",
+  "main_files": 412,
+  "owned_overlay": [
+    "src/features/field-collection/collection.assignments.api.ts",
+    "src/features/field-collection/CollectionAssignmentsPage.tsx",
+    "src/features/field-collection/CollectionAssignmentsPage.test.tsx"
+  ],
+  "owned_sha256": {
+    "src/features/field-collection/collection.assignments.api.ts": "a9d6baeaa30ebd2b04213acd310c93036105f9e9fe217cb718502ae5b68fd049",
+    "src/features/field-collection/CollectionAssignmentsPage.tsx": "5fa96b600c281415dd48712eb5d4b8c6f0f1432b4e732209800b6dd647025547",
+    "src/features/field-collection/CollectionAssignmentsPage.test.tsx": "da2bbaed43ccdc148af781c3b93486bf73cb28e4999ebd28128dcf04aefd05c5"
+  },
+  "main_owned_before_sha256": {
+    "src/features/field-collection/collection.assignments.api.ts": "259072c29ca3771e455288213afe9e2076fd86b0cd22a30395fe8cea4cf2aa9c",
+    "src/features/field-collection/CollectionAssignmentsPage.tsx": "d1ce1333290e6ec47e4658c9478e98e842b037be77c94ef0031345bd8ef58454",
+    "src/features/field-collection/CollectionAssignmentsPage.test.tsx": "46991a01acfd4fa97f0ecc69be48aba60eb7d994c6856daa0d77ee572a146c4b"
+  },
+  "main_written": false,
+  "node_modules": "junction to main",
+  "private_dotenv_excluded": true
+}

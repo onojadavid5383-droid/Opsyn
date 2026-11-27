@@ -1,0 +1,28 @@
+src/features/field-collection/CollectionAssignmentsPage.tsx(26,5): error TS2769: No overload matches this call.
+  Overload 1 of 3, '(options: DefinedInitialDataInfiniteOptions<ChoicePage<T, C>, Error, InfiniteData<ChoicePage<T, C>, unknown>, readonly unknown[], C | undefined>, queryClient?: QueryClient | undefined): DefinedUseInfiniteQueryResult<...>', gave the following error.
+    Type '({ pageParam }: { pageParam: C | undefined; }) => Promise<ChoicePage<T, C>>' is not assignable to type 'unique symbol | QueryFunction<ChoicePage<T, C>, readonly unknown[], C | undefined> | undefined'.
+      Type '({ pageParam }: { pageParam: C | undefined; }) => Promise<ChoicePage<T, C>>' is not assignable to type 'QueryFunction<ChoicePage<T, C>, readonly unknown[], C | undefined>'.
+        Types of parameters '__0' and 'context' are incompatible.
+          Type 'QueryFunctionContext<readonly unknown[], C | undefined>' is not assignable to type '{ pageParam: C | undefined; }'.
+            Type '{ client: QueryClient; queryKey: readonly unknown[]; signal: AbortSignal; meta: Record<string, unknown> | undefined; pageParam?: unknown; direction?: unknown; } | { client: QueryClient; ... 4 more ...; meta: Record<...> | undefined; }' is not assignable to type '{ pageParam: C | undefined; }'.
+              Type '{ client: QueryClient; queryKey: readonly unknown[]; signal: AbortSignal; meta: Record<string, unknown> | undefined; pageParam?: unknown; direction?: unknown; }' is not assignable to type '{ pageParam: C | undefined; }'.
+                Types of property 'pageParam' are incompatible.
+                  Type 'unknown' is not assignable to type 'C | undefined'.
+  Overload 2 of 3, '(options: UndefinedInitialDataInfiniteOptions<ChoicePage<T, C>, Error, InfiniteData<ChoicePage<T, C>, unknown>, readonly unknown[], C | undefined>, queryClient?: QueryClient | undefined): UseInfiniteQueryResult<...>', gave the following error.
+    Type '({ pageParam }: { pageParam: C | undefined; }) => Promise<ChoicePage<T, C>>' is not assignable to type 'unique symbol | QueryFunction<ChoicePage<T, C>, readonly unknown[], C | undefined> | undefined'.
+      Type '({ pageParam }: { pageParam: C | undefined; }) => Promise<ChoicePage<T, C>>' is not assignable to type 'QueryFunction<ChoicePage<T, C>, readonly unknown[], C | undefined>'.
+        Types of parameters '__0' and 'context' are incompatible.
+          Type 'QueryFunctionContext<readonly unknown[], C | undefined>' is not assignable to type '{ pageParam: C | undefined; }'.
+            Type '{ client: QueryClient; queryKey: readonly unknown[]; signal: AbortSignal; meta: Record<string, unknown> | undefined; pageParam?: unknown; direction?: unknown; } | { client: QueryClient; ... 4 more ...; meta: Record<...> | undefined; }' is not assignable to type '{ pageParam: C | undefined; }'.
+              Type '{ client: QueryClient; queryKey: readonly unknown[]; signal: AbortSignal; meta: Record<string, unknown> | undefined; pageParam?: unknown; direction?: unknown; }' is not assignable to type '{ pageParam: C | undefined; }'.
+                Types of property 'pageParam' are incompatible.
+                  Type 'unknown' is not assignable to type 'C | undefined'.
+  Overload 3 of 3, '(options: UseInfiniteQueryOptions<ChoicePage<T, C>, Error, InfiniteData<ChoicePage<T, C>, unknown>, readonly unknown[], C | undefined>, queryClient?: QueryClient | undefined): UseInfiniteQueryResult<...>', gave the following error.
+    Type '({ pageParam }: { pageParam: C | undefined; }) => Promise<ChoicePage<T, C>>' is not assignable to type 'unique symbol | QueryFunction<ChoicePage<T, C>, readonly unknown[], C | undefined> | undefined'.
+      Type '({ pageParam }: { pageParam: C | undefined; }) => Promise<ChoicePage<T, C>>' is not assignable to type 'QueryFunction<ChoicePage<T, C>, readonly unknown[], C | undefined>'.
+        Types of parameters '__0' and 'context' are incompatible.
+          Type 'QueryFunctionContext<readonly unknown[], C | undefined>' is not assignable to type '{ pageParam: C | undefined; }'.
+            Type '{ client: QueryClient; queryKey: readonly unknown[]; signal: AbortSignal; meta: Record<string, unknown> | undefined; pageParam?: unknown; direction?: unknown; } | { client: QueryClient; ... 4 more ...; meta: Record<...> | undefined; }' is not assignable to type '{ pageParam: C | undefined; }'.
+              Type '{ client: QueryClient; queryKey: readonly unknown[]; signal: AbortSignal; meta: Record<string, unknown> | undefined; pageParam?: unknown; direction?: unknown; }' is not assignable to type '{ pageParam: C | undefined; }'.
+                Types of property 'pageParam' are incompatible.
+                  Type 'unknown' is not assignable to type 'C | undefined'.

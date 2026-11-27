@@ -1,0 +1,24 @@
+ Container opsyn-if-access-tests-run-36c0b6b1f560 Creating 
+ Container opsyn-if-access-tests-run-36c0b6b1f560 Created 
+Traceback (most recent call last):
+  File "/if-reports/pilot/verify_access.py", line 216, in <module>
+    raise SystemExit(run())
+                     ^^^^^
+  File "/if-reports/pilot/verify_access.py", line 176, in run
+    import main  # noqa: F401 -- real ORM/application registration
+    ^^^^^^^^^^^
+  File "/workspace-source/main.py", line 11, in <module>
+    from app.core.config import settings
+  File "/workspace-source/app/core/config.py", line 152, in <module>
+    settings = Settings()
+               ^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/pydantic_settings/main.py", line 292, in __init__
+    super().__init__(**__pydantic_self__.__class__._settings_build_values(sources, init_kwargs))
+  File "/opt/venv/lib/python3.12/site-packages/pydantic/main.py", line 280, in __init__
+    validated_self = self.__pydantic_validator__.validate_python(data, self_instance=self)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+pydantic_core._pydantic_core.ValidationError: 1 validation error for Settings
+DATABASE_URL
+  Field required [type=missing, input_value={'ENVIRONMENT': 'testing'...': '', 'SENTRY_DSN': ''}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.14/v/missing
+

@@ -1,0 +1,12 @@
+{"exit_code": 1, "duration_seconds": 67.832}
+Starting server 1/1: npm.cmd run preview -- --host 127.0.0.1 --port 5180 --strictPort
+Waiting for server on port 5180...
+Server ready on port 5180
+
+All 1 server(s) ready
+Running: C:\Python314\python.exe C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\docs\reports\infrastructure-implementation\pilot\browser_access.py
+
+
+Stopping 1 server(s)...
+Server 1 stopped
+All servers stopped

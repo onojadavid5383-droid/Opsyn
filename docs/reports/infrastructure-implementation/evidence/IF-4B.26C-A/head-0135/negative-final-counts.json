@@ -1,0 +1,11 @@
+{
+  "mode": "negative",
+  "tests_run": 1,
+  "failures": 1,
+  "errors": 0,
+  "skipped": 0,
+  "database": "if_bridge_180a7cddaef0496c",
+  "source_files": 464,
+  "schema_head": "if_collection_0004",
+  "segno": "1.6.6"
+}

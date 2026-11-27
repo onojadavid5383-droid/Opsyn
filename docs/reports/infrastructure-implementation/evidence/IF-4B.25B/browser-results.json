@@ -1,0 +1,21 @@
+{
+  "journeys": [
+    {
+      "journey": "owner picks named active App User; inactive disabled; no manual ID; confirmation and issued body carry #123; retained reload; DB work item actor 123 with one issuance",
+      "passed": true
+    },
+    {
+      "journey": "project-owner loss: directory API 403 without names; UI offers no design or names",
+      "passed": true
+    },
+    {
+      "journey": "assigned collector obtains instructions for the chosen App User (form grant checked at delivery)",
+      "passed": true
+    }
+  ],
+  "failures": [],
+  "actual_shared_factory_jwt_rbac": true,
+  "schema_head": "0134",
+  "controlled_central_transport": true,
+  "physical_client_claimed": false
+}

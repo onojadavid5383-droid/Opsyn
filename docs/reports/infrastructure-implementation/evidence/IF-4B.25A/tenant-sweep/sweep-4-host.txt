@@ -1,0 +1,43 @@
+ Container opsyn-if-tenant-sweep-tests-run-c9f21efd0180 Creating 
+ Container opsyn-if-tenant-sweep-tests-run-c9f21efd0180 Created 
+{"mode": "sweep", "database": "if_bridge_ccf79d0a3273404a", "pytest_exit": 0}
+etwork/change-sets status=201
+2026-11-18 09:50:40 [info     ] api_mutation                   actor=00000000-0000-0000-0000-000000000002 method=POST path=/api/v1/tasks status=201
+------------------------------ Captured log setup ------------------------------
+ERROR    sqlalchemy.pool.impl.AsyncAdaptedQueuePool:base.py:374 Exception closing connection <AdaptedConnection <asyncpg.connection.Connection object at 0x71a4e16e9b80>>
+RuntimeError: Task <Task pending name='Task-1113' coro=<_wrap_asyncgen_fixture.<locals>._asyncgen_fixture_wrapper.<locals>.setup() running at /opt/venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:325> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181]> got Future <Future pending cb=[Protocol._on_waiter_completed()]> attached to a different loop
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/pool/base.py", line 372, in _close_connection
+    self._dialect.do_close(connection)
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 960, in do_close
+    dbapi_connection.close()
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py", line 931, in close
+    await_(self._connection.close())
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 167, in await_
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/util/concurrency.py", line 205, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/asyncpg/connection.py", line 1467, in close
+    await self._protocol.close(timeout)
+  File "asyncpg/protocol/protocol.pyx", line 649, in close
+  File "/usr/local/lib/python3.12/asyncio/selector_events.py", line 836, in abort
+    self._force_close(None)
+  File "/usr/local/lib/python3.12/asyncio/selector_events.py", line 906, in _force_close
+    self._loop.call_soon(self._call_connection_lost, exc)
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 799, in call_soon
+    self._check_closed()
+  File "/usr/local/lib/python3.12/asyncio/base_events.py", line 545, in _check_closed
+    raise RuntimeError('Event loop is closed')
+RuntimeError: Event loop is closed
+=========================== short test summary info ============================
+PASSED tests/integration/test_tenant_sweep_api.py::test_tenant_b_admin_cannot_read_or_change_tenant_a_records
+PASSED tests/integration/test_tenant_sweep_api.py::test_tenant_b_lists_show_nothing_of_tenant_a
+PASSED tests/integration/test_tenant_sweep_api.py::test_every_route_needs_a_token_except_the_public_ones
+PASSED tests/integration/test_tenant_sweep_api.py::test_the_sweep_would_see_a_leak
+======================= 4 passed, 95 warnings in 30.75s ========================
+

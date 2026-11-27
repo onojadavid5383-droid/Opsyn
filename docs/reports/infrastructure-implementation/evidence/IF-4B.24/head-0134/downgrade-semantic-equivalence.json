@@ -1,0 +1,11 @@
+{
+  "original_rows_exact_after_downgrade": true,
+  "tables_after_downgrade": 145,
+  "security_sha_equal_to_0130": false,
+  "only_delta": "field_defects_target_kind_check allowed-value array order: 0130 ('package','asset','cable'); 0131 downgrade rebuilds ('asset','cable','package') from TARGETS",
+  "same_allowed_set": true,
+  "other_rebuilt_constraints_exact": ["field_tests_target_kind_check", "field_evidence_target_kind_check", "network_audit_log_entity_type_check"],
+  "fc_inbox_policies_grants_guard_unchanged_at_0134": true,
+  "restored_upgrade_security_equals_first_upgrade": true,
+  "source": "main 0131_containment.py TARGETS mapping; same delta as the retained 0131 run"
+}

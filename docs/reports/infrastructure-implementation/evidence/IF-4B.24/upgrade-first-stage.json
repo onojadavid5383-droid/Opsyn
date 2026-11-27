@@ -1,0 +1,7 @@
+{
+  "mode": "upgrade-first",
+  "exit_code": 0,
+  "duration_seconds": 35.019,
+  "timing_window_valid": true,
+  "prevented_host_idle_sleep": true
+}

@@ -1,0 +1,26 @@
+{
+  "stage": "upgrade-first",
+  "head": [
+    "0134"
+  ],
+  "tables_before": 145,
+  "tables_after": 154,
+  "added_tables": [
+    "public.net_cable_ducts",
+    "public.net_capacity_claims",
+    "public.net_capacity_observations",
+    "public.net_change_items",
+    "public.net_change_sets",
+    "public.net_ducts",
+    "public.net_fiber_ends",
+    "public.net_splices",
+    "public.net_supports"
+  ],
+  "removed_tables": [],
+  "row_count_changes": [],
+  "row_hash_changes": [
+    "public.alembic_version"
+  ],
+  "security_equal_to_0130": false,
+  "source_database_unchanged": true
+}

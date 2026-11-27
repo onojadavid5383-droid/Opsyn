@@ -1,0 +1,10 @@
+{
+  "journeys": [],
+  "failures": [
+    "TimeoutError"
+  ],
+  "actual_shared_factory_jwt_rbac": true,
+  "schema_head": "if_collection_0004",
+  "controlled_central_transport": true,
+  "physical_client_claimed": false
+}

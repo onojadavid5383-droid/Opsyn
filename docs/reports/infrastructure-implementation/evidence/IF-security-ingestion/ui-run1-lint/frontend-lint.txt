@@ -1,0 +1,6 @@
+
+C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\.if-tools\security-ui\b563bbc8d19f4a21\frontend\src\features\field-collection\CollectionWorkspacePage.tsx
+  14:16  error  Unexpected control character(s) in regular expression: \x00, \x1f  no-control-regex
+
+✖ 1 problem (1 error, 0 warnings)
+

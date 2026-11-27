@@ -1,0 +1,78 @@
+{
+  "database": "if_bridge_d954154c7adc4b05",
+  "single_head": "if_collection_0004",
+  "parent": "0139",
+  "catalog": {
+    "collector_identities": {
+      "rls": true,
+      "forced": true,
+      "policies": [
+        {
+          "qual": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "name": "tenant_isolation",
+          "cmd": "*"
+        }
+      ],
+      "app_select": true,
+      "app_insert": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "app_updates": [
+        "central_actor_id",
+        "revoked_at",
+        "revoked_by",
+        "state",
+        "updated_at"
+      ],
+      "raw_any": false
+    },
+    "collector_credential_events": {
+      "rls": true,
+      "forced": true,
+      "policies": [
+        {
+          "qual": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "name": "tenant_isolation",
+          "cmd": "*"
+        }
+      ],
+      "app_select": true,
+      "app_insert": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "app_updates": [],
+      "raw_any": false
+    }
+  },
+  "unique_indexes": [
+    "collector_identities_pkey",
+    "collector_identities_tenant_id_display_tag_key",
+    "collector_identities_tenant_id_id_key",
+    "collector_identities_tenant_id_idempotency_key_key",
+    "if_collector_identities_actor",
+    "if_collector_identities_current"
+  ],
+  "downgrade_empty_dropped": true,
+  "grants_table_kept": true,
+  "readiness_without_tables": "schema_shape",
+  "readiness_at_parent_without_tables": "ok",
+  "readiness_at_head": "ok",
+  "second_current_identity_refused": true,
+  "nonempty_downgrade_refused": true,
+  "tables_kept_after_refusal": true,
+  "head_after_refusal": "if_collection_0004",
+  "checks": {
+    "collector_identities": true,
+    "collector_credential_events": true,
+    "unique_indexes": true,
+    "downgrade_empty_dropped": true,
+    "readiness_refuses_0004_without_tables": true,
+    "readiness_accepts_parent_without_tables": true,
+    "readiness_ok_at_head": true,
+    "second_current_identity_refused": true,
+    "nonempty_downgrade_refused": true
+  },
+  "all_checks_pass": true
+}

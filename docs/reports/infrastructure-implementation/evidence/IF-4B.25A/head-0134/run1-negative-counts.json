@@ -1,0 +1,11 @@
+{
+  "mode": "negative",
+  "tests_run": 1,
+  "failures": 1,
+  "errors": 0,
+  "skipped": 0,
+  "database": "if_bridge_dc6702fb2d304b5a",
+  "source_files": 450,
+  "schema_head": "0134",
+  "test_image": "opsyn-if-tests:pinned"
+}

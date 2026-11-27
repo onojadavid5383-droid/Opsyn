@@ -1,0 +1,11 @@
+{
+  "mode": "regressions",
+  "tests_run": 11,
+  "failures": 2,
+  "errors": 2,
+  "skipped": 0,
+  "database": "if_bridge_13d5b34903774313",
+  "source_files": 450,
+  "schema_head": "0134",
+  "test_image": "opsyn-if-tests:pinned"
+}

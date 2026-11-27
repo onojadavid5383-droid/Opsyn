@@ -1,0 +1,7 @@
+{
+  "mode": "lint",
+  "exit_code": 0,
+  "duration_seconds": 3.232,
+  "timing_window_valid": true,
+  "prevented_host_idle_sleep": true
+}

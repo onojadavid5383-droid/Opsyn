@@ -1,0 +1,132 @@
+{
+  "identities": [
+    {
+      "state": "REVOKED",
+      "actor": 700,
+      "replaces": false
+    },
+    {
+      "state": "REVOKED",
+      "actor": 701,
+      "replaces": true
+    }
+  ],
+  "events": [
+    {
+      "action": "PROVISION_REQUESTED",
+      "outcome": "RECORDED"
+    },
+    {
+      "action": "PROVISION",
+      "outcome": "CONFIRMED"
+    },
+    {
+      "action": "SHOW_QR",
+      "outcome": "CONFIRMED"
+    },
+    {
+      "action": "SELF_SHOW_QR",
+      "outcome": "CONFIRMED"
+    },
+    {
+      "action": "SELF_SAVE_QR",
+      "outcome": "CONFIRMED"
+    },
+    {
+      "action": "REVOKE_REQUESTED",
+      "outcome": "RECORDED"
+    },
+    {
+      "action": "REPLACE_REQUESTED",
+      "outcome": "RECORDED"
+    },
+    {
+      "action": "PROVISION_REQUESTED",
+      "outcome": "RECORDED"
+    },
+    {
+      "action": "PROVISION",
+      "outcome": "CONFIRMED"
+    },
+    {
+      "action": "REVOKE",
+      "outcome": "CONFIRMED"
+    },
+    {
+      "action": "SELF_SHOW_QR",
+      "outcome": "CONFIRMED"
+    },
+    {
+      "action": "REVOKE_REQUESTED",
+      "outcome": "RECORDED"
+    },
+    {
+      "action": "REVOKE",
+      "outcome": "CONFIRMED"
+    }
+  ],
+  "provider_writes": [
+    {
+      "method": "POST",
+      "path": "app-users",
+      "actor": 700
+    },
+    {
+      "method": "POST",
+      "path": "app-users",
+      "actor": 701
+    },
+    {
+      "method": "DELETE",
+      "path": "sessions",
+      "actor": 700
+    },
+    {
+      "method": "DELETE",
+      "path": "sessions",
+      "actor": 701
+    }
+  ],
+  "setup_code_responses": [
+    {
+      "path": "/api/v1/field-collection/collector-identities/5354be39-f616-4746-9630-0c107fcca55c/setup-qr",
+      "method": "GET",
+      "status": 200,
+      "test_origin": true,
+      "cache": "no-store, no-cache, must-revalidate, private",
+      "type": "image/png",
+      "nosniff": "nosniff",
+      "csp": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+    },
+    {
+      "path": "/api/v1/field-collection/me/setup-qr",
+      "method": "GET",
+      "status": 200,
+      "test_origin": true,
+      "cache": "no-store, no-cache, must-revalidate, private",
+      "type": "image/png",
+      "nosniff": "nosniff",
+      "csp": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+    },
+    {
+      "path": "/api/v1/field-collection/me/setup-qr",
+      "method": "GET",
+      "status": 200,
+      "test_origin": true,
+      "cache": "no-store, no-cache, must-revalidate, private",
+      "type": "image/png",
+      "nosniff": "nosniff",
+      "csp": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+    },
+    {
+      "path": "/api/v1/field-collection/me/setup-qr",
+      "method": "GET",
+      "status": 200,
+      "test_origin": true,
+      "cache": "no-store, no-cache, must-revalidate, private",
+      "type": "image/png",
+      "nosniff": "nosniff",
+      "csp": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+    }
+  ]
+}

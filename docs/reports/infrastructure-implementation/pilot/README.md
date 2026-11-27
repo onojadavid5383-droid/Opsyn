@@ -70,8 +70,14 @@ Volumes/databases remain for inspection. No automatic destructive cleanup is per
 The bridge tests reuse the isolated inbox PostGIS instance and restricted test
 role from IF-4A, plus a separate `opsyn-if-bridge-test` Redis service. They do not
 start, restart or migrate the shared Opsyn stack. The local
-`opsyn-mr-ci-tests:latest` image supplies the existing Python 3.12 backend
+`opsyn-if-tests:pinned` image supplies the existing Python 3.12 backend
 dependencies; a clean machine must build/provide equivalent dependencies first.
+On 16 November 2026 it was tagged from the restructuring workstream's
+`opsyn-mr-ci-tests:latest` (image ID
+`sha256:d332429f71d192cdc0ae04e6c49132b6b6748d09c7375d440d087a938dbc69d0`,
+built 8 November), at that workstream's request. Their rebuilds no longer change
+IF runs. Evidence before that date ran on their moving `latest` tag. Re-tag only
+deliberately, and record the new image ID with the evidence.
 
 The concurrent main checkout is not a stable test mount. A one-time preparation
 script freezes allowlisted backend Python/config/template/seed files into ignored
@@ -363,7 +369,7 @@ The existing dependency image has no Java. Install only the pinned Linux tool
 under ignored worktree storage (no shared image/dependency changes):
 
 ```powershell
-docker run --rm --name opsyn-if-publication-tools --cpus=0.5 --memory=512m --mount type=bind,source=C:/Users/David/Desktop/Devop/gis/.worktrees/opsyn-infra-field-collection,target=/if_work --entrypoint python opsyn-mr-ci-tests:latest -m pip install --no-deps --target /if_work/.if-tools/linux-validator jdk4py==25.0.2.1
+docker run --rm --name opsyn-if-publication-tools --cpus=0.5 --memory=512m --mount type=bind,source=C:/Users/David/Desktop/Devop/gis/.worktrees/opsyn-infra-field-collection,target=/if_work --entrypoint python opsyn-if-tests:pinned -m pip install --no-deps --target /if_work/.if-tools/linux-validator jdk4py==25.0.2.1
 docker compose --env-file .if-tools/inbox-test/.env -f docs/reports/infrastructure-implementation/pilot/compose.inbox.yml up -d --wait --wait-timeout 40
 docker compose -f docs/reports/infrastructure-implementation/pilot/compose.bridge.yml run --rm -e IF_COLLECTION_PUBLICATION=1 tests
 ```

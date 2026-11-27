@@ -1,0 +1,12 @@
+{
+  "tests/unit/test_field_collection_onboarding.py": "e3421577b2e5cf6989976467a4df4921ca4f0d10303365b09bb3e6f7f3a8c4af",
+  "tests/unit/test_field_collection_form_access.py": "f56792f3002765d6fc5996c717c99b21175610bc8f194bbf2513695b0c793e64",
+  "tests/unit/test_field_collection_central.py": "942e0d87036c1cc03862510d22378a8e2902009c95c9682e2a0fa3a0ee54a865",
+  "tests/unit/test_field_collection_collectors.py": "4c92f896851e64a7ad152728448417e4049a8de1450960333fe886422daf1732",
+  "tests/integration/test_field_collection_onboarding_db.py": "d4ca2183bed4ccd743a84e6c222f711c9a920e81e92ca5e9d2557bac1afb9d12",
+  "tests/integration/test_field_collection_form_access_db.py": "a512d737e5f1ac1af0d3effa14101b02ea2aaae389b8cba5edd51c88c7eb8f9e",
+  "tests/integration/test_field_collection_delivery_db.py": "2144fa10450a336ae78e06f8ae2590135fd42422063b577d1efeb3d5fe7ba07d",
+  "tests/integration/test_field_collection_issuance_db.py": "0fcce1b225a8d766ca2d40bef5ec6abd3b056719fc735b40f3945e61de8f50b1",
+  "tests/integration/test_field_collection_collectors_db.py": "f301d0c92f23fb5a1ae804d4ebfda36cae4221ad3366c53a245ca23ae064d478",
+  "tests/integration/test_field_collection_schema_compatibility_db.py": "20f28f97ea9797c066d119da6610ea374c23dc986183d8cbb68411284f707293"
+}

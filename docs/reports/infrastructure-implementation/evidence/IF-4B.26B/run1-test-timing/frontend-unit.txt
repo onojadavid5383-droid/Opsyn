@@ -1,0 +1,547 @@
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+ RUN  v5.0.5 C:/Users/David/Desktop/Devop/gis/.worktrees/opsyn-infra-field-collection/.if-tools/access-ui/f8bb1aaa5d284e68/frontend
+
+ ❯ src/features/field-collection/CollectionAssignmentsPage.test.tsx (18 tests | 3 failed) 14214ms
+   ❯ coordinator collection assignments (18)
+     × grants form access only after confirmation, as one recorded intent then one apply 214ms
+     × retries a failed change with the exact same key, never a new request 207ms
+     × offers reconciliation of the same intent when Central did not confirm 293ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/field-collection/CollectionAssignmentsPage.test.tsx > coordinator collection assignments > grants form access only after confirmation, as one recorded intent then one apply
+Error: [2mexpect([22m[31melement[39m[2m).not.toBeInTheDocument()[22m
+
+[31mexpected document not to contain element, found <div
+  aria-label=""
+  class="liquid-glass liquid-glass--modal _panel_f1265b _md_f1265b"
+  data-floating-ui-focusable=""
+  data-status="close"
+  id=":rej:"
+  role="dialog"
+  tabindex="-1"
+>
+  <header
+    class="_header_f1265b"
+  >
+    <div
+      class="_headings_f1265b"
+    />
+    <button
+      aria-label="Close"
+      class="liquid-glass-item _close_f1265b"
+      type="button"
+    >
+      <svg
+        aria-hidden="true"
+        class="lucide lucide-x"
+        fill="none"
+        height="18"
+        stroke="currentColor"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        stroke-width="2"
+        viewBox="0 0 24 24"
+        width="18"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <path
+          d="M18 6 6 18"
+        />
+        <path
+          d="m6 6 12 12"
+        />
+      </svg>
+    </button>
+  </header>
+  <div
+    class="_body_f1265b"
+  />
+</div> instead[39m
+ ❯ src/features/field-collection/CollectionAssignmentsPage.test.tsx:239:46
+    237|     expect(api.requestAccess).toHaveBeenCalledWith('work-one', { idemp…
+    238|     expect(api.applyAccess).toHaveBeenCalledWith('work-one', 'access-1…
+    239|     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+       |                                              ^
+    240|   });
+    241|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/features/field-collection/CollectionAssignmentsPage.test.tsx > coordinator collection assignments > retries a failed change with the exact same key, never a new request
+TestingLibraryElementError: Found multiple elements with the role "button" and name "Close"
+
+Here are the matching elements:
+
+Ignored nodes: comments, script, style
+[36m<button[39m
+  [33maria-label[39m=[32m"Close"[39m
+  [33mclass[39m=[32m"liquid-glass-item _close_f1265b"[39m
+  [33mtype[39m=[32m"button"[39m
+[36m>[39m
+  [36m<svg[39m
+    [33maria-hidden[39m=[32m"true"[39m
+    [33mclass[39m=[32m"lucide lucide-x"[39m
+    [33mfill[39m=[32m"none"[39m
+    [33mheight[39m=[32m"18"[39m
+    [33mstroke[39m=[32m"currentColor"[39m
+    [33mstroke-linecap[39m=[32m"round"[39m
+    [33mstroke-linejoin[39m=[32m"round"[39m
+    [33mstroke-width[39m=[32m"2"[39m
+    [33mviewBox[39m=[32m"0 0 24 24"[39m
+    [33mwidth[39m=[32m"18"[39m
+    [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+  [36m>[39m
+    [36m<path[39m
+      [33md[39m=[32m"M18 6 6 18"[39m
+    [36m/>[39m
+    [36m<path[39m
+      [33md[39m=[32m"m6 6 12 12"[39m
+    [36m/>[39m
+  [36m</svg>[39m
+[36m</button>[39m
+
+Ignored nodes: comments, script, style
+[36m<button[39m
+  [33mclass[39m=[32m"_btn_947cf7 _secondary_947cf7 _md_947cf7"[39m
+[36m>[39m
+  [0mClose[0m
+[36m</button>[39m
+
+(If this is intentional, then use the `*AllBy*` variant of the query (like `queryAllByText`, `getAllByText`, or `findAllByText`)).
+
+Ignored nodes: comments, script, style
+[36m<div[39m
+  [33maria-labelledby[39m=[32m":ren:"[39m
+  [33mclass[39m=[32m"liquid-glass liquid-glass--modal _panel_f1265b _md_f1265b"[39m
+  [33mdata-floating-ui-focusable[39m=[32m""[39m
+  [33mdata-status[39m=[32m"open"[39m
+  [33mid[39m=[32m":rep:"[39m
+  [33mrole[39m=[32m"dialog"[39m
+  [33mtabindex[39m=[32m"-1"[39m
+[36m>[39m
+  [36m<header[39m
+    [33mclass[39m=[32m"_header_f1265b"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"_headings_f1265b"[39m
+    [36m>[39m
+      [36m<h2[39m
+        [33mclass[39m=[32m"_title_f1265b"[39m
+        [33mid[39m=[32m":ren:"[39m
+      [36m>[39m
+        [0mRevoke form access?[0m
+      [36m</h2>[39m
+    [36m</div>[39m
+    [36m<button[39m
+      [33maria-label[39m=[32m"Close"[39m
+      [33mclass[39m=[32m"liquid-glass-item _close_f1265b"[39m
+      [33mtype[39m=[32m"button"[39m
+    [36m>[39m
+      [36m<svg[39m
+        [33maria-hidden[39m=[32m"true"[39m
+        [33mclass[39m=[32m"lucide lucide-x"[39m
+        [33mfill[39m=[32m"none"[39m
+        [33mheight[39m=[32m"18"[39m
+        [33mstroke[39m=[32m"currentColor"[39m
+        [33mstroke-linecap[39m=[32m"round"[39m
+        [33mstroke-linejoin[39m=[32m"round"[39m
+        [33mstroke-width[39m=[32m"2"[39m
+        [33mviewBox[39m=[32m"0 0 24 24"[39m
+        [33mwidth[39m=[32m"18"[39m
+        [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+      [36m>[39m
+        [36m<path[39m
+          [33md[39m=[32m"M18 6 6 18"[39m
+        [36m/>[39m
+        [36m<path[39m
+          [33md[39m=[32m"m6 6 12 12"[39m
+        [36m/>[39m
+      [36m</svg>[39m
+    [36m</button>[39m
+  [36m</header>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"_body_f1265b"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"_evidence_12f9b4"[39m
+    [36m>[39m
+      [36m<p>[39m
+        [0mThe assigned ODK App User will no longer be able to submit form approved-position. Access shared with another active assignment is kept.[0m
+      [36m</p>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"_error_12f9b4"[39m
+        [33mrole[39m=[32m"alert"[39m
+      [36m>[39m
+        [0mThe response was interrupted.[0m
+        [0m Retry this same request; it will not be applied twice.[0m
+      [36m</p>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"_btn_947cf7 _ghost_947cf7 _md_947cf7"[39m
+      [36m>[39m
+        [0mRetry same request[0m
+      [36m</button>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"_btn_947cf7 _secondary_947cf7 _md_947cf7"[39m
+      [36m>[39m
+        [0mClose[0m
+      [36m</button>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</div>[39m
+ ❯ Object.getElementError ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ getElementError ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/query-helpers.js:20:35
+ ❯ getMultipleElementsFoundError ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/query-helpers.js:23:10
+ ❯ ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/query-helpers.js:55:13
+ ❯ ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/features/field-collection/CollectionAssignmentsPage.test.tsx:248:37
+    246|     await user.click(within(dialog).getByRole('button', { name: 'Confi…
+    247|     await within(dialog).findByRole('alert');
+    248|     await user.click(within(dialog).getByRole('button', { name: 'Close…
+       |                                     ^
+    249|     await user.click(await screen.findByRole('button', { name: 'Resume…
+    250|     await user.click(await screen.findByRole('button', { name: 'Retry …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  src/features/field-collection/CollectionAssignmentsPage.test.tsx > coordinator collection assignments > offers reconciliation of the same intent when Central did not confirm
+TestingLibraryElementError: Unable to find an accessible element with the role "button" and name "Reconcile with ODK Central"
+
+Here are the accessible roles:
+
+  status:
+
+  Name "":
+  [36m<p[39m
+    [33mrole[39m=[32m"status"[39m
+  [36m/>[39m
+
+  --------------------------------------------------button:
+
+  Name "":
+  [36m<span[39m
+    [33mdata-floating-ui-focus-guard[39m=[32m""[39m
+    [33mdata-type[39m=[32m"inside"[39m
+    [33mrole[39m=[32m"button"[39m
+    [33mstyle[39m=[32m"border: 0px; height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: fixed; white-space: nowrap; width: 1px; top: 0px; left: 0px;"[39m
+    [33mtabindex[39m=[32m"0"[39m
+  [36m/>[39m
+
+  Name "Close":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Close"[39m
+    [33mclass[39m=[32m"liquid-glass-item _close_f1265b"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<span[39m
+    [33mdata-floating-ui-focus-guard[39m=[32m""[39m
+    [33mdata-type[39m=[32m"inside"[39m
+    [33mrole[39m=[32m"button"[39m
+    [33mstyle[39m=[32m"border: 0px; height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: fixed; white-space: nowrap; width: 1px; top: 0px; left: 0px;"[39m
+    [33mtabindex[39m=[32m"0"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  dialog:
+
+  Name "":
+  [36m<div[39m
+    [33maria-label[39m=[32m""[39m
+    [33mclass[39m=[32m"liquid-glass liquid-glass--modal _panel_f1265b _md_f1265b"[39m
+    [33mdata-floating-ui-focusable[39m=[32m""[39m
+    [33mdata-status[39m=[32m"close"[39m
+    [33mid[39m=[32m":rev:"[39m
+    [33mrole[39m=[32m"dialog"[39m
+    [33mtabindex[39m=[32m"-1"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  banner:
+
+  Name "":
+  [36m<header[39m
+    [33mclass[39m=[32m"_header_f1265b"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body[39m
+  [33mstyle[39m=[32m"overflow: hidden; --floating-ui-scrollbar-width: 1024px; padding-right: 1024px;"[39m
+[36m>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"_page_cbe703"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"_inner_cbe703 _default_cbe703"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"_header_cbe703"[39m
+          [33mdata-floating-ui-inert[39m=[32m""[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_headings_cbe703"[39m
+          [36m>[39m
+            [36m<h1[39m
+              [33mclass[39m=[32m"_h1_cbe703"[39m
+            [36m>[39m
+              [0mCollection assignment: FAT-042[0m
+            [36m</h1>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"_lede_cbe703"[39m
+            [36m>[39m
+              [0mPCC migration[0m
+            [36m</p>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_actions_cbe703"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"_btn_947cf7 _secondary_947cf7 _md_947cf7"[39m
+            [36m>[39m
+              [0mRefresh assignment[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</header>[39m
+        [36m<a[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mdata-discover[39m=[32m"true"[39m
+          [33mdata-floating-ui-inert[39m=[32m""[39m
+          [33mhref[39m=[32m"/field-collection/assignments"[39m
+        [36m>[39m
+          [0mBack to collection assignments[0m
+        [36m</a>[39m
+        [36m<p[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [0mAssignment issued. [0m
+          [0mActive[0m
+          [0m.[0m
+        [36m</p>[39m
+        [36m<dl[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"_facts_12f9b4"[39m
+          [33mdata-floating-ui-inert[39m=[32m""[39m
+        [36m>[39m
+          [36m<div>[39m
+            [36m<dt>[39m
+              [0mCollector[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [0mTechnician One[0m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<dt>[39m
+              [0mSeparate reviewer[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [0mManager One[0m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<dt>[39m
+              [0mConstruction package[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [0mPKG-02[0m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<dt>[39m
+              [0mForm version[0m
+            [36m</dt>[39m
+            [36m<dd>[39m
+              [0m1[0m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<dt>[39m
+              [0mForm ID[0m
+            [36m</dt>[39m
+            [36m<dd[39m
+              [33mclass[39m=[32m"_reference_12f9b4"[39m
+            [36m>[39m
+              [0mapproved-position[0m
+            [36m</dd>[39m
+          [36m</div>[39m
+          [36m<div>[39m
+            [36m<dt>[39m
+              [0mAssignment reference[0m
+            [36m</dt>[39m
+            [36m<dd[39m
+              [33mclass[39m=[32m"_reference_12f9b4"[39m
+            [36m>[39m
+              [0mwork-one[0m
+            [36m</dd>[39m
+          [36m</div>[39m
+        [36m</dl>[39m
+        [36m<p[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mdata-floating-ui-inert[39m=[32m""[39m
+        [36m>[39m
+          [0mThe collector obtains collection instructions from their assigned work. Evidence requires its separately assigned reviewer.[0m
+        [36m</p>[39m
+        [36m<section[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33maria-labelledby[39m=[32m"access-work-one"[39m
+          [33mclass[39m=[32m"_evidence_12f9b4"[39m
+          [33mdata-floating-ui-inert[39m=[32m""[39m
+        [36m>[39m
+          [36m<h2[39m
+            [33mid[39m=[32m"access-work-one"[39m
+          [36m>[39m
+            [0mCollector form access[0m
+          [36m</h2>[39m
+          [36m<p>[39m
+            [0mAccess applies only to this form ([0m
+            [0mapproved-position[0m
+            [0m, version [0m
+            [0m1[0m
+            [0m) for the assigned ODK App User. Each change is confirmed and recorded.[0m
+          [36m</p>[39m
+          [36m<div>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"_btn_947cf7 _primary_947cf7 _md_947cf7"[39m
+            [36m>[39m
+              [0mGrant form access[0m
+            [36m</button>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"_btn_947cf7 _secondary_947cf7 _md_947cf7"[39m
+            [36m>[39m
+              [0mRevoke form access[0m
+            [36m</button>[39m
+          [36m</div>[39m
+          [36m<p[39m
+            [33mrole[39m=[32m"status"[39m
+          [36m>[39m
+            [0mGrant form access[0m
+            [0m: [0m
+            [0mNot confirmed — reconcile with ODK Central[0m
+            [0m.[0m
+            [0m Central did not confirm the change.[0m
+          [36m</p>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"_btn_947cf7 _secondary_947cf7 _md_947cf7"[39m
+          [36m>[39m
+            [0mReconcile with ODK Central[0m
+          [36m</button>[39m
+        [36m</section>[39m
+        [36m<p[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mdata-floating-ui-inert[39m=[32m""[39m
+        [36m>[39m
+          [36m<a[39m
+            [33mdata-discover[39m=[32m"true"[39m
+            [33mhref[39m=[32m"/field-collection/assignments/new"[39m
+          [36m>[39m
+            [0mCreate another assignment[0m
+          [36m</a>[39m
+        [36m</p>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mdata-floating-ui-portal[39m=[32m""[39m
+    [33mid[39m=[32m":rf1:"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"liquid-glass-scrim _scrim_f1265b"[39m
+      [33mdata-align[39m=[32m"center"[39m
+      [33mdata-status[39m=[32m"close"[39m
+      [33mstyle[39m=[32m"position: fixed; overflow: auto; top: 0px; right: 0px; bottom: 0px; left: 0px;"[39m
+    [36m>[39m
+      [36m<span[39m
+        [33mdata-floating-ui-focus-guard[39m=[32m""[39m
+        [33mdata-type[39m=[32m"inside"[39m
+        [33mrole[39m=[32m"button"[39m
+        [33mstyle[39m=[32m"border: 0px; height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: fixed; white-space: nowrap; width: 1px; top: 0px; left: 0px;"[39m
+        [33mtabindex[39m=[32m"0"[39m
+      [36m/>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m""[39m
+        [33mclass[39m=[32m"liquid-glass liquid-glass--modal _panel_f1265b _md_f1265b"[39m
+        [33mdata-floating-ui-focusable[39m=[32m""[39m
+        [33mdata-status[39m=[32m"close"[39m
+        [33mid[39m=[32m":rev:"[39m
+        [33mrole[39m=[32m"dialog"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"_header_f1265b"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_headings_f1265b"[39m
+          [36m/>[39m
+          [36m<button[39m
+            [33maria-label[39m=[32m"Close"[39m
+            [33mclass[39m=[32m"liquid-glass-item _close_f1265b"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-x"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"18"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"18"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M18 6 6 18"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m6 6 12 12"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</button>[39m
+        [36m</header>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"_body_f1265b"[39m
+        [36m/>[39m
+      [36m</div>[39m
+      [36m<span[39m
+        [33mdata-floating-ui-focus-guard[39m=[32m""[39m
+        [33mdata-type[39m=[32m"inside"[39m
+        [33mrole[39m=[32m"button"[39m
+        [33mstyle[39m=[32m"border: 0px; height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: fixed; white-space: nowrap; width: 1px; top: 0px; left: 0px;"[39m
+        [33mtabindex[39m=[32m"0"[39m
+      [36m/>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/features/field-collection/CollectionAssignmentsPage.test.tsx:263:29
+    261|     await user.click(within(dialog).getByRole('button', { name: 'Confi…
+    262|     await screen.findByText(/Not confirmed — reconcile with ODK Centra…
+    263|     await user.click(screen.getByRole('button', { name: 'Reconcile wit…
+       |                             ^
+    264|     await screen.findByText('Grant form access: Confirmed on ODK Centr…
+    265|     expect(api.applyAccess).toHaveBeenNthCalledWith(2, 'work-one', 'ac…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed | 8 passed (9)
+      Tests  3 failed | 49 passed (52)
+   Start at  13:38:51
+   Duration  66.18s (tests 41%, environment 27%, import 14%, setup 12%, transform 5%, worker 1%)
+
+Environment  jsdom was created 9 times · 16.86s total, 27% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+

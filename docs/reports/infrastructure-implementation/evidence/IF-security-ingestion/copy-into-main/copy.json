@@ -1,0 +1,50 @@
+{
+  "landed": "2026-11-23 13:28:41 UTC",
+  "approved_by_user": true,
+  "peer_clear": true,
+  "plan": {
+    "backend/app/modules/field_collection/media_guard.py": "new",
+    "backend/tests/unit/test_field_collection_ingestion_attacks.py": "new",
+    "backend/app/modules/field_collection/receipts.py": "replace",
+    "backend/app/modules/field_collection/deployment_bridge.py": "replace",
+    "backend/app/modules/field_collection/central.py": "replace",
+    "backend/app/modules/field_collection/discovery_page.py": "replace",
+    "frontend/src/features/field-collection/CollectionWorkspacePage.tsx": "replace",
+    "frontend/src/features/field-collection/CollectionWorkspacePage.test.tsx": "replace",
+    "backend/tests/unit/test_field_collection_receipts.py": "replace",
+    "backend/app/modules/field_collection/router.py": "merge"
+  },
+  "main_before_sha256": {
+    "backend/app/modules/field_collection/media_guard.py": null,
+    "backend/tests/unit/test_field_collection_ingestion_attacks.py": null,
+    "backend/app/modules/field_collection/receipts.py": "e63202136d22b1f6284fa44dee90e7521a9a484777bd9dd7d16d9c544b3c7706",
+    "backend/app/modules/field_collection/deployment_bridge.py": "edb0bcca83745200144a2586694ca6928944ca8aaceda60c9f31a80cf1786a5b",
+    "backend/app/modules/field_collection/central.py": "e33eb67b29bec15689efc3e26c2954c9c8b2efa4fb4adea246fad60b33782148",
+    "backend/app/modules/field_collection/discovery_page.py": "6a768ae46c4819380287505db26259667fe03a5f713f2239f7e64412f35828ec",
+    "frontend/src/features/field-collection/CollectionWorkspacePage.tsx": "38722122d0f2c507ea8c7635fad98fd3978de4cd8a5dd14aca47b5916e443ecf",
+    "frontend/src/features/field-collection/CollectionWorkspacePage.test.tsx": "1664333c5ba2a1819c11ea19a09150a1603740a1feb4765edb1e56bcec82f25c",
+    "backend/tests/unit/test_field_collection_receipts.py": "808ad034ed3e6ab3579aa54696cc9aebec9f2caab579dcccdd9174c07a9c04ba",
+    "backend/app/modules/field_collection/router.py": "edc1b9834db7e05b03b549b22b172d93538bc69285ff9566dda01f3eff8cda5f"
+  },
+  "main_after_sha256": {
+    "backend/app/modules/field_collection/media_guard.py": "142a3462b632cf8a11e1540a52b708a8072a3b9dcb106e203688e6f5063ec793",
+    "backend/tests/unit/test_field_collection_ingestion_attacks.py": "f8cb4dd7ecb750bc9f2a677a28ac998d11c08e80fb67ce2b67bac9e92006e3d0",
+    "backend/app/modules/field_collection/receipts.py": "a2cbeea95eabfe4829d5fff824bb295a3ab1c6c4d6d21ede6579c98b805593de",
+    "backend/app/modules/field_collection/deployment_bridge.py": "93d928a39839781cb58412e963935b272e83a92a616dce6f6d73912f8ad5382c",
+    "backend/app/modules/field_collection/central.py": "55fa1eca38eabc53fd3184a520e90d7db13d88a5ff33da183b41a8a5dfb0c9d6",
+    "backend/app/modules/field_collection/discovery_page.py": "b2926a0373b3fb216617e5ec0ca327bb321f32839b9e8d25a8b1d1134e5236f6",
+    "frontend/src/features/field-collection/CollectionWorkspacePage.tsx": "2db3b235b27c980931eb0a800a8f337c402dd05835958d67303d570679cb0dff",
+    "frontend/src/features/field-collection/CollectionWorkspacePage.test.tsx": "0e2dd707ef709117b63d920b38356a5470a2313beeac7feca3f66fcb30901976",
+    "backend/tests/unit/test_field_collection_receipts.py": "1cbdfe8e95a8395b4ea6a8bcfd2ddfcc5907d6f87fe0866d8b63206647acaed5",
+    "backend/app/modules/field_collection/router.py": "993e420a6959a9e41f8c20956fe33c868e82bd0fe8a16c5b1f4ed7dfd12858e2"
+  },
+  "note": "Copy script stopped after writing the 9 new/replaced files (path-join bug) and before the router.py merge; this resume verified those 9 equal the worktree, that router.py was still untouched, then merged it.",
+  "readiness_py": "not written: main already equals ours (0140-0142 added by the restructuring session)",
+  "followup": {
+    "file": "backend/tests/unit/test_field_collection_discovery.py",
+    "landed": "2026-11-23 13:33:54 UTC",
+    "reason": "main's old test still expected a typo'd reference to refuse the whole page (the live-test fix)",
+    "main_before_sha256": "2b5d3082ea8738dabc84fb279393f93f86053eaa9a26196599d5dd5e683aa0bf",
+    "main_after_sha256": "9ee3c9cd13668c8dfd613fa8a3a346224c8d423295a183276a895b82dac2a943"
+  }
+}

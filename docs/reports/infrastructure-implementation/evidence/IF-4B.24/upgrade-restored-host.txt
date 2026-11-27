@@ -1,0 +1,6 @@
+
+ Container opsyn-if-schema-compatibility-tests-run-0e835b7a6d95 Creating 
+ Container opsyn-if-schema-compatibility-tests-run-0e835b7a6d95 Created 
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade 0130 -> 0131, Containment and support as explicit records (chunk 5.2, DC-43).

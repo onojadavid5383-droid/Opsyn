@@ -1,0 +1,4 @@
+{
+  "blocked_external_hosts": [],
+  "api_responses_only_from_test_origin": true
+}

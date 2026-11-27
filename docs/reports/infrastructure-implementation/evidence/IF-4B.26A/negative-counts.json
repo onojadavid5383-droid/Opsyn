@@ -1,0 +1,10 @@
+{
+  "mode": "negative",
+  "tests_run": 1,
+  "failures": 1,
+  "errors": 0,
+  "skipped": 0,
+  "database": "if_bridge_c01025ae6b5f4b15",
+  "source_files": 458,
+  "schema_head": "if_collection_0003"
+}

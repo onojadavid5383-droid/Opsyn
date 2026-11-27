@@ -1,0 +1,10 @@
+test_invalid_bounds_never_contact_provider_and_failures_are_sanitized (test_field_collection_collectors.CollectorDirectoryContract.test_invalid_bounds_never_contact_provider_and_failures_are_sanitized) ... ok
+test_malformed_or_wrong_scope_fails_without_partial_directory (test_field_collection_collectors.CollectorDirectoryContract.test_malformed_or_wrong_scope_fails_without_partial_directory) ... Executing <Task finished name='Task-7' coro=<CollectorDirectoryContract.test_malformed_or_wrong_scope_fails_without_partial_directory() done, defined at /if_work/backend/tests/unit/test_field_collection_collectors.py:30> result=None created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.122 seconds
+ok
+test_minimal_ordered_pages_and_revoked_accounts_discard_credentials (test_field_collection_collectors.CollectorDirectoryContract.test_minimal_ordered_pages_and_revoked_accounts_discard_credentials) ... ok
+test_unpaged_source_is_bounded_by_bytes_and_rows (test_field_collection_collectors.CollectorDirectoryContract.test_unpaged_source_is_bounded_by_bytes_and_rows) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.420s
+
+OK

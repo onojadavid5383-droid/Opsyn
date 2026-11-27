@@ -1,0 +1,29 @@
+{
+  "journeys": [
+    {
+      "journey": "owner picks named active App User; inactive disabled; no manual ID; confirmation and issued body carry #123; retained reload; DB work item actor 123 with one issuance",
+      "passed": true
+    },
+    {
+      "journey": "issued collector is refused instructions while the App User lacks the form grant",
+      "passed": true
+    },
+    {
+      "journey": "coordinator confirms Grant form access (CONFIRMED); the same collector then obtains instructions",
+      "passed": true
+    },
+    {
+      "journey": "revoke refused (409) while 2 other active fixture assignments share App User 123 on this form; no provider write",
+      "passed": true
+    },
+    {
+      "journey": "coordinator revokes (CONFIRMED); delivery refused again; retained history shows both; DB has exactly GRANT+REVOKE CONFIRMED and provider saw exactly one POST and one DELETE",
+      "passed": true
+    }
+  ],
+  "failures": [],
+  "actual_shared_factory_jwt_rbac": true,
+  "schema_head": "if_collection_0003",
+  "controlled_central_transport": true,
+  "physical_client_claimed": false
+}

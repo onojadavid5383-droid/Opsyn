@@ -1,0 +1,902 @@
+
+ RUN  v5.0.5 C:/Users/David/Desktop/Devop/gis/.worktrees/opsyn-infra-field-collection/.if-tools/collectors-ui/9fbff40623d1407f/frontend
+
+ ❯ src/features/field-collection/CollectionAssignmentsPage.test.tsx (13 tests | 1 failed) 14809ms
+   ❯ coordinator collection assignments (13)
+     × clears the whole form when the directory read is denied 1472ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 12 passed (13)
+   Start at  12:10:59
+   Duration  19.00s (tests 80%, environment 8%, import 6%, setup 3%, transform 3%)
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/field-collection/CollectionAssignmentsPage.test.tsx > coordinator collection assignments > clears the whole form when the directory read is denied
+TestingLibraryElementError: Unable to find an element with the text: Project ownership changed.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body[39m
+  [33mstyle[39m=[32m""[39m
+[36m>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"_page_cbe703"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"_inner_cbe703 _default_cbe703"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"_header_cbe703"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_headings_cbe703"[39m
+          [36m>[39m
+            [36m<h1[39m
+              [33mclass[39m=[32m"_h1_cbe703"[39m
+            [36m>[39m
+              [0mCreate collection assignment[0m
+            [36m</h1>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"_lede_cbe703"[39m
+            [36m>[39m
+              [0mAssign one collector and a different reviewer to a released asset.[0m
+            [36m</p>[39m
+          [36m</div>[39m
+        [36m</header>[39m
+        [36m<a[39m
+          [33mdata-discover[39m=[32m"true"[39m
+          [33mhref[39m=[32m"/field-collection/assignments"[39m
+        [36m>[39m
+          [0mCheck issued assignments[0m
+        [36m</a>[39m
+        [36m<form[39m
+          [33mclass[39m=[32m"_capture_12f9b4"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_field_ac74d2"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"_label_ac74d2"[39m
+              [33mfor[39m=[32m"design"[39m
+              [33mid[39m=[32m"design-label"[39m
+            [36m>[39m
+              [0mDesign[0m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"_required_ac74d2"[39m
+              [36m>[39m
+                [0m*[0m
+              [36m</span>[39m
+            [36m</label>[39m
+            [36m<button[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"listbox"[39m
+              [33maria-labelledby[39m=[32m"design-label design-value"[39m
+              [33maria-required[39m=[32m"true"[39m
+              [33mclass[39m=[32m"_trigger_ac74d2"[39m
+              [33mid[39m=[32m"design"[39m
+              [33mrole[39m=[32m"combobox"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"_value_ac74d2"[39m
+                [33mid[39m=[32m"design-value"[39m
+              [36m>[39m
+                [0mPCC migration[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-chevron-down _chevron_ac74d2"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"16"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"16"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m6 9 6 6 6-6"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_field_ac74d2"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"_label_ac74d2"[39m
+              [33mfor[39m=[32m"collection-connection"[39m
+              [33mid[39m=[32m"collection-connection-label"[39m
+            [36m>[39m
+              [0mCollection connection[0m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"_required_ac74d2"[39m
+              [36m>[39m
+                [0m*[0m
+              [36m</span>[39m
+            [36m</label>[39m
+            [36m<button[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"listbox"[39m
+              [33maria-labelledby[39m=[32m"collection-connection-label collection-connection-value"[39m
+              [33maria-required[39m=[32m"true"[39m
+              [33mclass[39m=[32m"_trigger_ac74d2"[39m
+              [33mid[39m=[32m"collection-connection"[39m
+              [33mrole[39m=[32m"combobox"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"_value_ac74d2"[39m
+                [33mid[39m=[32m"collection-connection-value"[39m
+              [36m>[39m
+                [0mApproved ODK[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-chevron-down _chevron_ac74d2"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"16"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"16"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m6 9 6 6 6-6"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_field_ac74d2"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"_label_ac74d2"[39m
+              [33mfor[39m=[32m"released-asset"[39m
+              [33mid[39m=[32m"released-asset-label"[39m
+            [36m>[39m
+              [0mReleased asset[0m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"_required_ac74d2"[39m
+              [36m>[39m
+                [0m*[0m
+              [36m</span>[39m
+            [36m</label>[39m
+            [36m<button[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"listbox"[39m
+              [33maria-labelledby[39m=[32m"released-asset-label released-asset-value"[39m
+              [33maria-required[39m=[32m"true"[39m
+              [33mclass[39m=[32m"_trigger_ac74d2"[39m
+              [33mid[39m=[32m"released-asset"[39m
+              [33mrole[39m=[32m"combobox"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"_value_ac74d2 _placeholder_ac74d2"[39m
+                [33mid[39m=[32m"released-asset-value"[39m
+              [36m>[39m
+                [0mChoose a released asset[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-chevron-down _chevron_ac74d2"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"16"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"16"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m6 9 6 6 6-6"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_field_ac74d2"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"_label_ac74d2"[39m
+              [33mfor[39m=[32m"collector"[39m
+              [33mid[39m=[32m"collector-label"[39m
+            [36m>[39m
+              [0mCollector[0m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"_required_ac74d2"[39m
+              [36m>[39m
+                [0m*[0m
+              [36m</span>[39m
+            [36m</label>[39m
+            [36m<button[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"listbox"[39m
+              [33maria-labelledby[39m=[32m"collector-label collector-value"[39m
+              [33maria-required[39m=[32m"true"[39m
+              [33mclass[39m=[32m"_trigger_ac74d2"[39m
+              [33mid[39m=[32m"collector"[39m
+              [33mrole[39m=[32m"combobox"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"_value_ac74d2 _placeholder_ac74d2"[39m
+                [33mid[39m=[32m"collector-value"[39m
+              [36m>[39m
+                [0mChoose a capable collector[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-chevron-down _chevron_ac74d2"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"16"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"16"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m6 9 6 6 6-6"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_field_ac74d2"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"_label_ac74d2"[39m
+              [33mfor[39m=[32m"separate-reviewer"[39m
+              [33mid[39m=[32m"separate-reviewer-label"[39m
+            [36m>[39m
+              [0mSeparate reviewer[0m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"_required_ac74d2"[39m
+              [36m>[39m
+                [0m*[0m
+              [36m</span>[39m
+            [36m</label>[39m
+            [36m<button[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"listbox"[39m
+              [33maria-labelledby[39m=[32m"separate-reviewer-label separate-reviewer-value"[39m
+              [33maria-required[39m=[32m"true"[39m
+              [33mclass[39m=[32m"_trigger_ac74d2"[39m
+              [33mid[39m=[32m"separate-reviewer"[39m
+              [33mrole[39m=[32m"combobox"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"_value_ac74d2 _placeholder_ac74d2"[39m
+                [33mid[39m=[32m"separate-reviewer-value"[39m
+              [36m>[39m
+                [0mChoose a different reviewer[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-chevron-down _chevron_ac74d2"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"16"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"16"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m6 9 6 6 6-6"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_field_ac74d2"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"_label_ac74d2"[39m
+              [33mfor[39m=[32m"published-form"[39m
+              [33mid[39m=[32m"published-form-label"[39m
+            [36m>[39m
+              [0mPublished form[0m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"_required_ac74d2"[39m
+              [36m>[39m
+                [0m*[0m
+              [36m</span>[39m
+            [36m</label>[39m
+            [36m<button[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"listbox"[39m
+              [33maria-labelledby[39m=[32m"published-form-label published-form-value"[39m
+              [33maria-required[39m=[32m"true"[39m
+              [33mclass[39m=[32m"_trigger_ac74d2"[39m
+              [33mid[39m=[32m"published-form"[39m
+              [33mrole[39m=[32m"combobox"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"_value_ac74d2 _placeholder_ac74d2"[39m
+                [33mid[39m=[32m"published-form-value"[39m
+              [36m>[39m
+                [0mChoose the registered form version[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-chevron-down _chevron_ac74d2"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"16"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"16"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m6 9 6 6 6-6"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_field_ac74d2"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"_label_ac74d2"[39m
+              [33mfor[39m=[32m"central-collector"[39m
+              [33mid[39m=[32m"central-collector-label"[39m
+            [36m>[39m
+              [0mCentral collector[0m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"_required_ac74d2"[39m
+              [36m>[39m
+                [0m*[0m
+              [36m</span>[39m
+            [36m</label>[39m
+            [36m<button[39m
+              [33maria-describedby[39m=[32m"central-collector-message"[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"listbox"[39m
+              [33maria-labelledby[39m=[32m"central-collector-label central-collector-value"[39m
+              [33maria-required[39m=[32m"true"[39m
+              [33mclass[39m=[32m"_trigger_ac74d2"[39m
+              [33mdisabled[39m=[32m""[39m
+              [33mid[39m=[32m"central-collector"[39m
+              [33mrole[39m=[32m"combobox"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"_value_ac74d2 _placeholder_ac74d2"[39m
+                [33mid[39m=[32m"central-collector-value"[39m
+              [36m>[39m
+                [0mChoose the collector's ODK App User[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-chevron-down _chevron_ac74d2"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"16"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"16"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m6 9 6 6 6-6"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"_message_ac74d2"[39m
+              [33mid[39m=[32m"central-collector-message"[39m
+            [36m>[39m
+              [0mNames come from ODK Central and are not linked to staff accounts. Choose the App User this collector signs in with.[0m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_error_12f9b4"[39m
+            [33mrole[39m=[32m"alert"[39m
+          [36m>[39m
+            [36m<p>[39m
+              [0mProject ownership changed.[0m
+              [0m The collector directory could not be read; no assignment can be reviewed until it loads.[0m
+            [36m</p>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"_btn_947cf7 _secondary_947cf7 _md_947cf7"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mRetry collector directory[0m
+            [36m</button>[39m
+          [36m</div>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"_btn_947cf7 _ghost_947cf7 _md_947cf7"[39m
+            [33mdisabled[39m=[32m""[39m
+            [33mtype[39m=[32m"submit"[39m
+          [36m>[39m
+            [0mReview assignment[0m
+          [36m</button>[39m
+        [36m</form>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mdata-floating-ui-portal[39m=[32m""[39m
+    [33mid[39m=[32m":rct:"[39m
+  [36m/>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body[39m
+  [33mstyle[39m=[32m""[39m
+[36m>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"_page_cbe703"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"_inner_cbe703 _default_cbe703"[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"_header_cbe703"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_headings_cbe703"[39m
+          [36m>[39m
+            [36m<h1[39m
+              [33mclass[39m=[32m"_h1_cbe703"[39m
+            [36m>[39m
+              [0mCreate collection assignment[0m
+            [36m</h1>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"_lede_cbe703"[39m
+            [36m>[39m
+              [0mAssign one collector and a different reviewer to a released asset.[0m
+            [36m</p>[39m
+          [36m</div>[39m
+        [36m</header>[39m
+        [36m<a[39m
+          [33mdata-discover[39m=[32m"true"[39m
+          [33mhref[39m=[32m"/field-collection/assignments"[39m
+        [36m>[39m
+          [0mCheck issued assignments[0m
+        [36m</a>[39m
+        [36m<form[39m
+          [33mclass[39m=[32m"_capture_12f9b4"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_field_ac74d2"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"_label_ac74d2"[39m
+              [33mfor[39m=[32m"design"[39m
+              [33mid[39m=[32m"design-label"[39m
+            [36m>[39m
+              [0mDesign[0m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"_required_ac74d2"[39m
+              [36m>[39m
+                [0m*[0m
+              [36m</span>[39m
+            [36m</label>[39m
+            [36m<button[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"listbox"[39m
+              [33maria-labelledby[39m=[32m"design-label design-value"[39m
+              [33maria-required[39m=[32m"true"[39m
+              [33mclass[39m=[32m"_trigger_ac74d2"[39m
+              [33mid[39m=[32m"design"[39m
+              [33mrole[39m=[32m"combobox"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"_value_ac74d2"[39m
+                [33mid[39m=[32m"design-value"[39m
+              [36m>[39m
+                [0mPCC migration[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-chevron-down _chevron_ac74d2"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"16"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"16"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m6 9 6 6 6-6"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_field_ac74d2"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"_label_ac74d2"[39m
+              [33mfor[39m=[32m"collection-connection"[39m
+              [33mid[39m=[32m"collection-connection-label"[39m
+            [36m>[39m
+              [0mCollection connection[0m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"_required_ac74d2"[39m
+              [36m>[39m
+                [0m*[0m
+              [36m</span>[39m
+            [36m</label>[39m
+            [36m<button[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"listbox"[39m
+              [33maria-labelledby[39m=[32m"collection-connection-label collection-connection-value"[39m
+              [33maria-required[39m=[32m"true"[39m
+              [33mclass[39m=[32m"_trigger_ac74d2"[39m
+              [33mid[39m=[32m"collection-connection"[39m
+              [33mrole[39m=[32m"combobox"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"_value_ac74d2"[39m
+                [33mid[39m=[32m"collection-connection-value"[39m
+              [36m>[39m
+                [0mApproved ODK[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-chevron-down _chevron_ac74d2"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"16"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"16"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m6 9 6 6 6-6"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_field_ac74d2"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"_label_ac74d2"[39m
+              [33mfor[39m=[32m"released-asset"[39m
+              [33mid[39m=[32m"released-asset-label"[39m
+            [36m>[39m
+              [0mReleased asset[0m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"_required_ac74d2"[39m
+              [36m>[39m
+                [0m*[0m
+              [36m</span>[39m
+            [36m</label>[39m
+            [36m<button[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"listbox"[39m
+              [33maria-labelledby[39m=[32m"released-asset-label released-asset-value"[39m
+              [33maria-required[39m=[32m"true"[39m
+              [33mclass[39m=[32m"_trigger_ac74d2"[39m
+              [33mid[39m=[32m"released-asset"[39m
+              [33mrole[39m=[32m"combobox"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"_value_ac74d2 _placeholder_ac74d2"[39m
+                [33mid[39m=[32m"released-asset-value"[39m
+              [36m>[39m
+                [0mChoose a released asset[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-chevron-down _chevron_ac74d2"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"16"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"16"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m6 9 6 6 6-6"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_field_ac74d2"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"_label_ac74d2"[39m
+              [33mfor[39m=[32m"collector"[39m
+              [33mid[39m=[32m"collector-label"[39m
+            [36m>[39m
+              [0mCollector[0m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"_required_ac74d2"[39m
+              [36m>[39m
+                [0m*[0m
+              [36m</span>[39m
+            [36m</label>[39m
+            [36m<button[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"listbox"[39m
+              [33maria-labelledby[39m=[32m"collector-label collector-value"[39m
+              [33maria-required[39m=[32m"true"[39m
+              [33mclass[39m=[32m"_trigger_ac74d2"[39m
+              [33mid[39m=[32m"collector"[39m
+              [33mrole[39m=[32m"combobox"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"_value_ac74d2 _placeholder_ac74d2"[39m
+                [33mid[39m=[32m"collector-value"[39m
+              [36m>[39m
+                [0mChoose a capable collector[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-chevron-down _chevron_ac74d2"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"16"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"16"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m6 9 6 6 6-6"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_field_ac74d2"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"_label_ac74d2"[39m
+              [33mfor[39m=[32m"separate-reviewer"[39m
+              [33mid[39m=[32m"separate-reviewer-label"[39m
+            [36m>[39m
+              [0mSeparate reviewer[0m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"_required_ac74d2"[39m
+              [36m>[39m
+                [0m*[0m
+              [36m</span>[39m
+            [36m</label>[39m
+            [36m<button[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"listbox"[39m
+              [33maria-labelledby[39m=[32m"separate-reviewer-label separate-reviewer-value"[39m
+              [33maria-required[39m=[32m"true"[39m
+              [33mclass[39m=[32m"_trigger_ac74d2"[39m
+              [33mid[39m=[32m"separate-reviewer"[39m
+              [33mrole[39m=[32m"combobox"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"_value_ac74d2 _placeholder_ac74d2"[39m
+                [33mid[39m=[32m"separate-reviewer-value"[39m
+              [36m>[39m
+                [0mChoose a different reviewer[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-chevron-down _chevron_ac74d2"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"16"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"16"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m6 9 6 6 6-6"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_field_ac74d2"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"_label_ac74d2"[39m
+              [33mfor[39m=[32m"published-form"[39m
+              [33mid[39m=[32m"published-form-label"[39m
+            [36m>[39m
+              [0mPublished form[0m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"_required_ac74d2"[39m
+              [36m>[39m
+                [0m*[0m
+              [36m</span>[39m
+            [36m</label>[39m
+            [36m<button[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"listbox"[39m
+              [33maria-labelledby[39m=[32m"published-form-label published-form-value"[39m
+              [33maria-required[39m=[32m"true"[39m
+              [33mclass[39m=[32m"_trigger_ac74d2"[39m
+              [33mid[39m=[32m"published-form"[39m
+              [33mrole[39m=[32m"combobox"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"_value_ac74d2 _placeholder_ac74d2"[39m
+                [33mid[39m=[32m"published-form-value"[39m
+              [36m>[39m
+                [0mChoose the registered form version[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-chevron-down _chevron_ac74d2"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"16"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"16"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m6 9 6 6 6-6"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_field_ac74d2"[39m
+          [36m>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"_label_ac74d2"[39m
+              [33mfor[39m=[32m"central-collector"[39m
+              [33mid[39m=[32m"central-collector-label"[39m
+            [36m>[39m
+              [0mCentral collector[0m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"_required_ac74d2"[39m
+              [36m>[39m
+                [0m*[0m
+              [36m</span>[39m
+            [36m</label>[39m
+            [36m<button[39m
+              [33maria-describedby[39m=[32m"central-collector-message"[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"listbox"[39m
+              [33maria-labelledby[39m=[32m"central-collector-label central-collector-value"[39m
+              [33maria-required[39m=[32m"true"[39m
+              [33mclass[39m=[32m"_trigger_ac74d2"[39m
+              [33mdisabled[39m=[32m""[39m
+              [33mid[39m=[32m"central-collector"[39m
+              [33mrole[39m=[32m"combobox"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"_value_ac74d2 _placeholder_ac74d2"[39m
+                [33mid[39m=[32m"central-collector-value"[39m
+              [36m>[39m
+                [0mChoose the collector's ODK App User[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-chevron-down _chevron_ac74d2"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"16"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"16"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m6 9 6 6 6-6"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"_message_ac74d2"[39m
+              [33mid[39m=[32m"central-collector-message"[39m
+            [36m>[39m
+              [0mNames come from ODK Central and are not linked to staff accounts. Choose the App User this collector signs in with.[0m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"_error_12f9b4"[39m
+            [33mrole[39m=[32m"alert"[39m
+          [36m>[39m
+            [36m<p>[39m
+              [0mProject ownership changed.[0m
+              [0m The collector directory could not be read; no assignment can be reviewed until it loads.[0m
+            [36m</p>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"_btn_947cf7 _secondary_947cf7 _md_947cf7"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mRetry collector directory[0m
+            [36m</button>[39m
+          [36m</div>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"_btn_947cf7 _ghost_947cf7 _md_947cf7"[39m
+            [33mdisabled[39m=[32m""[39m
+            [33mtype[39m=[32m"submit"[39m
+          [36m>[39m
+            [0mReview assignment[0m
+          [36m</button>[39m
+        [36m</form>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mdata-floating-ui-portal[39m=[32m""[39m
+    [33mid[39m=[32m":rct:"[39m
+  [36m/>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/features/field-collection/CollectionAssignmentsPage.test.tsx:209:18
+    207|     const user = userEvent.setup(); mount(); await choose(user, 'Desig…
+    208|     await choose(user, 'Collection connection', 'Approved ODK');
+    209|     await screen.findByText('Project ownership changed.');
+       |                  ^
+    210|     expect(screen.queryByRole('combobox', { name: /^Design/ })).not.to…
+    211|     expect(screen.queryByText(/Field crew/)).not.toBeInTheDocument();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

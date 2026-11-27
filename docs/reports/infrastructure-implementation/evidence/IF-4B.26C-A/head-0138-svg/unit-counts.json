@@ -1,0 +1,11 @@
+{
+  "mode": "unit",
+  "tests_run": 37,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "database": null,
+  "source_files": 470,
+  "schema_head": "if_collection_0004",
+  "segno": "1.6.6"
+}

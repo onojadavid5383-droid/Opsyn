@@ -1,0 +1,11 @@
+{
+  "mode": "unit",
+  "tests_run": 9,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "database": null,
+  "source_files": 450,
+  "schema_head": "0134",
+  "test_image": "opsyn-if-tests:pinned"
+}

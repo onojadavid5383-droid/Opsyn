@@ -1,0 +1,11 @@
+{
+  "mode": "targeted",
+  "tests_run": 2,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "database": "if_bridge_b7b72b1666cd4eb9",
+  "source_files": 487,
+  "schema_head": "0142",
+  "segno": "1.6.6"
+}

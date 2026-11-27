@@ -1,0 +1,12 @@
+test_review_and_different_forward_serialize_on_existing_design_lock (test_field_collection_application_db.ApplicationReviewJourney.test_review_and_different_forward_serialize_on_existing_design_lock) ... Executing <Task pending name='Task-1' coro=<ReviewGuardJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_review_guard_db.py:29> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.339 seconds
+14:45:02 [INFO] Run log: /tmp/fttx_run_20261116_144502.log
+[FTTx] Run log: /tmp/fttx_run_20261116_144502.log
+14:45:02 [INFO] BOQ cable audit: 2 b2b cables for 1 FDTs (PCC wing-runs), street_cable_segments_counted=2
+Executing <Task pending name='Task-1' coro=<ReviewGuardJourney.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_review_guard_db.py:29> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.100 seconds
+Executing <Task pending name='starlette.middleware.base.BaseHTTPMiddleware.__call__.<locals>.call_next.<locals>.coro' coro=<TaskHandle._run_coro() running at /opt/venv/lib/python3.12/site-packages/anyio/_core/_tasks.py:327> wait_for=<Future pending cb=[_chain_future.<locals>._call_check_cancel() at /usr/local/lib/python3.12/asyncio/futures.py:389, Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[TaskGroup._spawn.<locals>.task_done() at /opt/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py:894] created at /opt/venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py:968> took 0.257 seconds
+ok
+
+----------------------------------------------------------------------
+Ran 1 test in 39.600s
+
+OK

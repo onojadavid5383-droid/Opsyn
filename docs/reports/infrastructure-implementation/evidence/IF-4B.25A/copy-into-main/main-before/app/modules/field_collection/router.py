@@ -1,0 +1,367 @@
+"""Explicitly registered collection API; no startup or migration side effects."""
+from __future__ import annotations
+
+from uuid import UUID, uuid4
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from sqlalchemy import text
+
+from app.core.database import get_db
+from app.dependencies.auth import get_current_user
+from app.dependencies.permissions import check_permission
+from app.modules.approval.service import can
+
+from .central import CentralError
+from .api_contracts import ConnectionRequest, TransferRequest, ForwardRequest, ReviewRequest, IntakeBindingRequest, CaptureRequest, WorkIssuanceRequest, PreparePublicationRequest, DeliveryRequest, DiscoveryRequest, DiscoveryJobRequest, DiscoveryJobStepRequest, PUBLIC_WORK
+from .connections import CollectionRuntime, require_collection_schema
+from .deployment_bridge import forward_position, review_position
+from .receipts import InboxScope
+from .review_guard import register_review_guard_handler
+from .intake import bind_intake, capture_assigned, receipt_status, require_intake_schema
+from .issuance import issue_work
+from .publication import prepare_publication, publish_prepared, publication_status
+from .delivery import deliver_assignment
+from .discovery import discovery_status, prepare_discovery, apply_discovery
+from .jobs import create_job, job_status, claim_job, step_job, cancel_job, list_jobs
+from .workspace import workspace_items, workspace_receipt, workspace_media
+from .publication_workspace import policy_options, publication_list
+from .assignment_options import design_choices, connection_choices, target_choices, staff_choices, publication_choices
+from .issuance_workspace import issued_assignments, issued_assignment
+
+PUBLIC_CONNECTION = 'id,profile_id,base_url,project_id,active,created_at'
+
+
+async def _event(db, tenant, connection, actor, action):
+    await db.execute(text('''INSERT INTO fc_inbox.connection_events (id,tenant_id,connection_id,actor_id,action)
+        VALUES (:i,:t,:c,:a,:event)'''), {'i': uuid4(), 't': tenant, 'c': connection, 'a': actor, 'event': action})
+
+
+async def _work(db, caller, work_id):
+    item = (await db.execute(text('SELECT * FROM fc_inbox.work_items WHERE tenant_id=:t AND id=:i'),
+        {'t': caller.tenant_id, 'i': work_id})).mappings().first()
+    if item is None:
+        raise HTTPException(404, 'Assigned collection work item not found.')
+    if item['assigned_user_id'] == caller.id:
+        permitted = await can(db, caller, 'asbuilt.capture')
+    elif item['reviewer_user_id'] == caller.id:
+        permitted = await can(db, caller, 'deployment.update')
+    else:
+        raise HTTPException(404, 'Assigned collection work item not found.')
+    if not permitted:
+        raise HTTPException(403, 'The collection capability for this assignment is not granted.')
+    return item
+
+
+def build_router(runtime: CollectionRuntime, *, inbox=None, publication_runtime=None, availability=None) -> APIRouter:
+    async def available(response: Response):
+        response.headers['Cache-Control'] = 'no-store'
+        if availability is not None:
+            availability.require_ready()
+    router = APIRouter(dependencies=[Depends(available)])
+
+    async def ready(db=Depends(get_db), caller=Depends(get_current_user)):
+        await require_collection_schema(db)
+        return caller
+
+    async def administrator(caller=Depends(check_permission('settings.admin')), db=Depends(get_db)):
+        await require_collection_schema(db)
+        return caller
+
+    async def publication_ready(caller=Depends(ready)):
+        if publication_runtime is None:
+            raise HTTPException(503, 'Trusted export policies and pinned validator must be configured first.')
+        return caller
+
+    async def publisher(caller=Depends(check_permission('forms.admin')), db=Depends(get_db)):
+        await require_collection_schema(db)
+        return caller
+
+    @router.get('/issuance-options/designs')
+    async def assignment_designs(after: UUID | None = None, limit: int = Query(25, ge=1, le=50),
+                                 db=Depends(get_db), caller=Depends(ready)):
+        return await design_choices(db, caller, after, limit)
+
+    @router.get('/issuance-options/connections')
+    async def assignment_connections(design_id: UUID, after: UUID | None = None,
+                                     limit: int = Query(25, ge=1, le=50), db=Depends(get_db), caller=Depends(ready)):
+        return await connection_choices(db, caller, design_id, runtime, after, limit)
+
+    @router.get('/issuance-options/targets')
+    async def assignment_targets(design_id: UUID, after: UUID | None = None,
+                                 limit: int = Query(25, ge=1, le=50), db=Depends(get_db), caller=Depends(ready)):
+        return await target_choices(db, caller, design_id, after, limit)
+
+    @router.get('/issuance-options/staff')
+    async def assignment_staff(design_id: UUID, after: UUID | None = None,
+                               limit: int = Query(25, ge=1, le=50), db=Depends(get_db), caller=Depends(ready)):
+        return await staff_choices(db, caller, design_id, after, limit)
+
+    @router.get('/issuance-options/publications')
+    async def assignment_publications(design_id: UUID, connection_id: UUID, after: UUID | None = None,
+                                      limit: int = Query(25, ge=1, le=50), db=Depends(get_db), caller=Depends(ready)):
+        return await publication_choices(db, caller, design_id, connection_id, runtime, after, limit)
+
+    @router.get('/issued-assignments')
+    async def issued(after: UUID | None = None, limit: int = Query(25, ge=1, le=50),
+                     db=Depends(get_db), caller=Depends(ready)):
+        return await issued_assignments(db, caller, after, limit)
+
+    @router.get('/issued-assignments/{work_item_id}')
+    async def issued_detail(work_item_id: UUID, db=Depends(get_db), caller=Depends(ready)):
+        return {'success': True, 'data': await issued_assignment(db, caller, work_item_id)}
+
+    @router.get('/publication-policies')
+    async def policies(after: str | None = Query(None, pattern=r'^[a-z][a-z0-9_-]{0,63}$'),
+                       limit: int = Query(50, ge=1, le=100),
+                       db=Depends(get_db), caller=Depends(publisher)):
+        if publication_runtime is None:
+            raise HTTPException(503, 'Trusted export policies and pinned validator must be configured first.')
+        return await policy_options(db, caller, publication_runtime, runtime, after=after, limit=limit)
+
+    @router.get('/publications')
+    async def publications(after: UUID | None = None, limit: int = Query(50, ge=1, le=100),
+                           db=Depends(get_db), caller=Depends(publisher)):
+        return await publication_list(db, caller, after=after, limit=limit)
+
+    @router.post('/publications', status_code=201)
+    async def prepare(body: PreparePublicationRequest, db=Depends(get_db), caller=Depends(publication_ready)):
+        return {'success': True, 'data': await prepare_publication(db, caller.tenant_id, caller.id, body, runtime, publication_runtime)}
+
+    @router.get('/publications/{publication_id}')
+    async def publication(publication_id: UUID, db=Depends(get_db), caller=Depends(publication_ready)):
+        return {'success': True, 'data': await publication_status(db, caller.tenant_id, caller.id, publication_id)}
+
+    @router.post('/publications/{publication_id}/publish')
+    async def publish(publication_id: UUID, body: ForwardRequest, db=Depends(get_db), caller=Depends(publication_ready)):
+        return {'success': True, 'data': await publish_prepared(db, caller.tenant_id, caller.id, publication_id, runtime, publication_runtime)}
+
+    @router.get('/profiles')
+    async def profiles(caller=Depends(administrator)):
+        return {'success': True, 'data': runtime.profiles(caller.tenant_id)}
+
+    @router.post('/connections', status_code=201)
+    async def create_connection(body: ConnectionRequest, db=Depends(get_db), caller=Depends(administrator)):
+        profile = runtime.profile(caller.tenant_id, body.profile_id)
+        row = (await db.execute(text(f'''INSERT INTO fc_inbox.connections
+            (id,tenant_id,profile_id,base_url,project_id,created_by) VALUES (:i,:t,:profile,:url,:p,:a)
+            ON CONFLICT (tenant_id,profile_id) DO NOTHING RETURNING {PUBLIC_CONNECTION}'''),
+            {'i': uuid4(), 't': caller.tenant_id, 'profile': profile.profile_id,
+             'url': profile.config.base_url.rstrip('/'), 'p': profile.config.project_id, 'a': caller.id})).mappings().first()
+        created = row is not None
+        if row is None:
+            row = (await db.execute(text(f'''SELECT {PUBLIC_CONNECTION} FROM fc_inbox.connections
+                WHERE tenant_id=:t AND profile_id=:p'''), {'t': caller.tenant_id, 'p': profile.profile_id})).mappings().one()
+        if row['base_url'] != profile.config.base_url.rstrip('/') or row['project_id'] != profile.config.project_id:
+            raise HTTPException(409, 'Approved profile changed; reconcile the existing connection.')
+        if created:
+            await _event(db, caller.tenant_id, row['id'], caller.id, 'CREATED')
+        return {'success': True, 'data': {**row, 'reused': not created}}
+
+    @router.get('/connections')
+    async def connections(after: UUID | None = None, limit: int = Query(50, ge=1, le=100),
+                          db=Depends(get_db), caller=Depends(administrator)):
+        rows = (await db.execute(text(f'''SELECT {PUBLIC_CONNECTION} FROM fc_inbox.connections
+            WHERE tenant_id=:t AND (CAST(:after AS uuid) IS NULL OR id>CAST(:after AS uuid))
+            ORDER BY id LIMIT :n'''), {'t': caller.tenant_id, 'after': after, 'n': limit + 1})).mappings().all()
+        return {'success': True, 'data': [dict(row) for row in rows[:limit]], 'has_more': len(rows) > limit}
+
+    @router.patch('/connections/{connection_id}')
+    async def set_transfer(connection_id: UUID, body: TransferRequest, db=Depends(get_db), caller=Depends(administrator)):
+        row = (await db.execute(text(f'''SELECT {PUBLIC_CONNECTION} FROM fc_inbox.connections
+            WHERE tenant_id=:t AND id=:c FOR UPDATE'''), {'t': caller.tenant_id, 'c': connection_id})).mappings().first()
+        if row is None:
+            raise HTTPException(404, 'Collection connection not found.')
+        if body.active:
+            profile = runtime.profile(caller.tenant_id, row['profile_id'])
+            if profile.config.base_url.rstrip('/') != row['base_url'] or profile.config.project_id != row['project_id']:
+                raise HTTPException(409, 'Approved profile changed; reconcile before enabling transfer.')
+        if row['active'] != body.active:
+            await db.execute(text('UPDATE fc_inbox.connections SET active=:active WHERE tenant_id=:t AND id=:c'),
+                             {'active': body.active, 't': caller.tenant_id, 'c': connection_id})
+            await _event(db, caller.tenant_id, connection_id, caller.id,
+                         'TRANSFER_ENABLED' if body.active else 'TRANSFER_DISABLED')
+        return {'success': True, 'data': {**row, 'active': body.active}}
+
+    @router.post('/work-items', status_code=201)
+    async def issue(body: WorkIssuanceRequest, db=Depends(get_db), caller=Depends(ready)):
+        return {'success': True, 'data': await issue_work(db, caller.tenant_id, caller.id, body, runtime)}
+
+    @router.get('/work-items')
+    async def work_items(after: UUID | None = None, limit: int = Query(50, ge=1, le=100),
+                         db=Depends(get_db), caller=Depends(ready)):
+        capture, review = await can(db, caller, 'asbuilt.capture'), await can(db, caller, 'deployment.update')
+        if not (capture or review):
+            raise HTTPException(403, 'No collection capture or review capability is granted.')
+        rows = (await db.execute(text(f'''SELECT {PUBLIC_WORK} FROM fc_inbox.work_items
+            WHERE tenant_id=:t AND ((:capture AND assigned_user_id=:u) OR (:review AND reviewer_user_id=:u))
+              AND (CAST(:after AS uuid) IS NULL OR id>CAST(:after AS uuid)) ORDER BY id LIMIT :n'''),
+            {'t': caller.tenant_id, 'u': caller.id, 'capture': capture, 'review': review,
+             'after': after, 'n': limit + 1})).mappings().all()
+        return {'success': True, 'data': await workspace_items(db, caller, rows[:limit], capture=capture, review=review),
+                'has_more': len(rows) > limit}
+
+    @router.get('/work-items/{work_item_id}')
+    async def work_item(work_item_id: UUID, db=Depends(get_db), caller=Depends(ready)):
+        item = await _work(db, caller, work_item_id)
+        items = await workspace_items(db, caller, [item])
+        if not items:
+            raise HTTPException(404, 'Assigned collection work item not found.')
+        return {'success': True, 'data': items[0]}
+
+    @router.post('/work-items/{work_item_id}/deliveries', status_code=201)
+    async def delivery(work_item_id: UUID, body: DeliveryRequest, response: Response,
+                       db=Depends(get_db), caller=Depends(ready)):
+        item = await _work(db, caller, work_item_id)
+        scope = InboxScope(str(caller.tenant_id), str(item['connection_id']), item['project_id'])
+        result = await deliver_assignment(db, scope, caller.id, work_item_id, body, runtime)
+        response.headers['Cache-Control'] = 'no-store'
+        response.headers['Pragma'] = 'no-cache'
+        return {'success': True, 'data': result}
+
+    @router.get('/work-items/{work_item_id}/receipts')
+    async def receipts(work_item_id: UUID, after: UUID | None = None, limit: int = Query(50, ge=1, le=100),
+                       db=Depends(get_db), caller=Depends(ready)):
+        await _work(db, caller, work_item_id)
+        return await receipt_status(db, caller.tenant_id, work_item_id, after, limit)
+
+    @router.get('/work-items/{work_item_id}/receipts/{receipt_id}')
+    async def receipt_detail(work_item_id: UUID, receipt_id: UUID, db=Depends(get_db), caller=Depends(ready)):
+        item = await _work(db, caller, work_item_id)
+        return {'success': True, 'data': await workspace_receipt(db, item, receipt_id)}
+
+    @router.get('/work-items/{work_item_id}/receipts/{receipt_id}/media/{observation_id}/{name}')
+    async def receipt_media(work_item_id: UUID, receipt_id: UUID, observation_id: UUID, name: str,
+                            db=Depends(get_db), caller=Depends(ready)):
+        item = await _work(db, caller, work_item_id)
+        content = await workspace_media(db, item, receipt_id, observation_id, name)
+        media_type = ('image/png' if content.startswith(b'\x89PNG\r\n\x1a\n') else
+                      'image/jpeg' if content.startswith(b'\xff\xd8\xff') else 'application/octet-stream')
+        return Response(content=content, media_type=media_type, headers={
+            'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+            'Content-Disposition': "attachment; filename*=UTF-8''" + quote(name, safe='')})
+
+    @router.get('/work-items/{work_item_id}/discovery')
+    async def discovery(work_item_id: UUID, db=Depends(get_db), caller=Depends(ready)):
+        item = await _work(db, caller, work_item_id)
+        scope = InboxScope(str(caller.tenant_id), str(item['connection_id']), item['project_id'])
+        return {'success': True, 'data': await discovery_status(db, scope, caller.id, work_item_id)}
+
+    @router.post('/work-items/{work_item_id}/discovery-pages', status_code=201)
+    async def prepare_page(work_item_id: UUID, body: DiscoveryRequest, db=Depends(get_db), caller=Depends(ready)):
+        item = await _work(db, caller, work_item_id)
+        scope = InboxScope(str(caller.tenant_id), str(item['connection_id']), item['project_id'])
+        return {'success': True, 'data': await prepare_discovery(db, scope, caller.id, work_item_id, body, runtime)}
+
+    @router.post('/work-items/{work_item_id}/discovery-pages/{page_id}/capture')
+    async def capture_page(work_item_id: UUID, page_id: UUID, body: ForwardRequest,
+                           db=Depends(get_db), caller=Depends(ready)):
+        item = await _work(db, caller, work_item_id)
+        if inbox is None:
+            raise HTTPException(503, 'The restricted evidence inbox must be configured first.')
+        scope = InboxScope(str(caller.tenant_id), str(item['connection_id']), item['project_id'])
+        return {'success': True, 'data': await apply_discovery(db, scope, caller.id, work_item_id, page_id, runtime, inbox)}
+
+    @router.post('/work-items/{work_item_id}/intake-binding')
+    async def configure_intake(work_item_id: UUID, body: IntakeBindingRequest, db=Depends(get_db), caller=Depends(ready)):
+        item = await _work(db, caller, work_item_id)
+        scope = InboxScope(str(caller.tenant_id), str(item['connection_id']), item['project_id'])
+        return {'success': True, 'data': await bind_intake(db, scope, caller.id, work_item_id, body.reference_field)}
+
+    async def job_scope(work_item_id, db, caller):
+        item = await _work(db, caller, work_item_id)
+        return InboxScope(str(caller.tenant_id), str(item['connection_id']), item['project_id'])
+
+    @router.post('/work-items/{work_item_id}/discovery-jobs', status_code=201)
+    async def create_discovery_job(work_item_id: UUID, body: DiscoveryJobRequest,
+                                   db=Depends(get_db), caller=Depends(ready)):
+        scope = await job_scope(work_item_id, db, caller)
+        return {'success': True, 'data': await create_job(db, scope, caller.id, work_item_id, body)}
+
+    @router.get('/work-items/{work_item_id}/discovery-jobs')
+    async def discovery_jobs(work_item_id: UUID, after: UUID | None = None,
+                             limit: int = Query(50, ge=1, le=100),
+                             db=Depends(get_db), caller=Depends(ready)):
+        scope = await job_scope(work_item_id, db, caller)
+        return await list_jobs(db, scope, caller.id, work_item_id, after=after, limit=limit)
+
+    @router.get('/work-items/{work_item_id}/discovery-jobs/{job_id}')
+    async def discovery_job(work_item_id: UUID, job_id: UUID, db=Depends(get_db), caller=Depends(ready)):
+        scope = await job_scope(work_item_id, db, caller)
+        return {'success': True, 'data': await job_status(db, scope, caller.id, work_item_id, job_id)}
+
+    @router.post('/work-items/{work_item_id}/discovery-jobs/{job_id}/claim')
+    async def claim_discovery_job(work_item_id: UUID, job_id: UUID, body: ForwardRequest, response: Response,
+                                 db=Depends(get_db), caller=Depends(ready)):
+        scope = await job_scope(work_item_id, db, caller)
+        response.headers['Cache-Control'] = 'no-store'
+        response.headers['Pragma'] = 'no-cache'
+        return {'success': True, 'data': await claim_job(db, scope, caller.id, work_item_id, job_id)}
+
+    @router.post('/work-items/{work_item_id}/discovery-jobs/{job_id}/step')
+    async def step_discovery_job(work_item_id: UUID, job_id: UUID, body: DiscoveryJobStepRequest,
+                                db=Depends(get_db), caller=Depends(ready)):
+        scope = await job_scope(work_item_id, db, caller)
+        if inbox is None:
+            raise HTTPException(503, 'The restricted evidence inbox must be configured first.')
+        return {'success': True, 'data': await step_job(db, scope, caller.id, work_item_id, job_id, body, runtime, inbox)}
+
+    @router.post('/work-items/{work_item_id}/discovery-jobs/{job_id}/cancel')
+    async def cancel_discovery_job(work_item_id: UUID, job_id: UUID, body: ForwardRequest,
+                                  db=Depends(get_db), caller=Depends(ready)):
+        scope = await job_scope(work_item_id, db, caller)
+        return {'success': True, 'data': await cancel_job(db, scope, caller.id, work_item_id, job_id)}
+
+    @router.get('/work-items/{work_item_id}/intake-binding')
+    async def intake_binding(work_item_id: UUID, db=Depends(get_db), caller=Depends(ready)):
+        await _work(db, caller, work_item_id)
+        await require_intake_schema(db)
+        row = (await db.execute(text('''SELECT work_item_id,reference_field,created_at FROM fc_inbox.intake_bindings
+            WHERE tenant_id=:t AND work_item_id=:w'''), {'t': caller.tenant_id, 'w': work_item_id})).mappings().first()
+        if row is None:
+            raise HTTPException(404, 'Intake binding not found.')
+        return {'success': True, 'data': dict(row)}
+
+    @router.post('/work-items/{work_item_id}/capture')
+    async def capture(work_item_id: UUID, body: CaptureRequest, db=Depends(get_db), caller=Depends(ready)):
+        item = await _work(db, caller, work_item_id)
+        if inbox is None:
+            raise HTTPException(503, 'The restricted evidence inbox must be configured first.')
+        scope = InboxScope(str(caller.tenant_id), str(item['connection_id']), item['project_id'])
+        result = await capture_assigned(db, scope, caller.id, work_item_id, body.instance_id, runtime, inbox)
+        return {'success': True, 'data': result}
+
+    @router.post('/work-items/{work_item_id}/receipts/{receipt_id}/forward')
+    async def forward(work_item_id: UUID, receipt_id: UUID, body: ForwardRequest,
+                      db=Depends(get_db), caller=Depends(ready)):
+        item = await _work(db, caller, work_item_id)
+        if item['assigned_user_id'] != caller.id:
+            raise HTTPException(403, 'This work item is assigned to another capturer.')
+        scope = InboxScope(str(caller.tenant_id), str(item['connection_id']), item['project_id'])
+        try:
+            async with await runtime.adapter(db, caller.tenant_id, item['connection_id']) as adapter:
+                result = await forward_position(db, scope, caller.id, work_item_id, receipt_id, adapter)
+        except CentralError:
+            raise HTTPException(503, 'Collection provider is unavailable; transfer was not acknowledged.') from None
+        return {'success': True, 'data': result}
+
+    @router.post('/work-items/{work_item_id}/receipts/{receipt_id}/review')
+    async def review(work_item_id: UUID, receipt_id: UUID, body: ReviewRequest,
+                     db=Depends(get_db), caller=Depends(ready)):
+        item = await _work(db, caller, work_item_id)
+        scope = InboxScope(str(caller.tenant_id), str(item['connection_id']), item['project_id'])
+        result = await review_position(db, scope, caller.id, work_item_id, receipt_id, body.decision, body.note)
+        return {'success': True, 'data': result}
+
+    return router
+
+
+def register_collection_api(app, runtime: CollectionRuntime, *, inbox=None, publication_runtime=None,
+                            availability=None, prefix='/api/v1/field-collection'):
+    """Explicit owner integration hook; never called automatically on import."""
+    if getattr(app.state, 'field_collection_api_registered', False):
+        raise ValueError('Collection API is already registered.')
+    register_review_guard_handler(app)
+    app.include_router(build_router(runtime, inbox=inbox, publication_runtime=publication_runtime,
+                                  availability=availability), prefix=prefix, tags=['Field collection'])
+    app.state.field_collection_api_registered = True

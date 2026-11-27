@@ -1,0 +1,30 @@
+{
+  "work_id": "f418a3c9-136e-45ea-a5d6-a44785eac3a9",
+  "idempotency_key": "3815d357-6b36-4e70-9519-d879be53a302",
+  "central_actor_id": 123,
+  "persisted": {
+    "actor": 123,
+    "issuances": 1
+  },
+  "other_active_sharing_assignments": 2,
+  "access_rows": [
+    {
+      "action": "GRANT",
+      "outcome": "CONFIRMED"
+    },
+    {
+      "action": "REVOKE",
+      "outcome": "CONFIRMED"
+    }
+  ],
+  "provider_writes": [
+    {
+      "method": "POST",
+      "actor": 123
+    },
+    {
+      "method": "DELETE",
+      "actor": 123
+    }
+  ]
+}

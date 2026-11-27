@@ -1,0 +1,85 @@
+.FFFF....                                                                [100%]
+=================================== FAILURES ===================================
+_______ MaliciousAttachments.test_decompression_bomb_images_are_flagged ________
+
+self = <tests.unit.test_field_collection_ingestion_attacks.MaliciousAttachments testMethod=test_decompression_bomb_images_are_flagged>
+
+    def test_decompression_bomb_images_are_flagged(self):
+        for bomb in (png(100_000, 100_000), jpeg(65_000, 65_000)):
+            with self.subTest(size=len(bomb)):
+>               self.assertTrue(attack(photo=(bomb, 'image/png')).issues, 'gigapixel image accepted')
+E               AssertionError: () is not true : gigapixel image accepted
+
+tests/unit/test_field_collection_ingestion_attacks.py:85: AssertionError
+______ MaliciousAttachments.test_executable_or_spoofed_names_are_flagged _______
+
+self = <tests.unit.test_field_collection_ingestion_attacks.MaliciousAttachments testMethod=test_executable_or_spoofed_names_are_flagged>
+
+    def test_executable_or_spoofed_names_are_flagged(self):
+        for name in ('invoice.pdf.exe', 'photo.scr', 'update.apk', 'run.bat', 'x.ps1', 'page.html', 'pic.svg',
+                     'photo‮gpj.exe', 'pho​to.png', 'report⁦.txt'):
+            with self.subTest(name=name):
+                try:
+                    issues = attack(report_name=name).issues
+                except ReceiptError:
+                    continue  # refused outright is also secure
+>               self.assertTrue(issues, f'{name!r} accepted')
+E               AssertionError: () is not true : 'invoice.pdf.exe' accepted
+
+tests/unit/test_field_collection_ingestion_attacks.py:80: AssertionError
+_____ MaliciousAttachments.test_malware_disguised_as_the_photo_is_flagged ______
+
+self = <tests.unit.test_field_collection_ingestion_attacks.MaliciousAttachments testMethod=test_malware_disguised_as_the_photo_is_flagged>
+
+    def test_malware_disguised_as_the_photo_is_flagged(self):
+        for name, payload in PAYLOADS.items():
+            with self.subTest(payload=name):
+>               self.assertTrue(attack(photo=payload).issues, f'{name} accepted as a photo')
+E               AssertionError: () is not true : windows_exe accepted as a photo
+
+tests/unit/test_field_collection_ingestion_attacks.py:63: AssertionError
+_____ MaliciousAttachments.test_malware_in_the_free_file_field_is_flagged ______
+
+self = <tests.unit.test_field_collection_ingestion_attacks.MaliciousAttachments testMethod=test_malware_in_the_free_file_field_is_flagged>
+
+    def test_malware_in_the_free_file_field_is_flagged(self):
+        for name, payload in PAYLOADS.items():
+            if name == 'csv_formula':
+                continue  # plain text: allowed as evidence, neutralised at download (see the download tests)
+            with self.subTest(payload=name):
+>               self.assertTrue(attack(report=payload).issues, f'{name} accepted as a report file')
+E               AssertionError: () is not true : windows_exe accepted as a report file
+
+tests/unit/test_field_collection_ingestion_attacks.py:70: AssertionError
+=============================== warnings summary ===============================
+app/modules/infrastructure/router.py:69
+  /src/app/modules/infrastructure/router.py:69: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class SiteOut(BaseModel):
+
+app/modules/infrastructure/router.py:125
+  /src/app/modules/infrastructure/router.py:125: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class NodeOut(BaseModel):
+
+app/modules/infrastructure/router.py:177
+  /src/app/modules/infrastructure/router.py:177: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class RouteOut(BaseModel):
+
+app/modules/fttx_designer/router.py:73
+  /src/app/modules/fttx_designer/router.py:73: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class RunOut(BaseModel):
+
+app/modules/fttx_designer/router.py:151
+  /src/app/modules/fttx_designer/router.py:151: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class LayerOut(BaseModel):
+
+app/modules/fttx_designer/router.py:180
+  /src/app/modules/fttx_designer/router.py:180: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class ResultsOut(BaseModel):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/unit/test_field_collection_ingestion_attacks.py::MaliciousAttachments::test_decompression_bomb_images_are_flagged
+FAILED tests/unit/test_field_collection_ingestion_attacks.py::MaliciousAttachments::test_executable_or_spoofed_names_are_flagged
+FAILED tests/unit/test_field_collection_ingestion_attacks.py::MaliciousAttachments::test_malware_disguised_as_the_photo_is_flagged
+FAILED tests/unit/test_field_collection_ingestion_attacks.py::MaliciousAttachments::test_malware_in_the_free_file_field_is_flagged
+4 failed, 5 passed, 6 warnings in 9.36s

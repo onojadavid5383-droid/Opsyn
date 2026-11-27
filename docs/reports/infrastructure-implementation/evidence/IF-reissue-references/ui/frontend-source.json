@@ -1,0 +1,26 @@
+{
+  "frontend_snapshot": "C:\\Users\\David\\Desktop\\Devop\\gis\\.worktrees\\opsyn-infra-field-collection\\.if-tools\\reissue-ui\\90985c125d684aaa\\frontend",
+  "main_files": 443,
+  "owned_overlay": [
+    "src/features/field-collection/CollectionWorkspacePage.tsx",
+    "src/features/field-collection/CollectionWorkspacePage.test.tsx",
+    "src/features/field-collection/collection.api.ts"
+  ],
+  "shared_edited": [],
+  "owned_sha256": {
+    "src/features/field-collection/CollectionWorkspacePage.tsx": "1f9808bfab3f2f6e49ce39fc14cec0a88f9d49bf4c0bbd861afa1b5cdc8c28cd",
+    "src/features/field-collection/CollectionWorkspacePage.test.tsx": "0e164208efc34b7326d718b0dbb2f1f6b184cc156c266bbb7caa4c2cba7137a1",
+    "src/features/field-collection/collection.api.ts": "32f68bee918792d18879aef3e2a8ef02d67d03f92a67f31efe8bbad138ca78ad"
+  },
+  "main_shared_before_sha256": {},
+  "main_written": false,
+  "node_modules": "junction to main",
+  "private_dotenv_excluded": true,
+  "main_ahead_kept_from_main": [
+    "src/features/field-collection/CollectionAssignmentsPage.tsx",
+    "src/features/field-collection/CollectionConnectionsPage.tsx",
+    "src/features/field-collection/CollectionWorkspace.module.css",
+    "src/features/field-collection/CollectorSetupPage.tsx",
+    "src/features/field-collection/MyOdkSetupPage.tsx"
+  ]
+}

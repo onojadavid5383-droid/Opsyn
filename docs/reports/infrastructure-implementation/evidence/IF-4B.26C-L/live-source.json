@@ -1,0 +1,23 @@
+{
+  "host_snapshot_path": "C:\\Users\\David\\Desktop\\Devop\\gis\\.worktrees\\opsyn-infra-field-collection\\.if-tools\\onboarding\\6bcf7c4940f94274\\source",
+  "database": "if_assignment_aea64e3148dd4369",
+  "source_database": "if_brief_89a853560b204b53",
+  "private": "C:\\Users\\David\\Desktop\\Devop\\gis\\.worktrees\\opsyn-infra-field-collection\\.if-tools\\live-central\\aea64e3148dd4369\\browser",
+  "origin": "https://array-chest-parents-eyes.trycloudflare.com",
+  "central_project": 1,
+  "tenant_id": "00000000-0000-0000-0000-000000000001",
+  "connection_id": "0d85697f-42a7-4fb4-96fd-1685b6b5fb34",
+  "schema_id": "e7c30920-ade3-49cc-a1a7-edeedbe5c2d2",
+  "schema_version_id": "5daad4fb-629e-4cbe-a0af-9dc4d50df1cb",
+  "design_id": "1e0e8aff-303e-46cc-a062-32050f3b4511",
+  "design_name": "Disposable field pilot: rejection",
+  "target_id": "38ee00ac-832f-45bf-8d23-fa81b97cf417",
+  "target_code": "FAT-0051",
+  "project_id": "0a000000-0000-4000-8000-0000000000a1",
+  "coordinator_id": "3ebb40dc-91db-40c4-8527-50b51fe7815a",
+  "collector_id": "b84ab91a-cb7c-4906-be69-1f5e7c5f8d4e",
+  "reviewer_id": "7b7edecc-a55c-45ff-91f8-d189ccea03ec",
+  "target_schema_head": "if_collection_0004",
+  "main_written": false,
+  "token_in_metadata": false
+}

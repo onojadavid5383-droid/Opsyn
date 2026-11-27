@@ -1,0 +1,4 @@
+All checks passed!
+
+ Container opsyn-if-collectors-tests-run-723354c1359a Creating 
+ Container opsyn-if-collectors-tests-run-723354c1359a Created 

@@ -1,0 +1,11 @@
+{
+  "mode": "regressions",
+  "tests_run": 41,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "database": "if_bridge_82dcdfb8b29b44b6",
+  "source_files": 470,
+  "schema_head": "if_collection_0004",
+  "segno": "1.6.6"
+}

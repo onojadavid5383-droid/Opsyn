@@ -1,0 +1,7 @@
+{
+  "mode": "negative",
+  "exit_code": 0,
+  "duration_seconds": 82.555,
+  "timing_window_valid": true,
+  "prevented_host_idle_sleep": true
+}

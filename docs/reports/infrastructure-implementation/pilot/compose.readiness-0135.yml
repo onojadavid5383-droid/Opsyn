@@ -1,0 +1,35 @@
+name: opsyn-if-readiness-0135
+services:
+  tests:
+    image: opsyn-if-tests:pinned
+    healthcheck:
+      disable: true
+    entrypoint: [python, /if-reports/pilot/verify_readiness_0135.py]
+    working_dir: /tmp
+    environment:
+      IF_R135_DATABASE: ${IF_R135_DATABASE:-}
+      IF_R135_STAGE: ${IF_R135_STAGE:-}
+      PYTHONDONTWRITEBYTECODE: '1'
+      REDIS_URL: redis://if-redis:6379/11
+      SMTP_HOST: 127.0.0.1
+      SMTP_PORT: '9'
+      SENTRY_DSN: ''
+    volumes:
+      - type: bind
+        source: ${IF_R135_SOURCE}
+        target: /workspace-source
+        read_only: true
+      - type: bind
+        source: ${IF_R135_TOOLS}
+        target: /field-tools
+        read_only: true
+      - type: bind
+        source: ${IF_R135_REPORTS}
+        target: /if-reports
+    networks: [isolated]
+    cpus: 1.0
+    mem_limit: 1536m
+networks:
+  isolated:
+    external: true
+    name: opsyn-if-application-isolated

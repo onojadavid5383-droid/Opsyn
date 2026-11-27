@@ -1,0 +1,9 @@
+{
+  "work_id": "df310968-8773-4b0e-86b9-4ec86eb6edd8",
+  "idempotency_key": "75835379-2cdd-42be-bf6d-2e84ed1e757d",
+  "central_actor_id": 123,
+  "persisted": {
+    "actor": 123,
+    "issuances": 1
+  }
+}

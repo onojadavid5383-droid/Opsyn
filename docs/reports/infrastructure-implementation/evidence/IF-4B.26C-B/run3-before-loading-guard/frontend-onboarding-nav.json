@@ -1,0 +1,7 @@
+{
+  "stage": "onboarding-nav",
+  "exit_code": 0,
+  "duration_seconds": 6.333,
+  "isolated_source": true,
+  "private_dotenv_loaded": false
+}

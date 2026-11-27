@@ -1,0 +1,18 @@
+test_current_0130_schema_keeps_managed_readiness_and_raw_isolation (test_field_collection_workspace_db.WorkspaceJourney.test_current_0130_schema_keeps_managed_readiness_and_raw_isolation) ... Executing <Task pending name='Task-1' coro=<BridgeFixture.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_bridge_db.py:42> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.563 seconds
+Executing <Task pending name='Task-1' coro=<BridgeFixture.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_bridge_db.py:54> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.363 seconds
+13:25:05 [INFO] Run log: /tmp/fttx_run_20261123_132505.log
+[FTTx] Run log: /tmp/fttx_run_20261123_132505.log
+13:25:05 [INFO] BOQ cable audit: 2 b2b cables for 1 FDTs (PCC wing-runs), street_cable_segments_counted=2
+Executing <Task pending name='Task-1' coro=<BridgeFixture.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_bridge_db.py:84> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.291 seconds
+Executing <Task pending name='Task-8' coro=<WorkspaceJourney.test_current_0130_schema_keeps_managed_readiness_and_raw_isolation() running at /if_work/backend/tests/integration/test_field_collection_workspace_db.py:113> wait_for=<Future pending cb=[Protocol._on_waiter_completed(), Task.task_wakeup()] created at /usr/local/lib/python3.12/asyncio/base_events.py:448> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.171 seconds
+ok
+test_assigned_metadata_forward_replay_and_review_with_transfer_disabled (test_field_collection_api_db.CollectionApiJourney.test_assigned_metadata_forward_replay_and_review_with_transfer_disabled) ... 13:25:34 [INFO] Run log: /tmp/fttx_run_20261123_132534.log
+[FTTx] Run log: /tmp/fttx_run_20261123_132534.log
+13:25:34 [INFO] BOQ cable audit: 2 b2b cables for 1 FDTs (PCC wing-runs), street_cable_segments_counted=2
+Executing <Task pending name='Task-22' coro=<BridgeFixture.asyncSetUp() running at /if_work/backend/tests/integration/test_field_collection_bridge_db.py:84> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:181, <1 more>, WorkerThread.stop()] created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.233 seconds
+ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 65.141s
+
+OK

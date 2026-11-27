@@ -1,0 +1,16 @@
+test_invalid_bounds_never_contact_provider_and_failures_are_sanitized (test_field_collection_collectors.CollectorDirectoryContract.test_invalid_bounds_never_contact_provider_and_failures_are_sanitized) ... ok
+test_malformed_or_wrong_scope_fails_without_partial_directory (test_field_collection_collectors.CollectorDirectoryContract.test_malformed_or_wrong_scope_fails_without_partial_directory) ... Executing <Task finished name='Task-7' coro=<CollectorDirectoryContract.test_malformed_or_wrong_scope_fails_without_partial_directory() done, defined at /if_work/backend/tests/unit/test_field_collection_collectors.py:30> result=None created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.443 seconds
+ok
+test_minimal_ordered_pages_and_revoked_accounts_discard_credentials (test_field_collection_collectors.CollectorDirectoryContract.test_minimal_ordered_pages_and_revoked_accounts_discard_credentials) ... ok
+test_unpaged_source_is_bounded_by_bytes_and_rows (test_field_collection_collectors.CollectorDirectoryContract.test_unpaged_source_is_bounded_by_bytes_and_rows) ... Executing <Task finished name='Task-17' coro=<CollectorDirectoryContract.test_unpaged_source_is_bounded_by_bytes_and_rows() done, defined at /if_work/backend/tests/unit/test_field_collection_collectors.py:39> result=None created at /usr/local/lib/python3.12/asyncio/runners.py:100> took 0.118 seconds
+ok
+test_full_page_reports_more_only_when_rows_follow (test_field_collection_assignment_paging.FilledPaging.test_full_page_reports_more_only_when_rows_follow) ... ok
+test_no_rows (test_field_collection_assignment_paging.FilledPaging.test_no_rows) ... ok
+test_rejected_rows_before_accepted_still_fill_the_first_page (test_field_collection_assignment_paging.FilledPaging.test_rejected_rows_before_accepted_still_fill_the_first_page) ... ok
+test_scan_cap_bounds_work_and_still_makes_progress (test_field_collection_assignment_paging.FilledPaging.test_scan_cap_bounds_work_and_still_makes_progress) ... ok
+test_walk_returns_every_accepted_row_once_in_order (test_field_collection_assignment_paging.FilledPaging.test_walk_returns_every_accepted_row_once_in_order) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 1.367s
+
+OK

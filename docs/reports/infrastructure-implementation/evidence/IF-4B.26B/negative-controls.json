@@ -1,0 +1,21 @@
+{
+  "retry-new-key": {
+    "exit_code": 1,
+    "expected_failure": "retries a failed change with the exact same key",
+    "caught": true,
+    "failed_lines": [
+      "× retries a failed change with the exact same key, never a new request 637ms",
+      "FAIL  src/features/field-collection/CollectionAssignmentsPage.test.tsx > coordinator collection assignments > retries a failed change with the exact same key, never a new request"
+    ]
+  },
+  "denied-history-shown": {
+    "exit_code": 1,
+    "expected_failure": "shows no access controls when the access history is denied",
+    "caught": true,
+    "failed_lines": [
+      "× shows no access controls when the access history is denied 1060ms",
+      "FAIL  src/features/field-collection/CollectionAssignmentsPage.test.tsx > coordinator collection assignments > shows no access controls when the access history is denied"
+    ]
+  },
+  "restored": true
+}

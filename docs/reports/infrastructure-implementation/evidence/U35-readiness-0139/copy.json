@@ -1,0 +1,8 @@
+{
+  "file": "backend/app/modules/field_collection/readiness.py",
+  "landed": "2026-11-20 11:21:56 UTC",
+  "main_before_sha256": "eda7eb8b42b41cc000eaa602c8a9f4fe392428096085e5d21da57a1c5c76e493",
+  "main_after_sha256": "8773ae56d7b6058f8885c8f4cc02a6406010baba9565b301718c7d0d05562062",
+  "approved_by_user": true,
+  "peer_clear": true
+}

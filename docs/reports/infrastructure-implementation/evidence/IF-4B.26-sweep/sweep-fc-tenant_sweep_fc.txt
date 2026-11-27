@@ -1,0 +1,30 @@
+404 GET /api/v1/field-collection/issued-assignments/{work_item_id}
+404 GET /api/v1/field-collection/issued-assignments/{work_item_id}/form-access
+404 GET /api/v1/field-collection/publications/{publication_id}
+404 GET /api/v1/field-collection/work-items/{work_item_id}
+404 GET /api/v1/field-collection/work-items/{work_item_id}/discovery
+404 GET /api/v1/field-collection/work-items/{work_item_id}/discovery-jobs
+404 GET /api/v1/field-collection/work-items/{work_item_id}/discovery-jobs/{job_id}
+404 GET /api/v1/field-collection/work-items/{work_item_id}/intake-binding
+404 GET /api/v1/field-collection/work-items/{work_item_id}/receipts
+404 GET /api/v1/field-collection/work-items/{work_item_id}/receipts/{receipt_id}
+404 GET /api/v1/field-collection/work-items/{work_item_id}/receipts/{receipt_id}/media/{observation_id}/{name}
+404 PATCH /api/v1/field-collection/connections/{connection_id}
+404 POST /api/v1/field-collection/issued-assignments/{work_item_id}/form-access
+404 POST /api/v1/field-collection/issued-assignments/{work_item_id}/form-access/{access_id}/apply
+404 POST /api/v1/field-collection/publications/{publication_id}/publish
+404 POST /api/v1/field-collection/work-items/{work_item_id}/capture
+404 POST /api/v1/field-collection/work-items/{work_item_id}/deliveries
+404 POST /api/v1/field-collection/work-items/{work_item_id}/discovery-jobs
+404 POST /api/v1/field-collection/work-items/{work_item_id}/discovery-jobs/{job_id}/cancel
+404 POST /api/v1/field-collection/work-items/{work_item_id}/discovery-jobs/{job_id}/claim
+404 POST /api/v1/field-collection/work-items/{work_item_id}/discovery-jobs/{job_id}/step
+404 POST /api/v1/field-collection/work-items/{work_item_id}/discovery-pages
+404 POST /api/v1/field-collection/work-items/{work_item_id}/discovery-pages/{page_id}/capture
+404 POST /api/v1/field-collection/work-items/{work_item_id}/intake-binding
+404 POST /api/v1/field-collection/work-items/{work_item_id}/receipts/{receipt_id}/forward
+404 POST /api/v1/field-collection/work-items/{work_item_id}/receipts/{receipt_id}/review
+
+CRASHES:
+
+LEAKS:

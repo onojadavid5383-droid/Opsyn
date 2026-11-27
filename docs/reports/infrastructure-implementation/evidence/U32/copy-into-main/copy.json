@@ -1,0 +1,8 @@
+{
+  "file": "backend/tests/integration/test_tenant_sweep_field_collection.py",
+  "landed": "2026-11-21 08:11:31 UTC",
+  "sha256": "58494fb573db5ad9623cea72e537956af4cd871a40e0564fb9bdc5eb15f06bff",
+  "new_file": true,
+  "approved_by_user": true,
+  "peer_clear": true
+}

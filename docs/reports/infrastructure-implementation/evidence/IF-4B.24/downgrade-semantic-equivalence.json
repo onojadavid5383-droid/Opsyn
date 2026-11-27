@@ -1,0 +1,32 @@
+{
+  "only_delta": "field_defects allowed array order",
+  "all_other_security_definitions_exact": true,
+  "postgres_results": [
+    [
+      "asset",
+      true
+    ],
+    [
+      "cable",
+      true
+    ],
+    [
+      "package",
+      true
+    ],
+    [
+      "duct",
+      false
+    ],
+    [
+      "unrecognized",
+      false
+    ],
+    [
+      null,
+      null
+    ]
+  ],
+  "raw_catalog_hashes_equal": false,
+  "original_rows_exact": true
+}

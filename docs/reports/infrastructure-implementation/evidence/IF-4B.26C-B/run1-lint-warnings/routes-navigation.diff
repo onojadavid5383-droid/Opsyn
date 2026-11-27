@@ -1,0 +1,31 @@
+--- a/frontend/src/App.tsx
++++ b/frontend/src/App.tsx
+@@ -60,6 +60,8 @@
+ const CollectionDiscoveryPage = lazy(() => import('./features/field-collection/CollectionDiscoveryPage'));
+ const CollectionPublicationsPage = lazy(() => import('./features/field-collection/CollectionPublicationsPage'));
+ const CollectionAssignmentsPage = lazy(() => import('./features/field-collection/CollectionAssignmentsPage'));
++const CollectorSetupPage = lazy(() => import('./features/field-collection/CollectorSetupPage'));
++const MyOdkSetupPage = lazy(() => import('./features/field-collection/MyOdkSetupPage'));
+ 
+ // ── Query client with sensible defaults ────────────────────
+ const queryClient = new QueryClient({
+@@ -227,6 +229,8 @@
+               <Route path="field-collection/assignments" element={<CollectionAssignmentsPage />} />
+               <Route path="field-collection/assignments/new" element={<CollectionAssignmentsPage />} />
+               <Route path="field-collection/assignments/:assignmentId" element={<CollectionAssignmentsPage />} />
++              <Route path="field-collection/setup" element={<CollectorSetupPage />} />
++              <Route path="field-collection/my-setup" element={<MyOdkSetupPage />} />
+               <Route path="field-collection/:workId/discovery/:jobId?" element={<CollectionDiscoveryPage />} />
+               <Route path="field-collection/:workId" element={<CollectionWorkspacePage />} />
+               <Route path="form-builder"                              element={<FormBuilderNewPage />} />
+--- a/frontend/src/layouts/navigation.ts
++++ b/frontend/src/layouts/navigation.ts
+@@ -75,6 +75,8 @@
+         { id: 'collection-connections', label: 'Connections', path: '/field-collection/connections', keywords: ['approved servers', 'collection transfer'] },
+         { id: 'collection-publications', label: 'Form publications', path: '/field-collection/publications', detailLabel: 'Form publication', keywords: ['approved form exports', 'publish form'] },
+         { id: 'collection-assignments', label: 'Assignments', path: '/field-collection/assignments', detailLabel: 'Collection assignment', keywords: ['assign collector', 'separate reviewer', 'issue field work'] },
++        { id: 'collection-setup', label: 'Collector setup', path: '/field-collection/setup', keywords: ['odk app user', 'setup code', 'onboard collector', 'revoke collector'] },
++        { id: 'collection-my-setup', label: 'My ODK setup', path: '/field-collection/my-setup', keywords: ['odk collect setup', 'qr code', 'my phone'] },
+       ] },
+       {
+         id: 'customers', label: 'Customers', path: '/customers', icon: Contact, keywords: ['crm', 'subscribers'],

@@ -1,0 +1,41 @@
+name: opsyn-if-onboarding
+services:
+  tests:
+    image: opsyn-if-tests:onboarding
+    healthcheck:
+      disable: true
+    entrypoint: [python, /if-reports/pilot/verify_onboarding.py]
+    working_dir: /tmp
+    environment:
+      IF_ONB_DATABASE: ${IF_ONB_DATABASE:-}
+      PYTHONDONTWRITEBYTECODE: '1'
+      REDIS_URL: redis://if-redis:6379/9
+      CELERY_BROKER_URL: redis://if-redis:6379/14
+      CELERY_RESULT_BACKEND: redis://if-redis:6379/15
+      SMTP_HOST: 127.0.0.1
+      SMTP_PORT: '9'
+      SMTP_PASSWORD: ''
+      SENTRY_DSN: ''
+    volumes:
+      - type: bind
+        source: ${IF_ONB_SOURCE}
+        target: /workspace-source
+        read_only: true
+      - type: bind
+        source: ${IF_ONB_ROOT}
+        target: /if_work
+        read_only: true
+      - type: bind
+        source: ${IF_ONB_TOOLS}
+        target: /field-tools
+        read_only: true
+      - type: bind
+        source: ${IF_ONB_REPORTS}
+        target: /if-reports
+    networks: [isolated]
+    cpus: 1.0
+    mem_limit: 1536m
+networks:
+  isolated:
+    external: true
+    name: opsyn-if-application-isolated

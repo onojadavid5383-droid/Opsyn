@@ -1,0 +1,7 @@
+{
+  "stage": "lint",
+  "exit_code": 0,
+  "duration_seconds": 10.745,
+  "isolated_source": true,
+  "private_dotenv_loaded": false
+}

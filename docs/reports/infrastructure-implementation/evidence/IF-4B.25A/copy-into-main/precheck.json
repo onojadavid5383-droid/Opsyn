@@ -1,0 +1,11 @@
+{
+  "main_before_sha256": {
+    "app/modules/field_collection/assignment_options.py": "d37df947546018b8f716744ebf91655c96017bfb7d9830f4c2000d36201cc8fa",
+    "app/modules/field_collection/central.py": "d297c3e0fe24d272824164ec3d2c7f67b4e1fe6491cc849dc79cd690f166d3de",
+    "app/modules/field_collection/collector_choices.py": null,
+    "app/modules/field_collection/router.py": "0b513a214e6630537f6b0c3f52ceebc137987186cc71f4126d7525b0cced6cd7"
+  },
+  "equals_verified_0134_capture": true,
+  "worktree_equals_swept_delta": true,
+  "backup": "main-before/"
+}

@@ -1,0 +1,26 @@
+
+C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\.if-tools\onboarding-ui\b9c1bf6353c94067\frontend\src\features\field-collection\CollectorSetupPage.tsx
+  14:14  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\.if-tools\onboarding-ui\b9c1bf6353c94067\frontend\src\features\field-collection\SetupCodeView.tsx
+   9:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         react-refresh/only-export-components
+  49:22  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\.if-tools\onboarding-ui\b9c1bf6353c94067\frontend\src\features\field-collection\SetupCodeView.tsx:49:22
+  47 |   useEffect(() => {
+  48 |     if (state !== 'shown') return;
+> 49 |     if (left <= 0) { clear(); setState('closed'); return; }
+     |                      ^^^^^ Avoid calling setState() directly within an effect
+  50 |     const timer = window.setTimeout(() => setLeft(value => value - 1), 1000);
+  51 |     return () => window.clearTimeout(timer);
+  52 |   }, [state, left]);  react-hooks/set-state-in-effect
+  72:23  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         react-refresh/only-export-components
+
+✖ 4 problems (0 errors, 4 warnings)
+

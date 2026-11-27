@@ -1,0 +1,204 @@
+
+ RUN  v5.0.5 C:/Users/David/Desktop/Devop/gis/.worktrees/opsyn-infra-field-collection/.if-tools/access-ui/273ff09a85934750/frontend
+
+ ❯ src/features/field-collection/CollectionAssignmentsPage.test.tsx (18 tests | 1 failed) 16475ms
+   ❯ coordinator collection assignments (18)
+     × shows no access controls when the access history is denied 1060ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 17 passed (18)
+   Start at  13:49:30
+   Duration  21.12s (tests 80%, environment 8%, import 6%, setup 3%, transform 3%)
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/field-collection/CollectionAssignmentsPage.test.tsx > coordinator collection assignments > shows no access controls when the access history is denied
+Error: [2mexpect([22m[31melement[39m[2m).not.toBeInTheDocument()[22m
+
+[31mexpected document not to contain element, found <h2
+  id="access-work-one"
+>
+  Collector form access
+</h2> instead[39m
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body[39m
+    [33mstyle[39m=[32m""[39m
+  [36m>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"_page_cbe703"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"_inner_cbe703 _default_cbe703"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"_header_cbe703"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"_headings_cbe703"[39m
+            [36m>[39m
+              [36m<h1[39m
+                [33mclass[39m=[32m"_h1_cbe703"[39m
+              [36m>[39m
+                [0mCollection assignment: FAT-042[0m
+              [36m</h1>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"_lede_cbe703"[39m
+              [36m>[39m
+                [0mPCC migration[0m
+              [36m</p>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"_actions_cbe703"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"_btn_947cf7 _secondary_947cf7 _md_947cf7"[39m
+              [36m>[39m
+                [0mRefresh assignment[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</header>[39m
+          [36m<a[39m
+            [33mdata-discover[39m=[32m"true"[39m
+            [33mhref[39m=[32m"/field-collection/assignments"[39m
+          [36m>[39m
+            [0mBack to collection assignments[0m
+          [36m</a>[39m
+          [36m<p[39m
+            [33mrole[39m=[32m"status"[39m
+          [36m>[39m
+            [0mAssignment issued. [0m
+            [0mActive[0m
+            [0m.[0m
+          [36m</p>[39m
+          [36m<dl[39m
+            [33mclass[39m=[32m"_facts_12f9b4"[39m
+          [36m>[39m
+            [36m<div>[39m
+              [36m<dt>[39m
+                [0mCollector[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mTechnician One[0m
+              [36m</dd>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<dt>[39m
+                [0mSeparate reviewer[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mManager One[0m
+              [36m</dd>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<dt>[39m
+                [0mConstruction package[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0mPKG-02[0m
+              [36m</dd>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<dt>[39m
+                [0mForm version[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0m1[0m
+              [36m</dd>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<dt>[39m
+                [0mForm ID[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"_reference_12f9b4"[39m
+              [36m>[39m
+                [0mapproved-position[0m
+              [36m</dd>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<dt>[39m
+                [0mAssignment reference[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"_reference_12f9b4"[39m
+              [36m>[39m
+                [0mwork-one[0m
+              [36m</dd>[39m
+            [36m</div>[39m
+          [36m</dl>[39m
+          [36m<p>[39m
+            [0mThe collector obtains collection instructions from their assigned work. Evidence requires its separately assigned reviewer.[0m
+          [36m</p>[39m
+          [36m<section[39m
+            [33maria-labelledby[39m=[32m"access-work-one"[39m
+            [33mclass[39m=[32m"_evidence_12f9b4"[39m
+          [36m>[39m
+            [36m<h2[39m
+              [33mid[39m=[32m"access-work-one"[39m
+            [36m>[39m
+              [0mCollector form access[0m
+            [36m</h2>[39m
+            [36m<p>[39m
+              [0mAccess applies only to this form ([0m
+              [0mapproved-position[0m
+              [0m, version [0m
+              [0m1[0m
+              [0m) for the assigned ODK App User. Each change is confirmed and recorded.[0m
+            [36m</p>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"_error_12f9b4"[39m
+              [33mrole[39m=[32m"alert"[39m
+            [36m>[39m
+              [0mProject ownership changed.[0m
+            [36m</p>[39m
+            [36m<div>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"_btn_947cf7 _primary_947cf7 _md_947cf7"[39m
+              [36m>[39m
+                [0mGrant form access[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"_btn_947cf7 _secondary_947cf7 _md_947cf7"[39m
+              [36m>[39m
+                [0mRevoke form access[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+          [36m<p>[39m
+            [36m<a[39m
+              [33mdata-discover[39m=[32m"true"[39m
+              [33mhref[39m=[32m"/field-collection/assignments/new"[39m
+            [36m>[39m
+              [0mCreate another assignment[0m
+            [36m</a>[39m
+          [36m</p>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+    [36m<div[39m
+      [33mdata-floating-ui-portal[39m=[32m""[39m
+      [33mid[39m=[32m":rfd:"[39m
+    [36m/>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ src/features/field-collection/CollectionAssignmentsPage.test.tsx:286:102
+    284|     await screen.findByRole('heading', { name: 'Collection assignment:…
+    285|     await waitFor(() => expect(api.accessHistory).toHaveBeenCalled());
+    286|     await waitFor(() => expect(screen.queryByRole('heading', { name: '…
+       |                                                                                                      ^
+    287|     expect(screen.queryByRole('button', { name: 'Grant form access' })…
+    288|   });
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../../../../../new/OpSyn-V1.1-main/frontend/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

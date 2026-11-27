@@ -1,0 +1,6 @@
+{
+  "file": "app/modules/field_collection/central.py",
+  "verified_sha256": "e33eb67b29bec15689efc3e26c2954c9c8b2efa4fb4adea246fad60b33782148",
+  "live_sha256": "55fa1eca38eabc53fd3184a520e90d7db13d88a5ff33da183b41a8a5dfb0c9d6",
+  "reason": "Central displayName maxLength 64 (400.13) found by 26C-L; label shortened, tag kept whole"
+}

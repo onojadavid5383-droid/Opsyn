@@ -1,0 +1,4 @@
+{"tests_run": 4, "failures": 0, "errors": 0, "skipped": 0, "database": null, "source_files": 441}
+
+ Container opsyn-if-collectors-tests-run-faac7dd56a82 Creating 
+ Container opsyn-if-collectors-tests-run-faac7dd56a82 Created 

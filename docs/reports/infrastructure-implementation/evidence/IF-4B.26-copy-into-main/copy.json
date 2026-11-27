@@ -1,0 +1,28 @@
+{
+  "main_before_sha256": {
+    "backend/app/modules/field_collection/central.py": "68a9382e7808a411bfa1eadf10175eb260752817b96a3de311bb244b81d4625a",
+    "backend/app/modules/field_collection/readiness.py": "d3984b8e2f506942e304bc51b55baa590c1e119cecc421827d36df389d26cc35",
+    "backend/app/modules/field_collection/router.py": "1308d7eb3b5ee3c0b965e870e5c64f3d1c1105ece1b11b10f08caaa8dedc14fb",
+    "backend/app/modules/field_collection/api_contracts.py": "910566ba1d7b505c0c540a1e3172f9280a38a64f5b782017380ad8dccff2141e",
+    "backend/app/modules/field_collection/form_access.py": null,
+    "backend/app/modules/field_collection/installation_v0003.py": null,
+    "backend/app/modules/field_collection/migrations/versions/if_collection_0003.py": null,
+    "frontend/src/features/field-collection/collection.assignments.api.ts": "a9d6baeaa30ebd2b04213acd310c93036105f9e9fe217cb718502ae5b68fd049",
+    "frontend/src/features/field-collection/CollectionAssignmentsPage.tsx": "4ce606ee7177b4e4609bed50c7502db5c77160cfdae1ba9719971af5a485bfaa",
+    "frontend/src/features/field-collection/CollectionAssignmentsPage.test.tsx": "d64a74d28e15089f584382f078f542809902a05655448e8153c2f4127b9cb624"
+  },
+  "main_after_sha256": {
+    "backend/app/modules/field_collection/central.py": "29f311f1d904ec5c0f390fc83498302d0c7b7d367b05acc183391d9f59052627",
+    "backend/app/modules/field_collection/readiness.py": "0c8ea7c0d8678a09e7495a1a53493a94ff84f17862d7998a38bccb01bf3a5320",
+    "backend/app/modules/field_collection/router.py": "0d13d818c863324805bb99fe06eb8addbe5cf187b0c067e746673ea9b2f4c36a",
+    "backend/app/modules/field_collection/api_contracts.py": "35142bfc6c8a63a3150ea967a9da43a1c43f762a8fba9cfa60e1d1d148873833",
+    "backend/app/modules/field_collection/form_access.py": "b4f02b27f2edae9502b9c73704dbc1edccdd04ce877dfb91c91251b668e24582",
+    "backend/app/modules/field_collection/installation_v0003.py": "992a80fe5435fc322a9b9a7b4765b86989d1f1dde3e236c6d402d8f177f093a0",
+    "backend/app/modules/field_collection/migrations/versions/if_collection_0003.py": "3469806e510545a3d99a111d98ba2941d1e59d4d2a59a33478f4e2dc216ddb76",
+    "frontend/src/features/field-collection/collection.assignments.api.ts": "d7ed1fb2173054fae68038c6bcad71c910451a675b8332879718d4babc24b52c",
+    "frontend/src/features/field-collection/CollectionAssignmentsPage.tsx": "20b34ddd24c72168ca0f59eb65eb7fb78ed73942209726ec412188254f51942d",
+    "frontend/src/features/field-collection/CollectionAssignmentsPage.test.tsx": "df782fb074d4cc84042d8fac508b6ec9fc1df86f8ec98d3d29e7040c7b2735fe"
+  },
+  "equals_verified": true,
+  "backup": "main-before/"
+}

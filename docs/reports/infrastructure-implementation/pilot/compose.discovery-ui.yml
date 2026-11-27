@@ -1,7 +1,7 @@
 name: opsyn-if-discovery-ui
 services:
   seed:
-    image: opsyn-mr-ci-tests:latest
+    image: opsyn-if-tests:pinned
     healthcheck:
       disable: true
     entrypoint: [python, /if-reports/pilot/verify_discovery_ui.py]
@@ -38,7 +38,7 @@ services:
     cpus: 1.0
     mem_limit: 1536m
   backend:
-    image: opsyn-mr-ci-tests:latest
+    image: opsyn-if-tests:pinned
     healthcheck:
       disable: true
     entrypoint: [python, /if-reports/pilot/serve_discovery_browser.py]

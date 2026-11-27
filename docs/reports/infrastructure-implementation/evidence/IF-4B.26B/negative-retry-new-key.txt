@@ -1,0 +1,40 @@
+
+ RUN  v5.0.5 C:/Users/David/Desktop/Devop/gis/.worktrees/opsyn-infra-field-collection/.if-tools/access-ui/273ff09a85934750/frontend
+
+ ❯ src/features/field-collection/CollectionAssignmentsPage.test.tsx (18 tests | 1 failed) 14889ms
+   ❯ coordinator collection assignments (18)
+     × retries a failed change with the exact same key, never a new request 637ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 17 passed (18)
+   Start at  13:49:08
+   Duration  20.37s (tests 75%, environment 10%, import 8%, setup 4%, transform 3%)
+
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:9:28). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/field-collection/CollectionAssignmentsPage.test.tsx > coordinator collection assignments > retries a failed change with the exact same key, never a new request
+AssertionError: expected { …(2) } to deeply equal { …(2) }
+
+- Expected
++ Received
+
+  {
+    "action": "REVOKE",
+-   "idempotency_key": "56acb666-833e-4d3c-bbe2-0868a88242d0",
++   "idempotency_key": "d32b4aaa-df64-411f-8365-36d60eb9e890",
+  }
+
+ ❯ src/features/field-collection/CollectionAssignmentsPage.test.tsx:254:48
+    252|     await screen.findByText('Grant form access: Confirmed on ODK Centr…
+    253|     expect(api.requestAccess).toHaveBeenCalledTimes(2);
+    254|     expect(api.requestAccess.mock.calls[1][1]).toEqual(api.requestAcce…
+       |                                                ^
+    255|     expect(api.requestAccess.mock.calls[0][1].action).toBe('REVOKE');
+    256|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

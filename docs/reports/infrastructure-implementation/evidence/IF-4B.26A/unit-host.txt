@@ -1,0 +1,3 @@
+ Container opsyn-if-access-tests-run-e05507114d6b Creating 
+ Container opsyn-if-access-tests-run-e05507114d6b Created 
+{"mode": "unit", "tests_run": 23, "failures": 0, "errors": 0, "skipped": 0, "database": null, "source_files": 458, "schema_head": "if_collection_0003"}

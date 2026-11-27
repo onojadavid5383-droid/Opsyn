@@ -1,0 +1,7 @@
+{
+  "mode": "downgrade",
+  "exit_code": 0,
+  "duration_seconds": 25.964,
+  "timing_window_valid": true,
+  "prevented_host_idle_sleep": true
+}

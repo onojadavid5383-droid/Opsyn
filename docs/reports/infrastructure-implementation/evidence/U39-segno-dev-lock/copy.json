@@ -1,0 +1,8 @@
+{
+  "file": "backend/requirements-dev.txt",
+  "landed": "2026-11-20 14:15:56 UTC",
+  "main_before_sha256": "5472fdc516c7db009c2543104f7e8af31e8c4b3426ff80b8ed289c51ed26a3da",
+  "main_after_sha256": "27cfaf40cc7e2a1a634c68b7dcbbe3e5ac95eb4d4b3d8219387623381f34c9d2",
+  "approved_by_user": true,
+  "peer_clear": true
+}

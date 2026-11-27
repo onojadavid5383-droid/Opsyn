@@ -1,0 +1,183 @@
+Traceback (most recent call last):
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\docs\reports\infrastructure-implementation\pilot\browser_onboarding.py", line 128, in main
+    choose(coordinator, 'Collector', lambda value: value == username)
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\docs\reports\infrastructure-implementation\pilot\browser_onboarding.py", line 96, in choose
+    expect(control).to_be_enabled()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\.if-tools\python-browser\playwright\sync_api\_generated.py", line 14672, in to_be_enabled
+    self._sync(
+    ~~~~~~~~~~^
+        self._impl_obj.to_be_enabled(
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            enabled=enabled, timeout=to_milliseconds(timeout)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        )
+        ^
+    )
+    ^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\.if-tools\python-browser\playwright\_impl\_sync_base.py", line 111, in _sync
+    return task.result()
+           ~~~~~~~~~~~^^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\.if-tools\python-browser\playwright\_impl\_assertions.py", line 807, in to_be_enabled
+    await self._expect_impl(
+    ...<5 lines>...
+    )
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\.if-tools\python-browser\playwright\_impl\_assertions.py", line 128, in _expect_impl
+    _record_soft_or_raise(
+    ~~~~~~~~~~~~~~~~~~~~~^
+        AssertionError(
+        ^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        self._is_soft,
+        ^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\.if-tools\python-browser\playwright\_impl\_assertions.py", line 60, in _record_soft_or_raise
+    raise error
+AssertionError: Locator expected to be enabled
+Actual value: None
+Error: element(s) not found 
+Call log:
+  - Expect "to_be_enabled" get_by_role("combobox", name=re.compile(r"^Collector")) with timeout 5000ms
+  - waiting for get_by_role("combobox", name=re.compile(r"^Collector"))
+
+Aria snapshot:
+- link "Skip to content":
+  - /url: "#main"
+- complementary "Primary":
+  - link "OpSyn — Command Center":
+    - /url: /dashboard
+    - img "Opsyn logo mark"
+    - text: OpSyn
+  - navigation "Main":
+    - text: Monitor
+    - list "Monitor":
+      - listitem:
+        - link "Command Center":
+          - /url: /dashboard
+      - listitem:
+        - link "Alarms & outages":
+          - /url: /outage
+      - listitem:
+        - link "Network map":
+          - /url: /network
+    - text: Operate
+    - list "Operate":
+      - listitem:
+        - link "Tasks":
+          - /url: /tasks
+      - listitem:
+        - link "Shifts":
+          - /url: /shifts
+      - listitem:
+        - link "Field collection":
+          - /url: /field-collection
+      - listitem:
+        - link "Customers":
+          - /url: /customers
+    - text: Engineering
+    - list "Engineering":
+      - listitem:
+        - link "Infrastructure":
+          - /url: /infrastructure
+      - listitem:
+        - link "Projects":
+          - /url: /projects
+      - listitem:
+        - link "BOQs":
+          - /url: /boqs
+      - listitem:
+        - link "Product catalogue":
+          - /url: /catalogue
+    - text: Analyze
+    - list "Analyze":
+      - listitem:
+        - link "Reports":
+          - /url: /reports
+      - listitem:
+        - link "Activity":
+          - /url: /activity
+      - listitem:
+        - link "Audit log":
+          - /url: /audit
+    - text: Admin
+    - list "Admin":
+      - listitem:
+        - link "People":
+          - /url: /staff
+      - listitem:
+        - link "Workflows":
+          - /url: /org/workflows
+      - listitem:
+        - link "Forms":
+          - /url: /form-builder
+      - listitem:
+        - link "Settings":
+          - /url: /settings
+  - button "Collapse sidebar" [expanded]: Collapse
+- banner:
+  - button "Field collection menu" [pressed]
+  - navigation "Breadcrumb":
+    - list:
+      - listitem: Operate
+      - listitem:
+        - text: /
+        - link "Field collection":
+          - /url: /field-collection
+      - listitem: / Collector setup
+  - button "Search pages and commands (Ctrl K)": Search
+  - 'button "Theme: Light"'
+  - button "Notifications, 15 unread"
+  - 'button "Account: workspace.reviewer.7c97411a1160491f.3ebb40"'
+- region "Network health":
+  - link "0 critical outages open":
+    - /url: /outage?severity=critical
+    - text: 0 Critical
+  - link "0 high outages open":
+    - /url: /outage?severity=high
+    - text: 0 High
+  - link "0 warning outages open":
+    - /url: /outage?severity=warning
+    - text: 0 Warning
+  - link "0 low outages open":
+    - /url: /outage?severity=low
+    - text: 0 Low
+  - link "0 SLA at risk":
+    - /url: /outage?view=sla
+  - link "2 On call":
+    - /url: /shifts
+  - text: Updated 10:04 AM
+- navigation "Field collection":
+  - heading "Field collection" [level=2]
+  - list:
+    - listitem:
+      - link "Assigned work":
+        - /url: /field-collection
+    - listitem:
+      - link "Connections":
+        - /url: /field-collection/connections
+    - listitem:
+      - link "Form publications":
+        - /url: /field-collection/publications
+    - listitem:
+      - link "Assignments":
+        - /url: /field-collection/assignments
+    - listitem:
+      - link "Collector setup":
+        - /url: /field-collection/setup
+    - listitem:
+      - link "My ODK setup":
+        - /url: /field-collection/my-setup
+- main:
+  - heading "Collector setup" [level=1]
+  - paragraph: Create each collector's ODK App User and give them a setup code for ODK Collect.
+  - paragraph:
+    - text: Setup codes are live sign-ins. Each view is recorded, expires from the screen after a minute and is never stored by Opsyn. Collectors can also open
+    - link "My ODK setup":
+      - /url: /field-collection/my-setup
+    - text: themselves.
+  - text: Design
+  - 'combobox "Design Disposable field pilot: rejection"': "Disposable field pilot: rejection"
+  - text: Collection connection
+  - combobox "Collection connection Choose an approved connection": Choose an approved connection

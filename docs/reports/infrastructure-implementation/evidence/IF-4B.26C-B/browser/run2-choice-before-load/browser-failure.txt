@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\docs\reports\infrastructure-implementation\pilot\browser_onboarding.py", line 127, in main
+    choose(coordinator, 'Collection connection', lambda value: bool(value) and not value.startswith('Choose'))
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\David\Desktop\Devop\gis\.worktrees\opsyn-infra-field-collection\docs\reports\infrastructure-implementation\pilot\browser_onboarding.py", line 102, in choose
+    assert matches, f'Expected choice missing in {label}: {labels}'
+           ^^^^^^^
+AssertionError: Expected choice missing in Collection connection: ['Choose an approved connection']

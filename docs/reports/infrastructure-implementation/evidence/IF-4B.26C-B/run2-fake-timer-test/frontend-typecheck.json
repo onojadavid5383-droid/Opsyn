@@ -1,0 +1,7 @@
+{
+  "stage": "typecheck",
+  "exit_code": 0,
+  "duration_seconds": 87.906,
+  "isolated_source": true,
+  "private_dotenv_loaded": false
+}
