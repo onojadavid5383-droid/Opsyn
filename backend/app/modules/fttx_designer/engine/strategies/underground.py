@@ -45,6 +45,49 @@ if TYPE_CHECKING:
     from .duct_occupancy import DuctOccupancyLedger
 
 
+# The desktop script's topology engine had _node_degree() and a per-edge
+# 'bearing'; the web RoadTopologyEngine (engine/topology.py) has neither, so the
+# verbatim port crashed on trigger 2 and could never fire trigger 3 (Phase 0
+# findings P0-F02/F03, docs/plans/underground_handover.md). These two helpers
+# read the same facts from what the web engine does store.
+
+def _node_degree(topo: 'RoadTopologyEngine', nid: int) -> int:
+    """Roads meeting at a node, gap-healed connectors included (``topo.adj``)."""
+    return len(topo.adj.get(nid, ()))
+
+
+def _deflection_at_node(topo: 'RoadTopologyEngine', nid: int, road_a: int, road_b: int) -> Optional[float]:
+    """Change of direction, in degrees, for a route passing through ``nid`` from
+    ``road_a`` to ``road_b``: 0 = straight on, 90 = a right-angle corner.
+    None when either road's direction at the node can't be read."""
+    import math
+
+    def _leaving(road_id: int):
+        edge = topo._edges.get(road_id)
+        if not edge or edge.get('geometry') is None:
+            return None
+        verts = _polyline_vertices(edge['geometry'])
+        if len(verts) < 2:
+            return None
+        here, nxt = (verts[0], verts[1]) if edge.get('start') == nid else (verts[-1], verts[-2])
+        dx, dy = nxt.x() - here.x(), nxt.y() - here.y()
+        return math.atan2(dy, dx) if (dx or dy) else None
+
+    a, b = _leaving(road_a), _leaving(road_b)
+    if a is None or b is None:
+        return None
+    between = abs(math.degrees(a - b)) % 360.0
+    between = 360.0 - between if between > 180.0 else between   # angle between the two outgoing directions
+    return 180.0 - between
+
+
+def _polyline_vertices(geom: 'QgsGeometry') -> List['QgsPointXY']:
+    if geom.isMultipart():
+        parts = geom.asMultiPolyline()
+        return [pt for part in parts for pt in part]
+    return list(geom.asPolyline())
+
+
 def place_ug_structures(
     roads: Dict[int, 'RoadSegment'],
     topo: Optional['RoadTopologyEngine'],
@@ -59,13 +102,16 @@ def place_ug_structures(
     Trigger  Source in existing data
     -------  -------------------------------------------------------
     1  Regular user spacing      Walk chainage along every road geometry
-    2  Major intersections       degree >= 3 nodes in topo._nodes
-    3  > 45° bends               bearing_diff > CORRIDOR_ANGLE_THRESHOLD at degree-2 nodes
+    2  Major intersections       nodes where >= 3 roads meet (topo.adj)
+    3  > 45° bends               change of direction > CORRIDOR_ANGLE_THRESHOLD at degree-2 nodes
     4  FDT locations             fdt.snapped_geometry or fdt.geometry
     5  Closure locations         closure.snapped_geometry or closure.geometry
     6  Branching points          same as intersections (covered by trigger 2)
-    7  Long pulling sections     gap > spacing * 2 between consecutive triggers
-    8  Road crossings            injected at every place two road geometries cross
+    7  Long pulling sections     NOT IMPLEMENTED (never was, desktop included): plan Phase 5
+    8  Road crossings            NOT IMPLEMENTED (never was, desktop included): plan Phase 5
+
+    Triggers 2-3 see only road endpoints: a road that meets another mid-line
+    is not a node until T-junction splitting exists (P0-F05).
 
     Candidates are deduplicated at ``TOPOLOGY_SNAP_TOLERANCE * 3`` metres.
     """
@@ -78,24 +124,18 @@ def place_ug_structures(
     # ---- Trigger 2 + 6: intersections / branching (degree >= 3) ----
     if topo is not None:
         for nid, ndata in topo._nodes.items():
-            if topo._node_degree(nid) >= 3:
+            if _node_degree(topo, nid) >= 3:
                 candidates.append(ndata['point'])
 
         # ---- Trigger 3: > 45° bends at degree-2 nodes ----
         for nid, ndata in topo._nodes.items():
-            if topo._node_degree(nid) != 2:
+            if _node_degree(topo, nid) != 2:
                 continue
-            edge_ids = list(ndata['edges'])
+            edge_ids = sorted(ndata['edges'])       # real roads only; a healed connector has no direction
             if len(edge_ids) < 2:
                 continue
-            e1 = topo._edges.get(edge_ids[0], {})
-            e2 = topo._edges.get(edge_ids[1], {})
-            b1 = e1.get('bearing', 0.0)
-            b2 = e2.get('bearing', 0.0)
-            diff = abs(b1 - b2)
-            if diff > 180:
-                diff = 360 - diff
-            if diff > CORRIDOR_ANGLE_THRESHOLD:
+            deflection = _deflection_at_node(topo, nid, edge_ids[0], edge_ids[1])
+            if deflection is not None and deflection > CORRIDOR_ANGLE_THRESHOLD:
                 candidates.append(ndata['point'])
 
     # ---- Trigger 4: at each FDT ----

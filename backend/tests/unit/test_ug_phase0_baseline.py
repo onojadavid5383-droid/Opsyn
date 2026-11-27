@@ -168,18 +168,69 @@ def test_without_topology_only_the_spacing_trigger_fires():
     assert [s.id for s in placed] == list(range(SPACING_POINTS))
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason=(
-    "P0-F02: the port calls topo._node_degree(), which the web RoadTopologyEngine does not have, so "
-    "place_ug_structures crashes whenever topology is passed. P0-F03: its edges carry no 'bearing', so "
-    "the >45 deg bend trigger could not fire even after that is fixed. Phase 0.5 fixes both."))
-def test_with_topology_junction_and_bend_points_are_added_not_lost():
+def test_with_topology_the_grid_corners_are_bends():
+    # Fixed P0-F02/F03 (was a strict xfail: the port crashed on topo._node_degree()). On the grid the only
+    # shared endpoints are the 4 outer corners, where a street and an avenue meet at 90 deg: 4 bend points.
+    # The interior crossings are not nodes (no T-junction splitting yet, P0-F05), so no junction points.
     roads, topo, dist_calc, logger = _grid_roads()
-    plain = place_ug_structures(roads, None, [], [], config_from_dict({}), dist_calc, logger)
     with_topo = place_ug_structures(roads, topo, [], [], config_from_dict({}), dist_calc, logger)
-    junctions = [n["point"] for nid, n in topo._nodes.items() if topo._node_degree(nid) >= 3]
-    assert len(with_topo) >= len(plain)
-    for point in junctions:      # every degree>=3 node has a structure within the dedup distance
-        assert min(dist_calc.distance_points(point, s.geometry) for s in with_topo) < 4.5
+    assert len(with_topo) == SPACING_POINTS + 4
+    corners = [n["point"] for n in topo._nodes.values() if len(n["edges"]) == 2]
+    assert len(corners) == 4
+    for point in corners:
+        assert min(dist_calc.distance_points(point, s.geometry) for s in with_topo) < 0.01
+
+
+# Hand-built triggers 2-3. Every road is 60 m, under the 80 m spacing, so trigger 1 adds nothing and
+# each placed structure is one junction or bend. Shapes sit 300 m apart (beyond the 2 m gap healing).
+#   A  a straight road split in two         0 deg   -> nothing
+#   B  an L corner                          90 deg  -> 1 bend
+#   C  a gentle kink                        30 deg  -> nothing (not over 45)
+#   D  a kink                               50 deg  -> 1 bend
+#   E  four roads meeting at one point      degree 4 -> 1 junction
+import math  # noqa: E402
+
+LAT0, LON0 = 6.50, 3.50
+M_PER_DEG_LAT = 110_574.0
+M_PER_DEG_LON = 111_320.0 * math.cos(math.radians(LAT0))
+
+
+def _ll(x_m, y_m):
+    return [round(LON0 + x_m / M_PER_DEG_LON, 9), round(LAT0 + y_m / M_PER_DEG_LAT, 9)]
+
+
+def _kink(ox, degrees):
+    a = math.radians(degrees)
+    return [[(ox, 0), (ox + 60, 0)], [(ox + 60, 0), (ox + 60 + 60 * math.cos(a), 60 * math.sin(a))]]
+
+
+SHAPES = {
+    "A": [[(0, 0), (60, 0)], [(60, 0), (120, 0)]],
+    "B": [[(300, 0), (360, 0)], [(360, 0), (360, 60)]],
+    "C": _kink(600, 30),
+    "D": _kink(900, 50),
+    "E": [[(1260, 0), (1200, 0)], [(1260, 0), (1320, 0)], [(1260, 0), (1260, 60)], [(1260, 0), (1260, -60)]],
+}
+EXPECTED_POINTS = {"B": (360, 0), "D": (960, 0), "E": (1260, 0)}
+
+
+def test_junction_and_bend_triggers_on_hand_built_shapes():
+    features = [{"type": "Feature", "properties": {"name": f"{key}{i}"},
+                 "geometry": {"type": "LineString", "coordinates": [_ll(*p) for p in line]}}
+                for key, lines in SHAPES.items() for i, line in enumerate(lines)]
+    layers, _crs = build_input_layers({"road": {"type": "FeatureCollection", "features": features}})
+    dist_calc = DistanceCalculator(layers["road"].crs())
+    logger = PerformanceLogger()
+    roads, topo = process_roads(layers["road"], SpatialIndexManager(), logger, dist_calc=dist_calc)
+    placed = place_ug_structures(roads, topo, [], [], config_from_dict({}), dist_calc, logger)
+
+    # The shared nodes, west to east, are the A..E joins (the shapes are laid out in that order).
+    joins = sorted((n["point"] for n in topo._nodes.values() if len(n["edges"]) >= 2), key=lambda p: p.x())
+    assert len(joins) == len(SHAPES)
+    by_shape = dict(zip(sorted(SHAPES), joins))
+    near = {key: min(dist_calc.distance_points(pt, s.geometry) for s in placed) for key, pt in by_shape.items()}
+    assert len(placed) == len(EXPECTED_POINTS), near
+    assert {key for key, d in near.items() if d < 0.01} == set(EXPECTED_POINTS), near
 
 
 def test_manhole_type_and_wider_spacing_follow_config():
