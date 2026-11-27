@@ -39,6 +39,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.infrastructure.audit_service import write_audit_entry
 from app.modules.network.asset_types import ASSET_TYPES, CABLE_CATEGORIES, INSTALLATION_TYPES
 from app.modules.network.attributes import CABLE_ATTRIBUTES, FieldSpec, asset_specs, coerce
+from app.modules.network.cascade import cascade_error, validate_cascade
 from app.modules.network.codes import next_codes
 from app.modules.network.lifecycle import IMPORTED_DEFAULT_STATE, LIFECYCLE_STATES
 from app.modules.network.models import NetAsset, NetCable
@@ -342,18 +343,23 @@ async def existing_codes(db: AsyncSession, tid: uuid.UUID, u: UploadType, codes:
     return {r[0] for r in (await db.execute(text(sql), params)).all()}
 
 
-async def resolve_asset_codes(db: AsyncSession, tid: uuid.UUID, codes: list[str]) -> dict[str, list[str]]:
-    """lower(code) → ids of live assets with that code (any type)."""
+async def resolve_asset_codes(db: AsyncSession, tid: uuid.UUID, codes: list[str]) -> dict[str, list[tuple[uuid.UUID, str]]]:
+    """Resolve each lower-cased code to its live asset IDs and types."""
     if not codes:
         return {}
     rows = (await db.execute(text("""
-        SELECT lower(asset_code) AS code, id::text AS id FROM net_assets
+        SELECT lower(asset_code) AS code, id, asset_type FROM net_assets
         WHERE tenant_id = :tid AND design_id IS NULL AND deleted_at IS NULL AND lower(asset_code) = ANY(:codes)
     """), {"tid": tid, "codes": codes})).all()
-    out: dict[str, list[str]] = {}
+    out: dict[str, list[tuple[uuid.UUID, str]]] = {}
     for r in rows:
-        out.setdefault(r.code, []).append(r.id)
+        out.setdefault(r.code, []).append((r.id, r.asset_type))
     return out
+
+
+def _unique_endpoint(resolved: dict[str, list[tuple[uuid.UUID, str]]], code: str | None) -> tuple[uuid.UUID | None, str | None]:
+    matches = resolved.get((code or "").lower(), [])
+    return matches[0] if len(matches) == 1 else (None, None)
 
 
 # ── Validation (writes staging rows) ─────────────────────────
@@ -422,6 +428,10 @@ async def validate_upload(db: AsyncSession, session_obj: Any, u: UploadType, fil
                     errs.append({"field": key, "error": f"no asset in the live network has code '{code}'"})
                 elif len(hits) > 1:
                     errs.append({"field": key, "error": f"{len(hits)} live assets share code '{code}'; link it by hand"})
+            _, source_type = _unique_endpoint(resolved, out.get("source_asset_code"))
+            _, dest_type = _unique_endpoint(resolved, out.get("dest_asset_code"))
+            if problem := cascade_error(source_type, dest_type):
+                errs.append({"field": "dest_asset_code", "error": problem})
 
     staging: list[Any] = []
     errors: list[dict[str, Any]] = []
@@ -498,12 +508,12 @@ async def commit_rows(db: AsyncSession, u: UploadType, staging_rows: list[Any], 
             obj: Any = NetAsset(asset_type=u.asset_type, capacity=d.get("capacity"),
                                 used_capacity=d.get("used_capacity"), **common)
         else:
-            def one(key: str) -> uuid.UUID | None:
-                ids = resolved.get((d.get(key) or "").lower(), [])
-                return uuid.UUID(ids[0]) if len(ids) == 1 else None
+            source_id, source_type = _unique_endpoint(resolved, d.get("source_asset_code"))
+            dest_id, dest_type = _unique_endpoint(resolved, d.get("dest_asset_code"))
+            validate_cascade(source_type, dest_type)
             obj = NetCable(cable_category=d["cable_category"], fiber_count=d.get("fiber_count"),
                            installation_type=d.get("installation_type"), route_method="IMPORTED",
-                           source_asset_id=one("source_asset_code"), dest_asset_id=one("dest_asset_code"),
+                           source_asset_id=source_id, dest_asset_id=dest_id,
                            **common)
         db.add(obj)
         await db.flush()

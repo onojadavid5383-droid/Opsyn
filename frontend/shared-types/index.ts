@@ -1153,6 +1153,7 @@ export interface NetCatalogue {
   route_methods:      NetRouteMethod[];
   installation_types: string[];
   connection_types:   NetConnectionType[];
+  connection_cascade?: NetAssetType[];
   fiber_statuses:     NetFibreStatus[];
   utilisation_thresholds: { warning: number; critical: number };
 }
@@ -1390,17 +1391,47 @@ export interface NetFibreRef {
   tube_no: number; tube_colour: string; tube_group?: number; position?: number; label: string;
 }
 
+export interface NetCabinetConfiguration {
+  mode: 'standard' | 'custom';
+  connector: 'SC' | 'LC';
+  polish: 'APC' | 'UPC';
+  arrangement?: 'separate' | 'integrated';
+  adapter?: 'simplex' | 'duplex';
+  adapters_per_tray?: number;
+  termination_trays?: number;
+  splice_capacity?: 12 | 24 | 48;
+  distribution_trays?: number;
+  additional_trays?: number;
+}
+
+export interface NetCabinetInventory {
+  design_capacity: number | null;
+  installed: number | null; termination_trays: number | null; adapters: number | null;
+  available: number; occupied: number; reserved: number; allocated: number; faulty: number;
+  terminated: number; patched: number; uninstalled: number | null;
+  splice_capacity: number; splice_occupied: number; recorded_utilisation: number | null;
+}
+
 /** GET /network/assets/{id}/ports */
 export interface NetPortList {
   ports: { id: string; label: string; no: number | null; type: string; direction: 'IN' | 'OUT' | 'BIDI'; status: string;
+           tray_label?: string | null; adapter_label?: string | null; adapter_position?: string | null;
+           upstream_fibre?: NetFibreRef | null; downstream_fibre?: NetFibreRef | null;
+           inventory_state?: 'Available' | 'Occupied' | 'Reserved' | 'Allocated' | 'Faulty';
            fibre: NetFibreRef | null; patch?: { port_id: string; label: string } | null; connector?: string | null }[];
   /** cables that end at this device or at one it is housed in: what can be connected to its ports */
   cables: { id: string; code: string; fiber_count: number | null }[];
   cabinet?: {
+    inventory?: NetCabinetInventory;
+    configuration?: (NetCabinetConfiguration & {
+      total_adapters: number; total_positions: number; installed_ports: number; spare_positions: number;
+      ports_per_tray: number; ports_per_adapter: number; splice_trays: number; physical_trays: number;
+    }) | null;
     design_capacity: number | null;
     module_size: number | null;
     layout_recorded?: boolean;
-    modules: { label: string; positions: { id: string; label: string; no: number }[] }[];
+    modules: { label: string; occupied?: number; positions: { id: string; label: string; no: number }[];
+      adapters?: { label: string; port_position_ids: string[] }[] }[];
   };
 }
 
@@ -1409,7 +1440,9 @@ export interface NetSpliceList {
   splices: { id: string; loss_db: number | null; note: string | null; ends: NetFibreRef[];
     tray_id?: string | null; position_no?: number | null }[];
   cables:  { id: string; code: string; fiber_count: number | null }[];
-  trays?: { id: string; no: number; capacity: number; occupied: number }[];
+  trays?: { id: string; no: number; capacity: number; occupied: number; label?: string; termination_tray_label?: string | null;
+    terminations?: { position_no: number; port_id: string; port_label: string; fibre: NetFibreRef }[];
+  }[];
 }
 
 export type NetPathHop =
@@ -1441,6 +1474,7 @@ export interface NetPortPath {
 export type NetCapacityMeasureKey = 'design' | 'installed' | 'reserved' | 'allocated' | 'observed';
 /** GET /network/{assets|cables}/{id}/capacity: five measures, each with where it comes from */
 export interface NetCapacity {
+  cabinet_inventory?: NetCabinetInventory;
   unit: 'ports' | 'fibres';
   measures: { measure: NetCapacityMeasureKey; value: number | null; source: string; kind?: string; observed_at?: string }[];
 }
@@ -1720,7 +1754,7 @@ export interface EngineFinding { severity: string; category: string; message: st
 
 export type DesignOpKind =
   | 'ADD_ASSET' | 'MOVE_ASSET' | 'DELETE_ASSET' | 'UPDATE_ATTRS' | 'DRAW_CABLE' | 'DELETE_CABLE'
-  | 'EDIT_CABLE_GEOM' | 'SPLIT_CABLE' | 'EXTEND_CABLE' | 'CONNECT' | 'DISCONNECT'
+  | 'EDIT_CABLE_GEOM' | 'SPLIT_CABLE' | 'SET_CABLE_END' | 'CONNECT' | 'DISCONNECT'
   | 'REUSE_ASSET' | 'RELEASE_ASSET' | 'MODIFY_ASSET' | 'RETIRE_ASSET'
   | 'ADD_DUCT' | 'EDIT_DUCT_GEOM' | 'DELETE_DUCT' | 'ROUTE_IN_DUCTS' | 'MOUNT' | 'UNMOUNT' | 'HOUSE';      // chunk 5.2
 
@@ -1784,7 +1818,7 @@ export interface DesignDelta {
 
 /** Every operation, undo and redo answers with this */
 export interface DesignOpResult {
-  operation: { seq: number; op: DesignOpKind; label: string; asset_id?: string | null; cable_id?: string;
+  operation: { seq: number; op: string; label: string; asset_id?: string | null; cable_id?: string;
                asset_code?: string; length_m?: number; route_method?: string; cables_followed?: number; removed_cables?: number;
                rerouted?: DesignRerouted[] };
   history:    DesignOpHistory;
@@ -1795,7 +1829,7 @@ export interface DesignOpResult {
 
 /** GET /designs/{id}/operations */
 export interface DesignOpLog extends DesignOpHistory {
-  operations: { seq: number; op: DesignOpKind; label: string; created_at: string; undone: boolean }[];
+  operations: { seq: number; op: string; label: string; created_at: string; undone: boolean }[];
 }
 
 export type DesignSnapKind = 'asset' | 'pole_input' | 'homepass' | 'pickup' | 'live_asset' | 'vertex' | 'road' | 'boundary';

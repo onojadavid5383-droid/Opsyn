@@ -391,10 +391,10 @@ def route_between_supports(
 
     The road corridors decide *which* poles may be joined (``build_pole_graph``
     and its turn/span rules); the cable itself is strung aerially, so the
-    emitted geometry hops straight from support to support: start device,
-    each pole of the chain in order (bar cross-street zig-zags), end device. It never traces the road
-    centre-line or drops to it between poles. ``edge_paths`` is accepted for
-    call compatibility and to report spans the graph has no geometry for.
+    emitted geometry joins the devices via the intermediate support poles.
+    A device at its mounting pole supplies that span's endpoint. A remote
+    endpoint retains its lead to the nearest support. Stored edge paths supply
+    the interior geometry of spans that need to follow the street.
     """
     if diagnostic is not None:
         diagnostic.clear()
@@ -511,7 +511,13 @@ def route_between_supports(
     kept = _pole_hops([poles[index].geometry for index in chain], side_of, span_ok)
     if diagnostic is not None:
         diagnostic["span_poles"] = [chain[i] for i in kept]
-    points = [start, poles[chain[kept[0]]].geometry]
+    start_pole = poles[source].geometry
+    end_pole = poles[target].geometry
+    start_lead = dist_calc.distance_points(start, start_pole) > _MAX_DEVICE_TO_POLE_M
+    end_lead = dist_calc.distance_points(end, end_pole) > _MAX_DEVICE_TO_POLE_M
+    points = [start]
+    if start_lead or (source == target and end_lead):
+        points.append(start_pole)
     street_spans = 0
     for left, right in zip(kept, kept[1:]):
         a, b = poles[chain[left]].geometry, poles[chain[right]].geometry
@@ -520,7 +526,8 @@ def route_between_supports(
             # leaving the street: follow that span's street geometry.
             points.extend((edge_paths or {}).get((chain[left], chain[right]), [a, b])[1:-1])
             street_spans += 1
-        points.append(b)
+        if right != kept[-1] or end_lead:
+            points.append(b)
     points.append(end)
     if diagnostic is not None and street_spans:
         diagnostic["street_following_spans"] = street_spans

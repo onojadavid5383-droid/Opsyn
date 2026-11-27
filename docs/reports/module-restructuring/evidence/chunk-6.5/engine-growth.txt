@@ -1,0 +1,3 @@
+ Container opsyn-mr-ci-tests-run-27c16c067483 Creating 
+ Container opsyn-mr-ci-tests-run-27c16c067483 Created 
+{"homepasses_asked": 10000, "per_building": 4, "finished": true, "wall_s": 512.1, "poles": 841, "streets": 30, "street_km": 33.6, "buildings": 2500, "homepasses": 10000, "load_s": 0.1, "engine_s": 500.6, "peak_rss_mb": 259, "outputs": {"noding_defects": 52, "fdt": 166, "fat": 1255, "b2b": 1255, "b2c": 10000, "boq": 32, "closure": 10, "pole_output": 966, "pickup_point": 2, "feeder": 10, "closure_cable": 166, "boq_fdt": 166, "validation_results": 106}}

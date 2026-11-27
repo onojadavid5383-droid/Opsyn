@@ -144,6 +144,25 @@ def fake_delay(monkeypatch, fail=False):
 
 # ── Generate ─────────────────────────────────────────────────
 
+async def test_a_run_larger_than_the_limit_is_refused_and_runs_have_their_own_queue(db, design, live_pole, monkeypatch):
+    """chunk 6.5 (DC-12, measured): the engine's time grows about with n^3, so a run over FTTX_MAX_RUN_HOMEPASSES is
+    refused (split the area) before anything is queued; and runs go to their own Celery queue."""
+    from app.core.celery_app import celery_app
+    from app.core.config import settings
+    fake_delay(monkeypatch)
+    runs_before = (await db.execute(select(FttxDesignRun).where(FttxDesignRun.design_id == design.id))).scalars().all()
+    monkeypatch.setattr(settings, "FTTX_MAX_RUN_HOMEPASSES", 1)
+    with pytest.raises(HTTPException) as exc:
+        await auto_design.queue_generate(db, TENANT, CALLER, design, {"coverage_pct": 100}, False)
+    assert exc.value.status_code == 422 and "Split the area" in exc.value.detail
+    runs_after = (await db.execute(select(FttxDesignRun).where(FttxDesignRun.design_id == design.id))).scalars().all()
+    assert len(runs_after) == len(runs_before)                      # nothing queued
+    assert auto_design.run_homepasses({"homepass": {"features": [
+        {"properties": {"customers": 4}}, {"properties": {"customers": "2"}}, {"properties": {}}, {"properties": {"customers": "x"}},
+    ]}}) == 8
+    assert celery_app.conf.task_routes["fttx_designer.run_design"] == {"queue": "design_runs"}
+
+
 async def test_generate_queues_a_run_from_the_design_inputs(db, design, live_pole, monkeypatch):
     fake_delay(monkeypatch)
     with pytest.raises(HTTPException) as exc:

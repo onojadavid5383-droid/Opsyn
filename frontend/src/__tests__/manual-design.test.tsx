@@ -175,11 +175,6 @@ describe('edit state machine', () => {
     expect(run(tool('split'), FAT).error).toBeTruthy();
   });
 
-  it('extends from a cable to a device or spot', () => {
-    expect(run(tool('extend'), CABLE, FAT).op).toEqual({ op: 'EXTEND_CABLE', id: 'c1', to: { asset_id: 'fat1' }, route: 'road' });
-    expect(run(tool('extend'), FAT).error).toMatch(/cable to extend/);
-  });
-
   it('redraws a line point by point and finishes with at least two', () => {
     let s = run(tool('redraw'), CABLE, SPOT).state;
     expect(reduce(s, { type: 'FINISH' }).error).toMatch(/at least two/);
@@ -221,7 +216,6 @@ describe('edit state machine', () => {
 
   it('knows what a click should mean', () => {
     expect(wantFor(tool('split'))).toEqual(['cable']);
-    expect(wantFor(run(tool('extend'), CABLE).state)).toEqual(['point']);
     expect(snapTargets(tool('add'))).toEqual(['pole_input', 'road', 'boundary']);
     expect(snapTargets(tool('cable', 'DROP'))).toContain('homepass');
     expect(snapTargets(tool('measure'))).toBeNull();
@@ -272,6 +266,9 @@ describe('ManualToolbar', () => {
   it('switches tools from the rail and the keyboard', async () => {
     api.operations.mockResolvedValue({ can_undo: false, can_redo: false, undo_label: null, redo_label: null, applied: 0, operations: [] });
     wrap(<ManualToolbar designId="d1" busy={false} />);
+    expect(screen.queryByRole('button', { name: 'Extend a cable' })).not.toBeInTheDocument();
+    await userEvent.keyboard('e');
+    expect(useDesignMapStore.getState().edit.tool).toBe('select');
     await userEvent.click(screen.getByRole('button', { name: 'Draw a cable' }));
     expect(screen.getByRole('radio', { name: 'Box to box' })).toHaveAttribute('aria-checked', 'true');
     await userEvent.click(screen.getByRole('radio', { name: 'Drop' }));

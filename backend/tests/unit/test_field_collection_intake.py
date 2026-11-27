@@ -26,6 +26,17 @@ class IntakeAssignmentJourney(unittest.TestCase):
             with self.subTest(changed=changed):
                 self.assertFalse(self.matches(prepared, **changed))
 
+    def test_reissued_assignment_accepts_its_predecessor_reference_only_from_its_own_app_user(self):
+        # 26C-L: a form filled under the old setup code is sent by the replacement App User but names the old work.
+        old = replace(self.prepared(), reported_values={**self.prepared().reported_values, 'work_ref': 'work-old'})
+        self.assertFalse(self.matches(old))
+        self.assertTrue(self.matches(old, previous_references=('work-old',)))
+        for changed in ({'actor_id': 124}, {'asset_code': 'BOX-2'}, {'previous_references': ('work-other',)}):
+            with self.subTest(changed=changed):
+                self.assertFalse(self.matches(old, **({'previous_references': ('work-old',)} | changed)))
+        missing = replace(old, reported_values={'box_id': 'BOX-1'})
+        self.assertFalse(self.matches(missing, previous_references=('work-old',)))
+
     def test_malformed_or_boolean_submitters_fail_closed(self):
         prepared = self.prepared()
         for metadata in ({}, {'currentVersion': []}, {'currentVersion': {'submitterId': True}},

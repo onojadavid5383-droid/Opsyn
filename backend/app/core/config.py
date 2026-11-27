@@ -117,6 +117,10 @@ class Settings(BaseSettings):
     EXPORT_RATE_LIMIT: int = Field(default=5, ge=1, le=1000)
     EXPORT_MAX_CONCURRENT: int = Field(default=3, ge=1, le=100)
     EXPORT_MAX_DURATION_SECONDS: int = Field(default=900, ge=30, le=7200)
+    # chunk 6.5 (DC-12, measured): the FTTx engine's time grows about with n^3 (10,000 homepasses: ~6 min;
+    # 100,000: days). A run larger than this is refused with "split the area", instead of holding a worker for
+    # days or exhausting its memory. Raise it only after measuring the engine on the target hardware.
+    FTTX_MAX_RUN_HOMEPASSES: int = Field(default=15000, ge=100, le=1_000_000)
     EXPORT_STATEMENT_TIMEOUT_MS: int = Field(default=30000, ge=1000, le=300000)
     EXPORT_ALERT_REPEAT_COUNT: int = Field(default=5, ge=2, le=100)
 

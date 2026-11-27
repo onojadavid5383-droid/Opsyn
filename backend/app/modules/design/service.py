@@ -320,11 +320,48 @@ async def working_set_features(db: AsyncSession, tid: uuid.UUID, design: Design,
                capacity, used_capacity, attributes, ST_AsGeoJSON(geom, 7) AS g
         FROM net_assets WHERE design_id = :d AND tenant_id = :tid AND deleted_at IS NULL
     """ + ("AND id = ANY(:aids)" if only else "")), p)).all()
+    # Older pole routes included a short approach from each device to its
+    # mounting pole. Trim those verified vertices in the map geometry.
     cables = (await db.execute(text("""
-        SELECT id, asset_code, cable_category, coalesce(name, '') AS name, lifecycle_status, fiber_count,
-               length_m::float8 AS length_m, route_method, ST_AsGeoJSON(geom, 7) AS g
-        FROM net_cables WHERE design_id = :d AND tenant_id = :tid AND deleted_at IS NULL
-    """ + ("AND id = ANY(:cids)" if only else "")), p)).all()
+        SELECT c.id, c.asset_code, c.cable_category, coalesce(c.name, '') AS name,
+               c.lifecycle_status, c.fiber_count, c.length_m::float8 AS length_m, c.route_method,
+               c.source_asset_id, c.dest_asset_id, source_box.asset_code AS source_code, dest_box.asset_code AS dest_code,
+               ST_X(ST_StartPoint(c.geom)) AS start_lng, ST_Y(ST_StartPoint(c.geom)) AS start_lat,
+               ST_X(ST_EndPoint(c.geom)) AS end_lng, ST_Y(ST_EndPoint(c.geom)) AS end_lat,
+               ST_AsGeoJSON(
+                   CASE WHEN stub.at_start THEN ST_RemovePoint(trimmed.geom, 1)
+                        ELSE trimmed.geom END, 7
+               ) AS g
+        FROM net_cables c
+        LEFT JOIN net_assets source_box ON source_box.id = c.source_asset_id AND source_box.tenant_id = c.tenant_id
+        LEFT JOIN net_assets dest_box ON dest_box.id = c.dest_asset_id AND dest_box.tenant_id = c.tenant_id
+        LEFT JOIN LATERAL (
+            SELECT bool_or(e.at_start) AS at_start, bool_or(NOT e.at_start) AS at_end
+            FROM (VALUES
+                (true, c.source_asset_id, ST_StartPoint(c.geom), ST_PointN(c.geom, 2)),
+                (false, c.dest_asset_id, ST_EndPoint(c.geom), ST_PointN(c.geom, -2))
+            ) AS e(at_start, asset_id, endpoint, waypoint)
+            JOIN net_assets a ON a.id = e.asset_id AND a.tenant_id = c.tenant_id
+                AND a.deleted_at IS NULL AND a.asset_type IN ('FAT', 'FDT')
+            WHERE c.attributes->>'route_mode' = 'pole' AND ST_NPoints(c.geom) > 2
+              AND ST_DWithin(a.geom::geography, e.endpoint::geography, 0.03)
+              AND ST_DWithin(a.geom::geography, e.waypoint::geography, 5)
+              AND EXISTS (
+                  SELECT 1 FROM net_assets pole
+                  WHERE pole.tenant_id = c.tenant_id AND pole.deleted_at IS NULL
+                    AND pole.asset_type = 'POLE'
+                    AND (pole.design_id = c.design_id OR pole.design_id IS NULL)
+                    AND pole.asset_code = a.attributes->>'structure_name'
+                    AND ST_DWithin(pole.geom::geography, e.waypoint::geography, 0.03)
+              )
+        ) stub ON true
+        CROSS JOIN LATERAL (
+            SELECT CASE WHEN stub.at_end AND (NOT coalesce(stub.at_start, false) OR ST_NPoints(c.geom) > 3)
+                        THEN ST_RemovePoint(c.geom, ST_NPoints(c.geom) - 2)
+                        ELSE c.geom END AS geom
+        ) trimmed
+        WHERE c.design_id = :d AND c.tenant_id = :tid AND c.deleted_at IS NULL
+    """ + ("AND c.id = ANY(:cids)" if only else "")), p)).all()
     feats = [{"type": "Feature", "geometry": json.loads(a.g), "properties": {
         "kind": "asset", "id": str(a.id), "asset_code": a.asset_code, "asset_type": a.asset_type, "name": a.name,
         "lifecycle_status": a.lifecycle_status, "creation_method": a.creation_method,
@@ -332,7 +369,10 @@ async def working_set_features(db: AsyncSession, tid: uuid.UUID, design: Design,
     feats += [{"type": "Feature", "geometry": json.loads(c.g), "properties": {
         "kind": "cable", "id": str(c.id), "asset_code": c.asset_code, "cable_category": c.cable_category,
         "name": c.name, "lifecycle_status": c.lifecycle_status, "fiber_count": c.fiber_count,
-        "length_m": c.length_m, "route_method": c.route_method}} for c in cables]
+        "length_m": c.length_m, "route_method": c.route_method,
+        "source_asset_id": str(c.source_asset_id) if c.source_asset_id else None, "source_code": c.source_code,
+        "dest_asset_id": str(c.dest_asset_id) if c.dest_asset_id else None, "dest_code": c.dest_code,
+        "start_lng": c.start_lng, "start_lat": c.start_lat, "end_lng": c.end_lng, "end_lat": c.end_lat}} for c in cables]
     # chunk 5.2: the design's ducts
     from app.modules.design.versions import duct_properties
     ducts = (await db.execute(text("""

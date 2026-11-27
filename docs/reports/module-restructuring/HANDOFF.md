@@ -1,6 +1,24 @@
 # Handoff: state at 2026-11-09 (for a new chat)
 
-## Current resumption update (2026-11-22, 6.4)
+## Current resumption update (2026-11-26, 6.5 and 6.6)
+
+6.5 and 6.6 are complete. Head **0142** (`geometry_overlaps` LEAKPROOF); the dev DB is at 0142.
+- **Programme chunks:** all of group 6 is done. Remaining: the user's 2026-11-21 order to carry every agent's plan
+  to tested completion, then the whole-system audit.
+- **Documents:** `release-runbook.md`, `risk-register.md` (18 risks; decisions to confirm),
+  `integration-contracts.md`.
+- **6.5:**
+  - the measurement tools are in `backend/scripts/perf/`;
+  - `celery-design` is a new dev service for the `design_runs` queue;
+  - `FTTX_MAX_RUN_HOMEPASSES=15000`.
+- **Register:**
+  - open in the 6.5 work: U44 (the field-collection "unconfigured" e2e on a configured dev stack, from the IF-4B
+    workstream);
+  - closed: U42 (the conftest guard), U43 (an intended pole-routing change).
+- **Shared host:** agree quiet windows with the other sessions before heavy runs. The "OpSyn implementation plan"
+  session (field collection / as-built) runs its own opsyn-asbuilt-* stacks.
+
+## Previous resumption update (2026-11-22, 6.4)
 
 6.4 is complete (no migration; head 0141).
 - **Contracts:** `integration-contracts.md` and `app/events/contracts.py`, tested.

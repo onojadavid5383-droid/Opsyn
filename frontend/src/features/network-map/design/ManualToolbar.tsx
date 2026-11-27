@@ -2,7 +2,7 @@
 // OPSYN DESIGN — manual design tools (Phase 6): a vertical tool rail on
 // the map's left edge, what-to-do-next card, undo / redo (on the server,
 // so they survive a reload) and the keyboard: V select, H pan, R measure,
-// A add, M move, D delete, C cable, K connect, X split, E extend,
+// A add, M move, D delete, C cable, K connect, X split,
 // G redraw; Ctrl+Z undo, Ctrl+Shift+Z / Ctrl+Y redo; Enter finishes a
 // redraw, Esc steps back (then back to Select), Delete / Backspace picks
 // the Delete tool.
@@ -16,7 +16,7 @@ import { useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Cable, Check, Cylinder, GitFork, Hand, MousePointer2, Move, PencilLine, Plus, Radius, Redo2, Route, Scissors, Trash2, Undo2,
-  UtilityPole, Waypoints, X,
+  UtilityPole, X,
   type LucideIcon,
 } from 'lucide-react';
 import { formatKm } from './designFormat';
@@ -42,7 +42,6 @@ const TOOLS: { tool: EditTool; label: string; icon: LucideIcon; key: string }[] 
   { tool: 'cable', label: 'Draw a cable', icon: Cable, key: 'C' },
   { tool: 'connect', label: 'Connect (feeds)', icon: GitFork, key: 'K' },
   { tool: 'split', label: 'Split a cable', icon: Scissors, key: 'X' },
-  { tool: 'extend', label: 'Extend a cable', icon: Waypoints, key: 'E' },
   { tool: 'redraw', label: 'Edit a cable line', icon: PencilLine, key: 'G' },
   { tool: 'duct', label: 'Draw a duct', icon: Cylinder, key: '' },
   { tool: 'mount', label: 'Mount on a pole', icon: UtilityPole, key: '' },
@@ -105,7 +104,7 @@ export function ManualToolbar({ designId, busy, canGenerate = true }: { designId
   const { manualTools: slot } = useShellSlots();
   const options = (
       <section className={d.toolOptions} aria-label="Tool" aria-live="polite">
-        <p className={d.toolTitle}>{TOOLS.find(t => t.tool === edit.tool)?.label}</p>
+        <p className={d.toolTitle}>{edit.tool === 'reconnect' ? 'Reconnect cable' : TOOLS.find(t => t.tool === edit.tool)?.label}</p>
 
         {edit.tool === 'add' && (
           <div className={d.chips} role="radiogroup" aria-label="Device">
@@ -133,12 +132,12 @@ export function ManualToolbar({ designId, busy, canGenerate = true }: { designId
               onClick={() => send({ type: 'TOOL', tool: 'split', subtype: 'CLOSURE' })}>Place a closure</button>
           </div>
         )}
-        {((edit.tool === 'cable' && edit.subtype !== 'DROP') || edit.tool === 'extend' || edit.tool === 'duct') && (
+        {((edit.tool === 'cable' && edit.subtype !== 'DROP') || edit.tool === 'duct') && (
           <RouteChoice designId={designId} route={edit.route} poles={edit.tool !== 'duct'} send={send} />
         )}
 
         <p className={d.toolHint}>{hint(edit)}</p>
-        {(edit.tool === 'add' || edit.tool === 'cable' || edit.tool === 'connect' || edit.tool === 'extend') && (
+        {(edit.tool === 'add' || edit.tool === 'cable' || edit.tool === 'connect') && (
           <CascadeSetting designId={designId} />
         )}
         {measured !== null && <p className={d.toolMeasure}>{formatKm(measured / 1000)} over {edit.points.length} points</p>}

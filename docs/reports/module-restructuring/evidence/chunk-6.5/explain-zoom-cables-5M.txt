@@ -1,0 +1,8 @@
+z12 (3.41,6.55) proposed ms=[1874.512, 1894.123, 2162.01] cables=['FEEDER', 'PICKUP', 'CLOSURE_FDT', 'DISTRIBUTION', 'BOX_TO_BOX']
+z12 (3.41,6.55) plus_cables ms=[603.436, 630.309, 751.403] cables=['FEEDER', 'PICKUP', 'CLOSURE_FDT']
+z12 (3.3,6.47) proposed ms=[1813.813, 2045.98, 2954.156] cables=['FEEDER', 'PICKUP', 'CLOSURE_FDT', 'DISTRIBUTION', 'BOX_TO_BOX']
+z12 (3.3,6.47) plus_cables ms=[517.965, 554.392, 640.16] cables=['FEEDER', 'PICKUP', 'CLOSURE_FDT']
+z13 (3.41,6.55) proposed ms=[560.455, 608.19, 612.379] cables=['FEEDER', 'PICKUP', 'CLOSURE_FDT', 'DISTRIBUTION', 'BOX_TO_BOX']
+z13 (3.41,6.55) plus_cables ms=[117.441, 136.046, 150.685] cables=['FEEDER', 'PICKUP', 'CLOSURE_FDT']
+z13 (3.3,6.47) proposed ms=[533.289, 563.415, 579.134] cables=['FEEDER', 'PICKUP', 'CLOSURE_FDT', 'DISTRIBUTION', 'BOX_TO_BOX']
+z13 (3.3,6.47) plus_cables ms=[121.094, 138.142, 144.007] cables=['FEEDER', 'PICKUP', 'CLOSURE_FDT']

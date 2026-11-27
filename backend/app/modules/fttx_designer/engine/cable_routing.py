@@ -1349,13 +1349,28 @@ class NetworkDistanceOracle:
 
         lookup = getattr(self._router, '_master_lookup', None) or {}
         key = (round(pt.x(), 6), round(pt.y(), 6))
+        # chunk 6.5: an exact match's (vertex, residual) depends only on the graph, its lookup and the point. It is
+        # memoised per (graph, lookup) object pair: a rebuilt graph or lookup starts a fresh memo, so nothing stale is
+        # ever answered. The residual is the exact point's own, so the key is the full-precision point.
+        # (it holds the objects themselves, not their ids, so a freed graph's address can never be reused against it)
+        owner = getattr(self, '_exact_owner', None)
+        if owner is None or owner[0] is not graph or owner[1] is not lookup:
+            self._exact_owner, self._exact_memo = (graph, lookup), {}
+        full = (pt.x(), pt.y())
+        hit = self._exact_memo.get(full)
+        if hit is not None:
+            self.stats['exact'] += 1
+            return hit
         v = lookup.get(key, -1)
         if v >= 0:
             self.stats['exact'] += 1
             vpt = graph.vertex(v).point()
             if self._dist_calc is not None:
-                return v, self._dist_calc.distance_points(pt, vpt)
-            return v, math.sqrt((pt.x() - vpt.x()) ** 2 + (pt.y() - vpt.y()) ** 2)
+                hit = (v, self._dist_calc.distance_points(pt, vpt))
+            else:
+                hit = (v, math.sqrt((pt.x() - vpt.x()) ** 2 + (pt.y() - vpt.y()) ** 2))
+            self._exact_memo[full] = hit
+            return hit
 
         cached = self._fallback_cache.get(key)
         if cached is not None:

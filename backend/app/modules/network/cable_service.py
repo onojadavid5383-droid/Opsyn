@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.infrastructure.audit_service import write_audit_entry
 from app.modules.network.attributes import CABLE_ATTRIBUTES
+from app.modules.network.cascade import validate_cascade
 from app.modules.network.codes import next_codes
 from app.modules.network.topology import sync_derived_connections
 from app.modules.network.lifecycle import MANUAL_DEFAULT_STATE, TRANSITIONS, can_transition
@@ -43,15 +44,16 @@ def _line_ewkt(coords: list[list[float]]) -> str:
     return "SRID=4326;LINESTRING(" + ", ".join(f"{x} {y}" for x, y in coords) + ")"
 
 
-async def _check_endpoint(db: AsyncSession, tid: uuid.UUID, asset_id: uuid.UUID | None, which: str) -> None:
+async def _check_endpoint(db: AsyncSession, tid: uuid.UUID, asset_id: uuid.UUID | None, which: str) -> str | None:
     if asset_id is None:
-        return
-    ok = (await db.execute(text("""
-        SELECT 1 FROM net_assets
+        return None
+    asset_type = (await db.execute(text("""
+        SELECT asset_type FROM net_assets
         WHERE id = :id AND tenant_id = :tid AND deleted_at IS NULL AND design_id IS NULL
-    """), {"id": asset_id, "tid": tid})).first()
-    if ok is None:
+    """), {"id": asset_id, "tid": tid})).scalar_one_or_none()
+    if asset_type is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"The {which} asset is not in the live network")
+    return asset_type
 
 
 async def list_cables(db: AsyncSession, tid: uuid.UUID, *, categories: list[str] | None,
@@ -140,8 +142,8 @@ def _duplicate(exc: IntegrityError) -> bool:
 async def create_cable(db: AsyncSession, tid: uuid.UUID, caller: Any, body: CableCreate) -> CableOut:
     src = _uuid_or_422(body.source_asset_id, "source_asset_id")
     dst = _uuid_or_422(body.dest_asset_id, "dest_asset_id")
-    await _check_endpoint(db, tid, src, "source")
-    await _check_endpoint(db, tid, dst, "destination")
+    validate_cascade(await _check_endpoint(db, tid, src, "source"),
+                     await _check_endpoint(db, tid, dst, "destination"))
     attributes = checked_attributes(CABLE_ATTRIBUTES, body.attributes)
     code = body.asset_code or (await next_codes(db, tid, "cable", body.cable_category))[0]
     cable = NetCable(
@@ -205,17 +207,17 @@ async def update_cable(db: AsyncSession, tid: uuid.UUID, caller: Any, cable_id: 
                                 f"Cannot move from {cable.lifecycle_status} to {body.lifecycle_status}. "
                                 f"Allowed next states: {allowed}")
         cable.lifecycle_status = body.lifecycle_status
-    for which, field in (("source", "source_asset_id"), ("destination", "dest_asset_id")):
-        if field in sent:
-            ref = _uuid_or_422(getattr(body, field), field)
-            if ref != getattr(cable, field):
-                attached = (await db.execute(text("""
-                    SELECT 1 FROM net_fiber_ends WHERE tenant_id = :t AND cable_id = :c LIMIT 1
-                """), {"t": tid, "c": cable.id})).first()
-                if attached:
-                    raise HTTPException(409, "This cable has recorded fibre ends. Review and disconnect them before changing its endpoints.")
-            await _check_endpoint(db, tid, ref, which)
-            setattr(cable, field, ref)
+    src = _uuid_or_422(body.source_asset_id, "source_asset_id") if "source_asset_id" in sent else cable.source_asset_id
+    dst = _uuid_or_422(body.dest_asset_id, "dest_asset_id") if "dest_asset_id" in sent else cable.dest_asset_id
+    if (src, dst) != (cable.source_asset_id, cable.dest_asset_id):
+        attached = (await db.execute(text("""
+            SELECT 1 FROM net_fiber_ends WHERE tenant_id = :t AND cable_id = :c LIMIT 1
+        """), {"t": tid, "c": cable.id})).first()
+        if attached:
+            raise HTTPException(409, "This cable has recorded fibre ends. Review and disconnect them before changing its endpoints.")
+        validate_cascade(await _check_endpoint(db, tid, src, "source"),
+                         await _check_endpoint(db, tid, dst, "destination"))
+        cable.source_asset_id, cable.dest_asset_id = src, dst
     for field in ("asset_code", "name", "description", "fiber_count", "installation_type"):
         if field in sent:
             value = getattr(body, field)

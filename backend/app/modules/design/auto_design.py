@@ -41,6 +41,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.design import validation_service
 from app.modules.design.adapters import LIFECYCLE, Adapted, adapt_engine_output
+from app.core.config import settings
 from app.modules.design.engine_bridge import HOMEPASS_COUNT_FIELD, _explode_multilines
 from app.modules.design.inputs import parse_input_file
 from app.modules.design.models import LOCKED_STATUSES, Design, DesignVersion
@@ -181,6 +182,18 @@ def input_poles(pole_fc: dict[str, Any] | None) -> list[tuple[float, float, str 
 
 # ── Runs ─────────────────────────────────────────────────────
 
+def run_homepasses(inputs: dict[str, Any]) -> int:
+    """The premises a run would design for (chunk 6.5): each homepass feature's customer count, or 1 when it has
+    none or it can't be read."""
+    total = 0
+    for f in (inputs.get("homepass") or {}).get("features", []):
+        try:
+            total += max(int(float((f.get("properties") or {}).get(HOMEPASS_COUNT_FIELD) or 1)), 1)
+        except (TypeError, ValueError):
+            total += 1
+    return total
+
+
 async def latest_run(db: AsyncSession, tid: uuid.UUID, design_id: uuid.UUID) -> FttxDesignRun | None:
     return (await db.execute(
         select(FttxDesignRun).where(FttxDesignRun.design_id == design_id, FttxDesignRun.tenant_id == tid)
@@ -230,6 +243,12 @@ async def queue_generate(db: AsyncSession, tid: uuid.UUID, caller: Any, design: 
     if overrides:
         design.engine_config = {k: v for k, v in cfg.items() if k != "homepass_field_name"}
     inputs, notes = await build_run_inputs(db, tid, design)
+    homepasses = run_homepasses(inputs)
+    if homepasses > settings.FTTX_MAX_RUN_HOMEPASSES:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            f"This area has {homepasses:,} homepasses; one auto-design run handles up to "
+                            f"{settings.FTTX_MAX_RUN_HOMEPASSES:,}. Split the area into smaller designs (a boundary "
+                            "each) and run them separately.")
 
     run = FttxDesignRun(tenant_id=tid, name=f"{design.name} · auto design"[:200], status="queued", config=cfg,
                         progress_pct=0, progress_message="Queued", created_by=caller.id, design_id=design.id)

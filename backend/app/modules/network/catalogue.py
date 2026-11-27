@@ -17,6 +17,7 @@ from app.modules.network.asset_types import (
     INSTALLATION_TYPES, ROUTE_METHODS, TIER_LABELS, TIERS,
 )
 from app.modules.network.attributes import ASSET_ATTRIBUTES, CABLE_ATTRIBUTES
+from app.modules.network.cascade import CASCADE
 from app.modules.network.codes import PAD
 from app.modules.network.lifecycle import LIFECYCLE_STATES, LIVE_STATES, TRANSITIONS
 from app.modules.network.topology import CRITICAL_PCT, WARN_PCT
@@ -49,6 +50,7 @@ def build_catalogue() -> dict[str, Any]:
         "route_methods": list(ROUTE_METHODS),
         "installation_types": list(INSTALLATION_TYPES),
         "connection_types": list(CONNECTION_TYPES),
+        "connection_cascade": list(CASCADE),
         "fiber_statuses": list(FIBER_STATUSES),
         "utilisation_thresholds": {"warning": WARN_PCT, "critical": CRITICAL_PCT},
     }

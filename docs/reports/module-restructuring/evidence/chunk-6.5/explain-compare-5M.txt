@@ -1,0 +1,8 @@
+z16 (3.41,6.55) inline (6.5)       ms=[38.468, 50.803, 125.103] gist_assets=True gist_cables=True seq_assets=False
+z16 (3.41,6.55) cte join (before)  ms=[295.274, 310.088, 847.122] gist_assets=True gist_cables=True seq_assets=False
+z16 (3.27,6.63) inline (6.5)       ms=[45.348, 47.079, 106.871] gist_assets=True gist_cables=True seq_assets=False
+z16 (3.27,6.63) cte join (before)  ms=[238.996, 256.697, 258.751] gist_assets=True gist_cables=True seq_assets=False
+z14 (3.41,6.55) inline (6.5)       ms=[3777.89, 5892.098, 11989.934] gist_assets=True gist_cables=True seq_assets=False
+z14 (3.41,6.55) cte join (before)  ms=[482.965, 841.417, 858.781] gist_assets=True gist_cables=True seq_assets=False
+z13 (3.41,6.55) inline (6.5)       ms=[5243.498, 6080.696, 6758.368] gist_assets=True gist_cables=True seq_assets=False
+z13 (3.41,6.55) cte join (before)  ms=[2153.656, 2171.122, 2910.542] gist_assets=True gist_cables=True seq_assets=False

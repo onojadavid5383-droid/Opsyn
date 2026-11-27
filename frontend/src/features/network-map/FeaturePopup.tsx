@@ -6,10 +6,10 @@
 // authoritative record.
 // ============================================================
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import * as maplibregl from 'maplibre-gl';
-import { ArrowDown, ArrowUp, ArrowUpRight, Cable, History, Waypoints, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, Cable, Copy, History, Waypoints, X } from 'lucide-react';
 import type { NetAssetType, NetCableCategory, NetTraceDirection } from '@shared';
 import { useMapInstance } from './mapContext';
 import { formatLength } from './mapMath';
@@ -34,13 +34,14 @@ interface Props {
   onDetails?: (id: string, kind: 'asset' | 'cable' | 'duct') => void;
   onTrace?: (id: string, direction: NetTraceDirection) => void;
   /** Design features (Phase 8): open this feature's audit trail */
-  onHistory?: (id: string, code: string) => void;
+  onHistory?: () => void;
   /** Design mode, a live asset: reuse it (poles), propose changing or retiring it (chunks 1.5b, 1.5c) */
   liveChange?: LiveAssetChangeProps;
+  children?: ReactNode;
   onClose:    () => void;
 }
 
-export function FeaturePopup({ picked, typeLabel, cableLabel, onDetails, onTrace, onHistory, liveChange, onClose }: Props) {
+export function FeaturePopup({ picked, typeLabel, cableLabel, onDetails, onTrace, onHistory, liveChange, children, onClose }: Props) {
   const { map } = useMapInstance();
   const el = useMemo(() => document.createElement('div'), []);
 
@@ -113,7 +114,7 @@ export function FeaturePopup({ picked, typeLabel, cableLabel, onDetails, onTrace
       <dl className={s.popupFacts}>
         <dt>Status</dt>
         <dd><span className={s.popupStatus}><LifecycleState status={picked.lifecycle_status} /></span></dd>
-        {picked.kind === 'asset' && picked.name && picked.name !== picked.asset_code && (<>
+        {picked.kind !== 'duct' && picked.name && picked.name !== picked.asset_code && (<>
           <dt>Name</dt><dd>{picked.name}</dd>
         </>)}
         {picked.kind === 'cable' && (<>
@@ -140,15 +141,22 @@ export function FeaturePopup({ picked, typeLabel, cableLabel, onDetails, onTrace
       )}
 
       {liveChange && <LiveAssetChange {...liveChange} />}
+      {children}
 
-      {(onDetails || onHistory) && (
+      {(onDetails || onHistory || (picked.kind === 'asset' && onTrace)) && (
         <div className={s.popupActions}>
           {onDetails && <button type="button" className={s.popupAction} onClick={() => onDetails(picked.id, picked.kind)}>
             Show details <ArrowUpRight size={15} aria-hidden />
           </button>}
-          {onHistory && <button type="button" className={s.popupAction} onClick={() => onHistory(picked.id, picked.asset_code)}>
-            History <History size={15} aria-hidden />
+          {onHistory && <button type="button" className={`${s.popupEditOption} ${s.popupHistory}`}
+            aria-label="History" title="History" onClick={onHistory}>
+            <History size={17} aria-hidden />
           </button>}
+          {picked.kind === 'asset' && onTrace && (
+            <button type="button" className={s.popupAction} onClick={() => { void navigator.clipboard?.writeText(picked.asset_code); }}>
+              Copy code <Copy size={15} aria-hidden />
+            </button>
+          )}
         </div>
       )}
     </div>,

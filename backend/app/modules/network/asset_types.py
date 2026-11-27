@@ -44,6 +44,9 @@ class AssetType:
 
 
 ASSET_TYPES: dict[str, AssetType] = {t.code: t for t in (
+    # chunk 6.5 (measured at 5M features, DC-12): civil structures from zoom 15, FAT-tier boxes and box-to-box /
+    # distribution cables from 14 (were 13 and 12). At wider zooms a tile held tens of thousands of points nobody
+    # can read, and took seconds to render; FDTs, cabinets, feeders and core sites still give the overview.
     AssetType("POP",               "POP",               "core",         0, "POP"),
     AssetType("SITE",              "Site",              "core",         0, "SITE"),
     AssetType("OLT",               "OLT",               "core",         0, "OLT",  "PON ports"),
@@ -55,13 +58,13 @@ ASSET_TYPES: dict[str, AssetType] = {t.code: t for t in (
     AssetType("ODF",               "ODF",               "core",         8, "ODF",  "Ports"),
     AssetType("CABINET",           "Cabinet",           "distribution", 8, "CAB",  "Fibre capacity"),
     AssetType("FDT",               "FDT",               "distribution", 8, "FDT",  "Customer ports"),
-    AssetType("FAT",               "FAT",               "distribution", 12, "FAT", "Customer ports"),
-    AssetType("SPLITTER",          "Splitter",          "distribution", 12, "SPL", "Output ports"),
-    AssetType("CLOSURE",           "Closure",           "distribution", 12, "CLS", "Splice capacity"),
-    AssetType("ENCLOSURE",         "Enclosure",         "distribution", 12, "ENC", "Ports"),
-    AssetType("POLE",              "Pole",              "civil",        13, "POLE"),
-    AssetType("MANHOLE",           "Manhole",           "civil",        13, "MH"),
-    AssetType("HANDHOLE",          "Handhole",          "civil",        13, "HH"),
+    AssetType("FAT",               "FAT",               "distribution", 14, "FAT", "Customer ports"),
+    AssetType("SPLITTER",          "Splitter",          "distribution", 14, "SPL", "Output ports"),
+    AssetType("CLOSURE",           "Closure",           "distribution", 14, "CLS", "Splice capacity"),
+    AssetType("ENCLOSURE",         "Enclosure",         "distribution", 14, "ENC", "Ports"),
+    AssetType("POLE",              "Pole",              "civil",        15, "POLE"),
+    AssetType("MANHOLE",           "Manhole",           "civil",        15, "MH"),
+    AssetType("HANDHOLE",          "Handhole",          "civil",        15, "HH"),
     AssetType("ONU",               "ONU",               "customer",     15, "ONU", "LAN ports"),
     AssetType("CUSTOMER_ENDPOINT", "End point",         "customer",     15, "EP"),
 )}
@@ -85,8 +88,8 @@ CABLE_CATEGORIES: dict[str, CableCategory] = {c.code: c for c in (
     CableCategory("FEEDER",       "Feeder",         0, "FDR"),
     CableCategory("PICKUP",       "Pickup",         8, "PKP"),
     CableCategory("CLOSURE_FDT",  "Closure to FDT", 8, "CFD"),
-    CableCategory("DISTRIBUTION", "Distribution",  12, "DST"),
-    CableCategory("BOX_TO_BOX",   "Box to box",    12, "B2B"),
+    CableCategory("DISTRIBUTION", "Distribution",  14, "DST"),
+    CableCategory("BOX_TO_BOX",   "Box to box",    14, "B2B"),
     CableCategory("DROP",         "Drop",          15, "DRP"),
     CableCategory("INTERNAL",     "Internal",      18, "INT"),
 )}
@@ -128,7 +131,7 @@ FIBRES_PER_TUBE = 12
 FIBER_STATUSES: tuple[str, ...] = ("FREE", "USED", "RESERVED", "FAULTY", "DARK")
 
 PORT_TYPES: tuple[str, ...] = (
-    "PON", "UPLINK", "SPLITTER_IN", "SPLITTER_OUT", "FAT_OUT", "ODF", "ETHERNET",
+    "PON", "UPLINK", "SPLITTER_IN", "SPLITTER_OUT", "FAT_OUT", "ODF", "ETHERNET", "FDT_IN", "FDT_OUT",
 )
 PORT_STATUSES: tuple[str, ...] = ("FREE", "USED", "RESERVED", "FAULTY")
 

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import hashlib
 import re
 import uuid
 from typing import Any
@@ -313,9 +314,36 @@ def _duplicate_code(exc: IntegrityError) -> bool:
 
 
 async def create_asset(db: AsyncSession, tid: uuid.UUID, caller: Any, body: AssetCreate) -> AssetOut:
+    from app.modules.network import cabinet_layout
+
+    config = body.cabinet_configuration
+    request_id = _uuid_or_422(body.cabinet_request_id, "cabinet_request_id")
+    if (config or request_id) and body.asset_type != "CABINET":
+        raise HTTPException(422, "Cabinet configuration applies only to cabinets.")
+    try:
+        plan = cabinet_layout.calculate(body.capacity, config) if config else None
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if request_id:
+        digest = hashlib.sha256(body.model_dump_json().encode()).hexdigest()
+        await db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+                         {"key": f"cabinet-create:{request_id}"})
+        existing = (await db.execute(text("""
+            SELECT created_by, attributes->>'_cabinet_request' AS fingerprint, deleted_at
+            FROM net_assets WHERE id = :id AND tenant_id = :tenant
+        """), {"id": request_id, "tenant": tid})).first()
+        if existing:
+            if existing.created_by != caller.id or existing.fingerprint != digest or existing.deleted_at:
+                raise HTTPException(409, "This cabinet request ID has already been used.")
+            return await get_asset(db, tid, str(request_id))
     parent_id = _uuid_or_422(body.parent_id, "parent_id")
     await _check_parent(db, tid, parent_id)
     attributes = checked_attributes(asset_specs(body.asset_type), body.attributes)
+    if plan:
+        attributes[cabinet_layout.CONFIGURATION_KEY] = plan
+        attributes["connector"] = f'{plan["connector"]}_{plan["polish"]}'
+    if request_id:
+        attributes["_cabinet_request"] = digest
     code = body.asset_code or (await next_codes(db, tid, "asset", body.asset_type))[0]
     lng, lat = body.geometry.coordinates
     asset = NetAsset(
@@ -328,6 +356,8 @@ async def create_asset(db: AsyncSession, tid: uuid.UUID, caller: Any, body: Asse
         attributes=attributes, capacity=body.capacity, used_capacity=body.used_capacity,
         created_by=caller.id, updated_by=caller.id,
     )
+    if request_id:
+        asset.id = request_id
     try:
         # A savepoint around the INSERT only: a rejected write undoes itself,
         # not the caller's other work (begin_nested flushes anything already
@@ -335,6 +365,8 @@ async def create_asset(db: AsyncSession, tid: uuid.UUID, caller: Any, body: Asse
         async with db.begin_nested():
             db.add(asset)
             await db.flush()
+            if plan:
+                await cabinet_layout.provision(db, asset, plan)
     except IntegrityError as exc:
         if _duplicate_code(exc):
             raise HTTPException(status.HTTP_409_CONFLICT,
@@ -388,7 +420,13 @@ async def update_asset(db: AsyncSession, tid: uuid.UUID, caller: Any, asset_id: 
                 raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "asset code cannot be removed")
             setattr(asset, field, value)
     if "attributes" in sent and body.attributes is not None:
-        asset.attributes = checked_attributes(asset_specs(asset.asset_type), body.attributes, asset.attributes)
+        attributes = checked_attributes(asset_specs(asset.asset_type), body.attributes, asset.attributes)
+        for key in ("_cabinet_configuration", "_cabinet_request"):
+            if key in asset.attributes:
+                attributes[key] = asset.attributes[key]
+        if "_cabinet_configuration" in attributes:
+            attributes["connector"] = asset.attributes["connector"]
+        asset.attributes = attributes
     lng = lat = None
     if "geometry" in sent and body.geometry is not None:
         lng, lat = body.geometry.coordinates

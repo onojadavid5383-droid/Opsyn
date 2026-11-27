@@ -33,6 +33,8 @@ export interface CollectionReceiptDetail extends CollectionReceipt {
   expected_media: string[];
   current_position: Point | null;
   reported_position: Point | null;
+  /** Set when the form named an earlier assignment this one replaced (App User reissue). */
+  previous_assignment?: string | null;
   media: ReceiptMedia[];
 }
 export interface CollectionPage<T> { success: boolean; data: T[]; has_more: boolean }

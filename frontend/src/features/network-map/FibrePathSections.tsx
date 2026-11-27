@@ -13,9 +13,9 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Route, Scissors, Trash2, X } from 'lucide-react';
 import type { NetClaim, NetFibreRef, NetPathHop, NetPortList, NetPortPath, NetPortTraceDirection, NetSpliceList } from '@shared';
 import type { ApiError } from '../../api/client';
-import { useAddSplice, useAddSpliceTray, useClaims, useCorePath, usePortPath, usePorts, useRemoveSplice, useSetPortFibre,
+import { useAddSplice, useAddSpliceTray, useClaims, useCorePath, usePortPath, usePorts, useRemoveSplice, useSetPortFibre, useUpdateSplice,
   useSetPortPatch, useSplices } from './queries';
-import { ClaimBox } from './CapacitySections';
+import { CabinetInventoryMetrics, ClaimBox } from './CapacitySections';
 import { useNetworkMapStore } from './store';
 import s from './NetworkMap.module.css';
 
@@ -161,6 +161,7 @@ function ConnectForm({ port, cables, onDone }: { port: Port; cables: NetPortList
 
 function portState(port?: Port, claim?: NetClaim) {
   if (!port) return 'Uninstalled';
+  if (port.inventory_state) return port.inventory_state;
   if (port.status === 'FAULTY') return 'Faulty';
   if (claim) return claim.kind === 'RESERVED' ? 'Reserved' : 'Allocated';
   if (port.fibre || port.patch || port.status === 'USED') return 'Occupied';
@@ -196,10 +197,12 @@ function CabinetPortDetails({ port, claim, data }: { port: Port; claim?: NetClai
   const [action, setAction] = useState<'connect' | 'claim' | 'patch' | NetPortTraceDirection>();
   return <div className={s.pathBox}>
     <p className={s.pathTitle}>{port.label} · Port {port.no} · {portState(port, claim)}</p>
+    {port.tray_label && <p className={s.hint}>{port.tray_label} · {port.adapter_position}</p>}
     {port.connector && <p className={s.hint}>Connector {port.connector.replace('_', '/')}</p>}
     {port.fibre ? <p><Swatch hex={port.fibre.colour_hex} label={port.fibre.colour} /> {fibreText(port.fibre, true)}</p>
       : <p className={s.muted}>No fibre terminated on this port.</p>}
     {port.patch && <p>Patched to {port.patch.label}</p>}
+    <CabinetFibreReferences port={port} />
     <div className={s.formActions}>
       <button type="button" className={s.linkBtn} onClick={() => setAction('connect')}>{port.fibre ? 'Change fibre' : 'Connect fibre'}</button>
       <button type="button" className={s.linkBtn} onClick={() => setAction('claim')}>Reservation or allocation</button>
@@ -214,6 +217,13 @@ function CabinetPortDetails({ port, claim, data }: { port: Port; claim?: NetClai
     {action === 'claim' && <ClaimBox target={{ port_id: port.id }} label={port.label} claim={claim} />}
     {(action === 'upstream' || action === 'downstream') && <PathView portId={port.id} direction={action} onClose={() => setAction(undefined)} />}
   </div>;
+}
+
+function CabinetFibreReferences({ port }: { port: Port }) {
+  return <>
+    {port.upstream_fibre && <div>Upstream · {fibreText(port.upstream_fibre, true)}</div>}
+    {port.downstream_fibre && <div>Downstream · {fibreText(port.downstream_fibre, true)}</div>}
+  </>;
 }
 
 function CabinetExplorer({ data, claims }: { data: NetPortList; claims?: Record<string, NetClaim> }) {
@@ -234,9 +244,13 @@ function CabinetExplorer({ data, claims }: { data: NetPortList; claims?: Record<
   return <section className={s.section} aria-labelledby="insp-cabinet">
     <h3 id="insp-cabinet" className={s.sectionTitle}>Virtual cabinet</h3>
     {!module && <p className={s.hint}>No module layout recorded. Propose a cabinet module change under Maintenance to configure one.</p>}
-    <dl className={s.cabinetMetrics}>
+    {cabinet.inventory ? <CabinetInventoryMetrics inventory={cabinet.inventory} /> : <dl className={s.cabinetMetrics}>
       <div><dt>Design positions</dt><dd>{cabinet.design_capacity ?? '—'}</dd></div>
       <div><dt>Installed ports</dt><dd>{inventoryKnown ? data.ports.length : '—'}</dd></div>
+      {cabinet.configuration && <>
+        <div><dt>Termination trays</dt><dd>{cabinet.modules.length}</dd></div>
+        <div><dt>Physical adapters</dt><dd>{cabinet.configuration.total_adapters}</dd></div>
+      </>}
       <div><dt>Occupied</dt><dd>{inventoryKnown ? occupied : '—'}</dd></div>
       <div><dt>Reserved</dt><dd>{claims ? Object.values(claims).filter(claim => claim.kind === 'RESERVED').length : '—'}</dd></div>
       <div><dt>Available</dt><dd>{claims && inventoryKnown ? available : '—'}</dd></div>
@@ -244,23 +258,44 @@ function CabinetExplorer({ data, claims }: { data: NetPortList; claims?: Record<
       <div><dt>Uninstalled</dt><dd>{cabinet.layout_recorded && module && !legacy.length ? uninstalled : '—'}</dd></div>
       <div><dt>Installed utilization</dt><dd>{utilization(data.ports.length)}</dd></div>
       <div><dt>Design utilization</dt><dd>{utilization(cabinet.design_capacity)}</dd></div>
-    </dl>
+    </dl>}
     {module && <div className={s.formRow}>
-      <label htmlFor="cabinet-module">Termination module</label>
-      <select id="cabinet-module" value={module.label} onChange={e => { setModuleLabel(e.target.value); setSelected(''); }}>
-        {cabinet.modules.map(m => <option key={m.label} value={m.label}>{m.label} · {m.positions.length} positions</option>)}
-      </select>
+      <div role="group" aria-label="Termination trays" className={s.cabinetRack}>
+        {cabinet.modules.map(m => {
+          const used = m.occupied ?? m.positions.filter(({ id }) => {
+            const port = installed.get(id);
+            return port && (port.fibre || port.patch || port.status === 'USED');
+          }).length;
+          return <button type="button" key={m.label} aria-pressed={module.label === m.label}
+            onClick={() => { setModuleLabel(m.label); setSelected(''); }}>
+            <strong>{m.label}</strong><small>{used} / {m.positions.length} used</small>
+          </button>;
+        })}
+      </div>
+      <div className={s.portLegend} aria-label="Port status legend">
+        {['Available', 'Occupied', 'Reserved', 'Allocated', 'Faulty', 'Uninstalled'].map(state => (
+          <span key={state} data-status={state}><i aria-hidden />{state}</span>
+        ))}
+      </div>
       <ul className={s.cabinetPorts} aria-label={`Positions in ${module.label}`}>
-        {module.positions.map(position => {
+        {(module.adapters ?? module.positions.map(position => ({ label: position.label, port_position_ids: [position.id] }))).map(adapter => (
+          <li key={adapter.label} className={s.cabinetAdapter} data-polish={cabinet.configuration?.polish}>
+            {module.adapters && <small>{adapter.label}</small>}
+            <div className={s.cabinetAdapterPorts}>
+            {adapter.port_position_ids.map((id, index) => {
+          const position = module.positions.find(item => item.id === id)!;
           const port = installed.get(position.id);
           const state = !port && !cabinet.layout_recorded ? 'Installation unknown' : portState(port, claims?.[position.id]);
-          return <li key={position.id}>
-            <button type="button" disabled={!port} aria-pressed={selected === position.id}
+          return <button key={position.id} type="button" disabled={!port} aria-pressed={selected === position.id}
+              aria-label={`${position.label.split('/').at(-1)} ${state}`}
               data-status={state} onClick={() => setSelected(position.id)}>
-              {position.label.split('/')[1]} <small>{state}</small>
-            </button>
-          </li>;
+              <span>{position.label.split('/').at(-1)}{adapter.port_position_ids.length === 2 && ` ${index === 0 ? 'A' : 'B'}`}</span>
+              <i className={s.portStatusDot} aria-hidden />
+            </button>;
         })}
+            </div>
+          </li>
+        ))}
       </ul>
     </div>}
     {legacy.length > 0 && <div className={s.formRow}>
@@ -275,7 +310,9 @@ function CabinetExplorer({ data, claims }: { data: NetPortList; claims?: Record<
   </section>;
 }
 
-export function PortsSection({ assetId, cabinet }: { assetId: string; cabinet?: boolean }) {
+export function PortsSection({ assetId, cabinet, showEmpty }: {
+  assetId: string; cabinet?: boolean; showEmpty?: boolean;
+}) {
   const q = usePorts(assetId);
   const claims = useClaims('asset', assetId);
   const [search, setSearch] = useState('');
@@ -284,7 +321,7 @@ export function PortsSection({ assetId, cabinet }: { assetId: string; cabinet?: 
   const [tracing, setTracing] = useState<string | null>(null);
   const [claiming, setClaiming] = useState<string | null>(null);
   const [patching, setPatching] = useState<string | null>(null);
-  if (q.data?.cabinet) return <CabinetExplorer data={q.data} claims={claims.data} />;
+  if (cabinet && q.data?.cabinet) return <CabinetExplorer data={q.data} claims={claims.data} />;
   if (cabinet && (q.isPending || q.isError || !q.data?.ports.length)) {
     return <section className={s.section} aria-labelledby="insp-cabinet">
       <h3 id="insp-cabinet" className={s.sectionTitle}>Virtual cabinet</h3>
@@ -293,7 +330,17 @@ export function PortsSection({ assetId, cabinet }: { assetId: string; cabinet?: 
       </p>
     </section>;
   }
-  if (!q.data?.ports.length) return null;
+  if (!q.data?.ports.length) return showEmpty ? (
+    <section className={s.section} aria-labelledby="insp-ports">
+      <h3 id="insp-ports" className={s.sectionTitle}>Port and fibre mapping</h3>
+      <p role={q.isError ? 'alert' : 'status'}>
+        {q.isError ? message(q.error) : q.isPending ? 'Loading ports…'
+          : q.data?.cabinet
+            ? 'No installed ports are recorded. Configure a cabinet module layout through Maintenance to install ports.'
+            : 'No ports are recorded. Record a positive capacity through Maintenance to generate the port list.'}
+      </p>
+    </section>
+  ) : null;
   const { ports, cables } = q.data;
   const query = search.trim().toLowerCase();
   const visiblePorts = ports.map(port => ({ port, state: portState(port, claims.data?.[port.id]) }))
@@ -301,19 +348,20 @@ export function PortsSection({ assetId, cabinet }: { assetId: string; cabinet?: 
       [port.label, port.fibre?.cable_code, port.fibre?.colour].some(value => value?.toLowerCase().includes(query)));
   return (
     <section className={s.section} aria-labelledby={cabinet ? 'insp-cabinet' : 'insp-ports'}>
+      {q.data.cabinet?.inventory && <details className={s.cabinetInventoryDisclosure}>
+        <summary>Recorded cabinet inventory</summary>
+        <CabinetInventoryMetrics inventory={q.data.cabinet.inventory} />
+      </details>}
       <div className={s.inspPortHeader}>
         <h3 id={cabinet ? 'insp-cabinet' : 'insp-ports'} className={s.sectionTitle}>{cabinet ? 'Virtual cabinet' : 'Port and fibre mapping'}</h3>
         <div className={s.inspTableTools}>
-          <label>Search ports
-            <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Port, cable or core colour" />
-          </label>
-          <div className={s.inspFilters} role="group" aria-label="Port status">
+          <input type="search" aria-label="Search ports" value={search} onChange={event => setSearch(event.target.value)}
+            placeholder="Port, cable or core colour" />
+          <select aria-label="Port status" value={filter} onChange={event => setFilter(event.target.value)}>
             {['All', 'Occupied', 'Available', 'Reserved', 'Faulty'].map(state => (
-              <button key={state} type="button" aria-pressed={filter === state} onClick={() => setFilter(state)}>
-                {state === 'All' ? `All (${ports.length})` : state}
-              </button>
+              <option key={state} value={state}>{state === 'All' ? `All statuses (${ports.length})` : state}</option>
             ))}
-          </div>
+          </select>
         </div>
       </div>
       {visiblePorts.length ? <div className={s.inspTableScroll}>
@@ -322,10 +370,12 @@ export function PortsSection({ assetId, cabinet }: { assetId: string; cabinet?: 
           {visiblePorts.map(({ port: p, state }) => (
             <tbody key={p.id} aria-label={`Port ${p.label}`}>
               <tr>
-                <th scope="row" className={s.mono}>{p.label}</th>
+                <th scope="row" className={s.mono}>{p.label}{p.tray_label && (
+                  <div className={s.hint}>{p.tray_label} · {p.adapter_position}</div>
+                )}</th>
                 <td><span className={s.portFibre}>
                   {p.fibre ? (<><Swatch hex={p.fibre.colour_hex} label={p.fibre.colour} />{fibreText(p.fibre)}</>) : 'No fibre'}
-                </span></td>
+                </span>{p.type === 'CABINET' && <CabinetFibreReferences port={p} />}</td>
                 <td><span className={s.inspPortState} data-status={state}>{state}</span></td>
                 <td>
                   <button type="button" className={s.textBtn} onClick={() => setTracing(tracing === p.id ? null : p.id)}>
@@ -338,9 +388,13 @@ export function PortsSection({ assetId, cabinet }: { assetId: string; cabinet?: 
                     aria-label={`Reservation of ${p.label}`} data-claimed={claims.data?.[p.id]?.kind ?? 'FREE'}>
                     {claims.data?.[p.id] ? (claims.data[p.id].kind === 'RESERVED' ? 'Reserved' : 'Allocated') : 'Free'}
                   </button>
+                  {p.type === 'CABINET' && <button type="button" className={s.textBtn}
+                    onClick={() => setPatching(patching === p.id ? null : p.id)}>
+                    {p.patch ? `Patched to ${p.patch.label}` : 'Record patch cord'}
+                  </button>}
                 </td>
               </tr>
-              {(claiming === p.id || p.type === 'ODF' || editing === p.id || tracing === p.id) && (
+              {(claiming === p.id || p.type === 'ODF' || patching === p.id || editing === p.id || tracing === p.id) && (
                 <tr><td colSpan={4}>
                   {claiming === p.id && <ClaimBox target={{ port_id: p.id }} label={p.label} claim={claims.data?.[p.id]} />}
                   {p.type === 'ODF' && <button type="button" className={s.linkBtn} onClick={() => setPatching(patching === p.id ? null : p.id)}>
@@ -401,13 +455,82 @@ export function RecordSpliceTray({ assetId, inline = false }: { assetId: string;
     : <form className={s.form} aria-label="Record splice tray" onSubmit={e => { e.preventDefault(); submit(); }}>{fields}</form>;
 }
 
-function SpliceTrays({ assetId, trays }: { assetId: string; trays: NonNullable<NetSpliceList['trays']> }) {
+function SpliceTrays({ assetId, trays, splices, canRecord, onRecord }: {
+  assetId: string; trays: NonNullable<NetSpliceList['trays']>; splices: NetSpliceList['splices'];
+  canRecord: boolean; onRecord?: (tray: string, position: number) => void;
+}) {
+  const [trayId, setTrayId] = useState('');
+  const [position, setPosition] = useState(1);
+  const tray = trays.find(t => t.id === trayId) ?? trays[0];
+  const traySplices = new Map(splices.filter(splice => splice.tray_id === tray?.id).map(splice => [splice.position_no, splice]));
+  const terminations = new Map(tray?.terminations?.map(end => [end.position_no, end]));
+  const splice = traySplices.get(position);
+  const termination = terminations.get(position);
   return <>
     <h4 className={s.pathTitle}>Splice trays</h4>
-    {trays.length ? <ul className={s.ductList} aria-label="Recorded splice trays">
-      {trays.map(tray => <li key={tray.id}>Tray {tray.no} · {tray.occupied} of {tray.capacity} positions occupied</li>)}
+    {trays.length ? <ul className={s.spliceRack} aria-label="Recorded splice trays">
+      {trays.map(tray => <li key={tray.id}>
+        <button type="button" aria-pressed={tray.id === (trayId || trays[0]?.id)}
+          onClick={() => { setTrayId(tray.id); setPosition(1); }}>
+          {tray.label ?? `Tray ${tray.no}`} · {tray.occupied} of {tray.capacity} positions occupied
+          {tray.termination_tray_label && ` · Integrated with ${tray.termination_tray_label}`}
+        </button>
+      </li>)}
     </ul> : <p className={s.hint}>No physical trays recorded.</p>}
-    <RecordSpliceTray assetId={assetId} />
+    {tray && <>
+      <p className={s.hint}>{tray.capacity - tray.occupied} of {tray.capacity} splice positions available</p>
+      <div role="group" aria-label="Splice positions" className={s.splicePositions}>
+        {Array.from({ length: tray.capacity }, (_, index) => {
+          const n = index + 1;
+          const status = traySplices.has(n) ? 'Spliced' : terminations.has(n) ? 'Termination' : 'Available';
+          return <button key={n} type="button" aria-pressed={position === n} aria-label={`Position ${n}, ${status}`}
+            data-status={status} onClick={() => setPosition(n)}>{String(n).padStart(2, '0')}</button>;
+        })}
+      </div>
+      <div className={s.pathBox} aria-label="Selected splice position">
+        <strong>{tray.label ?? `Tray ${tray.no}`} · Position {position}</strong>
+        {splice ? <SplicePositionDetail key={splice.id} splice={splice} canEdit={canRecord} />
+          : termination ? <p>Pigtail to {termination.port_label} · {fibreText(termination.fibre, true)}</p>
+          : <p>Available {onRecord && <button type="button" className={s.linkBtn}
+            onClick={() => onRecord(tray.id, position)}>Record fusion splice here</button>}</p>}
+      </div>
+    </>}
+    {canRecord && <RecordSpliceTray assetId={assetId} />}
+  </>;
+}
+
+function SplicePositionDetail({ splice, canEdit }: { splice: NetSpliceList['splices'][number]; canEdit: boolean }) {
+  const update = useUpdateSplice();
+  const remove = useRemoveSplice();
+  const [editing, setEditing] = useState(false);
+  const [loss, setLoss] = useState('');
+  const [note, setNote] = useState('');
+  const [trace, setTrace] = useState<NetFibreRef>();
+  return <>
+    {splice.ends.map(end => <div key={`${end.cable_id}:${end.fiber_no}:${end.side}`}>
+      <Swatch hex={end.colour_hex} label={end.colour} /> {end.side === 'B' ? 'Incoming' : 'Outgoing'} · {fibreText(end, true)}
+      <button type="button" className={s.linkBtn} onClick={() => setTrace(end)}>Trace {end.side === 'B' ? 'incoming' : 'outgoing'} fibre</button>
+    </div>)}
+    <p>{splice.loss_db == null ? 'Loss unrecorded' : `${splice.loss_db} dB`}{splice.note && ` · ${splice.note}`}</p>
+    {canEdit && <div className={s.formActions}>
+      <button type="button" className={s.linkBtn} onClick={() => {
+        setLoss(splice.loss_db?.toString() ?? ''); setNote(splice.note ?? ''); setEditing(true);
+      }}>Edit splice</button>
+      <button type="button" className={s.linkBtn} disabled={remove.isPending} onClick={() => remove.mutate(splice.id)}>Remove splice</button>
+    </div>}
+    {editing && <form aria-label="Edit splice" className={s.form} onSubmit={event => {
+      event.preventDefault();
+      update.mutate({ id: splice.id, loss_db: loss === '' ? null : Number(loss), note: note.trim() || null },
+        { onSuccess: () => setEditing(false) });
+    }}>
+      <label>Measured loss (dB)<input type="number" min="0" max="30" step="0.001" value={loss} onChange={e => setLoss(e.target.value)} /></label>
+      <label>Splice notes<input maxLength={1000} value={note} onChange={e => setNote(e.target.value)} /></label>
+      <button type="button" onClick={() => setEditing(false)}>Cancel</button>
+      <button type="submit" disabled={update.isPending}>Save measurements</button>
+    </form>}
+    {(update.error || remove.error) && <p role="alert">{message(update.error || remove.error)}</p>}
+    {trace && <CorePathView cableId={trace.cable_id} fiberNo={trace.fiber_no}
+      direction={trace.side === 'B' ? 'downstream' : 'upstream'} onClose={() => setTrace(undefined)} />}
   </>;
 }
 
@@ -420,6 +543,12 @@ export function SplicesSection({ assetId, recordTrays }: { assetId: string; reco
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_SPLICE);
   const data = q.data;
+  if (!data && recordTrays) return (
+    <section className={s.section} aria-labelledby="insp-splices">
+      <h3 id="insp-splices" className={s.sectionTitle}>Splice trays</h3>
+      <p role={q.isError ? 'alert' : 'status'}>{q.isError ? message(q.error) : 'Loading splice trays…'}</p>
+    </section>
+  );
   if (!data || (!recordTrays && !data.trays?.length && data.cables.length < 2 && !data.splices.length)) return null;
   const tray = data.trays?.find(t => t.id === form.tray);
   const submit = (e: FormEvent) => {
@@ -447,10 +576,15 @@ export function SplicesSection({ assetId, recordTrays }: { assetId: string; reco
           <button type="button" className={s.textBtn} onClick={() => setOpen(true)}><Scissors size={13} aria-hidden /> Record a splice</button>
         )}
       </div>
-      {recordTrays && <SpliceTrays assetId={assetId} trays={data.trays ?? []} />}
-      {data.splices.length ? (
+      {(recordTrays || !!data.trays?.length) && (
+        <SpliceTrays assetId={assetId} trays={data.trays ?? []} splices={data.splices} canRecord={!!recordTrays}
+          onRecord={recordTrays && data.cables.length >= 2 ? (tray, position) => {
+            setForm({ ...EMPTY_SPLICE, tray, position: String(position) }); setOpen(true);
+          } : undefined} />
+      )}
+      {data.splices.some(sp => !sp.tray_id) ? (
         <ul className={s.ductList} aria-label="Splices in this device">
-          {data.splices.map(sp => (
+          {data.splices.filter(sp => !sp.tray_id).map(sp => (
             <li key={sp.id}>
               {sp.ends.map(f => fibreText(f)).join(' ↔ ')}{sp.loss_db != null ? ` · ${sp.loss_db} dB` : ''}{sp.note ? ` · ${sp.note}` : ''}
               {sp.tray_id && ` · Tray ${data.trays?.find(t => t.id === sp.tray_id)?.no ?? '—'}, position ${sp.position_no}`}
@@ -460,7 +594,7 @@ export function SplicesSection({ assetId, recordTrays }: { assetId: string; reco
             </li>
           ))}
         </ul>
-      ) : <p className={s.muted} style={{ margin: 0 }}>No splices recorded here.</p>}
+      ) : !data.splices.length && <p className={s.muted} style={{ margin: 0 }}>No splices recorded here.</p>}
       {remove.error && <p className={s.error} role="alert">{message(remove.error)}</p>}
       {open && (
         <form className={s.form} onSubmit={submit} aria-label="Record a splice" style={{ marginTop: 12 }}>

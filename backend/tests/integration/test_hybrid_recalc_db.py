@@ -5,7 +5,7 @@
 # length everywhere it is used, e.g. "a cable from the design was 2 m; after
 # the adjustment it is 3.5 m: the system calculates the new metres and
 # replaces the old length".
-#   - redraw (EDIT_CABLE_GEOM), extend (EXTEND_CABLE) and move a box
+#   - redraw (EDIT_CABLE_GEOM) and move a box
 #     (MOVE_ASSET, cables follow): length_m and route_length_m equal an
 #     independent WGS84 geodesic length of the new geometry (pyproj.Geod,
 #     not PostGIS)
@@ -154,17 +154,18 @@ async def test_redrawing_an_engine_cable_replaces_its_length_in_the_boq_and_the_
     assert pq1 == pq0 + delta and pt1 == pq1 * RATE and amt1 - amt0 == (pt1 - pt0)    # priced line and amount follow
 
 
-async def test_extending_a_drop_past_its_limit_is_validated_with_the_new_length(db, hybrid):
+async def test_redrawing_a_drop_past_its_limit_is_validated_with_the_new_length(db, hybrid):
     cid = await an_engine_drop(db)
     S["used"].append(cid)
     before = await cable(db, cid)
     cfg = config_from_dict((await load(db)).engine_config or {})                     # as validation reads it
     limit = cfg.max_box_to_customer_distance + cfg.drop_length_tolerance
     tip = before["coords"][-1]
-    far = [tip[0] + (limit + 60) / 110_000, tip[1]]                                    # straight, ~60 m past the limit
-    await op(db, op="EXTEND_CABLE", id=str(cid), to={"lng": far[0], "lat": far[1]}, end="end", route="straight")
+    bend = [tip[0] + (limit + 60) / 110_000, tip[1]]
+    coords = [*before["coords"][:-1], bend, tip]
+    await op(db, op="EDIT_CABLE_GEOM", id=str(cid), coordinates=coords)
     after = await cable(db, cid)
-    expected = geodesic(before["coords"] + [far])
+    expected = geodesic(coords)
     assert after["length_m"] == expected and after["route_length_m"] == expected
     assert float(expected) > limit
 

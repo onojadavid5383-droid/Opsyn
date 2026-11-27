@@ -15,7 +15,7 @@ REVISION = 'if_collection_0001'
 # Reviewed for compatibility on 2026-11-13: it adds deployment_id to net_assets / net_cables / design_asset_refs, a
 # label on deployments, deployment_dependencies and approval-request indexes; it touches nothing in fc_inbox and no
 # object this module's grants or policies cover. Each later revision needs the same explicit review.
-SUPPORTED_REVISIONS = frozenset((REVISION, 'if_collection_0002', '0130', '0131', '0132', '0133', '0134', 'if_collection_0003', '0135', '0136', '0137', '0138', '0139', 'if_collection_0004', '0140', '0141', '0142'))
+SUPPORTED_REVISIONS = frozenset((REVISION, 'if_collection_0002', '0130', '0131', '0132', '0133', '0134', 'if_collection_0003', '0135', '0136', '0137', '0138', '0139', 'if_collection_0004', '0140', '0141', '0142', '0143'))
 # if_collection_0003 (IF-4B.26) adds fc_inbox.collector_grants. It is verified whenever present and required at every
 # supported revision except those below, which precede it. Later revisions in the one line keep it, so a new entry
 # above requires the table by default; never add a revision here.
@@ -27,6 +27,7 @@ PRE_GRANTS_REVISIONS = frozenset((REVISION, 'if_collection_0002', '0130', '0131'
 # net_cables/net_fiber_ends, a splice-tray key and the tenant-RLS net_connection_operations table: same conclusion.
 # 0140 (designs.selected_method), 0141 (project abbreviation, net_assets.proposed_code, DEVICE_ID submission kind;
 # ASSET_POSITION kept) and 0142 (PostGIS geometry_overlaps LEAKPROOF) were reviewed 2026-11-23: same conclusion.
+# 0143 extends the allowed port types on net_ports without changing the collection schema.
 # if_collection_0004 (IF-4B.26C) adds fc_inbox.collector_identities and collector_credential_events, under the same
 # rule: verified whenever present, required at every supported revision except these, which precede it (closed;
 # revisions after if_collection_0004 never go here).

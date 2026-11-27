@@ -216,6 +216,15 @@ export function useAddSplice(assetId: string) {
   return useMutation({ mutationFn: (body: Parameters<typeof networkApi.addSplice>[1]) => networkApi.addSplice(assetId, body), onSuccess: refresh });
 }
 
+export function useUpdateSplice() {
+  const refresh = usePathRefresh();
+  return useMutation({
+    mutationFn: ({ id, loss_db, note }: { id: string; loss_db: number | null; note: string | null }) =>
+      networkApi.updateSplice(id, { loss_db, note }),
+    onSuccess: refresh,
+  });
+}
+
 export function useAddSpliceTray(assetId: string) {
   const qc = useQueryClient();
   const refresh = usePathRefresh();
@@ -252,7 +261,7 @@ export function useClaims(kind: 'asset' | 'cable', id: string | null) {
 function useCapacityRefresh() {
   const qc = useQueryClient();
   return () => {
-    for (const k of ['capacity', 'claims', 'timeline']) qc.invalidateQueries({ queryKey: ['network', k] });
+    for (const k of ['capacity', 'claims', 'ports', 'timeline']) qc.invalidateQueries({ queryKey: ['network', k] });
     qc.invalidateQueries({ queryKey: ['history'] });
   };
 }

@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 if os.environ.get("NETWORK_GIS_DB_URL"):
     import main  # noqa: F401 — registers every ORM mapper
 
-from app.modules.design import boq_service, routing_service, service, validation_service
+from app.modules.design import boq_service, operations, routing_service, service, validation_service
 from app.modules.design.inputs import parse_input_file
 from app.modules.design.schemas import DesignCreate, DesignUpdate
 from tests.integration.gis_harness import a_project
@@ -212,6 +212,67 @@ async def test_boq_and_validation_on_a_working_set(db, design):
     feats = await service.working_set_features(db, TENANT_A, d)
     kinds = [f["properties"]["kind"] for f in feats["features"]]
     assert kinds.count("asset") == 5 and kinds.count("cable") == 3
+
+
+async def test_saved_pole_hops_meet_at_the_devices_on_the_map(db, design):
+    d = await load(db, design)
+    await _asset(db, d.id, "POLE-HOP-A", "POLE", X0, Y0)
+    await _asset(db, d.id, "POLE-HOP-B", "POLE", X0 + 0.001, Y0)
+    a = await _asset(db, d.id, "FAT-HOP-A", "FAT", X0, Y0 + 0.00001,
+                     attrs={"structure_name": "POLE-HOP-A"})
+    b = await _asset(db, d.id, "FAT-HOP-B", "FAT", X0 + 0.001, Y0 + 0.00001,
+                     attrs={"structure_name": "POLE-HOP-B"})
+    coords = [[X0, Y0 + 0.00001], [X0, Y0], [X0 + 0.0005, Y0],
+              [X0 + 0.001, Y0], [X0 + 0.001, Y0 + 0.00001]]
+    cable_id = (await db.execute(text("""
+        INSERT INTO net_cables (tenant_id, design_id, asset_code, cable_category, geom,
+                                route_method, source_asset_id, dest_asset_id, attributes)
+        VALUES (:t, :d, 'B2B-SAVED-POLE-HOP', 'BOX_TO_BOX', ST_GeomFromGeoJSON(:g),
+                'ROAD_GRAPH', :a, :b, '{"route_mode":"pole"}')
+        RETURNING id
+    """), {"t": TENANT_A, "d": d.id, "a": a, "b": b,
+           "g": json.dumps({"type": "LineString", "coordinates": coords})})).scalar_one()
+
+    result = await service.working_set_features(db, TENANT_A, d, cable_ids=[cable_id])
+    expected = [[round(lng, 7), round(lat, 7)] for lng, lat in (coords[0], coords[2], coords[-1])]
+    assert result["features"][0]["geometry"]["coordinates"] == expected
+    stored_points = (await db.execute(text("SELECT ST_NPoints(geom) FROM net_cables WHERE id = :id"),
+                                      {"id": cable_id})).scalar_one()
+    assert stored_points == len(coords)
+
+
+async def test_change_cable_end_updates_geometry_and_feed_with_undo(db, design):
+    d = await load(db, design)
+    async with db.begin_nested() as savepoint:
+        source = await _asset(db, d.id, "CAB-RECONNECT", "CABINET", X0, Y0)
+        old = await _asset(db, d.id, "FAT-RECONNECT-OLD", "FAT", X0 + D, Y0)
+        new = await _asset(db, d.id, "FAT-RECONNECT-NEW", "FAT", X0 + D, Y0 + D)
+        payload = {"from": {"asset_id": source}, "to": {"asset_id": old}, "cable_category": "BOX_TO_BOX",
+                   "route": "straight", "asset_code": "B2B-RECONNECT", "via": [[X0 + D / 2, Y0]]}
+        await operations._draw_cable(db, d, operations.Tracker(db), payload, None)
+        cid = (await db.execute(text("SELECT id FROM net_cables WHERE design_id=:d AND asset_code='B2B-RECONNECT'"),
+                                {"d": d.id})).scalar_one()
+
+        async def state():
+            return (await db.execute(text("""
+                SELECT c.dest_asset_id, ST_Y(ST_EndPoint(c.geom)), ST_NPoints(c.geom),
+                       k.dest_asset_id AS fed_id
+                FROM net_cables c LEFT JOIN net_connections k ON k.via_cable_id=c.id AND k.deleted_at IS NULL
+                WHERE c.id=:id
+            """), {"id": cid})).one()
+
+        detach = operations.Tracker(db)
+        await operations._set_cable_end(db, d, detach, {"id": cid, "end": "end", "asset_id": None}, None)
+        assert tuple(await state()) == (None, Y0, 3, None)
+        _, undo_detach = await detach.patches()
+        attach = operations.Tracker(db)
+        await operations._set_cable_end(db, d, attach, {"id": cid, "end": "end", "asset_id": new}, None)
+        assert tuple(await state()) == (new, pytest.approx(Y0 + D), 3, new)
+        _, undo_attach = await attach.patches()
+        await operations.apply_patch(db, undo_attach)
+        await operations.apply_patch(db, undo_detach)
+        assert tuple(await state()) == (old, Y0, 3, old)
+        await savepoint.rollback()
 
 
 async def test_empty_design_validation_is_informative(db, design):

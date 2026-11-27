@@ -85,14 +85,16 @@ test('a cabinet without a recorded layout displays the maintenance entry point',
 
 test('ports show their fibre, colour named; a fibre is connected from the cables ending here', async () => {
   api.ports.mockResolvedValue(PORTS);
+  api.portClaims.mockResolvedValue({});
   api.setPortFibre.mockResolvedValue(PORTS);
   wrap(<PortsSection assetId="olt" />);
   const pon3 = await screen.findByRole('rowgroup', { name: 'Port PON 3' });
   expect(pon3).toHaveTextContent('FDR-01 fibre 5 (Blue tube, Slate)');
   expect(within(pon3).getByRole('img', { name: 'Slate' })).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Occupied' }));
+  const status = screen.getByRole('combobox', { name: 'Port status' });
+  await userEvent.selectOptions(status, 'Occupied');
   expect(screen.queryByRole('rowgroup', { name: 'Port PON 1' })).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: /^All/ }));
+  await userEvent.selectOptions(status, 'All');
   const pon1 = screen.getByRole('rowgroup', { name: 'Port PON 1' });
   expect(pon1).toHaveTextContent('No fibre');
   await userEvent.click(within(pon1).getByRole('button', { name: 'Connect' }));

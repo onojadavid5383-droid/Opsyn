@@ -92,30 +92,36 @@ async def test_migration_derived_the_uploaded_splitter_links(db):
 
 async def test_cable_endpoints_become_a_connection_that_follows_edits(db):
     olt, cab, cab2 = await asset_id(db, "OLT-IKJ-01"), await asset_id(db, "CAB-ALN-01"), await asset_id(db, "CAB-TOY-02")
+    odf = await service.create_asset(db, TENANT_A, CALLER, AssetCreate(
+        asset_code="ODF-T-01", asset_type="ODF", lifecycle_status="ACTIVE", geometry=point(3.3530, 6.6010)))
+    await topology_service.create_connection(db, TENANT_A, CALLER, ConnectionCreate(
+        source_asset_id=olt, dest_asset_id=odf.id, connection_type="PATCH"))
     feeder = await cable_service.create_cable(db, TENANT_A, CALLER, CableCreate(
         asset_code="FDR-T-01", cable_category="FEEDER", route_method="IMPORTED", lifecycle_status="ACTIVE",
-        fiber_count=24, source_asset_id=olt, dest_asset_id=cab,
+        fiber_count=24, source_asset_id=odf.id, dest_asset_id=cab,
         geometry={"type": "LineString", "coordinates": [[3.3530, 6.6010], [3.3555, 6.6032]]},
     ))
-    assert ("OLT-IKJ-01", "FEED", "net_cables") in (await links(db, "CAB-ALN-01"))["up"]
+    assert ("ODF-T-01", "FEED", "net_cables") in (await links(db, "CAB-ALN-01"))["up"]
+    with pytest.raises(HTTPException, match="Follow the cascade"):
+        await cable_service.update_cable(db, TENANT_A, CALLER, feeder.id, CableUpdate(source_asset_id=olt))
     await cable_service.update_cable(db, TENANT_A, CALLER, feeder.id, CableUpdate(dest_asset_id=cab2))
-    assert ("OLT-IKJ-01", "FEED", "net_cables") in (await links(db, "CAB-TOY-02"))["up"]
-    assert ("OLT-IKJ-01", "FEED", "net_cables") not in (await links(db, "CAB-ALN-01"))["up"]
+    assert ("ODF-T-01", "FEED", "net_cables") in (await links(db, "CAB-TOY-02"))["up"]
+    assert ("ODF-T-01", "FEED", "net_cables") not in (await links(db, "CAB-ALN-01"))["up"]
     await cable_service.update_cable(db, TENANT_A, CALLER, feeder.id, CableUpdate(dest_asset_id=cab))
     # a second feeder from the other OLT, retired again: its connection goes with it. Live plant isn't deleted
     # directly any more (chunk 5.5, DC-45): it is retired through a maintenance change set (here: the state it leaves)
     tmp = await cable_service.create_cable(db, TENANT_A, CALLER, CableCreate(
         cable_category="FEEDER", route_method="IMPORTED", lifecycle_status="ACTIVE",
-        source_asset_id=await asset_id(db, "OLT-IKJ-02"), dest_asset_id=cab2,
+        source_asset_id=odf.id, dest_asset_id=cab2,
         geometry={"type": "LineString", "coordinates": [[3.3650, 6.5960], [3.3490, 6.5975]]},
     ))
-    assert ("OLT-IKJ-02", "FEED", "net_cables") in (await links(db, "CAB-TOY-02"))["up"]
+    assert ("ODF-T-01", "FEED", "net_cables") in (await links(db, "CAB-TOY-02"))["up"]
     with pytest.raises(HTTPException) as exc:
         await cable_service.delete_cable(db, TENANT_A, CALLER, tmp.id)
     assert exc.value.status_code == 409 and "retire it through a maintenance change set" in exc.value.detail
     await db.execute(text("UPDATE net_cables SET lifecycle_status = 'RETIRED' WHERE id = :i"), {"i": tmp.id})
     await sync_derived_connections(db, TENANT_A)
-    assert ("OLT-IKJ-02", "FEED", "net_cables") not in (await links(db, "CAB-TOY-02"))["up"]
+    assert ("ODF-T-01", "FEED", "net_cables") not in (await links(db, "CAB-TOY-02"))["up"]
 
 
 async def test_fat_parent_fdt_code_links_to_the_fdt(db):
@@ -159,7 +165,7 @@ async def test_manual_connections_and_their_rules(db):
 async def test_trace_upstream_reaches_the_olt(db):
     t = await topology_service.trace(db, TENANT_A, await asset_id(db, "SPL-ALN-02"), "upstream")
     codes = {h.asset.id: h.asset.asset_code for h in t.hops}
-    assert [codes[i] for i in t.path_ids] == ["SPL-ALN-02", "SPL-ALN-01", "CAB-ALN-01", "OLT-IKJ-01"]
+    assert [codes[i] for i in t.path_ids] == ["SPL-ALN-02", "SPL-ALN-01", "CAB-ALN-01", "ODF-T-01", "OLT-IKJ-01"]
     assert t.reached_root and t.root.asset_code == "OLT-IKJ-01"
     assert 300 < t.path_length_m < 400                    # only the feeder has a cable on this path
     kinds = {f["properties"]["kind"] for f in t.geometry["features"]}
@@ -170,7 +176,7 @@ async def test_trace_from_a_fat_without_a_path_to_an_olt(db):
     t = await topology_service.trace(db, TENANT_A, await asset_id(db, "FAT-T-01"), "upstream")
     codes = {h.asset.id: h.asset.asset_code for h in t.hops}
     # FAT → FDT → (manual splice) CAB-ALN-01 → feeder → OLT
-    assert [codes[i] for i in t.path_ids] == ["FAT-T-01", "FDT-T-01", "CAB-ALN-01", "OLT-IKJ-01"]
+    assert [codes[i] for i in t.path_ids] == ["FAT-T-01", "FDT-T-01", "CAB-ALN-01", "ODF-T-01", "OLT-IKJ-01"]
 
 
 async def test_trace_downstream_counts_customers(db):

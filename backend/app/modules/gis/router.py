@@ -118,6 +118,7 @@ async def get_tile(
 
     data = await _cache_get(key) if key else None
     if data is None:
+        await db.execute(text("SET LOCAL jit = off"))     # chunk 6.5: compiling cost seconds per tile, saved nothing
         data = (await db.execute(text(tiles.TILE_SQL), tiles.tile_params(caller.tenant_id, z, x, y))).scalar_one()
         data = bytes(data or b"")
         if key:

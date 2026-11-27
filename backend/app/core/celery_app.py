@@ -37,6 +37,10 @@ celery_app.conf.update(
     task_acks_late=True,
     worker_prefetch_multiplier=1,
     result_expires=3600,
+    # chunk 6.5 (DC-12, measured): an auto-design run is single-threaded CPU work that takes minutes (10,000
+    # homepasses: about 6 min) and hundreds of MB. On the shared worker it held up every other task (handover
+    # events, snapshots) for its whole run. Runs get their own queue and worker (docker-compose celery-design).
+    task_routes={"fttx_designer.run_design": {"queue": "design_runs"}},
     beat_schedule={
         "deliver-handover-events": {
             "task": "network.deliver_handover_events",

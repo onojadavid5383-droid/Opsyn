@@ -48,7 +48,9 @@ def query(actor_id, reference_field, code_field, cursor=None):
     return result
 
 
-def parse_page(content, *, origin, path, actor_id, work_id, reference_field, code_field, asset_code, cursor=None):
+def parse_page(content, *, origin, path, actor_id, work_id, reference_field, code_field, asset_code, cursor=None,
+               previous_references=()):
+    accepted = {str(work_id), *previous_references}  # see reissue.previous_references
     expected = query(actor_id, reference_field, code_field)
     try:
         if len(content) > PAGE_BYTES:
@@ -74,7 +76,7 @@ def parse_page(content, *, origin, path, actor_id, work_id, reference_field, cod
             # submissions. Every other check still refuses the whole page.
             if not _canonical_uuid(reference):
                 continue
-            if reference == str(work_id):
+            if reference in accepted:
                 if row.get(code_field) != asset_code:
                     raise ValueError('reported box does not match assignment')
                 candidates.append(identity)

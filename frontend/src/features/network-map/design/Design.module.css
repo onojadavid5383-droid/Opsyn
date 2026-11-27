@@ -1080,38 +1080,6 @@ button.cmpItem:hover { background: var(--surface-hover); color: var(--text-prima
 .drawText strong { font-size: var(--text-xs); font-weight: var(--weight-semibold); }
 .drawText span { font-size: var(--text-xs); color: var(--chrome-text-muted); font-variant-numeric: tabular-nums; }
 
-/* Right-click card on a cable (CableCard): name, type, length; Edit / Delete as icons */
-.cableCard {
-  position: absolute; z-index: 6; width: 240px; padding: var(--space-2);
-  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
-  box-shadow: 0 10px 28px rgba(11, 21, 32, .24);
-}
-.cableCardTitle { margin: 0; padding: 2px var(--space-2) 6px; font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--text-primary); overflow-wrap: anywhere; }
-.cableCardInfo {
-  display: grid; grid-template-columns: auto 1fr; gap: 4px var(--space-3); margin: 0; padding: 0 var(--space-2) var(--space-2);
-  font-size: var(--text-sm);
-}
-.cableCardInfo dt { color: var(--text-secondary); }
-.cableCardInfo dd { margin: 0; color: var(--text-primary); text-align: left; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.cableCardActions { display: flex; justify-content: flex-end; gap: var(--space-1); padding: var(--space-2) var(--space-1) 0; border-top: 1px solid var(--border); }
-.cableCardBtn, .cableCardBack {
-  display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--border); border-radius: var(--radius-sm);
-  background: var(--surface); color: var(--text-primary); cursor: pointer;
-}
-.cableCardBack { width: 28px; height: 28px; border-color: transparent; }
-.cableCardBtn:hover, .cableCardBack:hover { background: var(--surface-hover); }
-.cableCardBtn[data-danger] { color: var(--status-critical-fg, #B42318); }
-.cableCardBtn[data-danger]:hover { border-color: var(--status-critical-fg, #B42318); }
-.cableCardBtn:focus-visible, .cableCardBack:focus-visible, .cableCardItem:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
-.cableCardHead { display: flex; align-items: center; gap: 2px; padding-bottom: 4px; }
-.cableCardHead .cableCardTitle { padding: 0; }
-.cableCardItem {
-  display: flex; align-items: center; gap: var(--space-2); width: 100%; height: 34px; padding: 0 var(--space-2);
-  border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-primary);
-  font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer;
-}
-.cableCardItem:hover { background: var(--surface-hover); }
-
 /* "How many cores?" for a trunk cable (CorePrompt), over the map like the draw bar */
 .corePrompt {
   position: absolute; bottom: 44px; left: 50%; transform: translateX(-50%); z-index: 8; width: min(360px, calc(100% - 24px));

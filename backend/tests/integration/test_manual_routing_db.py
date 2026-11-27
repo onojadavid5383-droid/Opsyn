@@ -110,8 +110,13 @@ async def test_route_modes(db):
     c = await cable(db, r["operation"]["cable_id"])
     assert c.route_method == "ROAD_GRAPH" and c.attributes["route_mode"] == "pole"
     vertices = [(round(x, 6), round(y, 6)) for x, y in c.g["coordinates"]]
-    for x in POLE_X[:5]:
+    # Every pole between the boxes carries the cable. A box mounted at its pole stands in for that pole's vertex
+    # (pole_routing.route_between_supports, changed 2026-11-25 by another session: "a device at its mounting pole
+    # supplies that span's endpoint"), so the ends are the boxes themselves and the poles in between are vertices.
+    for x in POLE_X[1:4]:
         assert (round(x, 6), round(Y0 + OFF, 6)) in vertices, (x, vertices)
+    assert vertices[0] == (round(POLE_X[0], 6), round(Y0 + OFF + 0.00001, 6)), vertices          # the FDT on pole 0
+    assert vertices[-1] == (round(POLE_X[4], 6), round(Y0 + OFF + 0.00001, 6)), vertices         # the FAT on pole 4
 
     # Along the roads through a point of the user's: still a system route, its point kept for re-routing
     fat2 = await box(db, d, "FAT", POLE_X[5])

@@ -18,6 +18,7 @@ async function data<T>(res: Awaited<ReturnType<APIRequestContext['get']>>): Prom
 }
 
 async function openFromSearch(page: Page, code: string) {
+  await page.getByRole('button', { name: 'Open asset search' }).click();
   await page.getByRole('combobox', { name: 'Find an asset' }).fill(code);
   await page.getByRole('listbox', { name: 'Matching assets' }).getByRole('option', { name: new RegExp(code) }).click();
   await page.getByRole('button', { name: 'Show details' }).click();

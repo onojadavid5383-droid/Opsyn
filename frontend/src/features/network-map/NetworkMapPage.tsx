@@ -6,7 +6,7 @@
 // /network/assets|cables/{id} → inspector. Search: /network/search → fly to
 // → same selection path. Deep links: /network?asset=<id> or ?cable=<id>
 // (the Infrastructure register's "Show on map") open straight onto one.
-// Trace (Phase 3): inspector buttons or right-click → store.trace →
+// Trace (Phase 3): inspector or popup buttons → store.trace →
 // GET …/trace → TraceLayer (map, network dimmed) + TracePanel.
 // Design mode (Phase 4): /network?mode=design&design=<id> swaps the layer
 // panel for the DesignPanel, draws the design over the dimmed, non-clickable
@@ -15,6 +15,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Marker } from 'maplibre-gl';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { DesignAssetFields, NetAssetSummary, NetAssetType, NetCableCategory, NetTraceDirection } from '@shared';
 import { networkApi } from '../../api/network.api';
@@ -32,7 +33,6 @@ import { StatusBar } from './StatusBar';
 import { networkKeys, useCatalogue, useLayerRegistry, useNetworkBounds, useTrace } from './queries';
 import { TraceLayer } from './TraceLayer';
 import { TracePanel } from './TracePanel';
-import { MapContextMenu } from './MapContextMenu';
 import { useNetworkMapStore } from './store';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useDesign, useDesignAssetChanges, useOperate } from './design/designQueries';
@@ -41,6 +41,8 @@ import { DesignPanel } from './design/DesignPanel';
 import { DesignTitle } from './design/DesignTitle';
 import { BoqFocus } from './design/BoqFocus';
 import { DesignMapContent, DesignOverlays } from './design/DesignWorkspace';
+import { DesignFeatureActions } from './design/DesignFeatureActions';
+import { EDITING } from './design/editMachine';
 import { designError, isEditable } from './design/designFormat';
 import { fttxDesignerApi } from '../../api/fttx-designer.api';
 import { FttxAttributeTable, FttxRelationshipPanel, FttxRunPreviewLayers, FttxRunPreviewPanel } from './FttxRunPreview';
@@ -61,7 +63,6 @@ export default function NetworkMapPage() {
   } = useNetworkMapStore();
   const catalogue = useCatalogue();
   const traceQ = useTrace(trace?.assetId ?? null, trace?.direction ?? 'upstream');
-  const [menu, setMenu] = useState<{ picked: Picked; x: number; y: number } | null>(null);
   // Same breakpoint as the stylesheet: below it the panel is a sheet over the map
   const narrow = useMediaQuery('(max-width: 900px)');
   const panelShown = narrow ? sheetOpen : panelOpen;
@@ -69,6 +70,22 @@ export default function NetworkMapPage() {
   const hidePanel = () => (narrow ? setSheetOpen(false) : setPanelOpen(false));
 
   const [mapCtx, setMapCtx] = useState<MapCtx | null>(null);
+  const [searchedCoordinate, setSearchedCoordinate] = useState<[lng: number, lat: number] | null>(null);
+  const map = mapCtx?.map;
+  useEffect(() => {
+    if (!map || !searchedCoordinate) return;
+    const [lng, lat] = searchedCoordinate;
+    const element = document.createElement('div');
+    element.className = s.coordinateMarker;
+    element.setAttribute('role', 'img');
+    element.setAttribute('aria-label', `Search location: ${lat}, ${lng}`);
+    const badge = document.createElement('span');
+    badge.className = s.coordinateMarkerBadge;
+    element.append(badge);
+    const marker = new Marker({ element, anchor: 'bottom' }).setLngLat(searchedCoordinate).addTo(map);
+    return () => { marker.remove(); };
+  }, [map, searchedCoordinate]);
+
   const [drawMode, setDrawMode] = useState<LiveDrawSelection | null>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [tilesFailed, setTilesFailed] = useState(false);
@@ -172,6 +189,14 @@ export default function NetworkMapPage() {
   }, [select]);
 
   const clearSelection = useCallback(() => { setPicked(null); select(null); }, [select]);
+  const designSelectionEditable = useDesignMapStore(st =>
+    st.mode === 'design' && !st.view && !st.drawing && !st.commentPick && !st.asbuilt && !EDITING(st.edit.tool));
+  const canEditPicked = design && isEditable(design.status) && designSelectionEditable && picked?.source === 'design'
+    && (picked.kind === 'cable' || (picked.kind === 'asset' && picked.asset_type !== 'SPLITTER'));
+  const showPickedHistory = designId && picked ? () => {
+    setPicked(null);
+    openHistory(picked.id, picked.asset_code);
+  } : undefined;
 
   const flyAndPick = useCallback((a: NetAssetSummary) => {
     mapCtx?.map.flyTo({ center: [a.lng, a.lat], zoom: Math.max(mapCtx.map.getZoom(), 17), duration: 700 });
@@ -234,11 +259,6 @@ export default function NetworkMapPage() {
     setPicked(null);
     startTrace(assetId, direction);
   }, [startTrace]);
-
-  const onContextMenu = useCallback((p: Picked, point: { x: number; y: number }) => {
-    setPicked(null);
-    setMenu({ picked: p, x: point.x, y: point.y });
-  }, []);
 
   // Deep link: open straight onto one asset or cable, once the map is ready
   useEffect(() => {
@@ -335,7 +355,6 @@ export default function NetworkMapPage() {
               interactive={liveMap && !drawing && !fibrePath}
               showCapacity={showCapacity}
               thresholds={catalogue.data?.utilisation_thresholds}
-              onContextMenu={onContextMenu}
             />
           )}
           {trace && <TraceLayer trace={traceQ.data} />}
@@ -350,14 +369,27 @@ export default function NetworkMapPage() {
               cableLabel={cableLabel}
               onDetails={designId ? undefined : (id, kind) => { setPicked(null); openInspector(id, kind); }}
               onTrace={liveMap ? onTrace : undefined}
-              onHistory={designId ? (id, code) => { setPicked(null); openHistory(id, code); } : undefined}
+              onHistory={canEditPicked ? undefined : showPickedHistory}
               liveChange={liveChange}
               onClose={clearSelection}
-            />
+            >
+              {canEditPicked && (
+                <DesignFeatureActions key={picked.id} picked={picked} onClose={clearSelection} onHistory={showPickedHistory} />
+              )}
+            </FeaturePopup>
           )}
         </MapCanvas>
 
-        <MapSearch typeLabel={typeLabel} onChoose={flyAndPick} />
+        <MapSearch
+          typeLabel={typeLabel}
+          onChoose={flyAndPick}
+          onCoordinates={(lat, lng) => {
+            clearSelection();
+            const center: [number, number] = [lng, lat];
+            setSearchedCoordinate(center);
+            map?.flyTo({ center, zoom: Math.max(map.getZoom(), 17), duration: 700 });
+          }}
+        />
         {liveMap && mapCtx && catalogue.data && drawMode && (
           <LiveMapDraw key={drawMode.type} selection={drawMode} map={mapCtx.map} catalogue={catalogue.data}
             onClose={() => setDrawMode(null)}
@@ -414,21 +446,6 @@ export default function NetworkMapPage() {
             cableLabel={c => cableLabel(c as NetCableCategory)}
             onOpen={id => void goTo({ id, code: 'This asset' })}
             onClose={clearTrace}
-          />
-        )}
-
-        {menu && (
-          <MapContextMenu
-            title={menu.picked.asset_code}
-            x={menu.x}
-            y={menu.y}
-            onClose={() => setMenu(null)}
-            actions={[
-              { id: 'details', label: 'Show details', icon: 'details', run: () => openInspector(menu.picked.id, 'asset') },
-              { id: 'up', label: 'Trace to OLT', icon: 'up', run: () => onTrace(menu.picked.id, 'upstream') },
-              { id: 'down', label: 'Trace what it feeds', icon: 'down', run: () => onTrace(menu.picked.id, 'downstream') },
-              { id: 'copy', label: 'Copy code', icon: 'copy', run: () => { void navigator.clipboard?.writeText(menu.picked.asset_code); } },
-            ]}
           />
         )}
 

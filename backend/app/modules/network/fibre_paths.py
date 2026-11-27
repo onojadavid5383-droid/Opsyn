@@ -4,7 +4,8 @@
 # them, to a FAT's ports -- recorded explicitly and followed hop by hop.
 #
 #   ports        made on first use from the device's type and capacity (OLT: PON 1..n; splitter: IN 1 + OUT 1..n;
-#                FAT: IN 1 + OUT 1..n customer ports; ODF: 1..n; ONU: PON 1); others have no ports (they splice)
+#                FAT: IN 1 + OUT 1..n customer ports; FDT: IN 1 + OUT 1..n termination ports;
+#                ODF: 1..n; ONU: PON 1); others have no ports (they splice)
 #   fibre ends   a fibre is (cable, fibre no); side A is at the cable's source device, side B at its destination.
 #                An end is either terminated on a port of that device (or of a device housed in it: a splitter in an
 #                FDT) or joined in a splice there -- once (the database refuses a second use)
@@ -57,6 +58,12 @@ def port_plan(asset_type: str, capacity: int | None, attributes: dict[str, Any] 
         n = int(at.get("output_ports") or capacity or DEFAULT_PORTS[asset_type])
         out = SPLITTER_OUT if asset_type == "SPLITTER" else FAT_OUT
         return [("IN 1", 1, SPLITTER_IN, "IN")] + [(f"OUT {i}", i, out, "OUT") for i in range(1, n + 1)]
+    if asset_type == "FDT" and capacity and capacity > 0:
+        # FDT terminations do not imply an optical split. Traces follow recorded
+        # splices and the ports of splitters installed in the terminal.
+        return [("IN 1", 1, "FDT_IN", "IN")] + [
+            (f"OUT {i}", i, "FDT_OUT", "OUT") for i in range(1, capacity + 1)
+        ]
     if asset_type == "ODF":
         n = capacity or DEFAULT_PORTS["ODF"]
         return [(str(i), i, "ODF", "BIDI") for i in range(1, n + 1)]
@@ -104,16 +111,22 @@ async def ports(db: AsyncSession, tid: Any, asset_id: Any, *, materialize: bool 
     rows = (await db.execute(text("""
         SELECT p.id, p.port_label, p.port_no, p.port_type, p.direction, p.status,
                p.attributes->>'connector_type' AS connector_type,
+               p.attributes->>'tray_label' AS tray_label,
+               p.attributes->>'adapter_label' AS adapter_label,
+               p.attributes->>'adapter_position' AS adapter_position,
                e.cable_id, e.fiber_no, e.side, c.asset_code AS cable_code, c.fibres_per_tube,
-               peer.port_id AS patch_port_id, pp.port_label AS patch_port_label
+               peer.port_id AS patch_port_id, pp.port_label AS patch_port_label, claim.kind AS claim_kind
         FROM net_ports p
         LEFT JOIN net_fiber_ends e ON e.port_id = p.id
         LEFT JOIN net_cables c ON c.id = e.cable_id
         LEFT JOIN net_patch_ends patch ON patch.port_id = p.id
         LEFT JOIN net_patch_ends peer ON peer.tenant_id = patch.tenant_id AND peer.patch_id = patch.patch_id AND peer.side <> patch.side
         LEFT JOIN net_ports pp ON pp.id = peer.port_id
+        LEFT JOIN net_capacity_claims claim ON claim.port_id = p.id AND claim.tenant_id = p.tenant_id
+          AND claim.released_at IS NULL AND (claim.expires_at IS NULL OR claim.expires_at > now())
         WHERE p.asset_id = :a AND p.tenant_id = :t
-        ORDER BY CASE p.port_type WHEN 'SPLITTER_IN' THEN 0 ELSE 1 END, p.port_no NULLS LAST, p.port_label
+        ORDER BY CASE WHEN p.port_type IN ('SPLITTER_IN', 'FDT_IN') THEN 0 ELSE 1 END,
+                 p.port_no NULLS LAST, p.port_label
     """), {"a": a.id, "t": tid})).all()
     places = await _ancestors(db, a.id)
     cables = (await db.execute(text("""
@@ -123,6 +136,7 @@ async def ports(db: AsyncSession, tid: Any, asset_id: Any, *, materialize: bool 
     """), {"t": tid, "p": places})).all() if rows else []
     result = {"ports": [{"id": str(r.id), "label": r.port_label, "no": r.port_no, "type": r.port_type,
                        "direction": r.direction, "status": r.status,
+                       "tray_label": r.tray_label, "adapter_label": r.adapter_label, "adapter_position": r.adapter_position,
                        "connector": (r.connector_type or (a.attributes or {}).get("connector"))
                                     if a.asset_type in ("CABINET", "ODF") else r.connector_type,
                        "patch": {"port_id": str(r.patch_port_id), "label": r.patch_port_label} if r.patch_port_id else None,
@@ -130,13 +144,52 @@ async def ports(db: AsyncSession, tid: Any, asset_id: Any, *, materialize: bool 
                                  **_fibre(r.cable_code, r.fiber_no, r.fibres_per_tube)} if r.cable_id else None} for r in rows],
             "cables": [{"id": str(c.id), "code": c.asset_code, "fiber_count": c.fiber_count} for c in cables]}
     if a.asset_type == "CABINET":
+        ports_by_id = {port["id"]: port for port in result["ports"]}
+        for port in result["ports"]:
+            peer = ports_by_id.get(port["patch"]["port_id"]) if port["patch"] else None
+            fibres = [port["fibre"], peer["fibre"] if peer else None]
+            port["upstream_fibre"] = next((f for f in fibres if f and f["side"] == "B"), None)
+            port["downstream_fibre"] = next((f for f in fibres if f and f["side"] == "A"), None)
+        plan = (a.attributes or {}).get(cabinet_layout.CONFIGURATION_KEY)
         size = cabinet_layout.module_size(a.capacity, a.cabinet_module_size)
         result["cabinet"] = {
             "design_capacity": a.capacity,
-            "module_size": size,
-            "layout_recorded": a.cabinet_module_size is not None,
-            "modules": cabinet_layout.layout(a.id, a.capacity, size) if size and a.capacity else [],
+            "module_size": plan["ports_per_tray"] if plan else size,
+            "layout_recorded": bool(plan or a.cabinet_module_size is not None),
+            "configuration": plan,
+            "modules": cabinet_layout.configured_layout(a.id, plan) if plan else
+                       cabinet_layout.layout(a.id, a.capacity, size) if size and a.capacity else [],
         }
+        cabinet = result["cabinet"]
+        states = dict.fromkeys(("available", "occupied", "reserved", "allocated", "faulty"), 0)
+        for port, row in zip(result["ports"], rows, strict=True):
+            state = ("faulty" if row.status == "FAULTY" else row.claim_kind.lower() if row.claim_kind else
+                     "occupied" if row.cable_id or row.patch_port_id or row.status == "USED" else
+                     "reserved" if row.status == "RESERVED" else "available")
+            port["inventory_state"] = state.capitalize()
+            states[state] += 1
+        physically_used = {str(r.id) for r in rows if r.cable_id or r.patch_port_id or r.status == "USED"}
+        installed = set(ports_by_id)
+        for module in cabinet["modules"]:
+            ids = {p["id"] for p in module["positions"]}
+            module["occupied"] = len(ids & physically_used)
+        splice = (await db.execute(text("""
+            SELECT coalesce(sum(capacity), 0) AS capacity,
+                   (SELECT count(*) FROM net_splices WHERE asset_id = :a AND tenant_id = :t AND tray_id IS NOT NULL) +
+                   (SELECT count(*) FROM net_fiber_ends e JOIN net_splice_trays tr ON tr.id = e.termination_tray_id
+                    WHERE tr.asset_id = :a AND e.tenant_id = :t) AS occupied
+            FROM net_splice_trays WHERE asset_id = :a AND tenant_id = :t
+        """), {"a": a.id, "t": tid})).one()
+        cabinet["inventory"] = {**states, "design_capacity": a.capacity,
+                                "installed": len(rows) if rows or cabinet["layout_recorded"] else None,
+                                "termination_trays": len(cabinet["modules"]) if cabinet["layout_recorded"] else None,
+                                "adapters": plan["total_adapters"] if plan else None,
+                                "terminated": sum(bool(r.cable_id) for r in rows),
+                                "patched": sum(bool(r.patch_port_id) for r in rows),
+                                "uninstalled": sum(p["id"] not in installed for m in cabinet["modules"] for p in m["positions"])
+                                               if cabinet["layout_recorded"] else None,
+                                "splice_capacity": splice.capacity, "splice_occupied": splice.occupied,
+                                "recorded_utilisation": round(100 * len(physically_used) / len(rows), 1) if rows else None}
     return result
 
 
@@ -326,8 +379,28 @@ async def splices(db: AsyncSession, tid: Any, asset_id: Any) -> dict[str, Any]:
         WHERE tr.tenant_id = :t AND tr.asset_id = :i
         GROUP BY tr.id ORDER BY tr.tray_no
     """), {"t": tid, "i": a.id})).all()
+    plan = (a.attributes or {}).get(cabinet_layout.CONFIGURATION_KEY)
+    terminations = (await db.execute(text("""
+        SELECT e.termination_tray_id, e.termination_position, p.id, p.port_label,
+               c.asset_code, c.id AS cable_id, c.fibres_per_tube, e.fiber_no, e.side
+        FROM net_fiber_ends e JOIN net_ports p ON p.id = e.port_id JOIN net_cables c ON c.id = e.cable_id
+        JOIN net_splice_trays tr ON tr.id = e.termination_tray_id
+        WHERE tr.asset_id = :a AND tr.tenant_id = :t ORDER BY e.termination_position
+    """), {"a": a.id, "t": tid})).all() if trays else []
+    by_tray: dict[Any, list] = {}
+    for r in terminations:
+        by_tray.setdefault(r.termination_tray_id, []).append({
+            "position_no": r.termination_position, "port_id": str(r.id), "port_label": r.port_label,
+            "fibre": {"cable_id": str(r.cable_id), "cable_code": r.asset_code, "side": r.side,
+                      **_fibre(r.asset_code, r.fiber_no, r.fibres_per_tube)},
+        })
     return {"splices": list(out.values()),
-            "trays": [{"id": str(r.id), "no": r.tray_no, "capacity": r.capacity, "occupied": r.occupied} for r in trays],
+            "trays": [{"id": str(r.id), "no": r.tray_no, "capacity": r.capacity, "occupied": r.occupied,
+                       "terminations": by_tray.get(r.id, []),
+                       **({"label": f"ST{r.tray_no:02d}",
+                           "termination_tray_label": f"T{r.tray_no:02d}" if plan["arrangement"] == "integrated"
+                           and r.tray_no <= min(plan["termination_trays"], plan["distribution_trays"]) else None} if plan else {})}
+                      for r in trays],
             "cables": [{"id": str(c.id), "code": c.asset_code, "fiber_count": c.fiber_count} for c in cables]}
 
 
@@ -401,6 +474,37 @@ async def add_splice(db: AsyncSession, tid: Any, caller: Any, asset_id: Any, a_e
     location = f" at tray {tray.tray_no} position {position_no}" if tray else ""
     await _audit(db, tid, caller, asset, "splices", None, f"spliced {label}{location}")
     return await splices(db, tid, asset.id) if return_inventory else None
+
+
+async def update_splice(db: AsyncSession, tid: Any, caller: Any, splice_id: Any,
+                        loss: Any, note: Any) -> dict[str, Any]:
+    row = (await db.execute(text("""
+        SELECT id, asset_id, loss_db::float8 AS loss_db, note FROM net_splices
+        WHERE id = :i AND tenant_id = :t
+    """), {"i": _id(splice_id, "The splice"), "t": tid})).first()
+    if row is None:
+        raise _bad("That splice is not recorded", status.HTTP_404_NOT_FOUND)
+    asset = await _asset(db, tid, row.asset_id, lock=True)
+    if asset.lifecycle_status == "RETIRED":
+        raise _bad("A retired device cannot be edited")
+    if loss is not None and (type(loss) not in (float, int) or not 0 <= loss <= 30):
+        raise _bad("Splice loss must be between 0 and 30 dB")
+    if note is not None and (not isinstance(note, str) or len(note) > 1000):
+        raise _bad("Splice notes must be text up to 1000 characters")
+    before = (await db.execute(text("""
+        SELECT loss_db::float8 AS loss_db, note FROM net_splices WHERE id = :i AND tenant_id = :t FOR UPDATE
+    """), {"i": row.id, "t": tid})).first()
+    if before is None:
+        raise _bad("That splice is no longer recorded", status.HTTP_404_NOT_FOUND)
+    changed = (await db.execute(text("""
+        UPDATE net_splices SET loss_db = :loss, note = :note WHERE id = :i AND tenant_id = :t RETURNING id
+    """), {"loss": loss, "note": note, "i": row.id, "t": tid})).scalar()
+    if changed is None:
+        raise _bad("That splice is no longer recorded", status.HTTP_404_NOT_FOUND)
+    await _audit(db, tid, caller, asset, "splice measurements",
+                 {"splice_id": str(row.id), "loss_db": before.loss_db, "note": before.note},
+                 {"splice_id": str(row.id), "loss_db": loss, "note": note})
+    return await splices(db, tid, asset.id)
 
 
 async def remove_splice(db: AsyncSession, tid: Any, caller: Any, splice_id: Any) -> dict[str, Any]:

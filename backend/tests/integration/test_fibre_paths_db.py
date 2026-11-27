@@ -209,6 +209,22 @@ async def test_approved_cabinet_layout_supports_bidirectional_tracing(db, fx):
                                    (outlet, downstream, 1), (onu_port, downstream, 1)):
         await fp.set_port_fibre(db, T, author, endpoint["id"], cable, fibre)
     await fp.set_patch(db, T, author, inlet["id"], outlet["id"])
+    patched_inventory = await fp.ports(db, T, cabinet)
+    patched = patched_inventory["ports"][0]
+    assert patched_inventory["cabinet"]["modules"][0]["occupied"] == 2
+    counts = patched_inventory["cabinet"]["inventory"]
+    assert (counts["installed"], counts["occupied"], counts["available"], counts["terminated"], counts["patched"]) == (
+        24, 2, 22, 2, 2,
+    )
+    from app.modules.network.capacity import asset_capacity
+    measures = await asset_capacity(db, T, cabinet)
+    assert measures["cabinet_inventory"] == counts
+    assert next(m["value"] for m in measures["measures"] if m["measure"] == "observed") is None
+    assert (patched["upstream_fibre"]["cable_id"], patched["upstream_fibre"]["fiber_no"],
+            patched["upstream_fibre"]["tube_colour"], patched["upstream_fibre"]["colour"]) == (
+        str(upstream), 8, "Orange", "Orange",
+    )
+    assert (patched["downstream_fibre"]["cable_id"], patched["downstream_fibre"]["fiber_no"]) == (str(downstream), 1)
     await refused(fp.set_patch(db, T, author, inlet["id"], installed[2]["id"]), 409)
     down = await fp.trace(db, T, inlet["id"], "downstream")
     up = await fp.trace(db, T, outlet["id"], "upstream")
@@ -233,6 +249,7 @@ async def test_approved_cabinet_layout_supports_bidirectional_tracing(db, fx):
     assert "recorded port" in await refused(cs.publish(db, T, author, reconfigure), 409)
     assert len((await fp.ports(db, T, cabinet))["ports"]) == 24
     await fp.set_patch(db, T, author, inlet["id"], None)
+    assert (await fp.ports(db, T, cabinet))["ports"][0]["downstream_fibre"] is None
     assert (await fp.trace(db, T, inlet["id"], "downstream"))["completion"] == "disconnected"
     trays = await fp.add_splice_tray(db, T, author, cabinet, 1, 12)
     tray_id = trays["trays"][0]["id"]
@@ -240,6 +257,10 @@ async def test_approved_cabinet_layout_supports_bidirectional_tracing(db, fx):
                                   {"cable_id": downstream, "fiber_no": 2}, tray_id=tray_id, position_no=1)
     assert spliced["trays"][0]["occupied"] == 1
     assert spliced["splices"][0]["position_no"] == 1
+    splice_record = spliced["splices"][0]
+    edited = (await fp.update_splice(db, T, author, splice_record["id"], 0.25, "Measured on site"))["splices"][0]
+    assert {**splice_record, "loss_db": 0.25, "note": "Measured on site"} == edited
+    assert "between 0 and 30" in await refused(fp.update_splice(db, T, author, splice_record["id"], 31, None))
     assert "occupied" in await refused(
         fp.add_splice(db, T, author, cabinet, {"cable_id": upstream, "fiber_no": 10},
                       {"cable_id": downstream, "fiber_no": 3}, tray_id=tray_id, position_no=1), 409)
@@ -278,6 +299,42 @@ async def test_ports_are_made_from_type_and_capacity(db, fx):
     assert [p["label"] for p in (await fp.ports(db, T, ref_olt))["ports"]] == ["PON-1", "PON-2", "PON-3", "PON-4"]
     S["olt_ports"], S["fat_ports"] = olt["ports"], fat["ports"]
     S["onu_ports"] = (await fp.ports(db, T, S["onu"]))["ports"]
+
+
+async def test_fdt_ports_are_stable_and_do_not_imply_a_split(db, fx):
+    fdt = await live_asset(db, "FDT", "TEST-FDT-PORTS", 3.4, 6.5, capacity=2)
+    inventory = await fp.ports(db, T, fdt)
+    assert [(p["label"], p["type"], p["direction"]) for p in inventory["ports"]] == [
+        ("IN 1", "FDT_IN", "IN"), ("OUT 1", "FDT_OUT", "OUT"), ("OUT 2", "FDT_OUT", "OUT"),
+    ]
+    assert await fp.ports(db, T, fdt) == inventory
+    trace = await fp.trace(db, T, inventory["ports"][0]["id"], direction="downstream")
+    assert [[step["kind"] for step in path] for path in trace["paths"]] == [["port", "open"]]
+
+
+async def test_cabinet_creation_rolls_back_ports_and_trays_if_provisioning_fails(db, fx, monkeypatch):
+    from app.modules.network import cabinet_layout, service
+    from app.modules.network.schemas import AssetCreate
+
+    original = cabinet_layout.provision
+    request_id = uuid.uuid4()
+
+    async def fail_after_provision(session, asset, plan):
+        await original(session, asset, plan)
+        raise RuntimeError("injected provisioning failure")
+
+    monkeypatch.setattr(cabinet_layout, "provision", fail_after_provision)
+    with pytest.raises(RuntimeError, match="injected provisioning failure"):
+        await service.create_asset(db, T, S["admin"], AssetCreate(
+            asset_type="CABINET", asset_code="CAB-ATOMIC-ROLLBACK", capacity=144,
+            cabinet_request_id=str(request_id),
+            cabinet_configuration={"mode": "standard", "connector": "LC", "polish": "APC"},
+            geometry={"type": "Point", "coordinates": [3.4, 6.5]},
+        ))
+    for table, column in (("net_assets", "id"), ("net_ports", "asset_id"), ("net_splice_trays", "asset_id")):
+        found = (await db.execute(text(f"SELECT 1 FROM {table} WHERE {column} = :id"),
+                                  {"id": request_id})).first()
+        assert found is None
 
 
 async def test_a_path_is_recorded_hop_by_hop(db, fx):

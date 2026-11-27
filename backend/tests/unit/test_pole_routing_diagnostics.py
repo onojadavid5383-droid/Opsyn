@@ -73,6 +73,27 @@ def test_disconnected_pole_components_are_reported_without_fallback():
     assert diagnostic["start_component"] != diagnostic["end_component"]
 
 
+def test_devices_sharing_a_pole_connect_directly():
+    pole = _pole(1, 10)
+    start = QgsPointXY(10, 1)
+    end = QgsPointXY(11, 1)
+    route = route_between_supports(
+        [pole], {0: {}}, _dist_calc(), start, end, pole.geometry, pole.geometry,
+    )
+
+    assert [(p.x(), p.y()) for p in route.asPolyline()] == [(10, 1), (11, 1)]
+
+
+def test_remote_endpoint_keeps_its_lead_to_the_pole():
+    poles = [_pole(1, 10), _pole(2, 50)]
+    route = route_between_supports(
+        poles, {0: {1: 40}, 1: {0: 40}}, _dist_calc(),
+        QgsPointXY(10, 20), QgsPointXY(50, 1), poles[0].geometry, poles[1].geometry,
+    )
+
+    assert [(p.x(), p.y()) for p in route.asPolyline()] == [(10, 20), (10, 0), (50, 1)]
+
+
 def test_distant_named_support_anchor_is_distinguished_from_graph_cut():
     poles = [_pole(1, 10, name="P1"), _pole(2, 50, name="P2")]
     adjacency = {0: {1: 40.0}, 1: {0: 40.0}}

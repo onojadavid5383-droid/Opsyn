@@ -38,6 +38,7 @@ const BOUNDARY_INK = '#0B1520';
 export const WS_ASSET_LAYER = 'design-ws-assets';
 export const WS_CABLE_LAYER = 'design-ws-cables';
 export const WS_DUCT_LAYER = 'design-ws-ducts';            // chunk 5.2
+export const WORKING_SET_PICK_RADIUS = 6;
 
 function setData(map: MlMap, source: string, data: GeoJSON.FeatureCollection | GeoJSON.Feature) {
   (map.getSource(source) as GeoJSONSource | undefined)?.setData(data);
@@ -180,7 +181,7 @@ function WorkingSet({ designId, onPick, features, look }: {
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': ['case', ['==', ['get', 'lifecycle_status'], 'FAULTY'], FAULT_COLOR,
           ['match', ['get', 'cable_category'], ...CABLE_CATEGORIES.flatMap(category => [category, toolColor(category)]), '#5B6B7E']] as unknown as ExpressionSpecification, 'line-width': cableWidthExpr } }, before);
-      map.addLayer({ id: WS_ASSET_LAYER, type: 'symbol', source: 'design-ws', filter: ['==', ['get', 'kind'], 'asset'],
+      map.addLayer({ id: WS_ASSET_LAYER, type: 'symbol', source: 'design-ws', filter: kindFilter('asset', []),
         layout: {
           'icon-image': ['coalesce', ['get', 'equipment_icon'], assetIconExpr], 'icon-size': assetIconSizeExpr, 'icon-allow-overlap': true,
           'icon-ignore-placement': true, 'symbol-sort-key': assetSortExpr,
@@ -190,7 +191,7 @@ function WorkingSet({ designId, onPick, features, look }: {
         layout: { 'symbol-placement': 'line', 'text-field': '', 'text-font': LABEL_FONT, 'text-size': 11,
           'text-max-angle': 30, 'symbol-spacing': 250 },
         paint: { 'text-color': '#142536', 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.5 } }, before);
-      map.addLayer({ id: WS_ASSET_LABELS, type: 'symbol', source: 'design-ws', filter: ['==', ['get', 'kind'], 'asset'],
+      map.addLayer({ id: WS_ASSET_LABELS, type: 'symbol', source: 'design-ws', filter: kindFilter('asset', []),
         layout: { 'text-field': '', 'text-font': LABEL_FONT,
           'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10, 17, 12, 20, 14],
           'text-variable-anchor': ['top', 'bottom', 'left', 'right'], 'text-radial-offset': 1.3, 'text-padding': 3 },
@@ -225,26 +226,35 @@ function WorkingSet({ designId, onPick, features, look }: {
     const layers = [WS_ASSET_LAYER, WS_CABLE_LAYER, WS_DUCT_LAYER];
     const hit = (e: MapMouseEvent) => {
       const { x, y } = e.point;
-      return map.queryRenderedFeatures([[x - 6, y - 6], [x + 6, y + 6]], { layers });
+      const r = WORKING_SET_PICK_RADIUS;
+      return map.queryRenderedFeatures([[x - r, y - r], [x + r, y + r]], { layers });
     };
     const onClick = (e: MapMouseEvent) => {
       const features = hit(e);
       const f = features.find(ft => ft.layer.id === WS_ASSET_LAYER) ?? features.find(ft => ft.layer.id === WS_CABLE_LAYER)
         ?? features[0];
       if (!f) { onPick(null); return; }
+      if (e.type === 'contextmenu') e.preventDefault();
       const p = f.properties as Record<string, string | number | null>;
       const click: [number, number] = [e.lngLat.lng, e.lngLat.lat];
       if (p.kind === 'duct') {
-        onPick({ kind: 'duct', id: String(p.id), asset_code: String(p.asset_code), lifecycle_status: p.lifecycle_status as never,
+        onPick({ kind: 'duct', source: 'design', id: String(p.id), asset_code: String(p.asset_code), lifecycle_status: p.lifecycle_status as never,
           size_mm: p.size_mm == null ? null : Number(p.size_mm), subduct_count: Number(p.subduct_count ?? 1), cables: 0,
           length_m: p.length_m == null ? null : Number(p.length_m), lngLat: click });
         return;
       }
       onPick(p.kind === 'asset'
-        ? { kind: 'asset', id: String(p.id), asset_code: String(p.asset_code), asset_type: p.asset_type as never,
+        ? { kind: 'asset', source: 'design', id: String(p.id), asset_code: String(p.asset_code), asset_type: p.asset_type as never,
             name: String(p.name ?? ''), lifecycle_status: p.lifecycle_status as never,
             lngLat: f.geometry.type === 'Point' ? (f.geometry.coordinates as [number, number]) : click }
-        : { kind: 'cable', id: String(p.id), asset_code: String(p.asset_code), cable_category: p.cable_category as never,
+        : { kind: 'cable', source: 'design', id: String(p.id), asset_code: String(p.asset_code), cable_category: p.cable_category as never,
+            name: String(p.name ?? ''),
+            endpoints: {
+              start: { assetId: p.source_asset_id ? String(p.source_asset_id) : null, code: p.source_code ? String(p.source_code) : null,
+                lngLat: p.start_lng != null && p.start_lat != null ? [Number(p.start_lng), Number(p.start_lat)] : undefined },
+              end: { assetId: p.dest_asset_id ? String(p.dest_asset_id) : null, code: p.dest_code ? String(p.dest_code) : null,
+                lngLat: p.end_lng != null && p.end_lat != null ? [Number(p.end_lng), Number(p.end_lat)] : undefined },
+            },
             lifecycle_status: p.lifecycle_status as never,
             fiber_count: p.fiber_count == null ? null : Number(p.fiber_count),
             length_m: p.length_m == null ? null : Number(p.length_m),
@@ -252,8 +262,9 @@ function WorkingSet({ designId, onPick, features, look }: {
     };
     const onMove = (e: MapMouseEvent) => { map.getCanvas().style.cursor = hit(e).length ? 'pointer' : ''; };
     map.on('click', onClick);
+    map.on('contextmenu', onClick);
     map.on('mousemove', onMove);
-    return () => { map.off('click', onClick); map.off('mousemove', onMove); };
+    return () => { map.off('click', onClick); map.off('contextmenu', onClick); map.off('mousemove', onMove); };
   }, [map, ready, onPick]);
   return null;
 }

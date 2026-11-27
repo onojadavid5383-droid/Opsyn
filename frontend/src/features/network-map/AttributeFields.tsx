@@ -20,7 +20,7 @@ export function AttributeView({ specs, values }: { specs: NetFieldSpec[]; values
   const known = new Set(specs.map(f => f.key));
   const recorded = specs.filter(f => values[f.key] !== undefined && values[f.key] !== null && values[f.key] !== '');
   const missing = specs.length - recorded.length;
-  const extra = Object.entries(values).filter(([k]) => !known.has(k) && !isHiddenKey(k));
+  const extra = Object.entries(values).filter(([k]) => !known.has(k) && !isHiddenKey(k) && !k.startsWith('_cabinet_'));
   return (
     <>
       {recorded.length > 0 ? (

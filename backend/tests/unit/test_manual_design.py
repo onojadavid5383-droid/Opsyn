@@ -18,8 +18,9 @@ from app.modules.network.asset_types import CABLE_CATEGORIES
 
 def test_every_planned_operation_exists():
     planned = {"ADD_ASSET", "MOVE_ASSET", "DELETE_ASSET", "UPDATE_ATTRS", "DRAW_CABLE", "EDIT_CABLE_GEOM",
-               "SPLIT_CABLE", "EXTEND_CABLE", "CONNECT", "DISCONNECT"}
+               "SPLIT_CABLE", "SET_CABLE_END", "CONNECT", "DISCONNECT"}
     assert planned <= set(OPS) and set(OPS) <= set(OP_LABEL)
+    assert "EXTEND_CABLE" not in OPS
 
 
 def test_feeding_cables_are_real_categories():

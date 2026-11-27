@@ -8,8 +8,7 @@
 // measure) as a solid line through its points with a dot on each — the
 // cable in its own colour — and its last leg following the pointer; for
 // the other two-click tools a dashed link from the first pick; and a ring
-// on what a click would snap to. Right-click opens the edit menu — on a
-// cable, a card: its name, type and length, then Edit and Delete (CableCard).
+// on what a click would snap to.
 // Editing a cable's line (redraw tool) works like Google Earth Pro: its
 // nodes are loaded as handles — drag one to move it, drag or click the ◦
 // between two to add one (or click the map: a node on the nearest leg),
@@ -18,19 +17,16 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GeoJSONSource, MapGeoJSONFeature, MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl';
-import {
-  Cable, GitFork, Move, Plus, Radius, Scissors, Spline, Trash2, Waypoints, type LucideIcon,
-} from 'lucide-react';
+import { Plus, Radius, type LucideIcon } from 'lucide-react';
 import { designApi } from '../../../api/design.api';
 import { useMapInstance } from '../mapContext';
 import { ASSET_LAYER } from '../NetworkLayers';
 import { MapContextMenu, type MenuAction } from '../MapContextMenu';
-import { CableCard, type CableInfo } from './CableCard';
 import { SELECT_COLOR } from '../symbology';
-import { WS_ASSET_LAYER, WS_CABLE_LAYER, WS_DUCT_LAYER } from './DesignLayers';
+import { WORKING_SET_PICK_RADIUS, WS_ASSET_LAYER, WS_CABLE_LAYER, WS_DUCT_LAYER } from './DesignLayers';
 import { DUCT_LAYER } from '../NetworkLayers';
 import {
-  EDITING, INITIAL, nodeEditing, pathOf, pickRank, snapTargets, wantFor, type EditState, type EditTarget, type EditTool,
+  BOX_CABLE_END_TYPES, EDITING, nodeEditing, pathOf, pickRank, snapTargets, wantFor, type EditState, type EditTarget,
 } from './editMachine';
 import { useDesignFeatures } from './designQueries';
 import { toolColor } from '../toolColors';
@@ -57,7 +53,6 @@ export function EditLayer({ designId, editable }: { designId: string; editable: 
   const [cursor, setCursor] = useState<[number, number] | null>(null);
   const [hover, setHover] = useState<[number, number] | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; title: string; actions: MenuAction[] } | null>(null);
-  const [cableCard, setCableCard] = useState<{ x: number; y: number; cable: CableInfo; target: EditTarget } | null>(null);
   // a node being dragged: the line as it looks mid-drag (committed on release)
   const [drag, setDrag] = useState<[number, number][] | null>(null);
   const features = useDesignFeatures(designId);
@@ -68,7 +63,7 @@ export function EditLayer({ designId, editable }: { designId: string; editable: 
   // ── Preview source ───────────────────────────────────────
   useEffect(() => {
     map.addSource(SOURCE, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    // a two-click tool's link (move, connect, extend, duct…): dashed, it is not a line being drawn
+    // a two-click tool's link (move, connect, reconnect, duct…): dashed, it is not a line being drawn
     map.addLayer({ id: 'design-edit-link', type: 'line', source: SOURCE, filter: ['==', ['get', 'role'], 'link'],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': INK, 'line-width': 2.5, 'line-dasharray': [2, 1.5] } });
@@ -202,10 +197,10 @@ export function EditLayer({ designId, editable }: { designId: string; editable: 
   }, [map, editable, editing, send]);
 
   // ── Resolving a click ────────────────────────────────────
-  const near = useCallback((e: MapMouseEvent, layers: string[]) => {
+  const near = useCallback((e: MapMouseEvent, layers: string[], radius = HOVER_PX) => {
     const { x, y } = e.point;
     const present = layers.filter(l => map.getLayer(l));
-    return present.length ? map.queryRenderedFeatures([[x - HOVER_PX, y - HOVER_PX], [x + HOVER_PX, y + HOVER_PX]], { layers: present }) : [];
+    return present.length ? map.queryRenderedFeatures([[x - radius, y - radius], [x + radius, y + radius]], { layers: present }) : [];
   }, [map]);
 
   const resolve = useCallback(async (e: MapMouseEvent, s: EditState): Promise<EditTarget | null> => {
@@ -214,6 +209,10 @@ export function EditLayer({ designId, editable }: { designId: string; editable: 
     if (want.includes('asset')) {
       const rank = (f: MapGeoJSONFeature) => pickRank(s, String(f.properties.asset_type));
       const own = near(e, [WS_ASSET_LAYER]).sort((a, b) => rank(a) - rank(b));
+      if (s.tool === 'reconnect') {
+        const box = own.find(f => BOX_CABLE_END_TYPES.includes(String(f.properties.asset_type)));
+        return box ? assetFrom(box, false) : null;
+      }
       if (own[0]) return assetFrom(own[0], false);
       const live = near(e, [ASSET_LAYER]);
       // live structures: a cable's end, what feeds; a duct's end, the pole a box is mounted on (chunk 5.2)
@@ -302,71 +301,34 @@ export function EditLayer({ designId, editable }: { designId: string; editable: 
     };
   }, [map, active, editable, resolve, near, send, setNote]);
 
-  // ── Right-click: edit what is under the pointer ──────────
   useEffect(() => {
     if (!editable) return;
     const onMenu = (e: MapMouseEvent) => {
-      e.preventDefault();
       if (nodeEditing(editRef.current)) {
         const node = near(e, [NODE_LAYER])[0];
-        if (node) { send({ type: 'DELETE_NODE', index: Number(node.properties.index) }); return; }
+        if (node) {
+          e.preventDefault();
+          send({ type: 'DELETE_NODE', index: Number(node.properties.index) });
+          return;
+        }
       }
-      const tool = (t: EditTool, start?: EditTarget, subtype?: string | null) => () => send({ type: 'TOOL', tool: t, start, subtype });
-      const act = (id: string, label: string, icon: LucideIcon, run: () => void): MenuAction => ({ id, label, icon, run });
-      const rank = (f: MapGeoJSONFeature) => pickRank(INITIAL, String(f.properties.asset_type));
-      const asset = near(e, [WS_ASSET_LAYER]).sort((a, b) => rank(a) - rank(b)).find(f => f.properties.asset_type !== 'SPLITTER');
-      const cable = near(e, [WS_CABLE_LAYER])[0];
+      if (near(e, [WS_ASSET_LAYER, WS_CABLE_LAYER, WS_DUCT_LAYER], WORKING_SET_PICK_RADIUS).length) return;
+      e.preventDefault();
       const at: EditTarget = { kind: 'point', lng: e.lngLat.lng, lat: e.lngLat.lat };
-      if (asset) {
-        const a = assetFrom(asset, false);
-        setCableCard(null);
-        setMenu({ x: e.point.x, y: e.point.y, title: a.kind === 'asset' ? a.code : '', actions: [
-          act('move', 'Move', Move, tool('move', a)),
-          act('cable', 'Draw a cable from here', Cable, tool('cable', a, 'BOX_TO_BOX')),
-          act('drop', 'Draw a drop from here', Spline, tool('cable', a, 'DROP')),
-          act('connect', 'Feeds…', GitFork, tool('connect', a)),
-          act('delete', 'Delete', Trash2, () => { send({ type: 'TOOL', tool: 'delete' }); send({ type: 'CLICK', target: a }); }),
-        ] });
-      } else if (cable) {
-        const p = cable.properties as Record<string, string>;
-        const c: EditTarget = { kind: 'cable', id: String(p.id), code: String(p.asset_code), category: String(p.cable_category), lng: at.lng, lat: at.lat };
-        // A cable: what it is first, then Edit / Delete (CableCard)
-        setMenu(null);
-        setCableCard({ x: e.point.x, y: e.point.y, target: c, cable: {
-          code: String(p.asset_code), name: p.name ? String(p.name) : null, category: String(p.cable_category),
-          length_m: p.length_m == null || p.length_m === '' ? null : Number(p.length_m),
-        } });
-        return;
-      } else {
-        const add = (type: string, label: string) => act(`add-${type}`, `Add ${label} here`, Plus, async () => {
-          send({ type: 'TOOL', tool: 'add', subtype: type });
-          const t = await resolve(e, { ...editRef.current, tool: 'add', subtype: type, picks: [] });
-          if (t) send({ type: 'CLICK', target: t });
-        });
-        setCableCard(null);
-        setMenu({ x: e.point.x, y: e.point.y, title: 'Here', actions: [
-          add('FDT', 'an FDT'), add('FAT', 'a FAT'), add('CLOSURE', 'a closure'), add('POLE', 'a pole'),
-          act('measure', 'Measure from here', Radius, () => { send({ type: 'TOOL', tool: 'measure' }); send({ type: 'CLICK', target: at }); }),
-        ] });
-      }
+      const act = (id: string, label: string, icon: LucideIcon, run: () => void): MenuAction => ({ id, label, icon, run });
+      const add = (type: string, label: string) => act(`add-${type}`, `Add ${label} here`, Plus, async () => {
+        send({ type: 'TOOL', tool: 'add', subtype: type });
+        const target = await resolve(e, { ...editRef.current, tool: 'add', subtype: type, picks: [] });
+        if (target) send({ type: 'CLICK', target });
+      });
+      setMenu({ x: e.point.x, y: e.point.y, title: 'Here', actions: [
+        add('FDT', 'an FDT'), add('FAT', 'a FAT'), add('CLOSURE', 'a closure'), add('POLE', 'a pole'),
+        act('measure', 'Measure from here', Radius, () => { send({ type: 'TOOL', tool: 'measure' }); send({ type: 'CLICK', target: at }); }),
+      ] });
     };
     map.on('contextmenu', onMenu);
     return () => { map.off('contextmenu', onMenu); };
   }, [map, editable, near, send, resolve]);
 
-  if (cableCard) {
-    const c = cableCard.target;
-    const pick = (t: EditTool, subtype?: string | null) => () => { send({ type: 'TOOL', tool: t, subtype }); send({ type: 'CLICK', target: c }); };
-    return (
-      <CableCard cable={cableCard.cable} x={cableCard.x} y={cableCard.y} onClose={() => setCableCard(null)}
-        edits={[
-          { id: 'split', label: 'Split here', icon: Scissors, run: pick('split') },
-          { id: 'closure', label: 'Split here with a closure', icon: Scissors, run: pick('split', 'CLOSURE') },
-          { id: 'extend', label: 'Extend', icon: Waypoints, run: () => send({ type: 'TOOL', tool: 'extend', start: c }) },
-          { id: 'redraw', label: 'Edit the line (nodes)', icon: Spline, run: () => send({ type: 'TOOL', tool: 'redraw', start: c }) },
-        ]}
-        onDelete={pick('delete')} />
-    );
-  }
   return menu ? <MapContextMenu title={menu.title} x={menu.x} y={menu.y} actions={menu.actions} onClose={() => setMenu(null)} /> : null;
 }

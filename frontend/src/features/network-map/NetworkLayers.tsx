@@ -57,6 +57,9 @@ export interface PickedAsset {
 }
 export interface PickedCable {
   kind: 'cable';
+  source?: 'live' | 'design';
+  name?: string;
+  endpoints?: Record<'start' | 'end', { assetId: string | null; code: string | null; lngLat?: [number, number] }>;
   id: string;
   asset_code: string;
   cable_category: NetCableCategory;
@@ -68,6 +71,7 @@ export interface PickedCable {
 }
 export interface PickedDuct {
   kind: 'duct';
+  source?: 'live' | 'design';
   id: string;
   asset_code: string;
   lifecycle_status: NetLifecycleStatus;
@@ -115,7 +119,6 @@ interface Props {
   showCapacity?: boolean;
   /** From the catalogue; used for the capacity rings */
   thresholds?:   { warning: number; critical: number };
-  onContextMenu?: (picked: Picked, point: { x: number; y: number }) => void;
   hidden:     string[];
   selectedId: string | null;
   onPick:     (picked: Picked | null) => void;
@@ -128,7 +131,7 @@ const DEFAULT_THRESHOLDS = { warning: 70, critical: 90 };
 
 export function NetworkLayers({
   registry, hidden, selectedId, onPick, onTileError,
-  dimmed = false, showCapacity = false, thresholds = DEFAULT_THRESHOLDS, onContextMenu, interactive = true,
+  dimmed = false, showCapacity = false, thresholds = DEFAULT_THRESHOLDS, interactive = true,
 }: Props) {
   const { map } = useMapInstance();
   const [ready, setReady] = useState(false);
@@ -294,27 +297,21 @@ export function NetworkLayers({
       // Assets win over the cables passing under them, and cables over the ducts they run in
       const f = features.find(ft => ft.layer.id === ASSET_LAYER) ?? features.find(ft => ft.layer.id === CABLE_LAYER)
         ?? features[0];
+      if (f && e.type === 'contextmenu') e.preventDefault();
       onPick(f ? toPicked(f, [e.lngLat.lng, e.lngLat.lat]) : null);
     };
     const onMove = (e: MapMouseEvent) => {
       map.getCanvas().style.cursor = hit(e).length ? 'pointer' : '';
     };
-    // Right-click an asset: the page opens its trace menu
-    const onMenu = (e: MapMouseEvent) => {
-      const f = hit(e).find(ft => ft.layer.id === ASSET_LAYER);
-      if (!f || !onContextMenu) return;
-      e.preventDefault();
-      onContextMenu(toPicked(f, [e.lngLat.lng, e.lngLat.lat]), e.point);
-    };
     map.on('click', onClick);
-    map.on('contextmenu', onMenu);
+    map.on('contextmenu', onClick);
     map.on('mousemove', onMove);
     return () => {
       map.off('click', onClick);
-      map.off('contextmenu', onMenu);
+      map.off('contextmenu', onClick);
       map.off('mousemove', onMove);
     };
-  }, [map, ready, interactive, onPick, onContextMenu]);
+  }, [map, ready, interactive, onPick]);
 
   return null;
 }

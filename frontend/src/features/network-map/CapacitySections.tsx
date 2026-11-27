@@ -10,7 +10,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { format } from 'date-fns';
-import type { NetCapacityMeasureKey, NetClaim, NetClaimTarget } from '@shared';
+import type { NetCabinetInventory, NetCapacityMeasureKey, NetClaim, NetClaimTarget } from '@shared';
 import type { ApiError } from '../../api/client';
 import { useCapacity, useClaim, useObserve, useReleaseClaim } from './queries';
 import s from './NetworkMap.module.css';
@@ -18,6 +18,20 @@ import s from './NetworkMap.module.css';
 const MEASURE: Record<NetCapacityMeasureKey, string> = {
   design: 'Design', installed: 'Installed', reserved: 'Reserved', allocated: 'Allocated', observed: 'Observed in use',
 };
+
+export function CabinetInventoryMetrics({ inventory }: { inventory: NetCabinetInventory }) {
+  const values: [string, number | string | null][] = [
+    ['Design capacity', inventory.design_capacity], ['Installed ports', inventory.installed], ['Termination trays', inventory.termination_trays],
+    ['Physical adapters', inventory.adapters], ['Available', inventory.available], ['Occupied', inventory.occupied],
+    ['Reserved', inventory.reserved], ['Allocated', inventory.allocated], ['Faulty', inventory.faulty],
+    ['Uninstalled', inventory.uninstalled], ['Terminated fibres', inventory.terminated], ['Patched ports', inventory.patched],
+    ['Recorded utilisation', inventory.recorded_utilisation == null ? null : `${inventory.recorded_utilisation}%`],
+    ['Splice positions occupied', `${inventory.splice_occupied} / ${inventory.splice_capacity}`],
+  ];
+  return <dl className={s.cabinetMetrics} aria-label="Recorded cabinet inventory">
+    {values.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? '—'}</dd></div>)}
+  </dl>;
+}
 
 function message(err: unknown): string | null {
   if (!err) return null;
@@ -72,6 +86,7 @@ export function CapacityMeasuresSection({ kind, id }: { kind: 'asset' | 'cable';
           ))}
         </tbody>
       </table>
+      {q.data.cabinet_inventory && <CabinetInventoryMetrics inventory={q.data.cabinet_inventory} />}
       {open && (
         <form className={s.form} onSubmit={submit} aria-label="Record an observation" style={{ marginTop: 12 }}>
           <div className={s.formPair}>

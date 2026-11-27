@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type {
-  NetAsset, NetAssetSummary, NetCableSummary, NetConnectionInventory, NetConnectionPreview,
+  NetAsset, NetAssetSummary, NetAssetType, NetCableSummary, NetConnectionInventory, NetConnectionPreview,
   NetConnectionSelection, NetConnectionType, NetCoreAssignment, NetEndpointAssignment,
 } from '@shared';
 import { networkApi } from '../../api/network.api';
@@ -27,13 +27,19 @@ function message(error: unknown) {
   return e.detail || e.message || 'The connection could not be saved.';
 }
 
-function DeviceSearch({ asset, label, selected, onSelect }: {
+function DeviceSearch({ asset, label, selected, onSelect, cascade, outgoing }: {
   asset: NetAsset; label: string; selected: NetAssetSummary | null; onSelect: (value: NetAssetSummary | null) => void;
+  cascade: NetAssetType[]; outgoing: boolean;
 }) {
   const [query, setQuery] = useState('');
   const term = useSearchTerm(query);
   const results = useAssetSearch(selected ? '' : term, 'any');
-  const matches = (results.data ?? []).filter(device => device.id !== asset.id).slice(0, 8);
+  const stage = cascade.indexOf(asset.asset_type);
+  const adjacent = cascade[stage + (outgoing ? 1 : -1)];
+  const matches = (results.data ?? []).filter(device => device.id !== asset.id && (
+    stage === -1 || !cascade.includes(device.asset_type) || device.asset_type === adjacent ||
+    (asset.asset_type === 'CABINET' && device.asset_type === 'CABINET')
+  )).slice(0, 8);
   if (selected) return <SelectedRecord label={label} code={selected.asset_code} name={selected.name}
     onClear={() => { setQuery(''); onSelect(null); }} />;
   return <div className={s.formRow}>
@@ -273,9 +279,11 @@ function endpointLabel(inventory: NetConnectionInventory, end: NetEndpointAssign
   ].filter(Boolean).join(' · ') || 'Unassigned';
 }
 
-export function AddConnectionForm({ asset, types, onDone }: { asset: NetAsset; types: NetConnectionType[]; onDone: () => void }) {
+export function AddConnectionForm({ asset, types, cascade = [], onDone }: {
+  asset: NetAsset; types: NetConnectionType[]; cascade?: NetAssetType[]; onDone: () => void;
+}) {
   const id = useId();
-  const [outgoing, setOutgoing] = useState(false);
+  const [outgoing, setOutgoing] = useState(cascade[0] === asset.asset_type);
   const [peer, setPeer] = useState<NetAssetSummary | null>(null);
   const [cable, setCable] = useState<NetCableSummary | null>(null);
   const [type, setType] = useState<NetConnectionType>('FEED');
@@ -395,16 +403,19 @@ export function AddConnectionForm({ asset, types, onDone }: { asset: NetAsset; t
   return <form className={s.form} onSubmit={submit} aria-label="Add a connection">
     <fieldset className={s.radioRow} disabled={save.isPending}>
       <legend className={s.srOnly}>Direction</legend>
-      <label><input type="radio" name={id} checked={!outgoing} onChange={() => { setOutgoing(false); selectCable(null); }} /> {asset.asset_code} is fed by</label>
-      <label><input type="radio" name={id} checked={outgoing} onChange={() => { setOutgoing(true); selectCable(null); }} /> {asset.asset_code} feeds</label>
+      <label><input type="radio" name={id} checked={!outgoing} onChange={() => { setOutgoing(false); setPeer(null); selectCable(null); }} /> {asset.asset_code} is fed by</label>
+      <label><input type="radio" name={id} checked={outgoing} onChange={() => { setOutgoing(true); setPeer(null); selectCable(null); }} /> {asset.asset_code} feeds</label>
     </fieldset>
     <fieldset className={s.connectionFields} disabled={save.isPending}>
+      {cascade.includes(asset.asset_type) && <p className={s.hint}>{cascade.join(' → ')}</p>}
       <div className={s.connectionPair}>
         {outgoing
           ? <SelectedRecord label="From device" code={asset.asset_code} name={asset.name} />
-          : <DeviceSearch key="from" asset={asset} label="From device" selected={peer} onSelect={value => { setPeer(value); selectCable(null); }} />}
+          : <DeviceSearch key="from" asset={asset} label="From device" selected={peer} cascade={cascade} outgoing={false}
+              onSelect={value => { setPeer(value); selectCable(null); }} />}
         {outgoing
-          ? <DeviceSearch key="to" asset={asset} label="To device" selected={peer} onSelect={value => { setPeer(value); selectCable(null); }} />
+          ? <DeviceSearch key="to" asset={asset} label="To device" selected={peer} cascade={cascade} outgoing
+              onSelect={value => { setPeer(value); selectCable(null); }} />
           : <SelectedRecord label="To device" code={asset.asset_code} name={asset.name} />}
       </div>
       {selection && <CableSearch boxToBox={source?.asset_type === 'FDT' && dest?.asset_type === 'FAT'} selected={cable} onSelect={selectCable} />}

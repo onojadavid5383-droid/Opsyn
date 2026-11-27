@@ -33,7 +33,6 @@
 #   EDIT_CABLE_GEOM  redraw a cable's line (hand-drawn from then on)
 #   SPLIT_CABLE      cut a cable in two at a point, optionally placing a
 #                    device (e.g. a closure) at the cut
-#   EXTEND_CABLE     lengthen a cable from one end to an asset or point
 #   CONNECT / DISCONNECT   FEED/SPLIT/SPLICE/PATCH/DROP/UPLINK links
 #   REUSE_ASSET      use a live pole as it is (design_asset_refs REUSE)
 #   MODIFY_ASSET     propose changing a live asset's name, description,
@@ -85,7 +84,8 @@ FEEDING_CABLES = ("BOX_TO_BOX", "DISTRIBUTION", "CLOSURE_FDT", "FEEDER")
 OP_LABEL = {
     "ADD_ASSET": "Add", "MOVE_ASSET": "Move", "DELETE_ASSET": "Delete", "UPDATE_ATTRS": "Edit details",
     "DRAW_CABLE": "Draw cable", "EDIT_CABLE_GEOM": "Redraw cable", "SPLIT_CABLE": "Split cable",
-    "EXTEND_CABLE": "Extend cable", "CONNECT": "Connect", "DISCONNECT": "Disconnect", "DELETE_CABLE": "Delete cable",
+    "SET_CABLE_END": "Change cable end", "CONNECT": "Connect",
+    "DISCONNECT": "Disconnect", "DELETE_CABLE": "Delete cable",
     "REUSE_ASSET": "Reuse", "RELEASE_ASSET": "Withdraw", "MODIFY_ASSET": "Propose change",
     "RETIRE_ASSET": "Propose retirement",
     "ADD_DUCT": "Add duct", "EDIT_DUCT_GEOM": "Redraw duct", "DELETE_DUCT": "Delete duct",
@@ -206,7 +206,7 @@ async def _cable(db: AsyncSession, design: Design, cable_id: Any) -> Any:
     cid = _uuid(cable_id, "The cable")
     r = (await db.execute(text("""
         SELECT id, asset_code, cable_category, route_method, source_asset_id, dest_asset_id, fiber_count,
-               ST_AsGeoJSON(geom, 7) AS g
+               ST_AsGeoJSON(geom, 9) AS g, attributes, creation_method
         FROM net_cables WHERE id = :id AND design_id = :d AND tenant_id = :tid AND deleted_at IS NULL
     """), {"id": cid, "d": design.id, "tid": design.tenant_id})).first()
     if r is None:
@@ -574,39 +574,76 @@ async def _split_cable(db: AsyncSession, design: Design, tr: Tracker, p: dict[st
             "asset_id": str(new_asset) if new_asset else None}
 
 
-async def _extend_cable(db: AsyncSession, design: Design, tr: Tracker, p: dict[str, Any], actor: Any) -> dict[str, Any]:
+async def _set_cable_end(db: AsyncSession, design: Design, tr: Tracker, p: dict[str, Any], actor: Any) -> dict[str, Any]:
     c = await _cable(db, design, p.get("id"))
-    t_lng, t_lat, target = await _end(db, design, p.get("to"), "new end")
-    coords = json.loads(c.g)["coordinates"]
     end = p.get("end")
-    if end not in ("start", "end"):         # the end nearest the target
-        d0 = (coords[0][0] - t_lng) ** 2 + (coords[0][1] - t_lat) ** 2
-        d1 = (coords[-1][0] - t_lng) ** 2 + (coords[-1][1] - t_lat) ** 2
-        end = "start" if d0 < d1 else "end"
-    tip = coords[0] if end == "start" else coords[-1]
-    mode = p.get("route") or "road"
-    if mode in ("road", "pole"):
-        seg = await _road_line(db, design, (tip[0], tip[1]), (t_lng, t_lat), mode)
-    else:
-        seg = [tip, [t_lng, t_lat]]
-    merged = _dedupe(list(reversed(seg)) + coords[1:] if end == "start" else coords[:-1] + seg)
+    if c.cable_category != "BOX_TO_BOX" or end not in ("start", "end"):
+        raise _bad("Select the start or end of a box-to-box cable")
+    if "asset_id" not in p:
+        raise _bad("Give the new box, or explicitly disconnect the cable end")
+    at_start = end == "start"
+    old_id, other_id = (c.source_asset_id, c.dest_asset_id) if at_start else (c.dest_asset_id, c.source_asset_id)
+    if "expected_asset_id" in p and p["expected_asset_id"] != (str(old_id) if old_id else None):
+        raise _bad("This cable end has changed. Select the cable again.", status.HTTP_409_CONFLICT)
+    target = await _asset(db, design, p["asset_id"]) if p.get("asset_id") is not None else None
+    new_id = target.id if target else None
+    if target and target.asset_type not in ("FDT", "FAT", "CABINET", "CLOSURE", "ENCLOSURE"):
+        raise _bad("Select a box in this design")
+    if target and target.id == other_id:
+        raise _bad("The two cable ends must connect to different boxes")
+    if new_id == old_id:
+        raise _bad("This cable end is already connected to that box" if target else "This cable end is already disconnected")
+
+    geom = None
+    if target:
+        coords = json.loads(c.g)["coordinates"]
+        tip = [float(target.lng), float(target.lat)]
+        coords[0 if at_start else -1] = tip
+        if c.route_method == "ROAD_GRAPH":
+            attrs = c.attributes or {}
+            mode = "pole" if attrs.get("route_mode") == "pole" else "road"
+            coords = await routed_line(db, design, [tuple(coords[0]), *_via(attrs.get("route_via")), tuple(coords[-1])], mode)
+        geom = json.dumps({"type": "LineString", "coordinates": _dedupe(coords)})
+
+    # Auto designs also recorded ownership as an unbound FDT-to-FAT feed.
+    # Remove it when this was the FAT's only incoming box-to-box cable.
+    links = list((await db.execute(text("""
+        SELECT id FROM net_connections k
+        WHERE k.design_id = :d AND k.tenant_id = :t AND k.deleted_at IS NULL AND
+          (k.via_cable_id = :c OR
+           (:legacy AND k.via_cable_id IS NULL AND k.connection_type = 'FEED'
+            AND k.dest_asset_id = :dst AND
+              (k.source_asset_id = :src OR EXISTS (
+                  SELECT 1 FROM net_assets head JOIN net_assets box ON box.id = :dst
+                  WHERE head.id = k.source_asset_id AND head.asset_type = 'FDT' AND box.asset_type = 'FAT'
+                    AND head.design_id = :d AND box.design_id = :d
+                    AND head.asset_code = box.attributes->>'parent_fdt_code'
+              ))
+            AND NOT EXISTS (
+                SELECT 1 FROM net_cables other
+                WHERE other.design_id = :d AND other.tenant_id = :t AND other.id <> :c
+                  AND other.deleted_at IS NULL AND other.cable_category = 'BOX_TO_BOX'
+                  AND other.source_asset_id IS NOT NULL AND other.dest_asset_id = :dst
+            )))
+    """), {"d": design.id, "t": design.tenant_id, "c": c.id, "src": c.source_asset_id, "dst": c.dest_asset_id,
+           "legacy": bool(c.source_asset_id and c.dest_asset_id and c.creation_method in ("AUTO", "IMPORTED"))})).scalars())
+    await tr.touch("net_connections", links)
+    if links:
+        await db.execute(text("DELETE FROM net_connections WHERE id = ANY(:ids)"), {"ids": links})
     await tr.touch("net_cables", [c.id])
-    ref = "source_asset_id" if end == "start" else "dest_asset_id"
+    ref = "source_asset_id" if at_start else "dest_asset_id"
     await db.execute(text(f"""
-        UPDATE net_cables SET geom = ST_SetSRID(ST_GeomFromGeoJSON(:g), 4326), {ref} = :a, updated_at = now(),
-               route_method = CASE WHEN :road THEN route_method ELSE 'MANUAL_GEOMETRY' END,
-               attributes = CASE WHEN :road OR route_method <> 'ROAD_GRAPH' THEN attributes
-                                 ELSE attributes - 'route_mode' - 'route_via' || '{{"hand_drawn": "own_path"}}'::jsonb END
+        UPDATE net_cables SET {ref} = :asset,
+            geom = CASE WHEN CAST(:g AS text) IS NULL THEN geom ELSE ST_SetSRID(ST_GeomFromGeoJSON(:g), 4326) END,
+            updated_at = now()
         WHERE id = :id
-    """), {"g": json.dumps({"type": "LineString", "coordinates": merged}), "a": target.id if target else None,
-           "road": mode in ("road", "pole"), "id": c.id})
-    if target is not None and c.cable_category in FEEDING_CABLES:
-        other = c.dest_asset_id if end == "start" else c.source_asset_id
-        if other:
-            o = await _asset(db, design, other, live_ok=True)
-            src, dst = (target, o) if end == "start" else (o, target)
-            await _feed_link(db, design, tr, src, dst, c.id, actor)
-    return {"label": f"Extend {c.asset_code}"}
+    """), {"asset": new_id, "g": geom, "id": c.id})
+    if target and other_id:
+        other = await _asset(db, design, other_id, live_ok=True)
+        src, dst = (target, other) if at_start else (other, target)
+        await _feed_link(db, design, tr, src, dst, c.id, actor)
+    await cascade_rules.restamp(db, design, tr, [c.dest_asset_id, c.source_asset_id])
+    return {"label": f"{'Reconnect' if target else 'Disconnect'} {c.asset_code} {end}"}
 
 
 async def _connect(db: AsyncSession, design: Design, tr: Tracker, p: dict[str, Any], actor: Any) -> dict[str, Any]:
@@ -815,7 +852,8 @@ async def _release_asset(db: AsyncSession, design: Design, tr: Tracker, p: dict[
 OPS: dict[str, Callable[..., Any]] = {
     "ADD_ASSET": _add_asset, "MOVE_ASSET": _move_asset, "DELETE_ASSET": _delete_asset, "UPDATE_ATTRS": _update_attrs,
     "DRAW_CABLE": _draw_cable, "DELETE_CABLE": _delete_cable, "EDIT_CABLE_GEOM": _edit_cable_geom,
-    "SPLIT_CABLE": _split_cable, "EXTEND_CABLE": _extend_cable, "CONNECT": _connect, "DISCONNECT": _disconnect,
+    "SPLIT_CABLE": _split_cable, "SET_CABLE_END": _set_cable_end,
+    "CONNECT": _connect, "DISCONNECT": _disconnect,
     "REUSE_ASSET": _reuse_asset, "RELEASE_ASSET": _release_asset,
     "MODIFY_ASSET": _modify_asset, "RETIRE_ASSET": _retire_asset,
 }

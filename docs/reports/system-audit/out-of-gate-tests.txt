@@ -1,0 +1,15 @@
+/usr/local/lib/python3.12/unittest/mock.py:2298: StopAsyncIteration
+/app/tests/form_builder/test_submission_router.py:966: TypeError: export_submission() missing 1 required positional argument: 'request'
+/app/tests/form_builder/test_submission_router.py:979: TypeError: export_submission() missing 1 required positional argument: 'request'
+/app/tests/form_builder/test_submission_router.py:992: TypeError: export_submission() missing 1 required positional argument: 'request'
+=========================== short test summary info ============================
+FAILED tests/form_builder/test_submission_router.py::TestSaveDraft::test_creates_new_draft
+FAILED tests/form_builder/test_submission_router.py::TestSaveDraft::test_updates_existing_draft
+FAILED tests/form_builder/test_submission_router.py::TestSubmitForm::test_valid_submission_succeeds
+FAILED tests/form_builder/test_submission_router.py::TestSubmitForm::test_data_coercion_applied_on_success
+FAILED tests/form_builder/test_submission_router.py::TestApproveSubmission::test_approves_submitted
+FAILED tests/form_builder/test_submission_router.py::TestRejectSubmission::test_rejects_submitted
+FAILED tests/form_builder/test_submission_router.py::TestExportSubmission::test_returns_json_streaming_response
+FAILED tests/form_builder/test_submission_router.py::TestExportSubmission::test_missing_submission_raises_404
+FAILED tests/form_builder/test_submission_router.py::TestExportSubmission::test_export_content_is_valid_json
+9 failed, 250 passed in 8.04s

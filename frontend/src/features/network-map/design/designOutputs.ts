@@ -28,7 +28,6 @@ export const OUTPUT_GROUPS: OutputGroup[] = [
   { key: 'FDT', label: 'FDTs', kind: 'asset', types: ['FDT'], icon: 'FDT' },
   { key: 'FAT', label: 'FATs', kind: 'asset', types: ['FAT'], icon: 'FAT' },
   { key: 'CLOSURE', label: 'Closures', kind: 'asset', types: ['CLOSURE', 'ENCLOSURE'], icon: 'CLOSURE' },
-  { key: 'SPLITTER', label: 'Splitters', kind: 'asset', types: ['SPLITTER'], icon: 'SPLITTER' },
   { key: 'POLE', label: 'Poles', kind: 'asset', types: ['POLE'], icon: 'POLE' },
   { key: 'CHAMBER', label: 'Handholes and manholes', kind: 'asset', types: ['HANDHOLE', 'MANHOLE'], icon: 'HANDHOLE' },
   { key: 'OTHER_ASSET', label: 'Other devices', kind: 'asset', types: [], icon: 'CABINET' },
@@ -46,11 +45,12 @@ export const outputGroup = (key: string) => OUTPUT_GROUPS.find(g => g.key === ke
 
 type Props = Record<string, unknown> | null | undefined;
 
-/** The group a working-set feature belongs to */
-export function groupOf(p: Props): string {
+/** The group a visible working-set feature belongs to. Splitters are equipment inside the boxes. */
+export function groupOf(p: Props): string | null {
   const kind = p?.kind;
   if (kind === 'duct') return 'DUCT';
   const field = kind === 'asset' ? p?.asset_type : p?.cable_category;
+  if (kind === 'asset' && field === 'SPLITTER') return null;
   const hit = OUTPUT_GROUPS.find(g => g.kind === kind && g.types.includes(String(field)));
   return hit?.key ?? (kind === 'asset' ? 'OTHER_ASSET' : 'OTHER_CABLE');
 }
@@ -70,8 +70,10 @@ export const groupExpr = [
 /** The filter for one map layer: its kind, minus the hidden groups */
 export function kindFilter(kind: OutputKind, hidden: string[]): ExpressionSpecification {
   const own: unknown[] = ['==', ['get', 'kind'], kind];
-  if (!hidden.length) return own as ExpressionSpecification;
-  return ['all', own, ['match', groupExpr, hidden, false, true]] as unknown as ExpressionSpecification;
+  const filters = [own];
+  if (kind === 'asset') filters.push(['!=', ['get', 'asset_type'], 'SPLITTER']);
+  if (hidden.length) filters.push(['match', groupExpr, hidden, false, true]);
+  return (filters.length === 1 ? own : ['all', ...filters]) as ExpressionSpecification;
 }
 
 /** line-sort-key: higher = drawn on top. The first group in `order` gets the highest rank. */
@@ -101,7 +103,7 @@ export function countGroups(fc: GeoJSON.FeatureCollection | undefined): Record<s
   const out: Record<string, number> = {};
   for (const f of fc?.features ?? []) {
     const k = groupOf(f.properties);
-    out[k] = (out[k] ?? 0) + 1;
+    if (k !== null) out[k] = (out[k] ?? 0) + 1;
   }
   return out;
 }

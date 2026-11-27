@@ -50,7 +50,11 @@ async def workspace_items(db, caller, items, *, capture=None, review=None):
 async def workspace_receipt(db, item, receipt_id):
     row = (await db.execute(text('''SELECT r.id,r.instance_id,r.revision_id,r.status,r.issues,
         r.expected_media,r.created_at,d.submission_id,s.status AS review_status,
-        s.payload->'geometry' AS reported_position,ST_AsGeoJSON(a.geom)::json AS current_position
+        s.payload->'geometry' AS reported_position,ST_AsGeoJSON(a.geom)::json AS current_position,
+        (SELECT o.reported_values->>b.reference_field FROM fc_inbox.observations o
+            JOIN fc_inbox.intake_bindings b ON b.tenant_id=o.tenant_id AND b.work_item_id=:w
+            WHERE o.tenant_id=r.tenant_id AND o.receipt_id=r.id AND o.xml_sha256=r.original_xml_sha256
+            ORDER BY o.created_at DESC,o.id DESC LIMIT 1) AS reported_reference
         FROM fc_inbox.receipts r
         JOIN net_assets a ON a.tenant_id=r.tenant_id AND a.id=:target
         LEFT JOIN fc_inbox.dispatches d ON d.tenant_id=r.tenant_id AND d.receipt_id=r.id AND d.work_item_id=:w
@@ -68,7 +72,11 @@ async def workspace_receipt(db, item, receipt_id):
         WHERE r.tenant_id=:t AND r.id=:r AND o.xml_sha256=r.original_xml_sha256
           AND m.name=ANY(r.expected_media) AND m.content IS NOT NULL
         ORDER BY m.name,o.created_at DESC,o.id DESC'''), {'t': item['tenant_id'], 'r': receipt_id})).mappings().all()
-    return {**row, 'media': [dict(value) for value in media]}
+    detail = dict(row)
+    reported = detail.pop('reported_reference')
+    # Filled before the collector's App User was replaced (reissue.py): the reviewer sees which assignment it named.
+    detail['previous_assignment'] = reported if reported not in (None, str(item['id'])) else None
+    return {**detail, 'media': [dict(value) for value in media]}
 
 
 async def workspace_media(db, item, receipt_id, observation_id, name):

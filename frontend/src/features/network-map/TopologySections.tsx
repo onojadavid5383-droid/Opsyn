@@ -110,20 +110,15 @@ function ConnectionRow({ c, direction, onGoTo, onRemove, removing }: {
 
 export function ConnectionsSection({ assetId, onGoTo, direction, search }: {
   assetId: string; search: string;
-  onGoTo: (id: string, code: string) => void; direction?: NetTraceDirection;
+  onGoTo: (id: string, code: string) => void; direction: NetTraceDirection;
 }) {
   const { data, isLoading, isError } = useConnections(assetId);
   const remove = useDeleteConnection();
-  const groups = [
-    { direction: 'upstream', label: 'Upstream', links: data?.upstream ?? [] },
-    { direction: 'downstream', label: 'Downstream', links: data?.downstream ?? [] },
-  ].filter(group => !direction || group.direction === direction);
   const query = search.trim().toLowerCase();
-  const rows = groups.flatMap(group => group.links
+  const rows = (data?.[direction] ?? [])
     .filter(link => [link.peer.asset_code, link.peer.name, link.via_cable?.asset_code, CONNECTION_LABEL[link.connection_type]]
-      .some(value => value?.toLowerCase().includes(query)))
-    .map(link => ({ link, label: group.label })));
-  const heading = direction === 'upstream' ? 'Upstream connections' : direction === 'downstream' ? 'Downstream connections' : 'Connections';
+      .some(value => value?.toLowerCase().includes(query)));
+  const label = direction === 'upstream' ? 'Upstream' : 'Downstream';
 
   return (
     <div className={s.section}>
@@ -133,9 +128,9 @@ export function ConnectionsSection({ assetId, onGoTo, direction, search }: {
         <>
           {rows.length ? (
             <div className={s.inspTableScroll}>
-              <table className={s.inspTable} aria-label={heading}>
+              <table className={s.inspTable} aria-label={`${label} connections`}>
                 <thead><tr><th scope="col">Asset</th><th scope="col">Direction</th><th scope="col">Connection</th><th scope="col">Source</th><th scope="col">Actions</th></tr></thead>
-                <tbody>{rows.map(({ link, label }) => (
+                <tbody>{rows.map(link => (
                   <ConnectionRow key={link.id} c={link} direction={label} onGoTo={onGoTo}
                     onRemove={id => remove.mutate(id)} removing={remove.isPending} />
                 ))}</tbody>

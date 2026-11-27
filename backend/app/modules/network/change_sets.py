@@ -167,7 +167,8 @@ async def _target(db: AsyncSession, tid: Any, target: str, rid: Any) -> Any:
     tube_column = "fibres_per_tube" if target == "cable" else "NULL AS fibres_per_tube"
     r = (await db.execute(text(f"""
         SELECT id, asset_code, {typ} AS typ, {cap} AS capacity, lifecycle_status, updated_at,
-               {module_column}, {tube_column}, ST_AsGeoJSON(geom, 7) AS g FROM {table}
+               {module_column}, {tube_column}, attributes ? '_cabinet_configuration' AS configured_cabinet,
+               ST_AsGeoJSON(geom, 7) AS g FROM {table}
         WHERE id = :i AND tenant_id = :t AND design_id IS NULL AND deleted_at IS NULL
     """), {"i": _id(rid, "The record"), "t": tid})).first()
     if r is None:
@@ -201,6 +202,8 @@ def _check(target: str, row: Any, kind: str, p: dict[str, Any]) -> dict[str, Any
             raise _bad(f"{row.asset_code} is {row.lifecycle_status.lower()}: it can't become {to.lower()}")
         return {"to": to}
     if kind == "CAPACITY":
+        if getattr(row, "configured_cabinet", False):
+            raise _bad("This cabinet has a provisioned layout. Its capacity is tied to its termination and splice records.")
         v = p.get("capacity")
         if type(v) is not int or v < (0 if target == "asset" else 1):
             raise _bad("The capacity is a whole number" + (" of 0 or more" if target == "asset" else " of fibres, 1 or more"))
@@ -228,7 +231,7 @@ def _check(target: str, row: Any, kind: str, p: dict[str, Any]) -> dict[str, Any
                 out["fibres_per_tube"] = width
         return out
     if kind == "TYPE":
-        if row.cabinet_module_size is not None:
+        if row.cabinet_module_size is not None or getattr(row, "configured_cabinet", False):
             raise _bad("A configured cabinet cannot be reclassified. Retire it through maintenance instead.")
         new = str(p.get("type") or "").upper()
         known = ASSET_TYPES if target == "asset" else CABLE_CATEGORIES

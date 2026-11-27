@@ -14,6 +14,7 @@ from .central import CentralError
 from .connections import require_active_connection
 from .deployment_bridge import _actor, _snapshot_hash, _version
 from .intake_values import matches_assignment
+from .reissue import previous_references
 from .receipts import ReceiptError, prepare_receipt, source_id
 
 
@@ -158,7 +159,8 @@ async def capture_assigned(db, scope, caller_id, work_id, instance_id, runtime, 
         if asset is None or asset['deployment_id'] != item['deployment_id']:
             raise HTTPException(409, 'The assigned target moved from its collection package; reconcile before intake.')
         if not matches_assignment(prepared, actor_id=item['central_actor_id'], reference_field=reference_field,
-                                  work_item_id=str(item['id']), code_field=item['code_field'], asset_code=asset['asset_code']):
+                                  work_item_id=str(item['id']), code_field=item['code_field'], asset_code=asset['asset_code'],
+                                  previous_references=await previous_references(db, item)):
             raise HTTPException(403, 'Source evidence does not match this work-item reference, collector and box.')
         try:
             result = await inbox.capture(scope, artifact, snapshot)

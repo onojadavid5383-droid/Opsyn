@@ -14,6 +14,7 @@ from .connections import require_active_connection
 from .delivery import _asset, _package
 from .deployment_bridge import _actor
 from .intake import _artifact, _binding, _item, capture_assigned, require_intake_schema
+from .reissue import previous_references
 
 
 async def _access(db, scope, caller, work):
@@ -124,6 +125,7 @@ async def prepare_discovery(db, scope, caller, work, body, runtime):
     if checkpoint['version'] != body.checkpoint_version:
         raise HTTPException(409, 'Discovery checkpoint changed; refresh status before preparing.')
     artifact, reference, asset = await _context(db, item)
+    previous = await previous_references(db, item)
     existing = await db.scalar(text('''SELECT id FROM fc_inbox.discovery_pages WHERE tenant_id=:t
         AND work_item_id=:w AND checkpoint_version=:v'''),
         {'t': item['tenant_id'], 'w': item['id'], 'v': checkpoint['version']})
@@ -132,7 +134,8 @@ async def prepare_discovery(db, scope, caller, work, body, runtime):
             await _source_authority(adapter, item, artifact)
             discovered = None if existing is not None else await adapter.discover_page(artifact,
                 actor_id=item['central_actor_id'], work_id=item['id'], reference_field=reference,
-                code_field=item['code_field'], asset_code=asset['asset_code'], cursor=checkpoint['cursor'])
+                code_field=item['code_field'], asset_code=asset['asset_code'], cursor=checkpoint['cursor'],
+                previous_references=previous)
     except PublicationConflict:
         raise HTTPException(409, 'The collection form changed; reconcile discovery.') from None
     except CentralError:

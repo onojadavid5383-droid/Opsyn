@@ -1,0 +1,332 @@
+# Instructions
+
+- Following Playwright test failed.
+- Explain why, be concise, respect Playwright best practices.
+- Provide a snippet of code with the fix, if possible.
+
+# Test info
+
+- Name: connection-allocation.e2e.ts >> guides both ends of a cable allocation and shows the saved core after reload
+- Location: e2e\connection-allocation.e2e.ts:12:1
+
+# Error details
+
+```
+Test timeout of 30000ms exceeded.
+```
+
+# Page snapshot
+
+```yaml
+- generic [ref=f1e3]:
+  - link "Skip to content" [ref=f1e4] [cursor=pointer]:
+    - /url: "#main"
+  - complementary "Primary" [ref=f1e5]:
+    - link "OpSyn — Command Center" [ref=f1e6] [cursor=pointer]:
+      - /url: /dashboard
+      - img "Opsyn logo mark" [ref=f1e7]
+    - group [ref=f1e17]:
+      - generic "Toggle app navigation" [ref=f1e18] [cursor=pointer]
+    - generic "Network equipment tools" [ref=f1e21]:
+      - button "Splitters" [ref=f1e22] [cursor=pointer]
+      - button "Cables" [ref=f1e30] [cursor=pointer]
+      - button "Core and active equipment" [ref=f1e37] [cursor=pointer]
+      - button "Distribution equipment" [ref=f1e43] [cursor=pointer]
+      - button "Civil and support structures" [ref=f1e49] [cursor=pointer]
+      - button "Customer premises" [ref=f1e57] [cursor=pointer]
+  - banner [ref=f1e63]:
+    - navigation "Breadcrumb" [ref=f1e64]:
+      - list [ref=f1e65]:
+        - listitem [ref=f1e66]:
+          - generic [ref=f1e67]: Monitor
+        - listitem [ref=f1e68]:
+          - text: /
+          - generic [ref=f1e69]: Network map
+    - button "Search pages and commands (Ctrl K)" [ref=f1e70] [cursor=pointer]:
+      - generic [ref=f1e74]: Search
+      - generic [aria-hidden] [ref=f1e75]: Ctrl K
+    - 'button "Theme: Light" [ref=f1e76] [cursor=pointer]'
+    - button "Notifications, 1 unread" [ref=f1e83] [cursor=pointer]:
+      - generic [aria-hidden] [ref=f1e87]: "1"
+    - 'button "Account: e2e.engineer" [ref=f1e88] [cursor=pointer]':
+      - generic [aria-hidden] [ref=f1e89]: E2
+      - generic [aria-hidden] [ref=f1e90]:
+        - generic [ref=f1e91]: e2e.engineer
+        - generic [ref=f1e92]: Admin
+  - region "Network health" [ref=f1e93]:
+    - link "0 critical outages open" [ref=f1e94] [cursor=pointer]:
+      - /url: /outage?severity=critical
+      - generic [ref=f1e98]: "0"
+      - generic [ref=f1e99]: Critical
+    - link "0 high outages open" [ref=f1e100] [cursor=pointer]:
+      - /url: /outage?severity=high
+      - generic [ref=f1e104]: "0"
+      - generic [ref=f1e105]: High
+    - link "0 warning outages open" [ref=f1e106] [cursor=pointer]:
+      - /url: /outage?severity=warning
+      - generic [ref=f1e110]: "0"
+      - generic [ref=f1e111]: Warning
+    - link "0 low outages open" [ref=f1e112] [cursor=pointer]:
+      - /url: /outage?severity=low
+      - generic [ref=f1e116]: "0"
+      - generic [ref=f1e117]: Low
+    - link "0 SLA at risk" [ref=f1e119] [cursor=pointer]:
+      - /url: /outage?view=sla
+      - generic [ref=f1e123]: "0"
+      - generic [ref=f1e124]: SLA at risk
+    - link "2 On call" [ref=f1e126] [cursor=pointer]:
+      - /url: /shifts
+      - generic [ref=f1e131]: "2"
+      - generic [ref=f1e132]: On call
+    - generic [ref=f1e133]: Updated 03:33 PM
+  - main [ref=f1e136]:
+    - generic [ref=f1e137]:
+      - generic [ref=f1e138]:
+        - generic [ref=f1e140]:
+          - region "Network map" [ref=f1e141]
+          - group [ref=f1e142]:
+            - generic "Toggle attribution" [ref=f1e143] [cursor=pointer]
+            - generic [ref=f1e144]:
+              - text: ©
+              - link "OpenStreetMap" [ref=f1e145] [cursor=pointer]:
+                - /url: https://www.openstreetmap.org/copyright
+              - text: contributors
+        - generic [ref=f1e147]:
+          - generic [ref=f1e148]: Search by
+          - combobox "Search by" [ref=f1e149] [cursor=pointer]:
+            - option "Code or name" [selected]
+            - option "Code"
+            - option "Name"
+          - combobox "Find an asset" [ref=f1e151]: ODF-A-MWW84MTQ
+        - complementary "Asset details" [ref=f1e152]:
+          - generic [ref=f1e153]:
+            - generic [ref=f1e154]:
+              - generic [ref=f1e155]:
+                - term [ref=f1e156]: Code
+                - definition [ref=f1e157]:
+                  - heading "ODF-A-MWW84MTQ" [level=2] [ref=f1e158]
+              - generic [ref=f1e159]:
+                - term [ref=f1e160]: Type
+                - definition [ref=f1e161]: ODF
+              - generic [ref=f1e162]:
+                - term [ref=f1e163]: Status
+                - definition [ref=f1e164]:
+                  - generic [ref=f1e165]: In service
+              - generic [ref=f1e167]:
+                - term [ref=f1e168]: Capacity
+                - definition [ref=f1e169]: "4"
+            - button "Close details" [ref=f1e170] [cursor=pointer]
+          - tablist "Record sections" [ref=f1e174]:
+            - tab "Connection" [selected] [ref=f1e175] [cursor=pointer]
+            - tab "Fibre layout" [ref=f1e181] [cursor=pointer]
+            - tab "Capacity measures" [ref=f1e187] [cursor=pointer]
+            - tab "Maintenance" [ref=f1e191] [cursor=pointer]
+            - tab "Details" [ref=f1e194] [cursor=pointer]
+          - tabpanel "Connection" [ref=f1e201]:
+            - generic [ref=f1e202]:
+              - tablist "Connection views" [ref=f1e203]:
+                - tab "Overview" [selected] [ref=f1e204] [cursor=pointer]
+                - tab "Upstream" [ref=f1e205] [cursor=pointer]
+                - tab "Downstream" [ref=f1e206] [cursor=pointer]
+              - button "Search connections" [ref=f1e209] [cursor=pointer]
+            - tabpanel "Overview" [ref=f1e213]:
+              - form "Add a connection" [ref=f1e215]:
+                - group "Direction" [ref=f1e216]:
+                  - generic [ref=f1e218] [cursor=pointer]:
+                    - radio "ODF-A-MWW84MTQ is fed by" [disabled] [ref=f1e219]
+                    - text: ODF-A-MWW84MTQ is fed by
+                  - generic [ref=f1e220] [cursor=pointer]:
+                    - radio "ODF-A-MWW84MTQ feeds" [checked] [disabled] [ref=f1e221]
+                    - text: ODF-A-MWW84MTQ feeds
+                - group [ref=f1e222]:
+                  - generic [ref=f1e223]:
+                    - generic [ref=f1e224]:
+                      - generic [ref=f1e225]: From device
+                      - generic [ref=f1e226]: ODF-A-MWW84MTQ
+                    - generic [ref=f1e228]:
+                      - generic [ref=f1e229]: To device
+                      - generic [ref=f1e230]:
+                        - generic [ref=f1e231]: ODF-B-MWW84MTQ
+                        - button "Change to device" [disabled] [ref=f1e232] [cursor=pointer]: Change
+                  - generic [ref=f1e233]:
+                    - generic [ref=f1e234]: Cable
+                    - generic [ref=f1e235]:
+                      - generic [ref=f1e236]: CBL-MWW84MTQ
+                      - button "Change cable" [disabled] [ref=f1e237] [cursor=pointer]: Change
+                  - generic [ref=f1e238]:
+                    - text: Link
+                    - combobox "Link" [disabled] [ref=f1e239]:
+                      - option "Feed" [disabled] [selected]
+                      - option "Splitter output" [disabled]
+                      - option "Splice" [disabled]
+                      - option "Patch" [disabled]
+                      - option "Drop" [disabled]
+                      - option "Uplink" [disabled]
+                  - paragraph [ref=f1e240]: This cable has no recorded endpoints. Confirm both devices match the stored route.
+                  - paragraph [ref=f1e241]: 4 cores · 0 in use · 0 reserved · 4 available
+                  - generic [ref=f1e242]:
+                    - text: Buffer
+                    - combobox "Buffer" [disabled] [ref=f1e243]:
+                      - option "Buffer 1 · Blue" [disabled] [selected]
+                  - generic [ref=f1e244]: 4 of 4 cores available in this buffer
+                  - group "Cores · 1 selected" [ref=f1e246]:
+                    - generic [ref=f1e248]:
+                      - checkbox "Core 1 · Blue" [checked] [disabled] [ref=f1e249]
+                      - text: Core 1 · Blue
+                    - generic [ref=f1e251]:
+                      - checkbox "Core 2 · Orange" [disabled] [ref=f1e252]
+                      - text: Core 2 · Orange
+                    - generic [ref=f1e254]:
+                      - checkbox "Core 3 · Green" [disabled] [ref=f1e255]
+                      - text: Core 3 · Green
+                    - generic [ref=f1e257]:
+                      - checkbox "Core 4 · Brown" [disabled] [ref=f1e258]
+                      - text: Core 4 · Brown
+                  - button "Review endpoint assignments" [disabled] [ref=f1e261]
+                  - paragraph [ref=f1e262]: ODF-A-MWW84MTQ → CBL-MWW84MTQ → ODF-B-MWW84MTQ
+                  - table "Selected tray positions and ports" [ref=f1e264]:
+                    - rowgroup [ref=f1e265]:
+                      - row [ref=f1e266]:
+                        - columnheader "Fibre" [ref=f1e267]
+                        - columnheader "ODF-A-MWW84MTQ" [ref=f1e268]
+                        - columnheader "ODF-B-MWW84MTQ" [ref=f1e269]
+                    - rowgroup [ref=f1e270]:
+                      - row [ref=f1e271]:
+                        - rowheader "1" [ref=f1e272]
+                        - cell "Port 1" [ref=f1e273]
+                        - cell "Port 1" [ref=f1e274]
+                  - group "Fibre 1 · Blue" [ref=f1e275]:
+                    - generic [ref=f1e277]:
+                      - group "ODF-A-MWW84MTQ" [ref=f1e278]:
+                        - generic [ref=f1e280]:
+                          - text: Termination
+                          - combobox "Termination" [disabled] [ref=f1e281]:
+                            - option "Device port" [disabled] [selected]
+                            - option "Splice to another cable" [disabled]
+                        - generic [ref=f1e282]:
+                          - text: Port
+                          - combobox "Port" [disabled] [ref=f1e283]:
+                            - option "Choose port" [disabled]
+                            - option "1" [disabled] [selected]
+                            - option "2" [disabled]
+                            - option "3" [disabled]
+                            - option "4" [disabled]
+                        - generic [ref=f1e284]:
+                          - text: Patch cord port
+                          - combobox "Patch cord port" [disabled] [ref=f1e285]:
+                            - option "No patch cord" [disabled] [selected]
+                            - option "2" [disabled]
+                            - option "3" [disabled]
+                            - option "4" [disabled]
+                      - group "ODF-B-MWW84MTQ" [ref=f1e286]:
+                        - generic [ref=f1e288]:
+                          - text: Termination
+                          - combobox "Termination" [disabled] [ref=f1e289]:
+                            - option "Device port" [disabled] [selected]
+                            - option "Splice to another cable" [disabled]
+                        - generic [ref=f1e290]:
+                          - text: Port
+                          - combobox "Port" [disabled] [ref=f1e291]:
+                            - option "Choose port" [disabled]
+                            - option "1" [disabled] [selected]
+                            - option "2" [disabled]
+                            - option "3" [disabled]
+                            - option "4" [disabled]
+                        - generic [ref=f1e292]:
+                          - text: Patch cord port
+                          - combobox "Patch cord port" [disabled] [ref=f1e293]:
+                            - option "No patch cord" [disabled] [selected]
+                            - option "2" [disabled]
+                            - option "3" [disabled]
+                            - option "4" [disabled]
+                  - generic [ref=f1e294]:
+                    - checkbox "I verified both physical ends and their tray, port and patch assignments." [checked] [disabled] [ref=f1e295]
+                    - text: I verified both physical ends and their tray, port and patch assignments.
+                - generic [ref=f1e296]:
+                  - button "Cancel" [disabled] [ref=f1e297]
+                  - button "Adding…" [disabled] [ref=f1e298] [cursor=pointer]
+              - region [ref=f1e299]:
+                - generic [ref=f1e300]:
+                  - heading "Port and fibre mapping" [level=3] [ref=f1e301]
+                  - generic [ref=f1e302]:
+                    - generic [ref=f1e303]:
+                      - text: Search ports
+                      - searchbox "Search ports" [ref=f1e304]
+                    - group "Port status" [ref=f1e305]:
+                      - button "All (4)" [pressed] [ref=f1e306] [cursor=pointer]
+                      - button "Occupied" [ref=f1e307] [cursor=pointer]
+                      - button "Available" [ref=f1e308] [cursor=pointer]
+                      - button "Reserved" [ref=f1e309] [cursor=pointer]
+                      - button "Faulty" [ref=f1e310] [cursor=pointer]
+                - table "Ports" [ref=f1e312]:
+                  - rowgroup [ref=f1e313]:
+                    - row [ref=f1e314]:
+                      - columnheader "Port" [ref=f1e315]
+                      - columnheader "Fibre and core colour" [ref=f1e316]
+                      - columnheader "Status" [ref=f1e317]
+                      - columnheader "Actions" [ref=f1e318]
+                  - rowgroup "Port 1" [ref=f1e319]:
+                    - row [ref=f1e320]:
+                      - rowheader "1" [ref=f1e321]
+                      - cell "No fibre" [ref=f1e322]
+                      - cell "Available" [ref=f1e323]
+                      - cell [ref=f1e325]:
+                        - button "Trace" [ref=f1e326] [cursor=pointer]
+                        - button "Connect" [ref=f1e331] [cursor=pointer]
+                        - button "Reservation of 1" [ref=f1e332] [cursor=pointer]: Free
+                    - row [ref=f1e333]:
+                      - cell [ref=f1e334]:
+                        - button "Record patch cord" [ref=f1e335] [cursor=pointer]
+                  - rowgroup "Port 2" [ref=f1e336]:
+                    - row [ref=f1e337]:
+                      - rowheader "2" [ref=f1e338]
+                      - cell "No fibre" [ref=f1e339]
+                      - cell "Available" [ref=f1e340]
+                      - cell [ref=f1e342]:
+                        - button "Trace" [ref=f1e343] [cursor=pointer]
+                        - button "Connect" [ref=f1e348] [cursor=pointer]
+                        - button "Reservation of 2" [ref=f1e349] [cursor=pointer]: Free
+                    - row [ref=f1e350]:
+                      - cell [ref=f1e351]:
+                        - button "Record patch cord" [ref=f1e352] [cursor=pointer]
+                  - rowgroup "Port 3" [ref=f1e353]:
+                    - row [ref=f1e354]:
+                      - rowheader "3" [ref=f1e355]
+                      - cell "No fibre" [ref=f1e356]
+                      - cell "Available" [ref=f1e357]
+                      - cell [ref=f1e359]:
+                        - button "Trace" [ref=f1e360] [cursor=pointer]
+                        - button "Connect" [ref=f1e365] [cursor=pointer]
+                        - button "Reservation of 3" [ref=f1e366] [cursor=pointer]: Free
+                    - row [ref=f1e367]:
+                      - cell [ref=f1e368]:
+                        - button "Record patch cord" [ref=f1e369] [cursor=pointer]
+                  - rowgroup "Port 4" [ref=f1e370]:
+                    - row [ref=f1e371]:
+                      - rowheader "4" [ref=f1e372]
+                      - cell "No fibre" [ref=f1e373]
+                      - cell "Available" [ref=f1e374]
+                      - cell [ref=f1e376]:
+                        - button "Trace" [ref=f1e377] [cursor=pointer]
+                        - button "Connect" [ref=f1e382] [cursor=pointer]
+                        - button "Reservation of 4" [ref=f1e383] [cursor=pointer]: Free
+                    - row [ref=f1e384]:
+                      - cell [ref=f1e385]:
+                        - button "Record patch cord" [ref=f1e386] [cursor=pointer]
+              - paragraph [ref=f1e388]: No connections recorded.
+      - navigation "Map tools" [ref=f1e389]:
+        - generic [ref=f1e390]:
+          - button "Zoom in" [ref=f1e391] [cursor=pointer]
+          - button "Zoom out" [ref=f1e393] [cursor=pointer]
+        - generic [ref=f1e396]:
+          - button "Fit the whole network" [ref=f1e397] [cursor=pointer]
+          - button "Go to my location" [ref=f1e405] [cursor=pointer]
+          - button "Show capacity rings" [ref=f1e409] [cursor=pointer]
+        - generic [ref=f1e414]:
+          - button "Basemap" [ref=f1e415] [cursor=pointer]
+          - button "Full screen" [ref=f1e418] [cursor=pointer]
+      - generic "Map status" [ref=f1e424]:
+        - generic [ref=f1e425]: Point at the map for coordinates
+        - generic [ref=f1e426]: Zoom 17.0
+        - generic "Scale bar 50 m" [ref=f1e427]: 50 m
+```

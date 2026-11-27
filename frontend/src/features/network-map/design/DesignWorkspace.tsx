@@ -104,8 +104,7 @@ export function DesignOverlays({ design, onFit }: OverlayProps) {
     else if ((panel === 'auto' && canGenerate) || panel === 'boq' || panel === 'deployment') setDrawer(panel);
   }, [design.id, panel, canGenerate, setDrawer, setManual]);
 
-  // The manual tools' operations run here (always mounted in design mode, so
-  // the right-click menu works with the palette closed too)
+  // Popup actions and the tool palette share the same operation runner.
   const operate = useOperate(design.id);
   const { mutate: runOp } = operate;
   useEffect(() => {

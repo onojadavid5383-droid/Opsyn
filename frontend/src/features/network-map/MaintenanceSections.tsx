@@ -113,17 +113,20 @@ interface Props {
   types: { code: string; label: string }[];
   capacityLabel: string;
   cabinet?: boolean;
+  provisionedCabinet?: boolean;
   point?: { lng: number; lat: number };
 }
 
-function ProposeForm({ target, id, status, types, capacityLabel, cabinet, point, onDone }: Props & { onDone: () => void }) {
+function ProposeForm({ target, id, status, types, capacityLabel, cabinet, provisionedCabinet, point, onDone }: Props & { onDone: () => void }) {
   const drafts = useChangeSets({ status: 'DRAFT' });
   const propose = useProposeChange();
   const kinds: { kind: NetChangeKind; label: string; to?: string }[] = [
     ...(status === 'ACTIVE' ? [{ kind: 'STATUS' as const, label: 'Faulty (a fault)', to: 'FAULTY' }] : []),
     ...(status === 'FAULTY' ? [{ kind: 'STATUS' as const, label: 'Repaired (back in service)', to: 'ACTIVE' }] : []),
-    { kind: 'CAPACITY', label: cabinet ? 'Configure cabinet modules' : `New ${capacityLabel.toLowerCase()}` },
-    { kind: 'TYPE', label: target === 'asset' ? 'Replace with another type' : 'Replace with another category' },
+    ...(!provisionedCabinet ? [
+      { kind: 'CAPACITY' as const, label: cabinet ? 'Configure cabinet modules' : `New ${capacityLabel.toLowerCase()}` },
+      { kind: 'TYPE' as const, label: target === 'asset' ? 'Replace with another type' : 'Replace with another category' },
+    ] : []),
     ...(target === 'asset' ? [{ kind: 'MOVE' as const, label: 'Move' }] : []),
     { kind: 'RETIRE', label: 'Retire (out of service)' },
   ];

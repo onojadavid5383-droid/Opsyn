@@ -14,6 +14,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from app.modules.network import fibre_paths, topology_service
 from app.modules.network.asset_types import CONNECTION_TYPES
+from app.modules.network.cascade import validate_cascade
 from app.modules.network.lifecycle import LIVE_STATES
 from app.modules.network.schemas import ConnectionCreate
 from app.modules.network.topology import fibre_identity, sync_cable_connection
@@ -85,7 +86,9 @@ async def _assets(db, tid, body, *, lock=False):
         if asset.lifecycle_status not in LIVE_STATES:
             conflict(f"{asset.asset_code} is not in service")
         assets[asset_id] = asset
-    return assets[body.source_asset_id], assets[body.dest_asset_id]
+    source, dest = assets[body.source_asset_id], assets[body.dest_asset_id]
+    validate_cascade(source.asset_type, dest.asset_type)
+    return source, dest
 
 
 async def _cable(db, tid, cable_id, *, lock=False):

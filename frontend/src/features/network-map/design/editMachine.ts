@@ -24,7 +24,6 @@
 //            point back or puts it again, here and in redraw / measure
 //   connect  click the feeding device, then the fed one  → CONNECT
 //   split    click a cable where to cut                  → SPLIT_CABLE
-//   extend   click a cable, then its new end             → EXTEND_CABLE
 //   redraw   click a cable, click its new points, Finish → EDIT_CABLE_GEOM
 //   duct     click the start structure, then the end     → ADD_DUCT        (chunk 5.2: chamber, handhole, cabinet, pole…)
 //   mount    click a box of the design, then its pole    → MOUNT
@@ -34,14 +33,14 @@
 
 import type { DesignCableEnd, DesignOperationBody, DesignSnapKind, NetAssetType, NetCableCategory } from '@shared';
 
-export type EditTool = 'select' | 'pan' | 'measure' | 'add' | 'move' | 'delete' | 'cable' | 'connect' | 'split' | 'extend' | 'redraw'
-  | 'duct' | 'mount' | 'ducts';
+export type EditTool = 'select' | 'pan' | 'measure' | 'add' | 'move' | 'delete' | 'cable' | 'connect' | 'split' | 'redraw'
+  | 'duct' | 'mount' | 'ducts' | 'reconnect';
 /** How a cable runs: along the roads, hung pole to pole (the auto design's aerial hop), or the user's own path */
 export type RouteMode = 'road' | 'pole' | 'straight';
 
 export type EditTarget =
   | { kind: 'asset'; id: string; code: string; assetType: string; lng: number; lat: number; live?: boolean }
-  | { kind: 'cable'; id: string; code: string; category: string; lng: number; lat: number }
+  | { kind: 'cable'; id: string; code: string; category: string; lng: number; lat: number; expectedAssetId?: string | null }
   | { kind: 'duct'; id: string; code: string; lng: number; lat: number; live?: boolean }
   | { kind: 'point'; lng: number; lat: number; snappedTo?: string };
 
@@ -186,7 +185,7 @@ export function reduce(s: EditState, e: EditEvent): Step {
       const subtype = e.subtype ?? (e.tool === 'cable' ? 'BOX_TO_BOX' : e.tool === 'add' ? 'FAT' : null);
       const chosen = s.choice ?? 'road';
       const route: RouteMode = e.tool === 'cable' && subtype === 'DROP' ? 'straight'
-        : e.tool === 'cable' || e.tool === 'extend' ? chosen : chosen === 'pole' ? 'road' : chosen;
+        : e.tool === 'cable' ? chosen : chosen === 'pole' ? 'road' : chosen;
       const start = e.start && e.tool === 'cable' ? cableStart(e.start) : e.start;
       return { state: { tool: e.tool, subtype, route, choice: s.choice, picks: start ? [start] : [], points: [], redo: [], pins: {}, ...(e.preset ? { preset: e.preset } : {}) } };
     }
@@ -203,7 +202,7 @@ export function reduce(s: EditState, e: EditEvent): Step {
       return reduce(s, { type: 'SET_POINTS', points: s.points.filter((_, i) => i !== e.index) });
     }
     case 'DONE':
-      return { state: clear(s) };
+      return { state: s.tool === 'reconnect' ? { ...clear(s), tool: 'select', subtype: null } : clear(s) };
     case 'UNDO_POINT': {
       if (nodeEditing(s)) {
         const before = s.past?.[s.past.length - 1];
@@ -229,6 +228,7 @@ export function reduce(s: EditState, e: EditEvent): Step {
       return { state: { ...s, points: [...s.points, back], redo: s.redo.slice(0, -1) } };
     }
     case 'CANCEL':
+      if (s.tool === 'reconnect') return { state: { ...clear(s), tool: 'select', subtype: null } };
       return { state: s.picks.length || s.points.length ? clear(s) : INITIAL };
     case 'FINISH':
       if (s.tool === 'cable' && s.picks[0]) {
@@ -302,16 +302,16 @@ function click(s: EditState, t: EditTarget): Step {
       if (first.kind === 'asset' && first.id === t.id) return { state: s, error: 'Pick a different device to feed' };
       if (t.live) return { state: s, error: 'The fed device must belong to this design' };
       return { state: s, op: { op: 'CONNECT', source_id: first.kind === 'asset' ? first.id : '', dest_id: t.id, connection_type: 'FEED' } };
+    case 'reconnect':
+      if (first?.kind !== 'cable' || (s.subtype !== 'start' && s.subtype !== 'end')) return { state: s };
+      if (t.kind !== 'asset' || t.live || !BOX_CABLE_END_TYPES.includes(t.assetType)) {
+        return { state: s, error: 'Click a box in this design.' };
+      }
+      return { state: s, op: { op: 'SET_CABLE_END', id: first.id, end: s.subtype,
+        asset_id: t.id, expected_asset_id: first.expectedAssetId } };
     case 'split':
       if (t.kind !== 'cable') return { state: s, error: 'Click a cable where it should be cut' };
       return { state: s, op: { op: 'SPLIT_CABLE', id: t.id, lng: t.lng, lat: t.lat, ...(s.subtype ? { insert_asset_type: s.subtype } : {}) } };
-    case 'extend':
-      if (!first) {
-        if (t.kind !== 'cable') return { state: s, error: 'Click the cable to extend' };
-        return { state: { ...s, picks: [t] } };
-      }
-      if (t.kind === 'cable') return { state: s, error: 'End on a device or an empty spot' };
-      return { state: s, op: { op: 'EXTEND_CABLE', id: first.kind === 'cable' ? first.id : '', to: cableEnd(t), route: s.route } };
     case 'redraw':
       if (!first) {
         if (t.kind !== 'cable') return { state: s, error: 'Click the cable to redraw' };
@@ -370,8 +370,8 @@ export function hint(s: EditState): string {
         : `Click the next point (a spot, a pole, a device). Double-click the device it ends on to connect.${how}`;
     }
     case 'connect': return first ? `Click the device ${first.kind === 'asset' ? first.code : ''} feeds.` : 'Click the device that feeds.';
+    case 'reconnect': return `Click the box to connect to the ${s.subtype} of ${first?.kind === 'cable' ? first.code : 'the cable'}. Esc cancels.`;
     case 'split': return s.subtype ? `Click a cable to cut it and place a ${s.subtype.toLowerCase()} there.` : 'Click a cable where to cut it.';
-    case 'extend': return first ? 'Click the new end: a device or a spot.' : 'Click the cable to extend.';
     case 'redraw':
       return !first ? 'Click the cable to edit.'
         : s.points.length < 2 ? 'Loading the line…'
@@ -405,7 +405,7 @@ export function pathLength(points: [number, number][]): number {
 }
 
 export const SHORTCUTS: Record<string, EditTool> = {
-  v: 'select', h: 'pan', r: 'measure', a: 'add', m: 'move', d: 'delete', c: 'cable', k: 'connect', x: 'split', e: 'extend', g: 'redraw',
+  v: 'select', h: 'pan', r: 'measure', a: 'add', m: 'move', d: 'delete', c: 'cable', k: 'connect', x: 'split', g: 'redraw',
 };
 
 // ── What a click means (EditLayer) ───────────────────────────
@@ -418,9 +418,9 @@ export function wantFor(s: EditState): Want[] {
   switch (s.tool) {
     case 'delete': return ['asset', 'cable'];
     case 'split': return ['cable'];
-    case 'extend': case 'redraw': return first ? ['point'] : ['cable'];
+    case 'redraw': return first ? ['point'] : ['cable'];
     case 'move': return first ? ['point'] : ['asset'];
-    case 'connect': return ['asset'];
+    case 'connect': case 'reconnect': return ['asset'];
     case 'duct': case 'mount': return ['asset'];
     case 'ducts': return first ? ['duct'] : ['cable'];
     case 'measure': return ['point'];
@@ -430,6 +430,7 @@ export function wantFor(s: EditState): Want[] {
 
 /** Structures a box is fixed to or sits beside: an engine design puts every box within a few metres of one */
 const STRUCTURES: readonly string[] = ['POLE', 'HANDHOLE', 'MANHOLE'];
+export const BOX_CABLE_END_TYPES: readonly string[] = ['FDT', 'FAT', 'CABINET', 'CLOSURE', 'ENCLOSURE'];
 
 /**
  * Which of the design's devices under the pointer a click means (lowest first).
@@ -453,7 +454,6 @@ export function snapTargets(s: EditState): DesignSnapKind[] | null {
     case 'cable':
       return s.subtype === 'DROP' ? ['asset', 'homepass', 'pole_input', 'road']
         : ['asset', 'live_asset', 'pickup', 'pole_input', 'vertex', 'road'];
-    case 'extend': return ['asset', 'live_asset', 'homepass', 'pickup', 'road'];
     default: return null;                 // measure, redraw: the click itself
   }
 }

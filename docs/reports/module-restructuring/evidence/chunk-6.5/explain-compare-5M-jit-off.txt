@@ -1,0 +1,9 @@
+jit settings: ('on', '100000', '500000')
+z16 (3.41,6.55) inline (6.5)       ms=[30.549, 31.522, 47.895] gist_assets=True gist_cables=True seq_assets=False
+z16 (3.41,6.55) cte join (before)  ms=[32.53, 34.119, 39.279] gist_assets=True gist_cables=True seq_assets=False
+z16 (3.27,6.63) inline (6.5)       ms=[43.874, 49.799, 65.716] gist_assets=True gist_cables=True seq_assets=False
+z16 (3.27,6.63) cte join (before)  ms=[40.329, 41.354, 46.567] gist_assets=True gist_cables=True seq_assets=False
+z14 (3.41,6.55) inline (6.5)       ms=[287.537, 440.19, 764.285] gist_assets=True gist_cables=True seq_assets=False
+z14 (3.41,6.55) cte join (before)  ms=[233.211, 357.471, 492.674] gist_assets=True gist_cables=True seq_assets=False
+z13 (3.41,6.55) inline (6.5)       ms=[2913.03, 6691.475, 8561.756] gist_assets=True gist_cables=True seq_assets=False
+z13 (3.41,6.55) cte join (before)  ms=[2394.782, 2506.42, 2659.152] gist_assets=True gist_cables=True seq_assets=False

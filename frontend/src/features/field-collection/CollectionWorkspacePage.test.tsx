@@ -52,6 +52,18 @@ describe('assigned collection workspace', () => {
     expect(screen.queryByRole('button', { name: 'Confirm review' })).not.toBeInTheDocument();
     expect(screen.queryByText('Review field position')).not.toBeInTheDocument();
     expect(api.review).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Filled under a previous assignment/)).not.toBeInTheDocument();
+  });
+
+  it('tells the reviewer when evidence named the assignment this one replaced', async () => {
+    const user = userEvent.setup();
+    api.receipt.mockImplementation(async () => ({ ...structuredClone(receipt), expected_media: [], media: [],
+      current_position: null, reported_position: null, previous_assignment: 'work-before-reissue' }));
+    mount();
+    await user.click(await screen.findByRole('button', { name: 'View evidence' }));
+    const note = await screen.findByRole('note');
+    expect(note).toHaveTextContent('Filled under a previous assignment (work-before-reissue)');
+    expect(note).toHaveTextContent('Check that it describes this box.');
   });
 
   it('shows a disguised attachment name visibly and downloads it under a neutral name', async () => {

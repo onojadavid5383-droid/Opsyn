@@ -27,7 +27,7 @@ vi.mock('../api/network.api', async (orig) => {
       createDevice: vi.fn(), createCablePlaceholder: vi.fn(),
       connections: vi.fn(), trace: vi.fn(), utilisation: vi.fn(), createConnection: vi.fn(), deleteConnection: vi.fn(),
       previewConnection: vi.fn(), confirmConnection: vi.fn(), ports: vi.fn().mockResolvedValue({ ports: [], cables: [] }),
-      addSpliceTray: vi.fn(),
+      splices: vi.fn(), addSpliceTray: vi.fn(),
       fibres: vi.fn(), setFibre: vi.fn(),
       uploadTypes: vi.fn(), uploadTemplate: vi.fn(), changeSets: vi.fn().mockResolvedValue([]),
       timeline: vi.fn().mockResolvedValue({ kind: 'asset', id: 'x', code: 'x', type: 'FAT', status: 'ACTIVE', live: true, events: [] }),
@@ -290,7 +290,10 @@ describe('MapSearch', () => {
     api.search.mockResolvedValue([OLT]);
     const onChoose = vi.fn();
     const user = userEvent.setup();
-    wrap(<MapSearch typeLabel={t => t} onChoose={onChoose} />);
+    wrap(<MapSearch typeLabel={t => t} onChoose={onChoose} onCoordinates={vi.fn()} />);
+    expect(screen.queryByRole('combobox', { name: 'Find an asset' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Open asset search' }));
+    expect(screen.getByRole('combobox', { name: 'Find an asset' })).toHaveFocus();
     await user.selectOptions(screen.getByLabelText('Search by'), 'code');
     await user.type(screen.getByRole('combobox', { name: 'Find an asset' }), 'OLT-IKJ');
     const option = await screen.findByRole('option', { name: /OLT-IKJ-01/ });
@@ -298,14 +301,35 @@ describe('MapSearch', () => {
     expect(option).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('{Enter}');
     expect(onChoose).toHaveBeenCalledWith(OLT);
+    expect(screen.getByRole('button', { name: 'Open asset search' })).toHaveFocus();
   });
 
   it('explains an empty result', async () => {
     api.search.mockResolvedValue([]);
     const user = userEvent.setup();
-    wrap(<MapSearch typeLabel={t => t} onChoose={vi.fn()} />);
+    wrap(<MapSearch typeLabel={t => t} onChoose={vi.fn()} onCoordinates={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Open asset search' }));
     await user.type(screen.getByRole('combobox', { name: 'Find an asset' }), 'ZZZ');
     expect(await screen.findByText(/No asset in service matches "ZZZ"/)).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Open asset search' })).toHaveFocus();
+  });
+
+  it('validates coordinates and submits latitude followed by longitude', async () => {
+    const user = userEvent.setup();
+    const onCoordinates = vi.fn();
+    wrap(<MapSearch typeLabel={t => t} onChoose={vi.fn()} onCoordinates={onCoordinates} />);
+    await user.click(screen.getByRole('button', { name: 'Open asset search' }));
+    await user.selectOptions(screen.getByLabelText('Search by'), 'coordinates');
+    const input = screen.getByRole('searchbox', { name: 'Latitude, longitude' });
+    await user.type(input, '91, 3.3792');
+    await user.click(screen.getByRole('button', { name: 'Go' }));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(onCoordinates).not.toHaveBeenCalled();
+    await user.clear(input);
+    await user.type(input, '6.5244, -3.3792{Enter}');
+    expect(onCoordinates).toHaveBeenCalledWith(6.5244, -3.3792);
+    expect(screen.getByRole('button', { name: 'Open asset search' })).toHaveFocus();
   });
 });
 
@@ -331,6 +355,7 @@ const spec = (key: string, label: string, kind: NetFieldSpec['kind'], extra: Par
 const CATALOGUE = {
   tiers: [], lifecycle_states: ['ACTIVE', 'FAULTY', 'RETIRED'], live_states: ['ACTIVE'],
   transitions: {}, creation_methods: [], route_methods: [], installation_types: [],
+  connection_cascade: ['OLT', 'ODF', 'CABINET', 'FDT', 'FAT', 'ONU'],
   asset_types: [
     { code: 'SPLITTER', label: 'Splitter', tier: 'distribution', min_zoom: 12, code_prefix: 'SPL', code_example: 'SPL-0001',
       capacity_label: 'Output ports', attributes: [
@@ -372,7 +397,50 @@ describe('AssetInspector', () => {
   beforeEach(() => {
     api.catalogue.mockResolvedValue({ ...CATALOGUE, connection_types: ['FEED', 'SPLIT', 'DROP'] });
     api.connections.mockResolvedValue(CONNECTIONS);
+    api.ports.mockResolvedValue({ ports: [], cables: [] });
+    api.splices.mockResolvedValue({ cables: [], splices: [], trays: [] });
     api.utilisation.mockResolvedValue({ capacity: 16, used: 1, available: 15, pct: 6.3, state: 'ok', basis: 'connections', capacity_label: 'Output ports' });
+  });
+
+  it('shows installed cabinet ports and physical splice trays in Connection overview', async () => {
+    api.get.mockResolvedValue({ ...ASSET, asset_type: 'CABINET', asset_code: 'CAB-0002' });
+    const position = { id: 'port-1', label: 'T01/P01', no: 1 };
+    api.ports.mockResolvedValue({
+      ports: [{ ...position, type: 'CABINET', direction: 'BIDI', status: 'FREE', fibre: null }],
+      cables: [],
+      cabinet: { design_capacity: 12, module_size: 12, layout_recorded: true,
+        modules: [{ label: 'T01', positions: [position, { id: 'port-2', label: 'T01/P02', no: 2 }] }] },
+    });
+    api.splices.mockResolvedValue({ cables: [], splices: [], trays: [{ id: 'tray-1', no: 1, capacity: 12, occupied: 2 }] });
+    const user = userEvent.setup();
+    wrap(<AssetInspector kind="asset" id={ASSET.id} {...inspectorProps} />);
+    const overview = within(await screen.findByRole('tabpanel', { name: 'Overview' }));
+    const port = await overview.findByRole('rowgroup', { name: 'Port T01/P01' });
+    expect(within(port).getByRole('button', { name: 'Trace' })).toBeInTheDocument();
+    expect(within(port).getByRole('button', { name: 'Record patch cord' })).toBeInTheDocument();
+    expect(overview.queryByRole('rowgroup', { name: 'Port T01/P02' })).not.toBeInTheDocument();
+    expect(await overview.findByText(/Tray 1 .* 2 of 12 positions occupied/)).toBeVisible();
+    await user.click(overview.getByRole('button', { name: 'Record tray' }));
+    expect(overview.getByRole('form', { name: 'Record splice tray' })).toBeVisible();
+    await user.click(screen.getByRole('tab', { name: 'Virtual cabinet' }));
+    expect(await screen.findByRole('button', { name: 'P02 Uninstalled' })).toBeDisabled();
+  });
+
+  it.each(['FAT', 'FDT'] as const)('shows the %s port mapping and fibre layout', async assetType => {
+    api.get.mockResolvedValue({ ...ASSET, asset_type: assetType, asset_code: `${assetType}-0023` });
+    api.ports.mockResolvedValue({
+      ports: [{ id: 'output-1', label: 'OUT 1', no: 1, type: `${assetType}_OUT`,
+        direction: 'OUT', status: 'FREE', fibre: null }],
+      cables: [],
+    });
+    const user = userEvent.setup();
+    wrap(<AssetInspector kind="asset" id={ASSET.id} {...inspectorProps} />);
+    const port = await screen.findByRole('rowgroup', { name: 'Port OUT 1' });
+    expect(within(port).getByRole('button', { name: 'Trace' })).toBeInTheDocument();
+    expect(within(port).getByRole('button', { name: 'Connect' })).toBeInTheDocument();
+    expect(within(port).getByRole('button', { name: 'Reservation of OUT 1' })).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Fibre layout' }));
+    expect(await screen.findByRole('img', { name: '0 of 1 output ports in use' })).toBeInTheDocument();
   });
 
   it('shows the authoritative record, typed details, capacity and connections', async () => {
@@ -398,27 +466,30 @@ describe('AssetInspector', () => {
     await user.click(connectionTab);
     expect(connectionTab).toHaveAttribute('aria-selected', 'true');
     const panel = within(screen.getByRole('tabpanel', { name: 'Connection' }));
-    const allConnections = within(panel.getByRole('tabpanel', { name: 'Overview' }));
-    expect(await allConnections.findByText('From the upload: parent splitter')).toBeVisible();
-    expect(allConnections.getByText('Drop via DRP-0001, 42 m')).toBeVisible();
-    expect(allConnections.queryByRole('button', { name: 'Remove the link with SPL-ALN-01' })).not.toBeInTheDocument();
-    expect(allConnections.getByRole('button', { name: 'Remove the link with ONU-0001' })).toBeInTheDocument();
-    expect(panel.queryByRole('searchbox')).not.toBeInTheDocument();
-    await user.click(panel.getByRole('button', { name: 'Search connections' }));
-    const search = panel.getByRole('searchbox', { name: 'Search connections' });
-    expect(search).toHaveFocus();
-    await user.type(search, 'ONU');
-    expect(allConnections.queryByRole('button', { name: 'SPL-ALN-01' })).not.toBeInTheDocument();
-    await user.keyboard('{Escape}');
-    expect(panel.queryByRole('searchbox')).not.toBeInTheDocument();
-    expect(allConnections.getByRole('button', { name: 'SPL-ALN-01' })).toBeVisible();
+    expect(panel.queryByRole('table', { name: /connections/ })).not.toBeInTheDocument();
+    expect(panel.queryByRole('button', { name: 'Search connections' })).not.toBeInTheDocument();
     const overview = panel.getByRole('tab', { name: 'Overview' });
     overview.focus();
     await user.keyboard('{ArrowRight}');
     expect(connectionTab).toHaveAttribute('aria-selected', 'true');
     const upstream = within(panel.getByRole('tabpanel', { name: 'Upstream' }));
+    expect(await upstream.findByText('From the upload: parent splitter')).toBeVisible();
+    expect(upstream.queryByRole('button', { name: 'Remove the link with SPL-ALN-01' })).not.toBeInTheDocument();
+    expect(upstream.queryByRole('button', { name: 'ONU-0001' })).not.toBeInTheDocument();
+    await user.click(panel.getByRole('button', { name: 'Search connections' }));
+    const search = panel.getByRole('searchbox', { name: 'Search connections' });
+    expect(search).toHaveFocus();
+    await user.type(search, 'ONU');
+    expect(upstream.queryByRole('button', { name: 'SPL-ALN-01' })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(panel.queryByRole('searchbox')).not.toBeInTheDocument();
     await user.click(upstream.getByRole('button', { name: 'SPL-ALN-01' }));
     expect(onGoTo).toHaveBeenCalledWith({ id: 'spl1', code: 'SPL-ALN-01' });
+    await user.click(panel.getByRole('tab', { name: 'Downstream' }));
+    const downstream = within(panel.getByRole('tabpanel', { name: 'Downstream' }));
+    expect(await downstream.findByText('Drop via DRP-0001, 42 m')).toBeVisible();
+    expect(downstream.getByRole('button', { name: 'Remove the link with ONU-0001' })).toBeInTheDocument();
+    expect(downstream.queryByRole('button', { name: 'SPL-ALN-01' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Trace to OLT' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Trace what it feeds' })).not.toBeInTheDocument();
   });
@@ -493,7 +564,10 @@ describe('AssetInspector', () => {
   it('maps a batch of picked tray positions and ports to the selected cores', async () => {
     const cabinet = { ...ASSET, asset_code: 'CAB-BATCH', asset_type: 'CABINET' as const };
     api.get.mockResolvedValue(cabinet);
-    api.search.mockResolvedValue([{ ...OLT, id: 'odf-far', asset_code: 'ODF-FAR', asset_type: 'ODF' }]);
+    api.search.mockResolvedValue([
+      { ...OLT, id: 'fdt-far', asset_code: 'FDT-FAR', asset_type: 'FDT' },
+      { ...OLT, id: 'odf-far', asset_code: 'ODF-FAR', asset_type: 'ODF' },
+    ]);
     api.cables.mockResolvedValue({ items: [{ ...CABLE, asset_code: 'CBL-BATCH' }], page: 1, size: 8, total: 1, total_pages: 1 });
     const source: NetConnectionInventory = {
       asset_code: cabinet.asset_code, asset_type: 'CABINET', continuations: [],
@@ -503,7 +577,7 @@ describe('AssetInspector', () => {
       })),
     };
     api.previewConnection.mockImplementation(async request => ({
-      source, destination: { ...source, asset_code: 'ODF-FAR', asset_type: 'ODF', trays: [], ports: [] },
+      source, destination: { ...source, asset_code: 'FDT-FAR', asset_type: 'FDT', trays: [], ports: [] },
       cores: [1, 2].map(n => ({
         fiber_no: n, position: n, colour: n === 1 ? 'Blue' : 'Orange', colour_hex: '#0066ff',
         tube_no: 1, tube_colour: 'Blue', tube_colour_hex: '#0066ff', state: 'available', reusable: false, reason: null, ends: {},
@@ -517,8 +591,10 @@ describe('AssetInspector', () => {
     await user.click(await screen.findByRole('button', { name: 'Add connection' }));
     const form = within(screen.getByRole('form', { name: 'Add a connection' }));
     await user.click(form.getByLabelText('CAB-BATCH feeds'));
-    await user.type(form.getByLabelText('To device'), 'ODF');
-    await user.click(await form.findByRole('button', { name: /ODF-FAR/ }));
+    await user.type(form.getByLabelText('To device'), 'FAR');
+    const nextStage = await form.findByRole('button', { name: /FDT-FAR/ });
+    expect(form.queryByRole('button', { name: /ODF-FAR/ })).not.toBeInTheDocument();
+    await user.click(nextStage);
     await user.type(form.getByLabelText('Cable'), 'CBL');
     await user.click(await form.findByRole('button', { name: /CBL-BATCH/ }));
     await user.click(await form.findByRole('checkbox', { name: 'Core 1 · Blue' }));

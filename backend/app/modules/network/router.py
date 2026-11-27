@@ -261,6 +261,14 @@ async def add_asset_splice_tray(asset_id: str, body: dict = Body(...), db: Async
         db, caller.tenant_id, caller, asset_id, body.get("tray_no"), body.get("capacity"))}
 
 
+@router.patch("/network/splices/{splice_id}")
+async def update_splice(splice_id: str, body: dict = Body(...), db: AsyncSession = Depends(get_db),
+                        caller: User = Depends(audited("network.edit"))):
+    from app.modules.network import fibre_paths      # U45: was missing (NameError, every edit answered 500)
+    return {"success": True, "data": await fibre_paths.update_splice(
+        db, caller.tenant_id, caller, splice_id, body.get("loss_db"), body.get("note"))}
+
+
 @router.delete("/network/splices/{splice_id}")
 async def remove_splice(splice_id: str, db: AsyncSession = Depends(get_db),
                         caller: User = Depends(audited("network.edit"))):

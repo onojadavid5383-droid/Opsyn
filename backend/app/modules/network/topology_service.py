@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.infrastructure.audit_service import write_audit_entry
 from app.modules.network.asset_types import ASSET_TYPES, CUSTOMER_TYPES, ROOT_TYPES
+from app.modules.network.cascade import validate_cascade
 from app.modules.network.models import NetConnection, NetFiber
 from app.modules.network.schemas import (
     AssetConnections, AssetRef, CableRef, ConnectionCreate, ConnectionOut, FibreOut,
@@ -104,6 +105,7 @@ async def create_connection(db: AsyncSession, tid: uuid.UUID, caller: Any, body:
     if any(r.asset_id == src for r in loop):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
                             f"{d.asset_code} already feeds {s.asset_code}; this link would create a loop")
+    validate_cascade(s.asset_type, d.asset_type)
 
     conn = NetConnection(tenant_id=tid, source_asset_id=src, dest_asset_id=dst, via_cable_id=cable,
                          connection_type=body.connection_type, lifecycle_status="ACTIVE", created_by=caller.id)

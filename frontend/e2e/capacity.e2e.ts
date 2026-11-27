@@ -20,6 +20,7 @@ async function data<T>(res: Awaited<ReturnType<APIRequestContext['get']>>): Prom
 }
 
 async function openOlt(page: Page) {
+  await page.getByRole('button', { name: 'Open asset search' }).click();
   await page.getByRole('combobox', { name: 'Find an asset' }).fill('REF-OLT-01');
   await page.getByRole('listbox', { name: 'Matching assets' }).getByRole('option', { name: /REF-OLT-01/ }).click();
   await page.getByRole('button', { name: 'Show details' }).click();

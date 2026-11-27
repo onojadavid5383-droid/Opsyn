@@ -319,6 +319,7 @@ test('reference journey: live plant reused, reviewed, released, changed in the f
   // who and when, found from the live map's search, and the same after a reload
   const fatCode = (await data<{ asset_code: string }>(await api.get(`${API}/network/assets/${fat}`))).asset_code;
   const openLiveFat = async () => {
+    await page.getByRole('button', { name: 'Open asset search' }).click();
     const search = page.getByRole('combobox', { name: 'Find an asset' });
     await search.fill(fatCode);
     const timeline = page.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/network/assets/${fat}/timeline`) && r.ok(), { timeout: 60_000 });

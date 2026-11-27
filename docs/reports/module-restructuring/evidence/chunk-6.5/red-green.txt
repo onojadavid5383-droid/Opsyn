@@ -1,0 +1,13 @@
+== RED (not_leakproof)
+/tmp/m/tests/integration/test_spatial_index_rls_db.py:37: assert False
+2 failed in 49.85s
+== RED (bbox_from_cte)
+2 passed in 54.94s
+== GREEN
+2 passed in 56.41s
+== RED (no_size_guard)
+2 failed, 6 passed in 7.14s
+== RED (runs_on_shared_queue)
+1 failed, 7 passed in 9.22s
+== GREEN
+8 passed in 16.36s

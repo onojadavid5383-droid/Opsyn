@@ -1,0 +1,5 @@
+4 concurrent 2k runs: wall 75 s
+{"size": 2000, "engine_s": 64.0, "fingerprint": "9136efb9cd42e10c", "layers": {"
+{"size": 2000, "engine_s": 63.6, "fingerprint": "9136efb9cd42e10c", "layers": {"
+{"size": 2000, "engine_s": 63.3, "fingerprint": "9136efb9cd42e10c", "layers": {"
+{"size": 2000, "engine_s": 64.8, "fingerprint": "9136efb9cd42e10c", "layers": {"

@@ -182,11 +182,9 @@ async def test_attrs_split_extend_redraw_connect(db, design):
     assert (await row(db, "net_cables", IDS["b2b_1"])).g == original.g
     assert await row(db, "net_cables", s["operation"]["cable_id"]) is None
 
-    await op(db, design, op="EXTEND_CABLE", id=IDS["drop"], to={"lng": X0 + 0.0005, "lat": Y0 + D + 0.0002}, route="straight")
     await op(db, design, op="EDIT_CABLE_GEOM", id=IDS["b2b_2"],
              coordinates=[[X0 + 0.0009, Y0 + D + 0.00004], [X0 + 0.0015, Y0 + D + 0.0002], [X0 + 0.0025, Y0 + D + 0.00004]])
     assert "HAND_DRAWN_ROUTE" in await codes(db, design)
-    await operations.undo(db, TENANT, CALLER, design)
     await operations.undo(db, TENANT, CALLER, design)
     assert "HAND_DRAWN_ROUTE" not in await codes(db, design)
 

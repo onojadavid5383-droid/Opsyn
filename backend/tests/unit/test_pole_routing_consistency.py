@@ -132,10 +132,21 @@ def test_cable_hops_every_pole_on_its_side_and_skips_only_cross_street_zigzags()
     roads = {1: road(1, [(-10, 0), (130, 0)])}
     poles = [pole(1, 0, 6, "FDT-P"), pole(2, 30, -6), pole(3, 60, 6), pole(4, 90, -6), pole(5, 120, 6, "FAT-P")]
     router, geometry, length = _route(roads, poles, point(1, 7), point(119, 7), "FDT-P", "FAT-P")
-    assert xy(geometry.asPolyline()) == [(1, 7), (0, 6), (60, 6), (120, 6), (119, 7)]
+    assert xy(geometry.asPolyline()) == [(1, 7), (60, 6), (119, 7)]
     assert length == pytest.approx(geometry.length())
     assert router.last_support_route_diagnostic["support_chain"] == [0, 1, 2, 3, 4]
     assert router.last_support_route_diagnostic["span_poles"] == [0, 2, 4]
+
+
+def test_consecutive_hops_meet_at_the_device_on_the_middle_pole():
+    roads = {1: road(1, [(-10, 0), (100, 0)])}
+    poles = [pole(1, 0, 6, "A"), pole(2, 40, 6, "B"), pole(3, 80, 6, "C")]
+    device = point(40, 8)
+    _, incoming, _ = _route(roads, poles, point(0, 7), device, "A", "B")
+    _, outgoing, _ = _route(roads, poles, device, point(80, 7), "B", "C")
+
+    assert xy(incoming.asPolyline()) == [(0, 7), (40, 8)]
+    assert xy(outgoing.asPolyline()) == [(40, 8), (80, 7)]
 
 
 def test_cable_is_carried_by_every_pole_it_passes():

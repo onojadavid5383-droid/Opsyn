@@ -15,6 +15,7 @@ from typing import Any, Literal, Optional
 from pydantic import BaseModel, Field, field_validator
 
 from app.modules.network.asset_types import ASSET_TYPES
+from app.modules.network.cabinet_layout import CabinetConfiguration
 from app.modules.network.lifecycle import LIFECYCLE_STATES
 
 
@@ -62,6 +63,8 @@ class AssetCreate(BaseModel):
     used_capacity:    Optional[int] = Field(default=None, ge=0)
     parent_id:        Optional[str] = None
     project_id:       Optional[str] = None
+    cabinet_configuration: CabinetConfiguration | None = None
+    cabinet_request_id: str | None = None
 
     @field_validator("asset_type")
     @classmethod

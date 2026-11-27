@@ -10,7 +10,7 @@ import type {
   NetTimeline, NetTraceDirection, NetUtilisation, UploadTypeSpec, NetAssetSupport, NetCableDuct, NetDuct, NetDuctHit,
   NetPortList, NetPortPath, NetSpliceList, NetCapacity, NetClaim, NetClaimTarget,
   NetChangeKind, NetChangeSet, NetChangeSetStatus, NetChangeSetSummary,
-  NetConnectionConfirmation, NetConnectionPreview, NetConnectionPreviewRequest,
+  NetConnectionConfirmation, NetConnectionPreview, NetConnectionPreviewRequest, NetCabinetConfiguration,
 } from '@shared';
 import apiClient from './client';
 
@@ -45,7 +45,10 @@ export interface LiveUtilisationPoint {
 export const networkApi = {
   liveUtilisation: () =>
     apiClient.get<APIResponse<LiveUtilisationPoint[]>>('/network/utilisation').then(r => r.data.data),
-  createDevice: (body: NetAssetPatch & { asset_type: string; geometry: { type: 'Point'; coordinates: [number, number] } }) =>
+  createDevice: (body: NetAssetPatch & {
+    asset_type: string; geometry: { type: 'Point'; coordinates: [number, number] };
+    cabinet_configuration?: NetCabinetConfiguration; cabinet_request_id?: string;
+  }) =>
     apiClient.post<APIResponse<NetAsset>>('/network/assets', body).then(r => r.data.data),
 
   createCablePlaceholder: (body: { cable_category: string; name?: string; description?: string; attributes?: Record<string, unknown>; coordinates: [number, number][] }) => {
@@ -104,6 +107,8 @@ export const networkApi = {
     apiClient.post<APIResponse<NetSpliceList>>(`/network/assets/${assetId}/splices`, body).then(r => r.data.data),
   addSpliceTray: (assetId: string, body: { tray_no: number; capacity: number }) =>
     apiClient.post<APIResponse<NetSpliceList>>(`/network/assets/${assetId}/splice-trays`, body).then(r => r.data.data),
+  updateSplice: (spliceId: string, body: { loss_db: number | null; note: string | null }) =>
+    apiClient.patch<APIResponse<NetSpliceList>>(`/network/splices/${spliceId}`, body).then(r => r.data.data),
   removeSplice: (spliceId: string) =>
     apiClient.delete<APIResponse<NetSpliceList>>(`/network/splices/${spliceId}`).then(r => r.data.data),
 

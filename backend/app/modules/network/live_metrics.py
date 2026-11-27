@@ -24,7 +24,7 @@ NODE_TYPES: tuple[str, ...] = tuple(t.code for t in ASSET_TYPES.values()
                                     if t.tier in ("core", "distribution") and t.code not in PLACES)
 SITE_TYPES = ("POP", "SITE")
 ACTIVE = ("ACTIVE", "VERIFIED")
-NOT_SERVING = ("SPLITTER_IN", "UPLINK")
+NOT_SERVING = ("SPLITTER_IN", "FDT_IN", "UPLINK")
 
 _LIVE = "a.design_id IS NULL AND a.deleted_at IS NULL AND a.lifecycle_status = ANY(:live)"
 _P = {"live": list(LIVE_STATES), "nodes": list(NODE_TYPES), "sites": list(SITE_TYPES), "active": list(ACTIVE),

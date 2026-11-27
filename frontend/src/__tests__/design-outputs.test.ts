@@ -30,10 +30,13 @@ const WS: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [
 ] };
 
 describe('design layers', () => {
-  it('groups the working set as the run preview lists it', () => {
+  it('groups the working set without adding internal splitters to any layer', () => {
     expect(countGroups(WS)).toEqual({
-      FDT: 1, FAT: 2, SPLITTER: 1, POLE: 1, OTHER_ASSET: 1, BOX_TO_BOX: 1, DROP: 2, FEEDER: 1, OTHER_CABLE: 1, DUCT: 1,
+      FDT: 1, FAT: 2, POLE: 1, OTHER_ASSET: 1, BOX_TO_BOX: 1, DROP: 2, FEEDER: 1, OTHER_CABLE: 1, DUCT: 1,
     });
+    expect(OUTPUT_ORDER.slice(0, 4)).toEqual(['FDT', 'FAT', 'CLOSURE', 'POLE']);
+    expect(OUTPUT_ORDER).not.toContain('SPLITTER');
+    expect(groupOf({ kind: 'asset', asset_type: 'SPLITTER' })).toBeNull();
     expect(groupOf({ kind: 'asset', asset_type: 'ENCLOSURE' })).toBe('CLOSURE');
     expect(groupOf({ kind: 'asset', asset_type: 'MANHOLE' })).toBe('CHAMBER');
     expect(countGroups(undefined)).toEqual({});
@@ -53,7 +56,9 @@ describe('design layers', () => {
   });
 
   it('builds the map filters, draw order and labels from the panel', () => {
-    expect(kindFilter('asset', [])).toEqual(['==', ['get', 'kind'], 'asset']);
+    expect(kindFilter('asset', [])).toEqual(['all', ['==', ['get', 'kind'], 'asset'], ['!=', ['get', 'asset_type'], 'SPLITTER']]);
+    expect(kindFilter('asset', ['FAT'])).toEqual(['all', ['==', ['get', 'kind'], 'asset'],
+      ['!=', ['get', 'asset_type'], 'SPLITTER'], ['match', expect.anything(), ['FAT'], false, true]]);
     const f = kindFilter('cable', ['DROP']) as unknown[];
     expect(f[0]).toBe('all');
     expect(f[2]).toEqual(['match', expect.anything(), ['DROP'], false, true]);

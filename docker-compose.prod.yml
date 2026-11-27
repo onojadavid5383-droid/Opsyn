@@ -116,6 +116,24 @@ services:
       retries: 3
       start_period: 60s
 
+  # chunk 6.5 (DC-12, measured): auto-design runs on their own queue and workers. Each run is single-threaded and
+  # takes minutes, so concurrency is the number of cores given to runs (10 maximum-size runs together need about
+  # 10). Each process is replaced after every run (--max-tasks-per-child=1), which returns the engine's memory.
+  celery-design:
+    <<: *backend-image
+    restart: always
+    environment: *backend-env
+    depends_on: *depends-on-data
+    command: >
+      celery -A app.core.celery_app worker -Q design_runs -n design@%h --pool=prefork
+      --concurrency=${OPSYN_DESIGN_WORKERS:-2} --max-tasks-per-child=1 --loglevel=warning
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d design@$$HOSTNAME --timeout 10"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 60s
+
   celery-beat:
     <<: *backend-image
     restart: always

@@ -143,18 +143,25 @@ async def test_pole_upload_validates_commits_and_dedupes(db):
 
 
 async def test_cable_geojson_upload_resolves_endpoints(db):
+    await service.create_asset(db, TENANT_A, CALLER, AssetCreate(
+        asset_code="ODF-UPLOAD-01", asset_type="ODF", lifecycle_status="ACTIVE",
+        geometry={"type": "Point", "coordinates": [3.3555, 6.6032]}))
     fc = {"type": "FeatureCollection", "features": [
         {"type": "Feature",
          "properties": {"cable_category": "feeder", "fiber_count": 48,
-                        "source_asset_code": "OLT-IKJ-01", "dest_asset_code": "CAB-ALN-01", "cable_type": "adss"},
+                        "source_asset_code": "OLT-IKJ-01", "dest_asset_code": "ODF-UPLOAD-01", "cable_type": "adss"},
          "geometry": {"type": "LineString", "coordinates": [[3.3530, 6.6010], [3.3555, 6.6032]]}},
         {"type": "Feature",
          "properties": {"cable_category": "DROP", "source_asset_code": "NOPE-1"},
          "geometry": {"type": "LineString", "coordinates": [[3.3530, 6.6010], [3.3531, 6.6011]]}},
+        {"type": "Feature",
+         "properties": {"cable_category": "FEEDER", "source_asset_code": "CAB-ALN-01", "dest_asset_code": "ODF-UPLOAD-01"},
+         "geometry": {"type": "LineString", "coordinates": [[3.3530, 6.6010], [3.3555, 6.6032]]}},
     ]}
     s, summary = await upload(db, "cable", "cables.geojson", json.dumps(fc).encode())
-    assert (summary.valid_rows, summary.error_rows) == (1, 1)
+    assert (summary.valid_rows, summary.error_rows) == (1, 2)
     assert "no asset in the live network has code 'NOPE-1'" in summary.errors[0]["error"]
+    assert "CABINET cannot feed ODF directly" in summary.errors[1]["error"]
 
     assert (await commit_session(db, s.id, TENANT_A, ADMIN)).committed_rows == 1
     c = (await db.execute(text("""
@@ -166,7 +173,7 @@ async def test_cable_geojson_upload_resolves_endpoints(db):
         WHERE c.source_table = 'infrastructure_upload_staging'
     """))).one()
     assert c.asset_code.startswith("FDR-") and c.route_method == "IMPORTED" and c.creation_method == "IMPORTED"
-    assert (c.src, c.dst) == ("OLT-IKJ-01", "CAB-ALN-01")
+    assert (c.src, c.dst) == ("OLT-IKJ-01", "ODF-UPLOAD-01")
     assert 300 < float(c.length_m) < 400 and c.attributes == {"cable_type": "ADSS"}
 
 

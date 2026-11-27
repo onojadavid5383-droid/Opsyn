@@ -1,0 +1,71 @@
+ Container opsyn-mr-ci-test-db-1 Running 
+ Container opsyn-mr-ci-test-redis-1 Running 
+ Container opsyn-mr-ci-test-db-1 Waiting 
+ Container opsyn-mr-ci-test-redis-1 Waiting 
+ Container opsyn-mr-ci-test-redis-1 Healthy 
+ Container opsyn-mr-ci-test-db-1 Healthy 
+ Container opsyn-mr-ci-tests-run-8bc30370b898 Creating 
+ Container opsyn-mr-ci-tests-run-8bc30370b898 Created 
+{"tiles_street_cold": {"n": 400, "p50": 401.0, "p95": 3891.6, "p99": 9570.2, "max": 9997.2, "mean": 920.6, "errors": 0, "statuses": {"200": 400}}}
+{"tiles_wide_cold": {"n": 100, "p50": 1692.3, "p95": 3461.6, "p99": 4424.8, "max": 5051.1, "mean": 1838.6, "errors": 0, "statuses": {"200": 100}}}
+{"tiles_street_warm": {"n": 400, "p50": 218.2, "p95": 350.6, "p99": 566.1, "max": 608.7, "mean": 223.0, "errors": 0, "statuses": {"200": 400}}}
+{"asset_list_page": {"ms": 2891.2, "status": 200}}
+{"panel": {"n": 200, "p50": 819.3, "p95": 1460.3, "p99": 1617.4, "max": 1726.0, "mean": 848.5, "errors": 0, "statuses": {"200": 1600}}}
+{
+  "concurrency": 16,
+  "tiles_street_cold": {
+    "n": 400,
+    "p50": 401.0,
+    "p95": 3891.6,
+    "p99": 9570.2,
+    "max": 9997.2,
+    "mean": 920.6,
+    "errors": 0,
+    "statuses": {
+      "200": 400
+    }
+  },
+  "tiles_wide_cold": {
+    "n": 100,
+    "p50": 1692.3,
+    "p95": 3461.6,
+    "p99": 4424.8,
+    "max": 5051.1,
+    "mean": 1838.6,
+    "errors": 0,
+    "statuses": {
+      "200": 100
+    }
+  },
+  "tiles_street_warm": {
+    "n": 400,
+    "p50": 218.2,
+    "p95": 350.6,
+    "p99": 566.1,
+    "max": 608.7,
+    "mean": 223.0,
+    "errors": 0,
+    "statuses": {
+      "200": 400
+    }
+  },
+  "asset_list_page": {
+    "ms": 2891.2,
+    "status": 200
+  },
+  "panel": {
+    "n": 200,
+    "p50": 819.3,
+    "p95": 1460.3,
+    "p99": 1617.4,
+    "max": 1726.0,
+    "mean": 848.5,
+    "errors": 0,
+    "statuses": {
+      "200": 1600
+    }
+  }
+}
+--- server 5xx:
+0
+

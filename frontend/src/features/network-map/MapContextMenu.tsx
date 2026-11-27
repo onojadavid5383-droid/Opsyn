@@ -1,10 +1,9 @@
 // ============================================================
-// OPSYN NETWORK MAP — right-click menu on an asset (Phase 3).
-// Also design mode's edit menu (Phase 6), which passes its own icons.
+// OPSYN NETWORK MAP — shortcuts when right-clicking an empty design location.
 // A WAI-ARIA menu: focus starts on the first item, ↑/↓ move, Enter or
 // click chooses, Esc or a click elsewhere closes. Kept inside the map:
 // opened near the bottom or right edge, it shifts up / left so all of it
-// shows (as design mode's CableCard does).
+// shows.
 // ============================================================
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';

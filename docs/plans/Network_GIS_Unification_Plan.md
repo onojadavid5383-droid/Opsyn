@@ -154,7 +154,7 @@ Later (not in scope now): "Auto-fill around locked manual assets", which passes 
 
 ### 3.7 Edit operations API
 
-`POST /designs/{id}/operations { op, ... }` supports ADD_ASSET, MOVE_ASSET, DELETE_ASSET, UPDATE_ATTRS, DRAW_CABLE (default `route: "road_graph"` → server computes the Dijkstra path between endpoints), EDIT_CABLE_GEOM, SPLIT_CABLE, EXTEND_CABLE, CONNECT, DISCONNECT.
+`POST /designs/{id}/operations { op, ... }` supports ADD_ASSET, MOVE_ASSET, DELETE_ASSET, UPDATE_ATTRS, DRAW_CABLE (default `route: "road_graph"` → server computes the Dijkstra path between endpoints), EDIT_CABLE_GEOM, SPLIT_CABLE, SET_CABLE_END, CONNECT, DISCONNECT.
 
 Each op is validated server-side, applied in one transaction, and logged in `design_operations` together with its inverse. Undo/redo run on the server. The response returns changed features plus BOQ and validation deltas.
 

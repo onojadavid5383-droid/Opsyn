@@ -1,11 +1,11 @@
- Container opsyn-mr-ci-test-db-1 Running 
  Container opsyn-mr-ci-test-redis-1 Running 
+ Container opsyn-mr-ci-test-db-1 Running 
  Container opsyn-mr-ci-test-db-1 Waiting 
  Container opsyn-mr-ci-test-redis-1 Waiting 
  Container opsyn-mr-ci-test-redis-1 Healthy 
  Container opsyn-mr-ci-test-db-1 Healthy 
- Container opsyn-mr-ci-tests-run-b5a2438cc632 Creating 
- Container opsyn-mr-ci-tests-run-b5a2438cc632 Created 
+ Container opsyn-mr-ci-tests-run-3748f29b371c Creating 
+ Container opsyn-mr-ci-tests-run-3748f29b371c Created 
 Preparing network-GIS test database 'opsyn_scale_gis_test' on test-db
   $ /opt/venv/bin/alembic upgrade 0086
 INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
@@ -185,31 +185,32 @@ re-chained after 0139 (main's head on 20 Nov: 0136 virtual cabinet, 0137 splice 
 0139 connection allocation).
 INFO  [alembic.runtime.migration] Running upgrade if_collection_0004 -> 0140, Store the design method selected at creation.
 INFO  [alembic.runtime.migration] Running upgrade 0140 -> 0141, Project abbreviation and device identity (chunk C.9, user 2026-11-21).
+INFO  [alembic.runtime.migration] Running upgrade 0141 -> 0142, Let the spatial index work under row-level security (chunk 6.5, measured against DC-12).
 Network-GIS test database ready
-  POLE: 250,000/1,800,000 (28s)
-  POLE: 500,000/1,800,000 (58s)
-  POLE: 750,000/1,800,000 (83s)
-  POLE: 1,000,000/1,800,000 (107s)
-  POLE: 1,250,000/1,800,000 (135s)
-  POLE: 1,500,000/1,800,000 (166s)
-  POLE: 1,750,000/1,800,000 (194s)
-  POLE: 1,800,000/1,800,000 (201s)
-  FAT: 250,000/600,000 (37s)
-  FAT: 500,000/600,000 (73s)
-  FAT: 600,000/600,000 (89s)
-  HANDHOLE: 250,000/300,000 (41s)
-  HANDHOLE: 300,000/300,000 (49s)
-  MANHOLE: 100,000/100,000 (16s)
-  FDT: 150,000/150,000 (23s)
-  CLOSURE: 50,000/50,000 (8s)
-  DROP: 250,000/800,000 (25s)
-  DROP: 500,000/800,000 (50s)
-  DROP: 750,000/800,000 (82s)
-  DROP: 800,000/800,000 (88s)
-  BOX_TO_BOX: 250,000/500,000 (33s)
-  BOX_TO_BOX: 500,000/500,000 (69s)
-  DISTRIBUTION: 250,000/250,000 (38s)
-  FEEDER: 50,000/50,000 (7s)
-  DUCT: 250,000/400,000 (16s)
-  DUCT: 400,000/400,000 (26s)
-{'POLE': 1800000, 'FAT': 600000, 'HANDHOLE': 300000, 'MANHOLE': 100000, 'FDT': 150000, 'CLOSURE': 50000, 'DROP': 800000, 'BOX_TO_BOX': 500000, 'DISTRIBUTION': 250000, 'FEEDER': 50000, 'DUCT': 400000, 'seconds': 617, 'total': 5000000}
+  POLE: 250,000/1,800,000 (27s)
+  POLE: 500,000/1,800,000 (62s)
+  POLE: 750,000/1,800,000 (97s)
+  POLE: 1,000,000/1,800,000 (136s)
+  POLE: 1,250,000/1,800,000 (175s)
+  POLE: 1,500,000/1,800,000 (221s)
+  POLE: 1,750,000/1,800,000 (266s)
+  POLE: 1,800,000/1,800,000 (276s)
+  FAT: 250,000/600,000 (53s)
+  FAT: 500,000/600,000 (97s)
+  FAT: 600,000/600,000 (116s)
+  HANDHOLE: 250,000/300,000 (47s)
+  HANDHOLE: 300,000/300,000 (57s)
+  MANHOLE: 100,000/100,000 (19s)
+  FDT: 150,000/150,000 (34s)
+  CLOSURE: 50,000/50,000 (12s)
+  DROP: 250,000/800,000 (44s)
+  DROP: 500,000/800,000 (88s)
+  DROP: 750,000/800,000 (146s)
+  DROP: 800,000/800,000 (153s)
+  BOX_TO_BOX: 250,000/500,000 (50s)
+  BOX_TO_BOX: 500,000/500,000 (96s)
+  DISTRIBUTION: 250,000/250,000 (57s)
+  FEEDER: 50,000/50,000 (9s)
+  DUCT: 250,000/400,000 (27s)
+  DUCT: 400,000/400,000 (40s)
+{'POLE': 1800000, 'FAT': 600000, 'HANDHOLE': 300000, 'MANHOLE': 100000, 'FDT': 150000, 'CLOSURE': 50000, 'DROP': 800000, 'BOX_TO_BOX': 500000, 'DISTRIBUTION': 250000, 'FEEDER': 50000, 'DUCT': 400000, 'seconds': 874, 'total': 5000000}

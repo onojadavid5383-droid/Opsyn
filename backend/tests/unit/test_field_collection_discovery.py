@@ -46,6 +46,21 @@ class DiscoveryPageJourney(unittest.TestCase):
         self.assertEqual(page.scanned, 5)
         self.assertEqual(parse(typos[4:]).candidates, ())
 
+    def test_reissued_assignment_also_finds_forms_naming_its_replaced_assignment(self):
+        old_work, other = str(uuid4()), str(uuid4())
+        older = row(__id='uuid:' + str(uuid4()), work_ref=old_work)
+        foreign = row(__id='uuid:' + str(uuid4()), work_ref=other)
+        rows = json.dumps({'value': [row(), older, foreign]}).encode()
+        common = dict(origin=ORIGIN, path=PATH, actor_id=123, work_id=WORK, reference_field='work_ref',
+                      code_field='box_id', asset_code='BOX-1')
+        self.assertEqual(parse_page(rows, **common).candidates, (INSTANCE,))
+        self.assertEqual(parse_page(rows, **common, previous_references=(old_work,)).candidates,
+                         (INSTANCE, older['__id']))
+        # A predecessor's form still has to name this box.
+        wrong_box = json.dumps({'value': [row(work_ref=old_work, box_id='BOX-2')]}).encode()
+        with self.assertRaises(DiscoveryError):
+            parse_page(wrong_box, **common, previous_references=(old_work,))
+
     def test_next_link_is_reduced_to_pinned_opaque_cursor(self):
         params = query(123, 'work_ref', 'box_id') | {'$skiptoken': 'opaque+/=token'}
         for prefix in (ORIGIN, ''):

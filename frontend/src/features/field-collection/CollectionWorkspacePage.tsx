@@ -133,6 +133,7 @@ function EvidenceDialog({ work, receiptId, close, changed }: {
           <div><dt>Current position</dt><dd>{position(data.current_position)}</dd></div>
           <div><dt>Reported position</dt><dd>{position(data.reported_position)}</dd></div>
         </dl>
+        {data.previous_assignment && <p role="note">Filled under a previous assignment (<span className={s.reference}>{data.previous_assignment}</span>) before the collector&apos;s setup code was replaced. Check that it describes this box.</p>}
         {!data.reported_position && <p>Forward ready evidence to prepare the field position for review.</p>}
         <h3>Attachments</h3>
         <p>{data.media.length} of {data.expected_media.length} expected attachments retained.</p>

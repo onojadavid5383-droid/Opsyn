@@ -142,6 +142,37 @@ services:
       retries: 3
       start_period: 60s
 
+  # ── Celery design worker (chunk 6.5) ──────────────────────
+  # Auto-design runs only (queue design_runs): minutes of single-threaded CPU each, kept off the shared
+  # worker so handover events and other tasks never wait behind them.
+  celery-design:
+    build:
+      context: ./backend
+      dockerfile: ../infrastructure/docker/Dockerfile.backend
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL:        "postgresql+asyncpg://opsyn_app:${OPSYN_APP_DB_PASSWORD:?Set OPSYN_APP_DB_PASSWORD in .env}@postgres:5432/opsyn"
+      SYSTEM_DATABASE_URL: "postgresql+asyncpg://opsyn:${POSTGRES_PASSWORD}@postgres:5432/opsyn"
+      REDIS_URL:         "redis://redis:6379/0"
+      CELERY_BROKER_URL: "redis://redis:6379/1"
+      SECRET_KEY:        "${SECRET_KEY:?Set SECRET_KEY in .env}"
+    volumes:
+      - ./backend:/app
+    command: celery -A app.core.celery_app worker -Q design_runs -n design@%h --pool=solo --loglevel=info
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d design@$$HOSTNAME --timeout 10"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 60s
+
   # ── Celery Beat (periodic task scheduler) ──────────────────
   celery-beat:
     build:

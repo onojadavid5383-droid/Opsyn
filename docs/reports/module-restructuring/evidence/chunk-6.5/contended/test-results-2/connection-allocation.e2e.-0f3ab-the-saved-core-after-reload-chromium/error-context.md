@@ -1,0 +1,237 @@
+# Instructions
+
+- Following Playwright test failed.
+- Explain why, be concise, respect Playwright best practices.
+- Provide a snippet of code with the fix, if possible.
+
+# Test info
+
+- Name: connection-allocation.e2e.ts >> guides both ends of a cable allocation and shows the saved core after reload
+- Location: e2e\connection-allocation.e2e.ts:12:1
+
+# Error details
+
+```
+Test timeout of 30000ms exceeded.
+```
+
+# Page snapshot
+
+```yaml
+- generic [ref=f2e3]:
+  - link "Skip to content" [ref=f2e4] [cursor=pointer]:
+    - /url: "#main"
+  - complementary "Primary" [ref=f2e5]:
+    - link "OpSyn — Command Center" [ref=f2e6] [cursor=pointer]:
+      - /url: /dashboard
+      - img "Opsyn logo mark" [ref=f2e7]
+    - group [ref=f2e17]:
+      - generic "Toggle app navigation" [ref=f2e18] [cursor=pointer]
+    - generic "Network equipment tools" [ref=f2e21]:
+      - button "Splitters" [ref=f2e22] [cursor=pointer]
+      - button "Cables" [ref=f2e30] [cursor=pointer]
+      - button "Core and active equipment" [ref=f2e37] [cursor=pointer]
+      - button "Distribution equipment" [ref=f2e43] [cursor=pointer]
+      - button "Civil and support structures" [ref=f2e49] [cursor=pointer]
+      - button "Customer premises" [ref=f2e57] [cursor=pointer]
+  - banner [ref=f2e63]:
+    - navigation "Breadcrumb" [ref=f2e64]:
+      - list [ref=f2e65]:
+        - listitem [ref=f2e66]:
+          - generic [ref=f2e67]: Monitor
+        - listitem [ref=f2e68]:
+          - text: /
+          - generic [ref=f2e69]: Network map
+    - button "Search pages and commands (Ctrl K)" [ref=f2e70] [cursor=pointer]:
+      - generic [ref=f2e74]: Search
+      - generic [aria-hidden] [ref=f2e75]: Ctrl K
+    - 'button "Theme: Light" [ref=f2e76] [cursor=pointer]'
+    - button "Notifications, 1 unread" [ref=f2e83] [cursor=pointer]:
+      - generic [aria-hidden] [ref=f2e87]: "1"
+    - 'button "Account: e2e.engineer" [ref=f2e88] [cursor=pointer]':
+      - generic [aria-hidden] [ref=f2e89]: E2
+      - generic [aria-hidden] [ref=f2e90]:
+        - generic [ref=f2e91]: e2e.engineer
+        - generic [ref=f2e92]: Admin
+  - region "Network health" [ref=f2e93]:
+    - link "0 critical outages open" [ref=f2e94] [cursor=pointer]:
+      - /url: /outage?severity=critical
+      - generic [ref=f2e98]: "0"
+      - generic [ref=f2e99]: Critical
+    - link "0 high outages open" [ref=f2e100] [cursor=pointer]:
+      - /url: /outage?severity=high
+      - generic [ref=f2e104]: "0"
+      - generic [ref=f2e105]: High
+    - link "0 warning outages open" [ref=f2e106] [cursor=pointer]:
+      - /url: /outage?severity=warning
+      - generic [ref=f2e110]: "0"
+      - generic [ref=f2e111]: Warning
+    - link "0 low outages open" [ref=f2e112] [cursor=pointer]:
+      - /url: /outage?severity=low
+      - generic [ref=f2e116]: "0"
+      - generic [ref=f2e117]: Low
+    - link "0 SLA at risk" [ref=f2e119] [cursor=pointer]:
+      - /url: /outage?view=sla
+      - generic [ref=f2e123]: "0"
+      - generic [ref=f2e124]: SLA at risk
+    - link "2 On call" [ref=f2e126] [cursor=pointer]:
+      - /url: /shifts
+      - generic [ref=f2e131]: "2"
+      - generic [ref=f2e132]: On call
+    - generic [ref=f2e133]: Updated 02:48 PM
+  - main [ref=f2e136]:
+    - generic [ref=f2e137]:
+      - generic [ref=f2e138]:
+        - generic [ref=f2e140]:
+          - region "Network map" [ref=f2e141]
+          - group [ref=f2e142]:
+            - generic "Toggle attribution" [ref=f2e143] [cursor=pointer]
+            - generic [ref=f2e144]:
+              - text: ©
+              - link "OpenStreetMap" [ref=f2e145] [cursor=pointer]:
+                - /url: https://www.openstreetmap.org/copyright
+              - text: contributors
+        - generic [ref=f2e147]:
+          - generic [ref=f2e148]: Search by
+          - combobox "Search by" [ref=f2e149] [cursor=pointer]:
+            - option "Code or name" [selected]
+            - option "Code"
+            - option "Name"
+          - combobox "Find an asset" [ref=f2e151]: ODF-A-MWW6IMB7
+        - complementary "Asset details" [ref=f2e152]:
+          - generic [ref=f2e153]:
+            - generic [ref=f2e154]:
+              - generic [ref=f2e155]:
+                - term [ref=f2e156]: Code
+                - definition [ref=f2e157]:
+                  - heading "ODF-A-MWW6IMB7" [level=2] [ref=f2e158]
+              - generic [ref=f2e159]:
+                - term [ref=f2e160]: Type
+                - definition [ref=f2e161]: ODF
+              - generic [ref=f2e162]:
+                - term [ref=f2e163]: Status
+                - definition [ref=f2e164]:
+                  - generic [ref=f2e165]: In service
+              - generic [ref=f2e167]:
+                - term [ref=f2e168]: Capacity
+                - definition [ref=f2e169]: "4"
+            - button "Close details" [ref=f2e170] [cursor=pointer]
+          - tablist "Record sections" [ref=f2e174]:
+            - tab "Connection" [selected] [ref=f2e175] [cursor=pointer]
+            - tab "Fibre layout" [ref=f2e181] [cursor=pointer]
+            - tab "Capacity measures" [ref=f2e187] [cursor=pointer]
+            - tab "Maintenance" [ref=f2e191] [cursor=pointer]
+            - tab "Details" [ref=f2e194] [cursor=pointer]
+          - tabpanel "Connection" [ref=f2e201]:
+            - generic [ref=f2e202]:
+              - tablist "Connection views" [ref=f2e203]:
+                - tab "Overview" [selected] [ref=f2e204] [cursor=pointer]
+                - tab "Upstream" [ref=f2e205] [cursor=pointer]
+                - tab "Downstream" [ref=f2e206] [cursor=pointer]
+              - generic [ref=f2e207]:
+                - button "Search connections" [ref=f2e209] [cursor=pointer]
+                - button "Add connection" [ref=f2e213] [cursor=pointer]
+            - tabpanel "Overview" [ref=f2e215]:
+              - region [ref=f2e216]:
+                - generic [ref=f2e217]:
+                  - heading "Port and fibre mapping" [level=3] [ref=f2e218]
+                  - generic [ref=f2e219]:
+                    - generic [ref=f2e220]:
+                      - text: Search ports
+                      - searchbox "Search ports" [ref=f2e221]
+                    - group "Port status" [ref=f2e222]:
+                      - button "All (4)" [pressed] [ref=f2e223] [cursor=pointer]
+                      - button "Occupied" [ref=f2e224] [cursor=pointer]
+                      - button "Available" [ref=f2e225] [cursor=pointer]
+                      - button "Reserved" [ref=f2e226] [cursor=pointer]
+                      - button "Faulty" [ref=f2e227] [cursor=pointer]
+                - table "Ports" [ref=f2e229]:
+                  - rowgroup [ref=f2e230]:
+                    - row [ref=f2e231]:
+                      - columnheader "Port" [ref=f2e232]
+                      - columnheader "Fibre and core colour" [ref=f2e233]
+                      - columnheader "Status" [ref=f2e234]
+                      - columnheader "Actions" [ref=f2e235]
+                  - rowgroup "Port 1" [ref=f2e236]:
+                    - row [ref=f2e237]:
+                      - rowheader "1" [ref=f2e238]
+                      - cell [ref=f2e239]:
+                        - generic [ref=f2e240]:
+                          - img "Blue" [ref=f2e241]
+                          - text: CBL-MWW6IMB7 fibre 1 (Blue tube, Blue)
+                      - cell "Occupied" [ref=f2e242]
+                      - cell [ref=f2e244]:
+                        - button "Trace" [ref=f2e245] [cursor=pointer]
+                        - button "Change" [ref=f2e250] [cursor=pointer]
+                        - button "Reservation of 1" [ref=f2e251] [cursor=pointer]: Free
+                    - row [ref=f2e252]:
+                      - cell [ref=f2e253]:
+                        - button "Record patch cord" [ref=f2e254] [cursor=pointer]
+                  - rowgroup "Port 2" [ref=f2e255]:
+                    - row [ref=f2e256]:
+                      - rowheader "2" [ref=f2e257]
+                      - cell "No fibre" [ref=f2e258]
+                      - cell "Available" [ref=f2e259]
+                      - cell [ref=f2e261]:
+                        - button "Trace" [ref=f2e262] [cursor=pointer]
+                        - button "Connect" [ref=f2e267] [cursor=pointer]
+                        - button "Reservation of 2" [ref=f2e268] [cursor=pointer]: Free
+                    - row [ref=f2e269]:
+                      - cell [ref=f2e270]:
+                        - button "Record patch cord" [ref=f2e271] [cursor=pointer]
+                  - rowgroup "Port 3" [ref=f2e272]:
+                    - row [ref=f2e273]:
+                      - rowheader "3" [ref=f2e274]
+                      - cell "No fibre" [ref=f2e275]
+                      - cell "Available" [ref=f2e276]
+                      - cell [ref=f2e278]:
+                        - button "Trace" [ref=f2e279] [cursor=pointer]
+                        - button "Connect" [ref=f2e284] [cursor=pointer]
+                        - button "Reservation of 3" [ref=f2e285] [cursor=pointer]: Free
+                    - row [ref=f2e286]:
+                      - cell [ref=f2e287]:
+                        - button "Record patch cord" [ref=f2e288] [cursor=pointer]
+                  - rowgroup "Port 4" [ref=f2e289]:
+                    - row [ref=f2e290]:
+                      - rowheader "4" [ref=f2e291]
+                      - cell "No fibre" [ref=f2e292]
+                      - cell "Available" [ref=f2e293]
+                      - cell [ref=f2e295]:
+                        - button "Trace" [ref=f2e296] [cursor=pointer]
+                        - button "Connect" [ref=f2e301] [cursor=pointer]
+                        - button "Reservation of 4" [ref=f2e302] [cursor=pointer]: Free
+                    - row [ref=f2e303]:
+                      - cell [ref=f2e304]:
+                        - button "Record patch cord" [ref=f2e305] [cursor=pointer]
+              - table "Connections" [ref=f2e308]:
+                - rowgroup [ref=f2e309]:
+                  - row [ref=f2e310]:
+                    - columnheader "Asset" [ref=f2e311]
+                    - columnheader "Direction" [ref=f2e312]
+                    - columnheader "Connection" [ref=f2e313]
+                    - columnheader "Source" [ref=f2e314]
+                    - columnheader "Actions" [ref=f2e315]
+                - rowgroup [ref=f2e316]:
+                  - row [ref=f2e317]:
+                    - rowheader [ref=f2e318]:
+                      - button "ODF-B-MWW6IMB7" [ref=f2e319] [cursor=pointer]
+                    - cell "Downstream" [ref=f2e320]
+                    - cell "Feed via CBL-MWW6IMB7, 221 m" [ref=f2e321]
+                    - cell "From the cable's endpoints" [ref=f2e322]
+                    - cell [ref=f2e323]
+      - navigation "Map tools" [ref=f2e324]:
+        - generic [ref=f2e325]:
+          - button "Zoom in" [ref=f2e326] [cursor=pointer]
+          - button "Zoom out" [ref=f2e328] [cursor=pointer]
+        - generic [ref=f2e331]:
+          - button "Fit the whole network" [ref=f2e332] [cursor=pointer]
+          - button "Go to my location" [ref=f2e340] [cursor=pointer]
+          - button "Show capacity rings" [ref=f2e344] [cursor=pointer]
+        - generic [ref=f2e349]:
+          - button "Basemap" [ref=f2e350] [cursor=pointer]
+          - button "Full screen" [ref=f2e353] [cursor=pointer]
+      - generic "Map status" [ref=f2e359]:
+        - generic [ref=f2e360]: Point at the map for coordinates
+        - generic [ref=f2e361]: Zoom 17.0
+        - generic "Scale bar 50 m" [ref=f2e362]: 50 m
+```

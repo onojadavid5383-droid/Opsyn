@@ -39,6 +39,7 @@ from httpx import AsyncClient, ASGITransport
 from sqlalchemy.ext.asyncio import (
     create_async_engine, AsyncSession, async_sessionmaker
 )
+from sqlalchemy import text
 from sqlalchemy.pool import NullPool
 
 from app.core.database import Base, get_db, get_system_db
@@ -88,7 +89,20 @@ def _db_schema():
     # Fail, never skip. A skip here used to turn "no database" -- or a schema
     # create_all could not build -- into an all-skipped, apparently green run.
     # Unit tests do not come through here (tests/unit/conftest.py).
+    # U42 (chunk 6.5): only on a database Alembic owns. On an unmigrated one, create_all would build the ORM tables
+    # without a migration record -- the next `alembic upgrade head` then fails on existing tables, and the tables only
+    # migrations create stay missing. Refuse instead, and say what to run.
+    async def _migrated() -> bool:
+        engine = create_async_engine(test_url, echo=False, poolclass=NullPool)
+        try:
+            async with engine.connect() as conn:
+                return bool((await conn.execute(text("SELECT to_regclass('alembic_version') IS NOT NULL"))).scalar())
+        finally:
+            await engine.dispose()
     try:
+        if not asyncio.run(_migrated()):
+            pytest.fail("The test database at DATABASE_URL isn't migrated: run `alembic upgrade head` first "
+                        "(as the CI command does). Building it here would leave it unmigratable (U42).", pytrace=False)
         asyncio.run(_run(Base.metadata.create_all))
     except Exception as e:
         pytest.fail(f"Test database unusable at DATABASE_URL: {e}", pytrace=False)

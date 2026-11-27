@@ -74,7 +74,11 @@ class TestZoomBands:
 
     def test_distribution_appears_by_street_zoom(self):
         assert {"FDT", "CABINET"} <= set(asset_types_visible_at(11))
-        assert {"FAT", "SPLITTER", "CLOSURE"} <= set(asset_types_visible_at(12))
+        # chunk 6.5 (DC-12, measured): FAT-tier boxes from 14, civil structures from 15
+        assert {"FAT", "SPLITTER", "CLOSURE"} <= set(asset_types_visible_at(14))
+        assert not {"FAT", "SPLITTER", "CLOSURE"} & set(asset_types_visible_at(13))
+        assert "POLE" in asset_types_visible_at(15) and "POLE" not in asset_types_visible_at(14)
+        assert "BOX_TO_BOX" in cable_categories_visible_at(14) and "BOX_TO_BOX" not in cable_categories_visible_at(13)
         assert "ONU" not in asset_types_visible_at(14)
 
     def test_everything_is_visible_at_max_zoom(self):

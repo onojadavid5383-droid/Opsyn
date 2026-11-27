@@ -1,5 +1,5 @@
 // ============================================================
-// OPSYN DESIGN — how a cable runs, asked whenever one is drawn or extended:
+// OPSYN DESIGN — routing choices for cables and ducts:
 //   Follow the roads   routed along the design's roads (through any
 //                      points clicked on the way)
 //   Pole to pole       hung on the pole line like the auto design's

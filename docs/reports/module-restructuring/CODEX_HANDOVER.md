@@ -1,6 +1,25 @@
 # Handover to Codex: GIS lifecycle restructuring
 
-## Current resumption update (2026-11-22, C.9)
+## Current resumption update (2026-11-26, 6.4–6.6)
+
+Group 6 is complete. Head 0142.
+- **New:**
+  - `app/events/contracts.py`;
+  - `backend/scripts/perf/`;
+  - `alembic/versions/0142_spatial_index_under_rls.py`;
+  - `tests/integration/test_spatial_index_rls_db.py`, `test_integration_contracts*.py`;
+  - `release-runbook.md`, `risk-register.md`, `integration-contracts.md`.
+- **Changed:**
+  - `events/bus.py` (emit after commit, `db=` required);
+  - `gis/router.py` (JIT off);
+  - `network/asset_types.py` (zoom limits);
+  - the engine's `crs.py` and `cable_routing.py` (caches);
+  - `celery_app.py` (`task_routes`), `docker-compose*.yml` (`celery-design`), `config.py`
+    (`FTTX_MAX_RUN_HOMEPASSES`), `auto_design.py` (the guard);
+  - `tests/conftest.py` (the U42 guard).
+- **Next:** the agents' plans to tested completion, then the whole-system audit.
+
+## Previous resumption update (2026-11-22, C.9)
 
 C.9 is complete (0141).
 - **New:**

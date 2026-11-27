@@ -90,6 +90,7 @@ export async function openLivePopup(page: Page, designId: string, code: string) 
   const loaded = page.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/designs/${designId}/asset-changes`) && r.request().method() === 'GET');
   await page.goto(`/network?mode=design&design=${designId}`);
   await loaded;
+  await page.getByRole('button', { name: 'Open asset search' }).click();
   const search = page.getByRole('combobox', { name: 'Find an asset' });
   await search.fill(code);
   // Wait for the match to be the highlighted option, then choose it with the keyboard (Enter chooses)

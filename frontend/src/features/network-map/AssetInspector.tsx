@@ -16,11 +16,11 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboard
 import { format } from 'date-fns';
 import { Activity, ArrowDown, ArrowUp, Crosshair, Gauge, History, LayoutGrid, Network, Pencil, Plus, Search, X } from 'lucide-react';
 import type {
-  NetAsset, NetAssetType, NetCable, NetCableCategory, NetCatalogue, NetFieldSpec,
+  NetAsset, NetAssetType, NetCable, NetCableCategory, NetCatalogue, NetFieldSpec, NetPortList,
 } from '@shared';
 import type { ApiError } from '../../api/client';
 import type { NetAssetPatch, NetCablePatch } from '../../api/network.api';
-import { useAsset, useCable, useCatalogue, useUpdateAsset, useUpdateCable } from './queries';
+import { useAsset, useCable, useCatalogue, usePorts, useUpdateAsset, useUpdateCable } from './queries';
 import { markerDataUrl } from './markerImages';
 import { LifecycleState } from './LifecycleState';
 import { AttributeView, FactRow, FieldInput } from './AttributeFields';
@@ -196,32 +196,49 @@ function HistorySection({ entityId }: { entityId: string }) {
 
 // ── Type-specific sections (inspector registry) ──────────────
 
-/** A splitter as ports: one input fanning out to its outputs, customers filled in. */
-function SplitterSection({ asset }: { asset: NetAsset }) {
+/** Visual summary of output ports and usage. */
+function OutputLayoutSection({ asset }: { asset: NetAsset }) {
   const at = asset.attributes as Record<string, unknown>;
-  const outputs = Number(at.output_ports ?? asset.capacity ?? 0);
-  const served = Number(at.number_customer ?? asset.used_capacity ?? 0);
-  if (!outputs || outputs > 128) return null;
+  const splitter = asset.asset_type === 'SPLITTER';
+  const inventory = usePorts(splitter ? null : asset.id).data?.ports ?? [];
+  const installed = inventory.filter(port => port.direction === 'OUT' || port.direction === 'BIDI');
+  const outputs = splitter ? Number(at.output_ports ?? asset.capacity ?? 0) : installed.length;
+  const inUse = splitter ? Number(at.number_customer ?? asset.used_capacity ?? 0)
+    : installed.filter(port => port.fibre || port.status === 'USED').length;
+  if (!outputs || (splitter && outputs > 128)) return null;
+  const inputs = inventory.filter(port => port.direction === 'IN').length;
+  const usageLabel = splitter ? 'serving customers' : 'in use';
   return (
     <section className={s.section} aria-labelledby="insp-split">
-      <h3 id="insp-split" className={s.sectionTitle}>Split</h3>
+      <h3 id="insp-split" className={s.sectionTitle}>{splitter ? 'Split' : 'Termination layout'}</h3>
       <p className={s.muted} style={{ marginTop: 0 }}>
-        1 input to {outputs} outputs{served ? `, ${served} serving customers` : ''}.
+        {splitter ? `1 input to ${outputs} outputs`
+          : `${inputs} input${inputs === 1 ? '' : 's'}, ${outputs} output${outputs === 1 ? '' : 's'}`}
+        {inUse ? `, ${inUse} ${usageLabel}` : ''}.
       </p>
-      <div className={s.ports} role="img" aria-label={`${served} of ${outputs} output ports serving customers`}>
-        {Array.from({ length: outputs }, (_, i) => (
-          <span key={i} className={s.port} data-used={i < served} />
-        ))}
+      <div className={s.ports} role="img" aria-label={`${inUse} of ${outputs} output ports ${usageLabel}`}>
+        {splitter
+          ? Array.from({ length: outputs }, (_, i) => <span key={i} className={s.port} data-used={i < inUse} />)
+          : installed.map(port => (
+            <span key={port.id} title={port.label} className={s.port} data-used={!!port.fibre || port.status === 'USED'} />
+          ))}
       </div>
     </section>
   );
 }
 
 const TYPE_SECTIONS: Partial<Record<NetAssetType, (p: { asset: NetAsset }) => React.ReactNode>> = {
-  SPLITTER: SplitterSection,
+  SPLITTER: OutputLayoutSection,
+  FAT: OutputLayoutSection,
+  FDT: OutputLayoutSection,
 };
 
 // ── Asset body ───────────────────────────────────────────────
+
+function CabinetHeaderConfiguration({ asset }: { asset: NetAsset }) {
+  const plan = asset.attributes._cabinet_configuration as NonNullable<NetPortList['cabinet']>['configuration'];
+  return plan ? <small className={s.hint}>{plan.connector}/{plan.polish} · {plan.adapter} · {plan.termination_trays} trays</small> : null;
+}
 
 function AssetBody({ asset, catalogue, onZoomTo, onGoTo, onOpen, pane }: {
   asset: NetAsset; catalogue: NetCatalogue | undefined;
@@ -233,6 +250,9 @@ function AssetBody({ asset, catalogue, onZoomTo, onGoTo, onOpen, pane }: {
   const typeSpec = catalogue?.asset_types.find(t => t.code === asset.asset_type);
   const capacityLabel = typeSpec?.capacity_label ?? null;
   const TypeSection = TYPE_SECTIONS[asset.asset_type];
+  const cabinetConfiguration = asset.asset_type === 'CABINET'
+    ? asset.attributes._cabinet_configuration as NonNullable<NetPortList['cabinet']>['configuration']
+    : null;
   const asPatchable = (m: typeof detailsSave): Patchable => ({
     mutate: (p, o) => m.mutate(p as NetAssetPatch, o), isPending: m.isPending, error: m.error,
   });
@@ -298,9 +318,28 @@ function AssetBody({ asset, catalogue, onZoomTo, onGoTo, onOpen, pane }: {
           </section>
         )}
 
+        {cabinetConfiguration && <section className={s.section} aria-labelledby="insp-cabinet-configuration">
+          <h3 id="insp-cabinet-configuration" className={s.sectionTitle}>Cabinet configuration</h3>
+          <p className={s.hint}>{cabinetConfiguration.mode === 'standard' ? 'Standard' : 'Custom'}</p>
+          <h4>Connector configuration</h4>
+          <dl className={s.facts}>
+            <FactRow label="Connector">{cabinetConfiguration.connector}/{cabinetConfiguration.polish} · {cabinetConfiguration.adapter}</FactRow>
+          </dl>
+          <h4>Termination configuration</h4>
+          <dl className={s.facts}>
+            <FactRow label="Termination trays">{cabinetConfiguration.termination_trays}</FactRow>
+            <FactRow label="Physical adapters">{cabinetConfiguration.total_adapters}</FactRow>
+            <FactRow label="Installed fibre ports">{cabinetConfiguration.installed_ports}</FactRow>
+          </dl>
+          <h4>Splice configuration</h4>
+          <dl className={s.facts}>
+            <FactRow label="Provisioned splice trays">{cabinetConfiguration.splice_trays} × {cabinetConfiguration.splice_capacity}F</FactRow>
+            <FactRow label="Arrangement">{cabinetConfiguration.arrangement === 'integrated' ? 'Integrated' : 'Separate'}</FactRow>
+          </dl>
+        </section>}
         <DetailsSection
           key={asset.id}
-          specs={typeSpec?.attributes ?? []}
+          specs={typeSpec?.attributes.filter(field => !cabinetConfiguration || !['connector', 'number_tray'].includes(field.key)) ?? []}
           record={asset}
           capacity={capacityLabel ? { label: capacityLabel, capacity: asset.capacity, used: asset.used_capacity } : undefined}
           save={asPatchable(detailsSave)}
@@ -314,6 +353,7 @@ function AssetBody({ asset, catalogue, onZoomTo, onGoTo, onOpen, pane }: {
     ]} />)}
     {pane('maintenance', <MaintenanceSection key={`maintenance-${asset.id}`} target="asset" id={asset.id} status={asset.lifecycle_status} capacityLabel={capacityLabel ?? 'Capacity'}
       cabinet={asset.asset_type === 'CABINET'}
+      provisionedCabinet={!!cabinetConfiguration}
       types={(catalogue?.asset_types ?? []).filter(t => t.code !== asset.asset_type).map(t => ({ code: t.code, label: t.label }))}
       point={{ lng: asset.lng, lat: asset.lat }} />)}
   </>);
@@ -452,7 +492,7 @@ function ConnectionWorkspace({ asset, catalogue, onGoTo }: {
   return <InspectorBranches label="Connection views"
     actions={active => (
       <div className={s.inspBranchActions}>
-        <div className={s.inspBranchSearch}>
+        {active !== 'connections' && <div className={s.inspBranchSearch}>
           <button ref={searchButton} type="button" className={s.iconBtn}
             aria-label={searchOpen ? 'Close connection search' : 'Search connections'} aria-expanded={searchOpen}
             aria-controls={searchOpen ? searchId : undefined}
@@ -468,7 +508,7 @@ function ConnectionWorkspace({ asset, catalogue, onGoTo }: {
               event.stopPropagation();
               closeSearch();
             }} />}
-        </div>
+        </div>}
         {active === 'connections' && !adding && (
           <button type="button" className={s.textBtn} onClick={() => setAdding(true)}>
             <Plus size={14} aria-hidden /> Add connection
@@ -483,12 +523,20 @@ function ConnectionWorkspace({ asset, catalogue, onGoTo }: {
         {tab === 'connections' && adding && (
           <div className={s.section}>
             <AddConnectionForm asset={asset}
+              cascade={catalogue?.connection_cascade}
               types={catalogue?.connection_types ?? ['FEED']} onDone={() => setAdding(false)} />
           </div>
         )}
-        {tab === 'connections' && asset.asset_type !== 'CABINET' && <PortsSection assetId={asset.id} />}
-        <ConnectionsSection assetId={asset.id} search={search} direction={tab === 'connections' ? undefined : tab}
-          onGoTo={(id, code) => onGoTo({ id, code })} />
+        {tab === 'connections' && <>
+          <PortsSection assetId={asset.id} showEmpty={['CABINET', 'FDT', 'FAT', 'SPLITTER'].includes(asset.asset_type)} />
+          {asset.asset_type === 'CABINET' && (
+            <SplicesSection assetId={asset.id} recordTrays={asset.lifecycle_status !== 'RETIRED'} />
+          )}
+        </>}
+        {tab !== 'connections' && (
+          <ConnectionsSection assetId={asset.id} search={search} direction={tab}
+            onGoTo={(id, code) => onGoTo({ id, code })} />
+        )}
       </>,
     }))} />;
 }
@@ -589,7 +637,8 @@ export function AssetInspector({ kind, id, typeLabel, cableLabel, onClose, onZoo
         {status ? (
           <dl className={s.inspSummary}>
             <div><dt>Code</dt><dd><h2 className={s.inspCode}>{code}</h2></dd></div>
-            <div><dt>Type</dt><dd>{type}</dd></div>
+            <div><dt>Type</dt><dd>{type}{kind === 'asset' && asset.data?.asset_type === 'CABINET' &&
+              <CabinetHeaderConfiguration asset={asset.data} />}</dd></div>
             <div><dt>Status</dt><dd><LifecycleState status={status} />
               {status === 'RETIRED' && <span className={s.hint}>Out of service. This status is final.</span>}
             </dd></div>

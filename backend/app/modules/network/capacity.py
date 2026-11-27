@@ -242,13 +242,14 @@ async def asset_capacity(db: AsyncSession, tid: Any, asset_id: Any) -> dict[str,
     origin = (await db.execute(text("SELECT origin_design_id FROM net_assets WHERE id = :a"), {"a": a.id})).scalar()
     n = (await db.execute(text("""
         SELECT count(*) AS ports,
-               count(*) FILTER (WHERE p.port_type NOT IN ('SPLITTER_IN', 'UPLINK')) AS serving,
+               count(*) FILTER (WHERE p.port_type NOT IN ('SPLITTER_IN', 'FDT_IN', 'UPLINK')) AS serving,
                count(x.id) FILTER (WHERE x.kind = 'RESERVED') AS reserved,
                count(x.id) FILTER (WHERE x.kind = 'ALLOCATED') AS allocated
         FROM net_ports p LEFT JOIN net_capacity_claims x ON x.port_id = p.id AND x.released_at IS NULL
         WHERE p.asset_id = :a
     """), {"a": a.id})).one()
-    return {"unit": "ports", "measures": [
+    cabinet_inventory = (await fibre_paths.ports(db, tid, a.id, materialize=False))["cabinet"]["inventory"] if a.asset_type == "CABINET" else None
+    return {"unit": "ports", **({"cabinet_inventory": cabinet_inventory} if cabinet_inventory else {}), "measures": [
         {"measure": "design", "value": a.capacity, "source": await _design_source(db, tid, "asset", a.id, origin, "capacity")},
         {"measure": "installed", "value": n.serving if n.ports or a.cabinet_module_size else None,
          "source": f"{n.ports} ports recorded on the device" if n.ports else "No ports recorded"},

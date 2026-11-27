@@ -29,6 +29,7 @@ test('guides both ends of a cable allocation and shows the saved core after relo
     await loginUi(page);
     await page.goto('/network');
     const open = async () => {
+      await page.getByRole('button', { name: 'Open asset search' }).click();
       await page.getByRole('combobox', { name: 'Find an asset' }).fill(source.asset_code);
       await page.getByRole('listbox', { name: 'Matching assets' }).getByRole('option', { name: new RegExp(source.asset_code) }).click();
       await page.getByRole('button', { name: 'Show details' }).click();

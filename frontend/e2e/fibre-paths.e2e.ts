@@ -27,6 +27,7 @@ async function live(api: APIRequestContext, code: string): Promise<string> {
 }
 
 async function openFromSearch(page: Page, code: string) {
+  await page.getByRole('button', { name: 'Open asset search' }).click();
   await page.getByRole('combobox', { name: 'Find an asset' }).fill(code);
   const details = page.getByRole('complementary', { name: 'Asset details' });
   const inspectorOpen = await page.getByRole('complementary', { name: /^(Asset|Cable|Duct) details$/ }).isVisible();

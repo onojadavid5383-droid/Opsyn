@@ -9,6 +9,8 @@ import { defineConfig, devices } from '@playwright/test';
 // is also what users get. To run against another address (the dev server included), set OPSYN_E2E_BASE_URL; nothing
 // is built or started then.
 const external = process.env.OPSYN_E2E_BASE_URL;
+const previewPort = process.env.OPSYN_E2E_PREVIEW_PORT ?? '4173';
+const previewUrl = `http://localhost:${previewPort}`;
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',
@@ -22,15 +24,15 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   reporter: [['list'], ['html', { outputFolder: './e2e/.artifacts/report', open: 'never' }]],
   use: {
-    baseURL: external ?? 'http://localhost:4173',
+    baseURL: external ?? previewUrl,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   // Always a fresh build of the current source (never a server left over from an earlier run)
   webServer: external ? undefined : {
-    command: 'npm run build && npx vite preview --port 4173 --strictPort',
-    url: 'http://localhost:4173',
+    command: `npm run build && npx vite preview --port ${previewPort} --strictPort`,
+    url: previewUrl,
     // as the dev stack builds it (docker-compose.yml): API calls go to /api/v1 on the page's own origin, and the
     // preview server proxies them to the backend
     // The preview server proxies /api to the backend. 127.0.0.1, not "localhost": on Windows Node may resolve localhost

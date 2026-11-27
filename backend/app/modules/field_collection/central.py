@@ -330,7 +330,8 @@ class CentralAdapter:
             raise AccessUncertain('The Central access change could not be confirmed; reconcile before retrying.')
         return True
 
-    async def discover_page(self, artifact, *, actor_id, work_id, reference_field, code_field, asset_code, cursor=None):
+    async def discover_page(self, artifact, *, actor_id, work_id, reference_field, code_field, asset_code, cursor=None,
+                            previous_references=()):
         verify_artifact(artifact)
         pub = json.loads(artifact.manifest)['publication']
         if pub['tenant_id'] != self.config.tenant_id:
@@ -344,7 +345,7 @@ class CentralAdapter:
                 raise CentralError('The published discovery feed is unavailable.')
             return parse_page(response[0], origin=self.config.base_url.rstrip('/'), path=path,
                 actor_id=actor_id, work_id=work_id, reference_field=reference_field, code_field=code_field,
-                asset_code=asset_code, cursor=cursor)
+                asset_code=asset_code, cursor=cursor, previous_references=previous_references)
         except DiscoveryError:
             raise CentralError('Central discovery scope/continuation could not be verified.') from None
 

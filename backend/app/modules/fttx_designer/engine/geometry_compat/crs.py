@@ -42,7 +42,14 @@ class QgsCoordinateReferenceSystem:
         return self._crs is not None
 
     def isGeographic(self) -> bool:
-        return self._crs is not None and self._crs.is_geographic
+        # chunk 6.5: asked millions of times per run (distance_points); pyproj answers it afresh each time. The answer
+        # depends only on self._crs, so it is cached against that object (a reassigned _crs is answered anew).
+        crs = self._crs
+        cached = getattr(self, "_geo_cache", None)
+        if cached is None or cached[0] is not crs:
+            cached = (crs, crs is not None and crs.is_geographic)
+            self._geo_cache = cached
+        return cached[1]
 
     def toWkt(self) -> str:
         return self._crs.to_wkt() if self._crs is not None else ""
