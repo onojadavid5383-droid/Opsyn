@@ -445,6 +445,7 @@ UG_DUCT_FIELDS = ["Route_ID", "Start_Node", "End_Node", "Length", "Duct_Type", "
                   "Cable_Type", "Installation_Method", "Occupied", "Spare", "Status", "Blocked", "Available",
                   "Connectivity", "Capacity_Status", "Geometry_Confidence", "Crossing"]
 UG_SURVEY_ISSUE_FIELDS = ["Severity", "Code", "Message", "Placemark"]
+UG_ROAD_WIDTH_FIELDS = ["Road_ID", "Highway", "Width_m", "Width_Source", "Confidence", "Issues"]
 
 
 class UndergroundStrategy:
@@ -470,6 +471,7 @@ class UndergroundStrategy:
         duplicated (plan §17.2).
         """
         self._roads, self._dist_calc, self._logger = roads, dist_calc, logger
+        self._road_widths = self._measure_roads(layers.get('road'), config, logger)
         existing = self._load_survey(layers.get('survey'), config, logger)
         self._structures = list(existing)
         if not (existing and config.ug_routing_mode == "strict"):
@@ -480,6 +482,23 @@ class UndergroundStrategy:
         logger.log(f"UndergroundStrategy: {len(existing)} surveyed + "
                    f"{len(self._structures) - len(existing)} proposed {config.ug_infrastructure_type}s")
         return self._structures
+
+    def _measure_roads(self, road_layer, config, logger) -> Dict[int, tuple]:
+        """Width per road feature (plan §6.1): {feature id: (geometry, RoadWidth)}."""
+        from ..roads import layer_attribute_reader, road_width
+        widths: Dict[int, tuple] = {}
+        if road_layer is None:
+            return widths
+        for feat in road_layer.getFeatures():
+            measured = road_width(layer_attribute_reader(feat), config.ug_lane_width_m, config.ug_width_override_field)
+            widths[feat.id()] = (feat.geometry(), measured)
+            for issue in measured.issues:
+                logger.log(f"WARNING [ROAD-WIDTH] road {feat.id()}: {issue}")
+        sources: Dict[str, int] = {}
+        for _geom, measured in widths.values():
+            sources[measured.source] = sources.get(measured.source, 0) + 1
+        logger.log(f"UndergroundStrategy: road widths by source {dict(sorted(sources.items()))}")
+        return widths
 
     def _load_survey(self, survey_layer, config, logger) -> List[SupportStructure]:
         """Chambers and links from the run's survey layer (plan Phase 1)."""
@@ -615,6 +634,11 @@ class UndergroundStrategy:
                                                           layer_id="Underground_Duct_Route"),
             "ug_survey_issues": QgsVectorLayer.from_records(issues, field_names=UG_SURVEY_ISSUE_FIELDS, crs=crs,
                                                             layer_id="Underground_Survey_Issues"),
+            "ug_road_widths": QgsVectorLayer.from_records(
+                [{"geometry": geom, "Road_ID": rid, "Highway": w.highway, "Width_m": w.width_m,
+                  "Width_Source": w.source, "Confidence": w.confidence, "Issues": "; ".join(w.issues)}
+                 for rid, (geom, w) in sorted(getattr(self, "_road_widths", {}).items())],
+                field_names=UG_ROAD_WIDTH_FIELDS, crs=crs, layer_id="Underground_Road_Widths"),
         }
 
     def extend_boq(self, output_layers, config, logger) -> None:

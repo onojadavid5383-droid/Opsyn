@@ -42,6 +42,13 @@ _VALID_FIELDS = {f.name for f in dataclasses.fields(FTTXConfig)}
 # An empty value is how clients say "unset" and stays allowed.
 SERVER_ONLY_FIELDS = frozenset({"occupancy_gpkg_path"})
 
+# Underground road-intelligence settings (Phase 2), bounded so a run config can't push NaN, negative
+# or absurd distances into corridor geometry (test plan SEC-INPUT-03).
+_BOUNDED_NUMBERS = {
+    "ug_lane_width_m": (2.0, 6.0),
+    "ug_road_edge_setback_m": (0.0, 10.0),
+}
+
 
 class InvalidFttxConfigError(ValueError):
     """Raised for an unknown FTTXConfig field name or an invalid enum value."""
@@ -80,6 +87,14 @@ def config_from_dict(data: Dict[str, Any] | None) -> FTTXConfig:
                     "splitter_pattern entries must be one of ['1x2', '1x8', '1x9']"
                 )
             value = [item.strip() for item in value]
+        if key in _BOUNDED_NUMBERS:
+            low, high = _BOUNDED_NUMBERS[key]
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not (low <= float(value) <= high):
+                raise InvalidFttxConfigError(f"{key} must be a number from {low:g} to {high:g}")
+            value = float(value)
+        if key == "ug_width_override_field" and (
+                not isinstance(value, str) or not value.strip() or len(value) > 64 or not value.isprintable()):
+            raise InvalidFttxConfigError("ug_width_override_field must be a field name of 1-64 printable characters")
         if key == "allow_documented_b2b_exceptions" and not isinstance(value, bool):
             raise InvalidFttxConfigError(
                 "allow_documented_b2b_exceptions must be a boolean"

@@ -559,6 +559,10 @@ class FTTXConfig:
     ug_duct_ways: int = 4
     ug_installation_method: str = "duct"  # C1: conventional pulling in duct (plan §12.3); direct burial only when chosen
     ug_spare_capacity_pct: int = 25  # C2: plan §10.3 reserve, rounded up per duct (DuctRoute.spare_ways)
+    # Phase 2 road intelligence (plan §6.1-6.2): planning estimates, configurable, never construction authority
+    ug_lane_width_m: float = 3.5           # width = lanes x this, when only lanes=* is known
+    ug_road_edge_setback_m: float = 1.0    # corridor offset = road width / 2 + this
+    ug_width_override_field: str = "opsyn_width_m"   # road attribute holding a manual width, which wins
     ug_existing_handholes_layer: Optional[str] = None  # layer name string
     ug_existing_manholes_layer: Optional[str] = None
     # Phase 4: aerial accessory BOQ
