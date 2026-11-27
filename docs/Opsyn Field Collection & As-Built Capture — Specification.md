@@ -184,7 +184,15 @@ About 70% of the pipeline exists in OpSyn-V1.1; the work below, in build order, 
 | 9 | Reassignment grace period | Collector check in `issuance.py`; Central form access grant and revoke; in-app notifications (`approval._notify`), no SMS | 48 h window, capture-time check, late-arrival flag, scheduled access removal, in-app and email notice (SMS once a provider is chosen) |
 | 10 | Team lead progress view | Progress roll-ups per package in `deployment/service.py` | Captured vs proposed per street, package and project |
 
-Decisions this order depends on (see the plan, section 2): whether Adjusted items still need a variation approval; separation of reviewer and approver; Central and Collect versions in use for Entities; notification channel.
+Decisions (Nov 25, 2026; plan section 2):
+
+- **Adjusted items:** the as-built design approval covers them. No VARIATION is raised for a position beyond 7 m; variations stay for substitutions and connection changes.
+- **Reviewer and approver:** one person may hold both rights on the same package. Capturer and reviewer stay separate, as today.
+- **Field ID:** the Nov 21 rule (chunk C.9) holds. When a capture is accepted the field ID replaces `asset_code`, and `proposed_code` keeps the design code. A chain change regenerates the design code in `proposed_code`. No separate `field_id` column.
+- **Acceptance:** accepting a capture stages it in `asbuilt_geom`; `geom` changes only on design approval.
+- **Form:** a locked "As-built capture" template; the list source (CSV or Entities) is the creator's one choice.
+- **Collector notice:** in-app and email; SMS once a provider is chosen.
+- **Entities:** the Central and Collect versions in use are checked by a readiness check before an Entities form is published.
 
 ## Open items
 

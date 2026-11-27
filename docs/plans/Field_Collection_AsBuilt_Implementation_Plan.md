@@ -4,6 +4,25 @@ Nov 25, 2026 · source: `docs/Opsyn Field Collection & As-Built Capture — Spec
 
 This plan turns the specification into build phases for OpSyn-V1.1-main. It was written after reading the code the spec's "Build gaps" table points at, and it corrects that table where the code says otherwise (section 1). Each phase names the skills it needs: the engineering skills for whoever builds it, and the Claude Code skills/agents to use while building it.
 
+## 0. Implementation status (Nov 25, 2026 — branch `feat/field-asbuilt`)
+
+| Phase | Built in | Verified |
+| --- | --- | --- |
+| 0 Data model | `alembic/versions/0144_field_asbuilt_capture.py` (one migration for every phase; built as 0143, re-chained after 0143 FDT ports when merged into main), `network/models.py`, readiness list | Upgrade → downgrade → upgrade on PostGIS |
+| 1 Streets | `design/streets.py`, hooked into `deployment.deploy` | `tests/integration/test_design_streets_db.py` |
+| 2 Capture form | `field_collection/capture_form.py`, `capture_publication.py`, Central draft/attachment/entity calls in `central.py`, `CaptureFormPage.tsx` | Unit tests; both variants pass ODK Validate v1.21.0 |
+| 3 Assignment | `deployment/assignments.py`, Central access sync, `PackageAssignmentsPanel.tsx`, `MyPackagesPage.tsx` | `test_package_assignments_db.py` |
+| 4 Intake | `deployment/captures.py` (ASBUILT_CAPTURE bundle), `field_collection/capture_intake.py` | `test_asbuilt_captures_db.py`, `test_field_collection_capture_intake.py` |
+| 5 Review | `deployment/capture_review.py`, `CaptureReviewPage.tsx`, `CaptureReviewMap.tsx` | `test_capture_review_db.py` |
+| 6 Chain | `design/asbuilt_chain.py` | `test_asbuilt_chain_db.py` (the spec's "extending a wing") |
+| 7 Approval | `deployment/asbuilt_approval.py`, hooks in `approval/service.py` and `deployment.accept_asbuilt`, `AsBuiltApprovalPanel.tsx` | `test_asbuilt_approval_db.py` |
+| 8 As-built BOQ | `design/asbuilt_boq.py`, `AsBuiltBoqPanel.tsx` | `test_asbuilt_approval_db.py` |
+| 9 Grace period | `assignments.end/expire/tell`, `tasks/fieldwork_grace.py` (beat, 10 min), `notifications.send_plain_email` | `test_package_assignments_db.py` |
+| 10 Progress | `deployment/field_progress.py`, `FieldProgressPage.tsx` | `test_asbuilt_captures_db.py` |
+| 11 End to end | Live run on Nov 26 against ODK Central v2026.3.1 (Collect simulated over OpenRosa) | 70 of 72 checks passed; the 2 failures were resolved (one re-scored, one bug fixed). 4 bugs found and fixed. Report: `docs/plans/Field_Collection_AsBuilt_E2E_Report.md` |
+
+Decisions taken while building (beyond section 2): C.9 kept (the field id replaces `asset_code`, `proposed_code` keeps the design code; no `field_id` column); built items still need tests and inspections at design approval, added boxes and their cables are verified by their capture; design codes are counters and are not renumbered when a chain changes (wing and sequence are); Central access after a grace window is removed by the API on the package's next sync or `POST /field-collection/grace/close`, while captures are refused from the window's end.
+
 ---
 
 ## 1. What the code says (corrections to the spec's gap table)

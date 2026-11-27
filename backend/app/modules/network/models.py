@@ -56,6 +56,11 @@ class NetAsset(Base):
     asset_code:       Mapped[str]                    = mapped_column(String(100), nullable=False)
     # chunk C.9 (0141): the design code, kept when the field engineer's on-site id replaces it
     proposed_code:    Mapped[str | None]             = mapped_column(String(100))
+    # 0144: as-built capture status (INSTALLED / ADJUSTED / ADDED / NOT_INSTALLED), the street the item sits on and,
+    # for a borrowed item, the street of its FDT/wing
+    capture_status:   Mapped[str | None]             = mapped_column(String(15))
+    street:           Mapped[str | None]             = mapped_column(String(200))
+    source_street:    Mapped[str | None]             = mapped_column(String(200))
     asset_type:       Mapped[str]                    = mapped_column(String(30), nullable=False)
     name:             Mapped[str | None]             = mapped_column(String(200))
     description:      Mapped[str | None]             = mapped_column(Text)

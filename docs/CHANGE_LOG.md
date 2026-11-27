@@ -1,5 +1,16 @@
 # Change log
 
+## 2026-11-25 — Field collection & as-built capture (branch feat/field-asbuilt)
+
+Spec: `docs/Opsyn Field Collection & As-Built Capture — Specification.md`; plan and status: `docs/plans/Field_Collection_AsBuilt_Implementation_Plan.md`.
+
+- Migration 0143: capture status and street on boxes, the ASBUILT_CAPTURE submission bundle, reviewer point moves, package assignments with a 48-hour grace window, published capture forms, the ASBUILT_DESIGN approval subject and revocation, and the permissions asbuilt.review / approve_design / approve_boq / revoke and fieldwork.assign.
+- One locked ODK form per construction package (street → item list from a CSV attachment or a Central dataset), published through Central's draft with its attachments; package assignment to teams or collectors with Central access kept in step.
+- Captures arrive as one bundle; Installed / Adjusted is worked out from the distance (7 m); Not installed and Added; review flags; map review with point moves, conflict picking and reroute approval.
+- Added boxes are placed in their wing (cable between neighbours retired, two named cables drawn); as-built design approval applies points, places boxes and reroutes cables, then the as-built BOQ (proposed / as-built / difference) has its own approval; either can be revoked with a reason.
+- Reassignment notices (in-app and email), arrivals in the grace window flagged, a Celery sweep closing windows; a progress view for team leads.
+- Validation: backend lint and the full unit / integration / e2e suite on an isolated PostGIS stack; both form variants pass ODK Validate v1.21.0; frontend TypeScript and ESLint. Not run against a real ODK Central or ODK Collect.
+
 ## 2026-11-09 — Reflect saved product edits
 
 - Product PATCH now commits the update and audit before returning success, ensuring subsequent list requests can read the saved data.

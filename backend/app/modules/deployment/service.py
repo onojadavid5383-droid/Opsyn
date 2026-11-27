@@ -321,6 +321,9 @@ async def deploy(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design, 
               AND NOT EXISTS (SELECT 1 FROM net_assets a WHERE a.id IN (k.source_asset_id, k.dest_asset_id)
                               AND a.design_id = :d AND a.deployment_id IS NULL AND a.deleted_at IS NULL)
         """), {"d": design.id})
+        # field collection phase 1: the street each released box sits on, and whether it is borrowed
+        from app.modules.design import streets
+        await streets.attribute(db, design.id, chosen["asset"])
         await audit.bulk(db, on=False)
         await packages.derive_dependencies(db, design.id)
         for extra in depends_on or []:
@@ -609,24 +612,40 @@ async def capture_asbuilt(db: AsyncSession, tid: uuid.UUID, caller: Any, design:
 # ── Promote ──────────────────────────────────────────────────
 
 async def accept_asbuilt(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Design, note: str | None = None,
-                         package_id: Any = None) -> dict[str, Any]:
+                         package_id: Any = None, *, capture_flow: bool = False) -> dict[str, Any]:
     """As-built acceptance (chunk 3.5). Blocked until every item is verified (required tests passed with complete
     evidence, by someone other than the installer -- 3.4), no field submission awaits review and no variation is
     pending (3.2, 3.3), no blocking defect is open or unverified and every required inspection passed with evidence,
     by someone other than the acceptor (4.3). Then the design as built is frozen as revision B (the approved
     revision A is untouched), the package is ACCEPTED, and the as-built child BOQ is raised for approval.
     Chunk 4.4: all of this is per package -- its own items, submissions, variations, defects and inspections; other
-    packages of the design carry on. Acceptance does not wait for upstream packages (DC-42); handover does."""
-    from app.modules.approval.service import can, submit_asbuilt_boq
-    if not await can(db, caller, "asbuilt.accept"):
+    packages of the design carry on. Acceptance does not wait for upstream packages (DC-42); handover does.
+    Field collection phase 7 (capture_flow, called by the as-built design approval): items captured NOT_INSTALLED and
+    the cables ending at them are left out of the as-built, so they don't block it; the as-built BOQ then waits for
+    the as-built BOQ approval step (asbuilt.approve_boq)."""
+    from app.modules.approval.service import ASBUILT_BOQ_STEPS, BOQ_STEPS, can, submit_asbuilt_boq
+    if not await can(db, caller, "asbuilt.approve_design" if capture_flow else "asbuilt.accept"):
         raise _bad("Accepting as-built needs the 'asbuilt.accept' permission", status.HTTP_403_FORBIDDEN)
     await db.execute(text("SELECT id FROM designs WHERE id = :d FOR UPDATE"), {"d": design.id})
     dep = await _require_open(db, design, package_id=package_id)
     scope = {"d": design.id, "dep": dep.id}
     blockers = []
+    out_a = " AND capture_status IS DISTINCT FROM 'NOT_INSTALLED'" if capture_flow else ""
+    out_c = (" AND NOT EXISTS (SELECT 1 FROM net_assets x WHERE x.id IN (net_cables.source_asset_id, net_cables.dest_asset_id)"
+             " AND x.capture_status = 'NOT_INSTALLED')") if capture_flow else ""
+    left_out = {str(i) for i in (await db.execute(text(f"""
+        SELECT id FROM net_assets WHERE {IN_PACKAGE} AND capture_status = 'NOT_INSTALLED'
+        UNION ALL
+        SELECT c.id FROM net_cables c JOIN net_assets x ON x.id IN (c.source_asset_id, c.dest_asset_id)
+        WHERE c.design_id = :d AND c.deployment_id = :dep AND x.capture_status = 'NOT_INSTALLED'
+        UNION ALL                       -- added boxes and their cables: the accepted capture is their evidence
+        SELECT id FROM net_assets WHERE {IN_PACKAGE} AND attributes->>'verified_by_capture' = 'true'
+        UNION ALL
+        SELECT id FROM net_cables WHERE {IN_PACKAGE} AND attributes->>'verified_by_capture' = 'true'
+    """), scope)).scalars()} if capture_flow else set()
     nv = (await db.execute(text(f"""
-        SELECT (SELECT count(*) FROM net_assets WHERE {IN_PACKAGE} AND deleted_at IS NULL AND lifecycle_status <> 'VERIFIED')
-             + (SELECT count(*) FROM net_cables WHERE {IN_PACKAGE} AND deleted_at IS NULL AND lifecycle_status <> 'VERIFIED'),
+        SELECT (SELECT count(*) FROM net_assets WHERE {IN_PACKAGE} AND deleted_at IS NULL AND lifecycle_status <> 'VERIFIED'{out_a})
+             + (SELECT count(*) FROM net_cables WHERE {IN_PACKAGE} AND deleted_at IS NULL AND lifecycle_status <> 'VERIFIED'{out_c}),
                (SELECT count(*) FROM net_ducts WHERE {IN_PACKAGE} AND deleted_at IS NULL AND lifecycle_status <> 'VERIFIED')
     """), scope)).one()
     if sum(nv):
@@ -637,7 +656,7 @@ async def accept_asbuilt(db: AsyncSession, tid: uuid.UUID, caller: Any, design: 
     if variations:
         blockers.append(f"{variations} variations are still in review")
     for item in await _quality(db, tid, design):
-        if item["missing"] and item.get("package_id") == str(dep.id):      # this package's items only
+        if item["missing"] and item.get("package_id") == str(dep.id) and item.get("id") not in left_out:
             blockers.append(f"{item['code']}: {', '.join(item['missing'])}")
     # chunk 4.3: blocking defects (DC-39) and required inspections (DC-38; not inspected by the acceptor)
     from app.modules.deployment import inspections
@@ -655,7 +674,7 @@ async def accept_asbuilt(db: AsyncSession, tid: uuid.UUID, caller: Any, design: 
         WHERE id = :id
     """), {"v": b.id, "by": caller.id, "id": dep.id})
     dep = await open_deployment(db, design.id, dep.id)
-    boq = await submit_asbuilt_boq(db, tid, caller, design, dep, note)
+    boq = await submit_asbuilt_boq(db, tid, caller, design, dep, note, steps=ASBUILT_BOQ_STEPS if capture_flow else BOQ_STEPS)
     await audit.summary(db, tid, design.id, "asbuilt_accepted", caller, None,
                         {"package": dep.package_number, "version_no": b.version_no, "approved_version_no": approved.version_no,
                          "boq_request": boq["id"], "note": note})

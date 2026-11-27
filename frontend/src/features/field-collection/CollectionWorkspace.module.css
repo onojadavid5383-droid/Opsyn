@@ -22,3 +22,8 @@
 .connectionText { display: block; white-space: normal; overflow-wrap: anywhere; max-width: 18rem; min-width: 7rem; }
 .connectionAction { white-space: normal; overflow-wrap: anywhere; min-width: 9rem; max-width: 13rem; padding: 8px 0; }
 @media (max-width: 600px) { .capture, .evidence { padding: 12px; } .actions { flex-direction: column; align-items: stretch; } }
+
+/* field collection phase 10: captured vs proposed (one series: no legend; the numbers are written beside it) */
+.meter { height: 8px; border-radius: var(--radius-full); background: var(--surface-sunken); overflow: hidden; min-width: 120px; }
+.meterFill { height: 100%; background: var(--brand); border-radius: var(--radius-full); }
+.progressRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 2fr) auto; gap: var(--space-3); align-items: center; }

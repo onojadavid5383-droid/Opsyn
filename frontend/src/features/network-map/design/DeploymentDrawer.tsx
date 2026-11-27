@@ -866,6 +866,10 @@ export function DeploymentDrawer({ design, onClose }: { design: Design; onClose:
       <div className={d.drawerBody} hidden={capturing}>
         {q.isLoading && <div className={d.skel} />}
         {q.isError && <p className={d.err} role="alert">{designError(q.error, "Couldn't load the deployment.")}</p>}
+        {open && dep?.id && <p><Link to={`/field-collection/packages/${encodeURIComponent(dep.id)}/capture-form`}>
+          Field capture: assignments and ODK form for {dep.package_number ?? 'this package'}</Link>
+          {' · '}<Link to={`/field-collection/designs/${encodeURIComponent(design.id)}/review?package=${encodeURIComponent(dep.id)}`}>
+          Review captures</Link></p>}
 
         {p && !dep && (
           <section className={d.boqGroup} aria-label="Start the deployment">

@@ -92,9 +92,13 @@ async def _records(db, design_id, asset_id):
     await q('''INSERT INTO fc_inbox.collector_identities(id,tenant_id,connection_id,project_id,user_id,design_id,display_tag,
         central_actor_id,state,idempotency_key,request_sha256,created_by) VALUES(:i,:t,:c,7,:u,:g,:tag,321,'ACTIVE',:k,:z,:u)''',
             i=i, t=TENANT_A, c=c, u=other, g=design_id, tag='opsyn-'+uuid.uuid4().hex, k=uuid.uuid4(), z=ZERO)
+    # field collection & as-built (0144): a package assignment behind /package-assignments/{assignment_id}; the
+    # package (deployment_id) behind /packages/{deployment_id}/...
+    pa = (await q('''INSERT INTO package_assignments(tenant_id,deployment_id,user_id,assigned_by)
+        VALUES(:t,:d,:u,:a) RETURNING id''', t=TENANT_A, d=d, u=other, a=admin)).scalar_one()
     await db.flush()
     ids = {'work_item_id': w, 'connection_id': c, 'publication_id': pj, 'job_id': j, 'receipt_id': r, 'page_id': p,
-           'observation_id': o, 'access_id': a, 'identity_id': i}
+           'observation_id': o, 'access_id': a, 'identity_id': i, 'deployment_id': d, 'assignment_id': pa}
     markers = {str(value) for value in ids.values()} | {form, package, instance}
     return {**{k: str(v) for k, v in ids.items()}, 'name': 'sweep-fc.jpg'}, markers
 
