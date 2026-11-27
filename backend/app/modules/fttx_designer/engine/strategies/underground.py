@@ -446,6 +446,8 @@ UG_DUCT_FIELDS = ["Route_ID", "Start_Node", "End_Node", "Length", "Duct_Type", "
                   "Connectivity", "Capacity_Status", "Geometry_Confidence", "Crossing"]
 UG_SURVEY_ISSUE_FIELDS = ["Severity", "Code", "Message", "Placemark"]
 UG_ROAD_WIDTH_FIELDS = ["Road_ID", "Highway", "Width_m", "Width_Source", "Confidence", "Issues"]
+UG_CORRIDOR_FIELDS = ["Corridor_ID", "Kind", "Length_m", "Road_IDs"]
+AMBIGUOUS_ASSOCIATION_M = 10.0      # a surveyed chamber further than this from every corridor needs verification
 
 
 class UndergroundStrategy:
@@ -472,6 +474,7 @@ class UndergroundStrategy:
         """
         self._roads, self._dist_calc, self._logger = roads, dist_calc, logger
         self._road_widths = self._measure_roads(layers.get('road'), config, logger)
+        self._corridors = self._build_corridors(config, logger)
         existing = self._load_survey(layers.get('survey'), config, logger)
         self._structures = list(existing)
         if not (existing and config.ug_routing_mode == "strict"):
@@ -499,6 +502,73 @@ class UndergroundStrategy:
             sources[measured.source] = sources.get(measured.source, 0) + 1
         logger.log(f"UndergroundStrategy: road widths by source {dict(sorted(sources.items()))}")
         return widths
+
+    def _build_corridors(self, config, logger):
+        """Routing corridors beside the roads (plan §6.2-§6.4), from the measured widths."""
+        from ..roads.corridors import build_corridors
+        roads = []
+        for rid, (geom, measured) in sorted(getattr(self, "_road_widths", {}).items()):
+            shape = getattr(geom, "_geom", None)
+            if shape is None or shape.is_empty:
+                continue
+            parts = list(shape.geoms) if shape.geom_type == "MultiLineString" else [shape]
+            roads.extend((rid, part, measured.width_m) for part in parts if part.geom_type == "LineString")
+        network = build_corridors(roads, config.ug_road_edge_setback_m)
+        logger.log(f"UndergroundStrategy: {len(network.corridors)} corridors "
+                   f"({sum(c.kind == 'block' for c in network.corridors)} round blocks), "
+                   f"{len(network.excluded_areas)} enclosed area(s) excluded")
+        return network
+
+    def _associate(self, model, by_code, logger) -> Dict[str, tuple]:
+        """Each surveyed chamber's corridor (plan §6.2, P2-E07/E08): {code: (corridor, distance)}.
+        Coordinates are never changed. Far from every corridor -> AMBIGUOUS_ROAD_ASSOCIATION; an L/R label
+        that disagrees with the geometry -> ROAD_SIDE_MISMATCH (the geometry wins, plan §5.2)."""
+        from shapely.geometry import Point
+        network = getattr(self, "_corridors", None)
+        if network is None or not network.corridors:
+            return {}
+        out: Dict[str, tuple] = {}
+        for code, chamber in model.chambers.items():
+            pt = by_code[code].geometry
+            corridor, distance = network.nearest(Point(pt.x(), pt.y()))
+            out[code] = (corridor, distance)
+            if distance > AMBIGUOUS_ASSOCIATION_M:
+                model.issue("AMBIGUOUS_ROAD_ASSOCIATION", "warning",
+                            f"{code} is {distance:.1f} m from the nearest road corridor; its position is kept as "
+                            f"surveyed and it needs verification.", chamber.raw_name)
+        for sequence in _sequences_of(model):
+            if len(sequence) < 2:
+                continue
+            first, last = by_code[sequence[0].code].geometry, by_code[sequence[-1].code].geometry
+            direction = (last.x() - first.x(), last.y() - first.y())
+            for chamber in sequence:
+                side = self._geometric_side(by_code[chamber.code].geometry, direction)
+                if side and side != chamber.name.side:
+                    model.issue("ROAD_SIDE_MISMATCH", "warning",
+                                f"{chamber.code} is labelled {chamber.name.side} but lies on the "
+                                f"{'left' if side == 'L' else 'right'} of the road in the direction of its "
+                                f"sequence; the geometry is used.", chamber.raw_name)
+        return out
+
+    def _geometric_side(self, pt, direction):
+        """'L' or 'R' of the nearest road for someone walking along ``direction``; None when unclear."""
+        from shapely.geometry import Point
+        point = Point(pt.x(), pt.y())
+        best = None
+        for _rid, (geom, _w) in getattr(self, "_road_widths", {}).items():
+            shape = getattr(geom, "_geom", None)
+            if shape is not None and not shape.is_empty and (best is None or shape.distance(point) < best.distance(point)):
+                best = shape
+        if best is None or best.distance(point) < 0.01:
+            return None
+        at = best.project(point)
+        here, ahead = best.interpolate(max(0.0, at - 1.0)), best.interpolate(min(best.length, at + 1.0))
+        tx, ty = ahead.x - here.x, ahead.y - here.y
+        if tx * direction[0] + ty * direction[1] < 0:
+            tx, ty = -tx, -ty
+        foot = best.interpolate(at)
+        cross = tx * (point.y - foot.y) - ty * (point.x - foot.x)
+        return "L" if cross > 0 else ("R" if cross < 0 else None)
 
     def _load_survey(self, survey_layer, config, logger) -> List[SupportStructure]:
         """Chambers and links from the run's survey layer (plan Phase 1)."""
@@ -532,16 +602,38 @@ class UndergroundStrategy:
                 s = HandholeStructure(id=sid, geometry=pt, status="existing", hh_id=code, remarks=remarks)
             s.route_id = f"{chamber.name.route}-{chamber.name.side}"
             by_code[code] = s
+        placed = self._associate(model, by_code, logger)
         for seg in model.segments:
             a, b = by_code[seg.start], by_code[seg.end]
+            geometry, length, confidence = QgsGeometry.fromPolylineXY([a.geometry, b.geometry]), seg.length_m, seg.geometry_confidence
+            if placed:
+                (ca, da), (cb, db) = placed[seg.start], placed[seg.end]
+                near = da <= AMBIGUOUS_ASSOCIATION_M and db <= AMBIGUOUS_ASSOCIATION_M
+                if near and ca.corridor_id == cb.corridor_id and not seg.crossing:
+                    from shapely.geometry import Point
+                    from ..roads.corridors import path_along
+                    path = path_along(ca, Point(a.geometry.x(), a.geometry.y()), Point(b.geometry.x(), b.geometry.y()))
+                    coords = [a.geometry] + [QgsPointXY(x, y) for x, y in path.coords] + [b.geometry]
+                    geometry, confidence = QgsGeometry.fromPolylineXY(coords), "corridor"
+                    length = geometry.length()
+                elif near and ca.corridor_id != cb.corridor_id and not seg.crossing:
+                    # Plan §7.1: no unauthorised road crossings. Two corridors are separated by a road.
+                    if seg.source == "sequence":
+                        model.issue("UNAUTHORISED_CROSSING", "warning",
+                                    f"{seg.start}→{seg.end} would cross a road (different corridors) without CROSS; "
+                                    f"it was not linked. Add CROSS=… if a crossing duct exists.", seg.start)
+                        continue
+                    model.issue("CONNECT_CROSSES_ROAD", "warning",
+                                f"{seg.start}→{seg.end} is a CONNECT between different corridors, so it crosses a "
+                                f"road; record it as CROSS if that is what was surveyed.", seg.start)
             self._survey_routes.append(DuctRoute(
                 start_structure=a, end_structure=b,
-                geometry=QgsGeometry.fromPolylineXY([a.geometry, b.geometry]), length=seg.length_m,
+                geometry=geometry, length=length,
                 duct_type=config.ug_duct_type, duct_diameter=config.ug_duct_diameter_mm, duct_ways=seg.total_ways,
                 installation_method="existing", spare_pct=config.ug_spare_capacity_pct, occupied=seg.occupied,
                 status="existing", route_id=f"{seg.start}>{seg.end}", blocked=seg.blocked,
                 connectivity=seg.connectivity, capacity_status=seg.capacity_status,
-                geometry_confidence=seg.geometry_confidence, crossing=seg.crossing))
+                geometry_confidence=confidence, crossing=seg.crossing))
         for issue in model.issues:
             text = f"[SURVEY {issue.code}] {issue.message}"
             if issue.severity == "critical":
@@ -639,6 +731,11 @@ class UndergroundStrategy:
                   "Width_Source": w.source, "Confidence": w.confidence, "Issues": "; ".join(w.issues)}
                  for rid, (geom, w) in sorted(getattr(self, "_road_widths", {}).items())],
                 field_names=UG_ROAD_WIDTH_FIELDS, crs=crs, layer_id="Underground_Road_Widths"),
+            "ug_corridors": QgsVectorLayer.from_records(
+                [{"geometry": QgsGeometry(c.geometry), "Corridor_ID": c.corridor_id, "Kind": c.kind,
+                  "Length_m": round(c.length_m, 3), "Road_IDs": ",".join(map(str, c.road_ids))}
+                 for c in (getattr(self, "_corridors", None).corridors if getattr(self, "_corridors", None) else [])],
+                field_names=UG_CORRIDOR_FIELDS, crs=crs, layer_id="Underground_Corridors"),
         }
 
     def extend_boq(self, output_layers, config, logger) -> None:
@@ -664,3 +761,11 @@ def _available(r: DuctRoute):
     if r.capacity_status == "invalid":
         return None
     return max(0, r.duct_ways - r.occupied - r.blocked)
+
+
+def _sequences_of(model):
+    """The survey's chambers grouped by (route, side), in number order."""
+    groups = {}
+    for chamber in model.chambers.values():
+        groups.setdefault(chamber.name.sequence, []).append(chamber)
+    return [sorted(g, key=lambda c: c.name.number) for _k, g in sorted(groups.items())]

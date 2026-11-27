@@ -277,10 +277,10 @@ ducts, and its issues are reported.
 
 ---
 
-## Phase 2 — Road intelligence and corridors (IN PROGRESS, 2026-11-27, Claude)
+## Phase 2 — Road intelligence and corridors (2026-11-27, Claude)
 
-**State:** step 1 of 4 done (road widths). Steps 2–4 (corridors, corridor IDs, survey links on corridors) are
-**not started**. Pick up at "Next concrete steps" below.
+**State:** done. Step 1 (widths) is described just below. Steps 2–4 are in "Steps 2–4 done" at the end of this
+section. The "Next concrete steps" list in between is kept as the plan that was followed.
 
 ### Step 1 done — road width per segment (plan §6.1)
 - `engine/roads/width.py`: `road_width(attribute, lane_width_m, override_field)` → `RoadWidth(width_m, source,
@@ -326,3 +326,62 @@ ducts, and its issues are reported.
    Lengths stay geodesic between the surveyed points along the corridor.
 5. Build fixtures F06 (T-junction), F07 (crossroads), F08 (roundabout), F09 (divided) and F11 in
    `tests/unit/test_ug_phase2_corridors.py`, with hand-computed expected offsets and lengths.
+
+### Steps 2–4 done — corridors, corridor IDs, survey on corridors
+- `engine/roads/corridors.py`, `build_corridors(roads, setback_m, min_strip_m=5, min_area_m2=400)` (pure shapely,
+  metres). The corridor lines are the boundary of the union of every road buffered by `width/2 + setback`. By
+  construction they never enter a road surface (`network.surface`, the exclusion area), and a corner wraps on its
+  own side. **No noding is needed**, so P0-F05 (no T-junction splitting) doesn't block corridors.
+- Decisions (revisit here):
+  - **Closing** by 5 m removes medians and slivers (F09 divided carriageway: outer sides only).
+  - **Islands** are excluded: an enclosed area whose bordering roads join into one closed loop, circularity ≥ 0.9,
+    under 5,000 m². That covers a roundabout whether it's one way or split into parts. A square block (0.785) keeps
+    its corridor.
+  - Enclosed areas under 400 m² are excluded.
+  - **Dead ends cut the corridor** (disk of 1.05 × offset at any road end not within 0.5 m of another road). So the
+    two sides of a road are never joined round its tip, including roads that just stop at the data edge. That's
+    conservative.
+  - Corridor pieces under 10 m are dropped.
+  - Corridor IDs are numbered by centroid, so they're stable.
+  - `road_ids` = roads the corridor runs along for more than 5 m.
+- Hand-checked: straight road → 2 corridors at exactly ±4 m. T-junction → 3. Crossroads → 4. Roundabout → 4
+  quadrants with the island excluded (also when split into 4 segments). Divided 14 m carriageways 20 m apart →
+  outer sides only at ±18 m. Curved road follows the arc. Grid → 9 blocks + 1 outer. Block perimeter
+  408 − 4 × (2 − π/2) × 2.5 m (corners rounded by the closing).
+- Performance: STRtree for the dead-end and "beside" checks. A 900-block grid (62 long roads) takes about 1 s.
+- `UndergroundStrategy` builds corridors after the widths and emits `ug_corridors` (`Corridor_ID`, `Kind`
+  block/open, `Length_m`, `Road_IDs`). For each surveyed chamber:
+  - nearest corridor, coordinates never changed
+  - over 10 m from any corridor → `AMBIGUOUS_ROAD_ASSOCIATION` warning, and its links stay straight (F11)
+  - L/R label checked against the geometric side, where left is left when walking the sequence from its first to
+    its last chamber → `ROAD_SIDE_MISMATCH` warning, and the geometry wins
+- Survey links:
+  - Both ends on the same corridor → the link follows it (`geometry_confidence="corridor"`, length = path length in
+    metres).
+  - Ends on **different corridors without CROSS** → that link would cross a road (plan §7.1). An inferred
+    (sequence) link is **not created** (`UNAUTHORISED_CROSSING`). An explicit `CONNECT` is kept but flagged
+    (`CONNECT_CROSSES_ROAD`).
+  - `CROSS` links stay straight and `crossing=True`.
+- Changed test, deliberately: `test_ug_phase1_run.py`'s survey now sits inside one block (20 m spacing). Its old
+  survey ran across an avenue, which Phase 2 now correctly treats as an unauthorised crossing.
+- Tests: `tests/unit/test_ug_phase2_corridors.py` (13) and `tests/unit/test_ug_phase2_run.py` (5). Backend
+  `pytest tests/unit` → **1205 passed, 4 skipped, 1 xfailed, 0 failed**. Aerial references unchanged.
+
+### Phase 2 gaps carried forward
+- **The routing graph isn't used yet.** B2B cables, drops and proposed ducts still route on the road centreline
+  graph. Phase 4 (drops/FAT clustering by corridor ID) and Phase 5 (ducts, crossings) consume the corridors.
+- **P2-S02 geometry complexity caps** are not added: a very large road layer is bounded only by the run time limit
+  (P0-S02).
+- The setback isn't varied by road class, and building or obstruction footprints aren't subtracted from corridors
+  yet (plan §6.2 "buildings and mapped obstructions"). The survey's `NO_DIG`/`WALL` points are parsed but unused.
+- Grade-separated intersections (§6.3) aren't detected. Bridges and tunnels union like ground-level roads.
+
+### Next — plan Phase 3 (existing civil infrastructure management)
+1. Persist and track duct capacity against the network inventory: `net_ducts` (`subduct_count` = ways),
+   `net_cable_ducts`, HANDHOLE/MANHOLE assets. Add blocked and reserved ways there (migration from `alembic heads`,
+   0144 or later, with FORCE RLS following 0107).
+2. Chamber catalogue (SMALL/MEDIUM/LARGE dimensions, usable space, 25 % reserve) and duct catalogue (diameter,
+   ways, fill). Reuse the product catalogue module if it fits.
+3. Shared chamber and shared duct capacity validation (P3-E05/E06). `FULL`, `DAMAGED` and `TRANSIT` flags (P3-E07).
+4. Replace the SQLite occupancy ledger (C6).
+5. Tenant sweep for new tables (P3-S01).

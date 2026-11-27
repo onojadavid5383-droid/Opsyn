@@ -33,11 +33,12 @@ from app.modules.fttx_designer.router import LayerUploadIn, upload_layer, upload
 from tests.unit.test_engine_dense_grid_regression import HOMES, ROADS
 from tests.unit.test_ug_phase1_survey import kml, kmz
 
-# Five chambers 4 m north of grid street 1 (lat 6.611), 80 m apart from its west end.
+# Five chambers 4 m north of grid street 1 (lat 6.611), 20 m apart from 15 m to 95 m: all inside the first
+# block (avenues at 0 and 110 m), so on one corridor. Phase 2: a link across an avenue would cross a road.
 LAT = 6.611 + 4 / 110_574.0
 M_PER_DEG_LON = 111_320.0 * math.cos(math.radians(6.611))
 SURVEY = [(f"HH-R01-L-00{k + 1}", "WAYS=4 CONFIRMED" if k == 0 else ("NEXT_WAYS=2" if k == 2 else ""),
-           (round(3.37 + k * 80 / M_PER_DEG_LON, 9), round(LAT, 9))) for k in range(5)]
+           (round(3.37 + (15 + k * 20) / M_PER_DEG_LON, 9), round(LAT, 9))) for k in range(5)]
 GRID = {"coverage_pct": 100, "homepass_field_name": "customers", "deployment_type": "underground"}
 
 
@@ -73,17 +74,18 @@ def test_survey_links_are_existing_ducts_with_their_connectivity(assisted):
     assert [r["Number_of_Ways"] for r in survey] == [4, 4, 2, 2]
     assert [r["Connectivity"] for r in survey] == ["confirmed", "inferred", "inferred", "inferred"]
     assert {r["Capacity_Status"] for r in survey} == {"surveyed"}
-    assert {r["Geometry_Confidence"] for r in survey} == {"straight_line"}
-    assert all(abs(r["Length"] - 80.0) < 0.5 for r in survey)
+    assert {r["Geometry_Confidence"] for r in survey} == {"corridor"}          # Phase 2: along the corridor
+    assert all(abs(r["Length"] - 20.0) < 0.5 for r in survey)
     assert {r["Available"] for r in survey} == {4, 2}
 
 
 def test_proposed_chambers_skip_surveyed_positions(assisted):
     rows = _rows(assisted, "ug_handholes")
     proposed = [r for r in rows if r["Status"] == "proposed"]
-    # 36 grid chambers (32 spacing + 4 corners) minus the ones at a surveyed position, plus FDT/closure sites.
-    # Street 1's spacing points (80..320 m on the centreline) are 4 m from the surveyed ones: below the 4.5 m dedup.
-    assert len(proposed) == 36 - 4 + assisted.output_layers["fdt"].featureCount() + assisted.output_layers["closure"].featureCount()
+    # 36 grid chambers (32 spacing + 4 corners), plus FDT/closure sites, minus any within 4.5 m of a surveyed one.
+    # The nearest proposed point is street 1's 80 m spacing point: 5 m along and 4 m across from the 75 m chamber
+    # (6.4 m), so none are dropped.
+    assert len(proposed) == 36 + assisted.output_layers["fdt"].featureCount() + assisted.output_layers["closure"].featureCount()
 
 
 def test_boq_buys_only_proposed_and_counts_reuse_apart(assisted):
@@ -105,9 +107,7 @@ def test_strict_mode_uses_the_survey_only():
 def test_survey_issues_reach_the_run():
     result = _design(survey=[SURVEY[0], SURVEY[1], SURVEY[3], SURVEY[4]])          # 003 missing
     issues = _rows(result, "ug_survey_issues")
-    # 002→004 is then 160 m: over the 150 m chamber separation, so both are reported
-    assert sorted((r["Severity"], r["Code"]) for r in issues) == [("warning", "EXCESSIVE_SEPARATION"),
-                                                                  ("warning", "MISSING_SEQUENCE")]
+    assert [(r["Severity"], r["Code"]) for r in issues] == [("warning", "MISSING_SEQUENCE")]
     findings = [r["message"] for r in _rows(result, "validation_results")]
     assert any("SURVEY MISSING_SEQUENCE" in m for m in findings)
 
