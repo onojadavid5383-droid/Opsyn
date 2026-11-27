@@ -80,7 +80,7 @@ export function SectionTabs({ area, active }: Omit<Props, 'badges'>) {
   const activeTab = useRef<HTMLAnchorElement>(null);
   const activePageId = active.page?.id;
   useLayoutEffect(() => {
-    activeTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    activeTab.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); // absent in jsdom
   }, [activePageId]);
 
   return (

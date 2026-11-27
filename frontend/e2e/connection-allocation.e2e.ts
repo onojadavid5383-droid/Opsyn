@@ -14,13 +14,14 @@ test('guides both ends of a cable allocation and shows the saved core after relo
   const suffix = Date.now().toString(36).toUpperCase();
   const left = [3.431, 6.465];
   const right = [3.433, 6.465];
-  const device = (end: string, coordinates: number[]) => api.post(`${API}/network/assets`, { data: {
-    asset_code: `ODF-${end}-${suffix}`, asset_type: 'ODF', lifecycle_status: 'ACTIVE', capacity: 4,
+  // Adjacent tiers of the tenant's connection cascade (OLT → ODF → CABINET …): the form only offers the next tier.
+  const device = (type: 'OLT' | 'ODF', end: string, coordinates: number[]) => api.post(`${API}/network/assets`, { data: {
+    asset_code: `${type}-${end}-${suffix}`, asset_type: type, lifecycle_status: 'ACTIVE', capacity: 4,
     geometry: { type: 'Point', coordinates },
   } }).then(data<NetAsset>);
-  const source = await device('A', left);
-  const dest = await device('B', right);
-  const other = await device('C', [3.435, 6.465]);
+  const source = await device('OLT', 'A', left);
+  const dest = await device('ODF', 'B', right);
+  const other = await device('ODF', 'C', [3.435, 6.465]);
   const cable = await data<NetCable>(await api.post(`${API}/network/cables`, { data: {
     asset_code: `CBL-${suffix}`, cable_category: 'DISTRIBUTION', lifecycle_status: 'ACTIVE', fiber_count: 4,
     geometry: { type: 'LineString', coordinates: [left, right] },
@@ -55,7 +56,9 @@ test('guides both ends of a cable allocation and shows the saved core after relo
 
     await page.reload();
     inspector = await open();
-    await expect(inspector.getByRole('table', { name: 'Connections' })).toContainText(dest.asset_code);
+    // The source feeds the destination: it shows under the source's Downstream connection view.
+    await inspector.getByRole('tablist', { name: 'Connection views' }).getByRole('tab', { name: 'Downstream' }).click();
+    await expect(inspector.getByRole('table', { name: 'Downstream connections' })).toContainText(dest.asset_code);
     const links = await data<NetAssetConnections>(await api.get(`${API}/network/assets/${dest.id}/connections`));
     expect(links.upstream.some(link => link.peer.id === source.id && link.via_cable?.id === cable.id)).toBe(true);
     const cores = await data<NetFibre[]>(await api.get(`${API}/network/cables/${cable.id}/fibers`));

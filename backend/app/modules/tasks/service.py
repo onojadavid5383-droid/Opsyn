@@ -1478,6 +1478,11 @@ class TaskWorkflowService:
             after_state={"IRREVERSIBLE": True, "ticket_number": task.ticket_number},
             ip_address=ip_address,
         )
+        # notifications.related_task_id has no ON DELETE rule: keep the notifications, drop the link.
+        from sqlalchemy import update
+        from app.modules.all_modules import Notification
+        await db.execute(update(Notification).where(Notification.related_task_id == task.id)
+                         .values(related_task_id=None).execution_options(synchronize_session="fetch"))
         await db.delete(task)
         await db.flush()
 

@@ -32,6 +32,16 @@ _ENUM_FIELDS: Dict[str, Type] = {
 
 _VALID_FIELDS = {f.name for f in dataclasses.fields(FTTXConfig)}
 
+# Fields only the server deployment may set. A run config comes from an API
+# caller, and these name server-side resources: occupancy_gpkg_path is a file
+# the worker opens with sqlite3 and writes duct rows into (underground,
+# drainage and hybrid runs). Every path that builds a config comes through
+# config_from_dict -- run create/update/rerun, design engine settings, auto
+# design and the worker -- so refusing it here refuses it everywhere, and a
+# config stored before this check fails its run instead of opening the file.
+# An empty value is how clients say "unset" and stays allowed.
+SERVER_ONLY_FIELDS = frozenset({"occupancy_gpkg_path"})
+
 
 class InvalidFttxConfigError(ValueError):
     """Raised for an unknown FTTXConfig field name or an invalid enum value."""
@@ -47,6 +57,12 @@ def config_from_dict(data: Dict[str, Any] | None) -> FTTXConfig:
     for key, value in (data or {}).items():
         if key not in _VALID_FIELDS:
             raise InvalidFttxConfigError(f"Unknown FTTXConfig field: {key!r}")
+        if key in SERVER_ONLY_FIELDS:
+            if value is None or value == "":
+                continue
+            raise InvalidFttxConfigError(
+                f"{key!r} is managed by the server deployment and cannot be set in a run config"
+            )
         if key == "splitter_pattern":
             if isinstance(value, str):
                 raw = value.strip()

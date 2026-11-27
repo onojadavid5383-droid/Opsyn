@@ -68,7 +68,10 @@ async def start_pipeline(project_id: uuid.UUID, template_id: uuid.UUID, db: Asyn
         raise HTTPException(status_code=400, detail="Project already has an active pipeline")
 
     # Load template with stages
-    template = await db.get(PipelineTemplate, template_id, options=[selectinload(PipelineTemplate.stages)])
+    # populate_existing: a template already in the session (callers select it first) would otherwise keep
+    # its stages unloaded and iterating them would lazy-load outside the async context.
+    template = await db.get(PipelineTemplate, template_id, options=[selectinload(PipelineTemplate.stages)],
+                            populate_existing=True)
     if not template or not template.is_active:
         raise HTTPException(status_code=404, detail="Pipeline template not found or inactive")
 

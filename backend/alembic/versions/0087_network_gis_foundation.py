@@ -35,8 +35,11 @@ import sqlalchemy as sa
 
 from app.modules.network.asset_types import (
     ASSET_TYPE_CODES, CABLE_CATEGORY_CODES, CREATION_METHODS, INSTALLATION_TYPES,
-    PORT_STATUSES, PORT_TYPES,
+    PORT_STATUSES,
 )
+
+# Frozen at this revision (0136 adds 'CABINET', 0143 'FDT_IN'/'FDT_OUT'); never import the live list here.
+PORT_TYPES = ('PON', 'UPLINK', 'SPLITTER_IN', 'SPLITTER_OUT', 'FAT_OUT', 'ODF', 'ETHERNET')
 
 # Frozen at this revision; 0088 adds 'IMPORTED'.
 ROUTE_METHODS = ('ROAD_GRAPH', 'MANUAL_GEOMETRY')
