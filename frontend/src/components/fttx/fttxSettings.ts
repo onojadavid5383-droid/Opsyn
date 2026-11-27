@@ -14,7 +14,7 @@ export const DEFAULT_FTTX_SETTINGS: FttxSettings = {
   allow_proposed_poles:true, pole_max_spacing_m:'60', pole_proposal_search_radius_m:'80',
   allow_documented_b2b_exceptions:true,
   ug_infrastructure_type:'handhole', ug_spacing_m:'80', ug_routing_mode:'assisted', ug_duct_type:'HDPE',
-  ug_duct_diameter_mm:'50', ug_duct_ways:'4', ug_installation_method:'direct_buried', ug_spare_capacity_pct:'20',
+  ug_duct_diameter_mm:'50', ug_duct_ways:'4', ug_installation_method:'duct', ug_spare_capacity_pct:'25',
   ug_existing_handholes_layer:'', ug_existing_manholes_layer:'', dr_channel_layer:'', dr_spacing_m:'60',
   dr_duct_type:'HDPE', dr_duct_diameter_mm:'40', dr_duct_ways:'2', hy_boundary_layer:'', hy_aerial_field:'zone_type',
   hy_aerial_value:'aerial', occupancy_enabled:true, optical_enabled:true, olt_launch_power_dbm:'3',

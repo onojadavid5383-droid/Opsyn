@@ -12,6 +12,8 @@ rewrite" strategy, §4.1).
 
 from __future__ import annotations
 
+import math
+
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
@@ -270,12 +272,12 @@ class DuctRoute:
     duct_type: str = "HDPE"
     duct_diameter: int = 50
     duct_ways: int = 4
-    installation_method: str = "direct_buried"
-    spare_pct: int = 20
+    installation_method: str = "duct"
+    spare_pct: int = 25
     occupied: int = 0
     status: str = "proposed"
     route_id: str = ""
 
     def spare_ways(self) -> int:
-        """Ways available for new cables (floor of spare_pct %)."""
-        return max(0, int(self.duct_ways * self.spare_pct / 100))
+        """Ways held in reserve: CEILING(duct_ways x spare_pct %), plan §10.3 (was the floor)."""
+        return max(0, math.ceil(self.duct_ways * self.spare_pct / 100 - 1e-9))

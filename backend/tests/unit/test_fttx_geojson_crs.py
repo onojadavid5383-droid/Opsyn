@@ -105,7 +105,7 @@ class _Session:
 
 
 def _run():
-    return SimpleNamespace(id=uuid.uuid4(), tenant_id=TENANT, status="layers_pending")
+    return SimpleNamespace(id=uuid.uuid4(), tenant_id=TENANT, status="layers_pending", config={})
 
 
 CALLER = SimpleNamespace(tenant_id=TENANT, id=uuid.uuid4())

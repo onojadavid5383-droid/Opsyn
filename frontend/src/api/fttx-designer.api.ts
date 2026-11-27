@@ -91,11 +91,37 @@ export interface FttxDesignRunResults {
   created_at: string;
 }
 
-/** A run is executable once every layer in this set has been uploaded —
+/** An aerial run is executable once every layer in this set has been uploaded —
  * mirrors _REQUIRED_LAYER_KEYS in router.py. */
 export const FTTX_REQUIRED_LAYER_KEYS: FttxLayerKey[] = ['road', 'homepass', 'pole'];
 export const FTTX_OPTIONAL_LAYER_KEYS: FttxLayerKey[] = ['building', 'pickup'];
 export const FTTX_ALL_LAYER_KEYS: FttxLayerKey[] = [...FTTX_REQUIRED_LAYER_KEYS, ...FTTX_OPTIONAL_LAYER_KEYS];
+
+/** The uploads a run needs, by its deployment type — mirrors _required_layer_keys in router.py
+ * (poles are aerial support structures; an underground run doesn't need them). */
+export function requiredLayerKeys(config: Record<string, unknown> | null | undefined): FttxLayerKey[] {
+  return config?.deployment_type === 'underground' ? ['road', 'homepass'] : FTTX_REQUIRED_LAYER_KEYS;
+}
+
+/** Every layer key in display order: this run's required uploads first, then the optional ones. */
+export function layerKeysInOrder(config: Record<string, unknown> | null | undefined): FttxLayerKey[] {
+  const required = requiredLayerKeys(config);
+  return [...required, ...FTTX_ALL_LAYER_KEYS.filter(k => !required.includes(k))];
+}
+
+/** GET /fttx-designer/capabilities: what this server can run. */
+export interface FttxCapabilities {
+  available_deployments: string[];
+  required_layers: Record<string, FttxLayerKey[]>;
+  max_run_homepasses: number;
+}
+
+/** Until the server has said otherwise, offer only what every server runs. */
+export const FTTX_FALLBACK_CAPABILITIES: FttxCapabilities = {
+  available_deployments: ['aerial'],
+  required_layers: { aerial: FTTX_REQUIRED_LAYER_KEYS },
+  max_run_homepasses: 15000,
+};
 
 export const FTTX_TERMINAL_STATUSES: FttxRunStatusValue[] = ['completed', 'failed', 'cancelled'];
 
@@ -158,6 +184,9 @@ export function downloadDedReport(report: FttxDedReport): void {
 // ── API ────────────────────────────────────────────────────────
 
 export const fttxDesignerApi = {
+  getCapabilities: () =>
+    apiClient.get<FttxCapabilities>('/fttx-designer/capabilities').then(r => r.data),
+
   listRuns: () =>
     apiClient.get<FttxDesignRun[]>('/fttx-designer/runs').then(r => r.data),
 

@@ -33,7 +33,8 @@ from app.modules.fttx_designer.router import execute_run
 
 # ── P0-E02: non-aerial runs are refused, cleanly and early ─────────────────
 
-@pytest.mark.parametrize("kind", ["underground", "drainage", "hybrid"])
+# Phase 0.5 registered UndergroundStrategy (test_ug_phase05_switch.py); drainage and hybrid are still refused.
+@pytest.mark.parametrize("kind", ["drainage", "hybrid"])
 def test_non_aerial_runs_are_refused_before_any_work(kind, monkeypatch):
     touched = []
     monkeypatch.setattr(pipeline, "process_roads", lambda *a, **k: touched.append("roads"))
@@ -43,7 +44,7 @@ def test_non_aerial_runs_are_refused_before_any_work(kind, monkeypatch):
     assert touched == []
 
 
-def test_aerial_is_the_only_registered_strategy_and_the_default():
+def test_aerial_is_the_default_strategy():
     assert FTTXConfig().deployment_type == DeploymentType.AERIAL
     assert type(pipeline._get_strategy(FTTXConfig())).__name__ == "AerialStrategy"
 
@@ -61,8 +62,8 @@ TODAY = {
     "ug_duct_type": "HDPE",
     "ug_duct_diameter_mm": 50,
     "ug_duct_ways": 4,
-    "ug_installation_method": "direct_buried",
-    "ug_spare_capacity_pct": 20,
+    "ug_installation_method": "duct",          # Phase 0.5 decision C1 (was "direct_buried")
+    "ug_spare_capacity_pct": 25,               # Phase 0.5 decision C2 (was 20)
     "ug_existing_handholes_layer": None,
     "ug_existing_manholes_layer": None,
     "occupancy_gpkg_path": None,
@@ -70,7 +71,7 @@ TODAY = {
 }
 
 
-def test_underground_defaults_are_pinned_until_phase_0_5_changes_them():
+def test_underground_defaults_are_pinned():
     config = FTTXConfig()
     assert {key: getattr(config, key) for key in TODAY} == TODAY
 
@@ -106,7 +107,7 @@ class _Session:
         return None
 
 
-@pytest.mark.xfail(strict=True, reason="P0-S01: execute_run does not apply FTTX_MAX_RUN_HOMEPASSES (pre-existing)")
+# P0-S01, fixed in Phase 0.5 (was a strict xfail).
 @pytest.mark.asyncio
 async def test_standalone_execute_refuses_more_homepasses_than_the_cap(monkeypatch):
     monkeypatch.setattr(settings, "FTTX_MAX_RUN_HOMEPASSES", 100)
@@ -118,9 +119,10 @@ async def test_standalone_execute_refuses_more_homepasses_than_the_cap(monkeypat
         progress_pct=0, progress_message=None, error_message=None, celery_task_id=None, result_summary=None,
         created_by=None, created_at=NOW, updated_at=NOW, started_at=None, completed_at=None)
     with patch.object(fttx_router.run_fttx_design_task, "apply_async") as queue:
-        with pytest.raises(HTTPException):
+        with pytest.raises(HTTPException) as exc:
             await execute_run(run.id, _Session(run, homepass), CALLER)
-    assert not queue.called
+    assert exc.value.status_code == 422 and "101 homepasses" in exc.value.detail
+    assert not queue.called and run.status == "ready"
 
 
 # ── P0-E03: the ported place_ug_structures, as it behaves today ────────────

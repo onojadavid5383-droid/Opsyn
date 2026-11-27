@@ -408,3 +408,122 @@ def _build_underground_boq(
         f"{total_duct_m:.1f} m duct, "
         f"{n_handholes} HH, {n_manholes} MH"
     )
+
+
+# ── Web UndergroundStrategy (plan Phase 0.5: switch and seam) ────────────────
+#
+# The minimal strategy that lets a run choose Underground through the existing
+# deployment_type switch (docs/plans/underground_aerial_integration_analysis.md
+# §5, §7). What it does now, and what replaces it later:
+#
+#   load_structures   proposed chambers from the road topology (spacing,
+#                     junctions, bends); existing chambers from a survey arrive
+#                     in plan Phase 1
+#   augment_*         chambers at FDT and closure sites (triggers 4-5)
+#   route_cable       box-to-box routing exactly as aerial, on the road graph;
+#                     the corridor graph replaces it in plan Phase 2
+#   output layers     ug_handholes, ug_manholes, ug_duct_routes
+#   extend_boq        civil rows appended to the shared BOQ layer
+#
+# Unlike the desktop class it never reads a QGIS project or a GeoPackage:
+# its inputs are the uploaded layers and the pipeline's own objects.
+
+UG_HANDHOLE_FIELDS = ["HH_ID", "Status", "Capacity", "Route_ID", "Host_Device", "Chainage", "Offset", "Remarks"]
+UG_MANHOLE_FIELDS = ["MH_ID", "Status", "Capacity", "Route_ID", "Host_Device", "Chainage", "Remarks"]
+UG_DUCT_FIELDS = ["Route_ID", "Start_Node", "End_Node", "Length", "Duct_Type", "Duct_Size", "Number_of_Ways",
+                  "Cable_Type", "Installation_Method", "Occupied", "Spare", "Status"]
+
+
+class UndergroundStrategy:
+    """Concrete strategy for Underground deployment (web engine)."""
+
+    def __init__(self, config: 'FTTXConfig'):
+        self._config = config
+        self._structures: List[SupportStructure] = []
+        self._duct_routes: List[DuctRoute] = []
+        # Set by run_fttx_design before the calls that need them (hasattr pattern, as aerial ignores them)
+        self._cable_router: Optional['CableRouter'] = None
+        self._roads: Dict[int, 'RoadSegment'] = {}
+        self._topo: Optional['RoadTopologyEngine'] = None
+        self._ledger: Optional['DuctOccupancyLedger'] = None
+        self._dist_calc: Optional['DistanceCalculator'] = None
+        self._logger: Optional['PerformanceLogger'] = None
+
+    def load_structures(self, layers, roads, dist_calc, config, logger) -> List[SupportStructure]:
+        self._roads, self._dist_calc, self._logger = roads, dist_calc, logger
+        self._structures = place_ug_structures(roads, self._topo, [], [], config, dist_calc, logger)
+        logger.log(f"UndergroundStrategy: {len(self._structures)} proposed {config.ug_infrastructure_type}s")
+        return self._structures
+
+    def augment_structures(self, fdts, closures, dist_calc, logger) -> None:
+        """Add chambers at FDT and closure sites, skipping any within the dedup distance of one already placed."""
+        dedup = TOPOLOGY_SNAP_TOLERANCE * 3
+        added = 0
+        points = [s.geometry for s in self._structures]
+        for device in list(fdts) + list(closures):
+            pt = device.snapped_geometry if device.snapped_geometry else device.geometry
+            if not pt or any(dist_calc.distance_points(pt, p) < dedup for p in points):
+                continue
+            self._structures.append(self._new_structure(len(self._structures), pt))
+            points.append(pt)
+            added += 1
+        logger.log(f"UndergroundStrategy.augment_structures: added {added} at FDT/closure sites")
+
+    def _new_structure(self, sid: int, pt: 'QgsPointXY') -> SupportStructure:
+        if self._config.ug_infrastructure_type == "manhole":
+            return ManholeStructure(id=sid, geometry=pt, status="proposed", mh_id=f"MH-{sid + 1:04d}")
+        return HandholeStructure(id=sid, geometry=pt, status="proposed", hh_id=f"HH-{sid + 1:04d}")
+
+    def route_cable(self, fdts, cable_router, logger, profile=None):
+        """Box-to-box routing, identical to aerial until the corridor graph exists (plan Phase 2)."""
+        from ..cable_routing import route_fdt_to_fats, route_legacy_fdt_to_fats_by_road
+        from ..config import CascadeArchitecture
+        if self._config.cascade_architecture == CascadeArchitecture.LEGACY:
+            return route_legacy_fdt_to_fats_by_road(fdts, cable_router, logger)
+        return route_fdt_to_fats(fdts, cable_router, logger, profile=profile)
+
+    def build_boq(self, *args, **kwargs) -> None:
+        """Not called by the web pipeline (it populates the shared BOQ itself); see extend_boq."""
+        return None
+
+    def create_extra_output_layers(self, crs, project, config) -> Dict[str, 'QgsVectorLayer']:
+        logger = self._logger or PerformanceLogger()
+        if self._cable_router is not None and len(self._structures) >= 2:
+            self._duct_routes = route_duct_segments_with_ledger(
+                self._structures, self._roads, self._cable_router, config, self._ledger, logger)
+        handholes, manholes = [], []
+        for s in self._structures:
+            geom = QgsGeometry.fromPointXY(s.geometry)
+            common = {"Status": s.status, "Capacity": s.capacity or 0, "Route_ID": s.route_id or "",
+                      "Host_Device": s.host_device or "", "Chainage": round(s.chainage, 3), "Remarks": s.remarks}
+            if s.structure_type == "manhole":
+                manholes.append({"geometry": geom, "MH_ID": getattr(s, "mh_id", "") or f"MH-{s.id + 1:04d}", **common})
+            elif s.structure_type == "handhole":
+                handholes.append({"geometry": geom, "HH_ID": getattr(s, "hh_id", "") or f"HH-{s.id + 1:04d}",
+                                  "Offset": round(s.offset, 3), **common})
+        ducts = [{"geometry": r.geometry, "Route_ID": r.route_id, "Start_Node": str(r.start_structure.id),
+                  "End_Node": str(r.end_structure.id), "Length": round(r.length, 3), "Duct_Type": r.duct_type,
+                  "Duct_Size": r.duct_diameter, "Number_of_Ways": r.duct_ways, "Cable_Type": "",
+                  "Installation_Method": r.installation_method, "Occupied": r.occupied,
+                  "Spare": r.spare_ways(), "Status": r.status} for r in self._duct_routes]
+        return {
+            "ug_handholes": QgsVectorLayer.from_records(handholes, field_names=UG_HANDHOLE_FIELDS, crs=crs,
+                                                        layer_id="Proposed_Handholes"),
+            "ug_manholes": QgsVectorLayer.from_records(manholes, field_names=UG_MANHOLE_FIELDS, crs=crs,
+                                                       layer_id="Proposed_Manholes"),
+            "ug_duct_routes": QgsVectorLayer.from_records(ducts, field_names=UG_DUCT_FIELDS, crs=crs,
+                                                          layer_id="Underground_Duct_Route"),
+        }
+
+    def extend_boq(self, output_layers, config, logger) -> None:
+        boq = output_layers.get("boq")
+        if boq is None:
+            return
+        # The shared BOQ counts the distinct structures FATs/FDTs are mounted on as "total_poles"
+        # (total_structures defaults to it). Underground, those structures are chambers.
+        for feat in boq.getFeatures():
+            poles = feat.attribute("total_poles") or 0
+            if not feat.attribute("total_structures"):
+                feat.setAttribute("total_structures", poles)
+            feat.setAttribute("total_poles", 0)
+        _build_underground_boq(boq, self._structures, self._duct_routes, config, logger)

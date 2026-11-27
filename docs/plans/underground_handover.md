@@ -118,3 +118,96 @@ this unchanged engine.
 4. Make the required layers depend on the deployment type. Add the server flag and a capability endpoint. Add the
    homepass cap (P0-S01) and task time limits (P0-S02).
 5. Write the INT-01 … INT-08 and SEC-PATH-01 tests, then this file's Phase 0.5 section.
+
+---
+
+## Phase 0.5 — Switch and seam (2026-11-27, Claude)
+
+**State:** done. A run chooses **Aerial or Underground** with the existing `deployment_type` setting. Aerial output is
+byte-identical to the Phase 0 references. Underground ships **dark**: `FTTX_UNDERGROUND_ENABLED=false` by default.
+Set it to `true` in the backend and worker environment to offer it.
+
+### What changed
+
+| Area | Change | Files |
+|---|---|---|
+| Engine | `_get_strategy` returns a new web `UndergroundStrategy`. Drainage and hybrid still raise | `engine/pipeline.py`, `engine/strategies/underground.py` |
+| Engine | `UndergroundStrategy`: proposed chambers from `place_ug_structures(roads, topo)` (spacing, junctions, bends), plus chambers at FDT and closure sites. B2B routing as aerial. Duct routes between consecutive chambers. Layers `ug_handholes`, `ug_manholes`, `ug_duct_routes`. Civil BOQ rows | `engine/strategies/underground.py` |
+| Engine | Pipeline passes `topo` to the strategy if it has `_topo`, and calls `strategy.extend_boq()` if it exists. Aerial has neither attribute, so its path is unchanged | `engine/pipeline.py` |
+| Engine | No unconditional `layers['pole']`. Underground runs ignore an uploaded pole layer (closures don't snap to it, the BOQ doesn't count it). Underground BOQ moves "poles" (structures hosting devices) to `total_structures` and sets `total_poles` to 0 | `engine/pipeline.py`, `engine/strategies/underground.py` |
+| Engine | `place_ug_structures` works with the web topology (P0-F02/F03, commit `8dccf18`) | same |
+| Defaults | **C1** `ug_installation_method` `direct_buried` → `duct` (conventional pulling). **C2** `ug_spare_capacity_pct` 20 → 25, and `DuctRoute.spare_ways` rounds **up** (plan §10.3) | `engine/config.py`, `engine/domain.py`, `frontend/src/components/fttx/fttxSettings.ts`, `FttxConfigFields.tsx` |
+| API | `GET /fttx-designer/capabilities` → `available_deployments`, `required_layers` by type, `max_run_homepasses` (`fttx_designer.view`) | `fttx_designer/router.py` |
+| API | Required uploads by type: aerial `road+homepass+pole`, underground `road+homepass`. Used on upload, execute and rerun. A config change that switches the type recomputes `ready`/`layers_pending` (S2). A run with no uploads stays `draft` | `router.py` |
+| API | Execute and rerun refuse underground while the flag is off, and always refuse drainage and hybrid (409), instead of queueing a run that would fail (S3) | `router.py` |
+| API | **P0-S01 fixed:** execute applies `FTTX_MAX_RUN_HOMEPASSES` (422), counted as design auto design counts | `router.py`, `homepass_field.py` (`run_homepass_total`) |
+| Worker | **P0-S02 fixed:** `soft_time_limit = FTTX_RUN_SOFT_TIME_LIMIT_S` (default 3600) and `time_limit = soft + 120`. On soft timeout the run is marked failed with a "split the area" message. The worker fails an underground run if the flag is off | `tasks/fttx_design_run.py`, `core/config.py` |
+| UI | The wizard reads capabilities (aerial only while loading or on error). Poles are "Optional" for underground, and the "N of M required" count follows the type | `api/fttx-designer.api.ts`, `pages/fttx-designer/FttxDesignerWizardPage.tsx` |
+
+### Decisions taken in this phase (revisit here if wrong)
+- **Hooks are added in the phase that first uses them.** `prepare_network`, `service_unit_for`,
+  `build_routing_graph` and `validate_drops` were planned for 0.5. They come in Phases 2 and 4 instead, because
+  hooks with no consumer would be untested dead code. The aerial reference guards each one when it lands.
+- **`extend_boq` instead of calling `strategy.build_boq()`.** It's additive and leaves aerial's BOQ path untouched.
+- **The flag gates execution (API execute/rerun + worker), not saving.** A draft may be saved as underground with the
+  flag off. Saving runs nothing.
+- **The design module's Auto design stays aerial-only** (its `run_config` still refuses other types, and the
+  drawer's `UNAVAILABLE` list is unchanged). Mapping chambers and ducts into a design (INT-06) needs
+  `apply_output` work against `net_ducts`/HANDHOLE assets, so it moves to plan Phase 3.
+- **C3 (design modes existing/expansion/greenfield + profile) is deferred to plan Phase 5**, where the modes are
+  implemented. `ug_routing_mode` strict/assisted is kept until then.
+- The soft time limit of 60 min is 3× the estimated run time at the homepass cap. Dev (`--pool=solo`) doesn't
+  enforce Celery limits; prod (prefork) does.
+
+### Known limitations of the skeleton (to be replaced, so don't polish them)
+- **Duct routes are a naive chain.** `route_duct_segments` sorts chambers by (nearest road, chainage) and connects
+  consecutive pairs, across roads too. On the dense grid that's about 11.5 km of duct for about 2.6 km of road.
+  Underground BOQ quantities are therefore **not meaningful yet**. They're replaced by survey connectivity
+  (Phase 1) and corridors (Phase 2).
+- Chambers sit on road centrelines. Corridor offsets come in Phase 2.
+- Drops, FAT clustering and B2B routing are aerial's. The no-road-crossing rules come in Phases 2 and 4.
+- Placement triggers 7 (long pulls) and 8 (crossings) were never implemented. Phase 5.
+- T-junctions aren't topology nodes (P0-F05), so interior crossings get no junction chamber.
+- The duct occupancy ledger is still the SQLite file path, now refused from the API (S1). Phase 3 replaces it
+  with `net_ducts`/`net_cable_ducts` (C6).
+
+### Tests (2026-11-27)
+- Backend, `opsyn-ug-ci`: `pytest tests/unit` → **1077 passed, 4 skipped, 1 xfailed, 0 failed** (the xfail is the
+  existing T-junction test). New: `tests/unit/test_ug_phase05_switch.py` (21 tests). Updated with reasons:
+  `test_ug_phase0_baseline.py` (underground now registered, C1/C2 pins, P0-S01 no longer xfail) and
+  `test_fttx_geojson_crs.py` (its stub run now has `config`, as the model does).
+- Aerial references: `test_aerial_golden_baseline.py` green and **unchanged** (no regeneration).
+- Lint: `ruff check app` clean.
+- Frontend (`npm ci` in this worktree): `npx tsc --noEmit` clean. `npx vitest run` → 551 passed, **2 failed in
+  `src/__tests__/shell.test.tsx`**. Those 2 fail identically on the untouched base `1982088`
+  (`scrollIntoView`/`deptArr.filter` in jsdom). The other session's `SectionMenu.tsx` change on main is the likely
+  fix, so recheck after rebasing on main. New: `src/__tests__/fttx-underground-switch.test.tsx` (5 tests).
+- DB suites using the engine (`test_auto_design_db`, `test_reference_scenario_db`, `test_recalc_db`,
+  `test_project_abbreviation_db`, `test_reference_journey_db`, with migrations applied): **41 passed, 1 skipped** (an
+  unrelated planned chunk-4.2 skip).
+- **Not run:** Playwright (INT-08 browser journey). It needs the dev stack, which runs the main checkout, not this
+  worktree.
+
+### Coverage of the integration-analysis test list
+INT-01 ✔, INT-02 ✔ (upload + config switch), INT-03 ✔, INT-04 ✔ partly (rerun of an underground run needs no
+poles; rerun cannot change the type: only `allow_documented_b2b_exceptions` may be overridden), INT-05 ✔ (API).
+The worker guard is in code, untested without a DB. INT-06 deferred to Phase 3. INT-07 is covered by the
+end-to-end aerial references, with no per-hook tests since no aerial code moved. INT-08 ✔ in jsdom, browser spec
+pending. SEC-PATH-01 ✔ (S1 tests).
+
+### Next concrete steps — plan Phase 1 (survey import and connectivity)
+Decisions D1–D3 are taken with the documented recommendation (revisit here):
+- **D1:** after a missing number (e.g. 003), `002→004` **is** proposed as an *inferred* segment with a
+  `MISSING_SEQUENCE` warning. No chamber 003 is ever created.
+- **D2:** precedence: segment `CONNECT`/`CROSS` > chamber `NEXT_WAYS` (inherited downstream until changed) > route
+  `WAYS` > config `ug_duct_ways`.
+- **D3:** the survey arrives as a separate upload, layer key `survey`, **multipart** `.kml`/`.kmz` with size, type
+  and archive checks before parsing (reuse `infrastructure/xlsx_safety.py`).
+
+Work:
+1. Add `engine/survey/` with a KML/KMZ reader (`defusedxml`, in-memory ZIP, entry/size/ratio caps, external
+   references ignored), a name and keyword parser, and a validator. Build fixtures F01–F05, F11 and M01–M14 (test
+   plan §4).
+2. Connectivity reconstruction into `DuctRoute`s classified confirmed/inferred.
+   `UndergroundStrategy.load_structures` uses surveyed chambers (coordinates untouched) instead of only proposed ones.
+3. Add the upload route and wizard upload card. Run tests P1-E01…E11 and P1-S01…S17.

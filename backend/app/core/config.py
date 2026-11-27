@@ -121,6 +121,14 @@ class Settings(BaseSettings):
     # 100,000: days). A run larger than this is refused with "split the area", instead of holding a worker for
     # days or exhausting its memory. Raise it only after measuring the engine on the target hardware.
     FTTX_MAX_RUN_HOMEPASSES: int = Field(default=15000, ge=100, le=1_000_000)
+    # Underground plan Phase 0 finding P0-S02: a design run had no time limit, so a hung or pathological run held its
+    # worker forever. At the homepass cap a run takes about 20 min (n^3 from the 10,000 = 6 min measurement), so
+    # the default soft limit gives 3x headroom; the hard limit follows 2 min later. Enforced by prefork workers
+    # (production); --pool=solo (dev) does not enforce Celery time limits.
+    FTTX_RUN_SOFT_TIME_LIMIT_S: int = Field(default=3600, ge=60, le=86400)
+    # Underground plan Phase 0.5: underground runs ship dark. Off: the API refuses to execute or rerun one and the
+    # worker fails one it is handed; GET /fttx-designer/capabilities tells the UI which deployments it may offer.
+    FTTX_UNDERGROUND_ENABLED: bool = False
     EXPORT_STATEMENT_TIMEOUT_MS: int = Field(default=30000, ge=1000, le=300000)
     EXPORT_ALERT_REPEAT_COUNT: int = Field(default=5, ge=2, le=100)
 

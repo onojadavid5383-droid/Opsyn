@@ -35,6 +35,7 @@ import logging
 from typing import Any, Dict, Optional
 
 from celery import shared_task
+from celery.exceptions import SoftTimeLimitExceeded
 from sqlalchemy import select
 
 from app.modules.fttx_designer.config_io import InvalidFttxConfigError, config_from_dict
@@ -56,7 +57,15 @@ import app.modules.design.models  # noqa: E402,F401
 logger = logging.getLogger(__name__)
 
 
-@shared_task(name="fttx_designer.run_design", bind=True, max_retries=0)
+def _soft_limit_s() -> int:
+    from app.core.config import settings
+    return settings.FTTX_RUN_SOFT_TIME_LIMIT_S
+
+
+# P0-S02: a run that never ends is stopped. The soft limit raises SoftTimeLimitExceeded inside the run (marked
+# failed below, with its log); the hard limit kills the child 2 min later if even that does not finish.
+@shared_task(name="fttx_designer.run_design", bind=True, max_retries=0,
+             soft_time_limit=_soft_limit_s(), time_limit=_soft_limit_s() + 120)
 def run_fttx_design_task(self, run_id: str) -> None:
     try:
         asyncio.run(_run(self, run_id))
@@ -142,6 +151,11 @@ async def _run(task, run_id: str) -> None:
             geojson_by_key: Dict[str, Any] = {row.layer_key: row.geojson for row in layer_rows}
             _progress(2, "Loading design configuration")
             config = config_from_dict(run.config)
+            from app.core.config import settings
+            from app.modules.fttx_designer.engine.config import DeploymentType
+            if config.deployment_type == DeploymentType.UNDERGROUND and not settings.FTTX_UNDERGROUND_ENABLED:
+                # The API refuses this too; a run queued before the flag was turned off ends here.
+                raise InvalidFttxConfigError("Underground design is not enabled on this server.")
             _progress(2, "Preparing uploaded network layers")
             layers, _target_crs = build_input_layers(geojson_by_key, progress_callback=_input_progress)
             result: PipelineResult = run_fttx_design(
@@ -153,6 +167,13 @@ async def _run(task, run_id: str) -> None:
             return
         except (GeoJsonLayerError, InvalidFttxConfigError, FTTXError) as exc:
             await _mark_failed(db, run, str(exc), _read_exception_log(exc))
+            return
+        except SoftTimeLimitExceeded as exc:
+            await _mark_failed(
+                db, run,
+                f"The design ran longer than the {_soft_limit_s() // 60} min limit and was stopped. "
+                "Split the area into smaller runs.",
+                _read_exception_log(exc))
             return
         except Exception as exc:
             await _mark_failed(db, run, f"Unexpected error: {exc}", _read_exception_log(exc))

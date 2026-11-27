@@ -557,8 +557,8 @@ class FTTXConfig:
     ug_duct_type: str = "HDPE"  # "HDPE" | "uPVC" | "GI" | "Microduct"
     ug_duct_diameter_mm: int = 50
     ug_duct_ways: int = 4
-    ug_installation_method: str = "direct_buried"
-    ug_spare_capacity_pct: int = 20
+    ug_installation_method: str = "duct"  # C1: conventional pulling in duct (plan §12.3); direct burial only when chosen
+    ug_spare_capacity_pct: int = 25  # C2: plan §10.3 reserve, rounded up per duct (DuctRoute.spare_ways)
     ug_existing_handholes_layer: Optional[str] = None  # layer name string
     ug_existing_manholes_layer: Optional[str] = None
     # Phase 4: aerial accessory BOQ

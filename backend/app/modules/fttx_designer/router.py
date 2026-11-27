@@ -40,6 +40,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.celery_app import celery_app
+from app.core.config import settings
 from app.core.database import get_db
 from app.dependencies.permissions import check_permission
 from app.modules.staff.models import User
@@ -47,14 +48,52 @@ from app.modules.fttx_designer.cancellation import request_cancellation
 from app.modules.fttx_designer.config_io import InvalidFttxConfigError, config_from_dict
 from app.modules.fttx_designer.ded_report import generate_ded_report
 from app.modules.fttx_designer.geojson_io import GeoJsonLayerError, to_wgs84
-from app.modules.fttx_designer.homepass_field import homepass_field_problem, property_stats
+from app.modules.fttx_designer.homepass_field import homepass_field_problem, property_stats, run_homepass_total
 from app.modules.fttx_designer.models import FttxDesignRun, FttxDesignRunLayer, FttxDesignRunOutput
 from app.tasks.fttx_design_run import run_fttx_design_task
 
 router = APIRouter()
 
 _VALID_LAYER_KEYS = {"road", "homepass", "pole", "building", "pickup"}
+# Required uploads follow the run's deployment type (underground plan Phase 0.5): poles are aerial
+# support structures, so an underground run doesn't need them. Anything else needs what aerial needs.
 _REQUIRED_LAYER_KEYS = {"road", "homepass", "pole"}
+_REQUIRED_LAYER_KEYS_BY_DEPLOYMENT = {"underground": {"road", "homepass"}}
+_RUNNABLE_DEPLOYMENTS = ("aerial", "underground")
+
+
+def _deployment(config: Optional[Dict[str, Any]]) -> str:
+    return str((config or {}).get("deployment_type") or "aerial")
+
+
+def _required_layer_keys(config: Optional[Dict[str, Any]]) -> set:
+    return _REQUIRED_LAYER_KEYS_BY_DEPLOYMENT.get(_deployment(config), _REQUIRED_LAYER_KEYS)
+
+
+def _available_deployments() -> List[str]:
+    return ["aerial", "underground"] if settings.FTTX_UNDERGROUND_ENABLED else ["aerial"]
+
+
+def _refuse_unavailable_deployment(config: Optional[Dict[str, Any]]) -> None:
+    """Execution gate. Saving a draft with any deployment type stays allowed (the form offers them all);
+    starting one this server can't run is refused here, and again by the worker."""
+    kind = _deployment(config)
+    if kind in _available_deployments():
+        return
+    if kind == "underground":
+        detail = "Underground design is not enabled on this server."
+    elif kind in _RUNNABLE_DEPLOYMENTS:
+        detail = f"{kind.capitalize()} design is not enabled on this server."
+    else:
+        detail = f"{kind.capitalize()} design is not available yet; choose Aerial or Underground."
+    raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
+
+
+def _status_for_uploads(current: str, uploaded: set, required: set) -> str:
+    """Readiness from what is uploaded; a run with no uploads stays a draft."""
+    if not uploaded:
+        return current
+    return "ready" if required.issubset(uploaded) else "layers_pending"
 
 
 # ── Schemas ──────────────────────────────────────────────────────────────
@@ -277,6 +316,25 @@ async def create_run(
     return RunOut.from_orm_obj(run)
 
 
+class CapabilitiesOut(BaseModel):
+    available_deployments: List[str]
+    required_layers: Dict[str, List[str]]
+    max_run_homepasses: int
+
+
+@router.get("/fttx-designer/capabilities", response_model=CapabilitiesOut)
+async def get_capabilities(
+    caller: User = Depends(check_permission("fttx_designer.view")),
+) -> CapabilitiesOut:
+    """Which deployment types this server can run, and what each needs uploaded. The wizard and the
+    auto-design drawer read this instead of hard-coding "aerial only"; the API enforces it regardless."""
+    return CapabilitiesOut(
+        available_deployments=_available_deployments(),
+        required_layers={kind: sorted(_required_layer_keys({"deployment_type": kind})) for kind in _RUNNABLE_DEPLOYMENTS},
+        max_run_homepasses=settings.FTTX_MAX_RUN_HOMEPASSES,
+    )
+
+
 async def _with_owner(db: AsyncSession, tid: uuid.UUID, runs: list, outs: list[RunOut]) -> list[RunOut]:
     """C.5: fill each run's design and project (one query; tenant-scoped)."""
     ids = {r.design_id for r in runs if r.design_id}
@@ -363,7 +421,12 @@ async def update_run_config(
 
     if "name" in body.model_fields_set:
         run.name = body.name
+    deployment_changed = _deployment(body.config) != _deployment(run.config)
     run.config = body.config
+    # S2: the required uploads depend on the deployment type, so readiness is recomputed with the config.
+    if deployment_changed:
+        run.status = _status_for_uploads(run.status, set(await _uploaded_layer_keys(db, run_id)),
+                                         _required_layer_keys(body.config))
     await db.commit()
     await db.refresh(run)
     return RunOut.from_orm_obj(run)
@@ -444,7 +507,7 @@ async def upload_layer(
         db.add(layer)
 
     uploaded_keys = set(await _uploaded_layer_keys(db, run_id)) | {layer_key}
-    run.status = "ready" if _REQUIRED_LAYER_KEYS.issubset(uploaded_keys) else "layers_pending"
+    run.status = _status_for_uploads(run.status, uploaded_keys, _required_layer_keys(run.config))
 
     await db.commit()
     await db.refresh(layer)
@@ -504,16 +567,23 @@ async def execute_run(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
                 f"Run is not ready to execute (status='{run.status}'). "
-                f"Required layers: {sorted(_REQUIRED_LAYER_KEYS)}"
+                f"Required layers: {sorted(_required_layer_keys(run.config))}"
             ),
         )
+    _refuse_unavailable_deployment(run.config)
     homepass = await _homepass_layer(db, run_id)
-    problem = homepass_field_problem(
-        homepass.geojson if homepass is not None else None,
-        (run.config or {}).get("homepass_field_name"),
-    )
+    field = (run.config or {}).get("homepass_field_name")
+    problem = homepass_field_problem(homepass.geojson if homepass is not None else None, field)
     if problem:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=problem)
+    # P0-S01: the same cap design auto design applies, so a run can't hold a design worker for hours.
+    homepasses = run_homepass_total(homepass.geojson if homepass is not None else None, field)
+    if homepasses > settings.FTTX_MAX_RUN_HOMEPASSES:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(f"This run has {homepasses:,} homepasses; one run handles up to "
+                    f"{settings.FTTX_MAX_RUN_HOMEPASSES:,}. Split the area into smaller runs."),
+        )
 
     run.status = "queued"
     task_id = str(uuid.uuid4())
@@ -548,7 +618,8 @@ async def rerun_failed_run(
     source_layers = (await db.execute(
         select(FttxDesignRunLayer).where(FttxDesignRunLayer.run_id == source.id)
     )).scalars().all()
-    if not _REQUIRED_LAYER_KEYS.issubset({layer.layer_key for layer in source_layers}):
+    _refuse_unavailable_deployment(source.config)
+    if not _required_layer_keys(source.config).issubset({layer.layer_key for layer in source_layers}):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="The failed run is missing required input layers")
 
     rerun_config = copy.deepcopy(source.config or {})

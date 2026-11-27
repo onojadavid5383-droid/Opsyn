@@ -45,7 +45,7 @@ const OPTIONS: Record<string, {label:string;value:string}[]> = {
   ug_routing_mode:[{label:'Assisted',value:'assisted'},{label:'Strict',value:'strict'}],
   ug_duct_type:[{label:'HDPE',value:'HDPE'},{label:'uPVC',value:'uPVC'},{label:'GI',value:'GI'},{label:'Microduct',value:'Microduct'}],
   dr_duct_type:[{label:'HDPE',value:'HDPE'},{label:'uPVC',value:'uPVC'},{label:'GI',value:'GI'},{label:'Microduct',value:'Microduct'}],
-  ug_installation_method:[{label:'Direct buried',value:'direct_buried'},{label:'Duct',value:'duct'}],
+  ug_installation_method:[{label:'Duct (pulled)',value:'duct'},{label:'Direct buried',value:'direct_buried'}],
   optical_budget_class:[{label:'B+',value:'B+'},{label:'C+',value:'C+'},{label:'D',value:'D'}],
 };
 

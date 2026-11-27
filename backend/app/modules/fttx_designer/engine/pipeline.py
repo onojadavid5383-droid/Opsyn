@@ -144,12 +144,17 @@ def _get_strategy(config: FTTXConfig) -> DeploymentStrategy:
     """Factory: return the correct strategy for the configured deployment type."""
     if config.deployment_type == DeploymentType.AERIAL:
         return AerialStrategy(config.cascade_architecture)
-    if config.deployment_type in (DeploymentType.UNDERGROUND, DeploymentType.DRAINAGE, DeploymentType.HYBRID):
+    if config.deployment_type == DeploymentType.UNDERGROUND:
+        # Whether a tenant may run it is decided outside the engine (FTTX_UNDERGROUND_ENABLED,
+        # checked by the API and the worker); the engine itself always knows the strategy.
+        from .strategies.underground import UndergroundStrategy
+        return UndergroundStrategy(config)
+    if config.deployment_type in (DeploymentType.DRAINAGE, DeploymentType.HYBRID):
         raise NotImplementedError(
             f"DeploymentStrategy for '{config.deployment_type.value}' is not yet ported to the "
             f"web engine — only its pure-algorithm helpers exist so far (see "
             f"strategies/{config.deployment_type.value}.py's module docstring). "
-            f"Available now: aerial."
+            f"Available now: aerial, underground."
         )
     raise NotImplementedError(
         f"DeploymentStrategy for '{config.deployment_type.value}' is not registered. "
@@ -369,6 +374,10 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
             )
 
         _update_progress(5, "Layer Validation")
+
+        # Poles exist only for aerial work: an underground run ignores an uploaded pole
+        # layer (closures don't snap to it, the BOQ doesn't count it).
+        _pole_layer = None if config.deployment_type == DeploymentType.UNDERGROUND else layers.get('pole')
 
         # Initialize utilities
         crs = layers['road'].crs()
@@ -754,6 +763,8 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
 
         # Load structures via strategy
         _update_progress(85, "Structure Snapping")
+        if hasattr(strategy, '_topo'):
+            strategy._topo = topo
         structures = strategy.load_structures(layers, roads, dist_calc, config, logger)
 
         # Phase 9: Aerial pole proposing.
@@ -1056,7 +1067,7 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
                 _road_index,
                 layers.get('building'),
                 logger,
-                pole_layer=layers['pole'],
+                pole_layer=_pole_layer,
                 profile=profile,
             )
 
@@ -1119,7 +1130,7 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
             output_layers,
             layers['road'],
             layers['homepass'],
-            layers['pole'],
+            _pole_layer,
             homepasses,
             fdts,
             fats,
@@ -1146,6 +1157,11 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
                 dist_calc,
                 profile=profile,
             )
+
+        # Deployment-specific BOQ rows (underground civil quantities). Aerial has no
+        # extend_boq: its accessories follow below, exactly as before.
+        if hasattr(strategy, 'extend_boq'):
+            strategy.extend_boq(output_layers, config, logger)
 
         # Phase 4: Aerial accessories BOQ
         if config.deployment_type in (DeploymentType.AERIAL, DeploymentType.HYBRID) \
