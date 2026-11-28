@@ -198,3 +198,23 @@ async def test_u48_foreign_upload_is_refused_before_any_reprojection(client, a, 
     assert calls == []
     assert (await client.post(f"{PREFIX}/runs/{rid}/layers/road", headers=a, json=body)).status_code == 201
     assert calls == [1]                                              # the owner's upload is still reprojected
+
+
+async def test_duplicate_code_is_409_and_changes_nothing(client, a, db_session):
+    """12c27ba: only the unique code is a 409. The first type, and its single audit row, are untouched."""
+    code = _code()
+    first = _body(await client.post(f"{CAT}/chambers", json=_chamber(code), headers=a))
+    try:
+        r = await client.post(f"{CAT}/chambers", json=_chamber(code, name="Second"), headers=a)
+        assert r.status_code == 409 and code in r.text, r.text[:200]
+        rows = (await db_session.execute(text("SELECT name FROM ug_chamber_types WHERE code = :c"), {"c": code})).scalars().all()
+        assert rows == [f"Journey {code}"]
+        assert [x["action"] for x in await _audits(db_session, first["id"])] == ["create"]
+        # the same code in the duct table is a different type, not a duplicate
+        r = await client.post(f"{CAT}/ducts", headers=a, json={"code": code, "name": "d", "material": "HDPE",
+                                                               "internal_diameter_mm": 33, "external_diameter_mm": 40, "ways": 4})
+        assert r.status_code == 201, r.text[:200]
+    finally:
+        await db_session.execute(text("UPDATE ug_chamber_types SET is_active = false WHERE code = :c"), {"c": code})
+        await db_session.execute(text("UPDATE ug_duct_types SET is_active = false WHERE code = :c"), {"c": code})
+        await db_session.commit()
