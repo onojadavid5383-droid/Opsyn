@@ -439,11 +439,14 @@ def _build_underground_boq(
 # Unlike the desktop class it never reads a QGIS project or a GeoPackage:
 # its inputs are the uploaded layers and the pipeline's own objects.
 
-UG_HANDHOLE_FIELDS = ["HH_ID", "Status", "Capacity", "Route_ID", "Host_Device", "Chainage", "Offset", "Remarks"]
-UG_MANHOLE_FIELDS = ["MH_ID", "Status", "Capacity", "Route_ID", "Host_Device", "Chainage", "Remarks"]
+_CHAMBER_CAPACITY_FIELDS = ["Chamber_Type", "Size_Class", "Hostable", "Hosted", "Catalogue_Source"]
+UG_HANDHOLE_FIELDS = ["HH_ID", "Status", "Capacity", "Route_ID", "Host_Device", "Chainage", "Offset", "Remarks",
+                      *_CHAMBER_CAPACITY_FIELDS]
+UG_MANHOLE_FIELDS = ["MH_ID", "Status", "Capacity", "Route_ID", "Host_Device", "Chainage", "Remarks",
+                     *_CHAMBER_CAPACITY_FIELDS]
 UG_DUCT_FIELDS = ["Route_ID", "Start_Node", "End_Node", "Length", "Duct_Type", "Duct_Size", "Number_of_Ways",
                   "Cable_Type", "Installation_Method", "Occupied", "Spare", "Status", "Blocked", "Available",
-                  "Connectivity", "Capacity_Status", "Geometry_Confidence", "Crossing"]
+                  "Connectivity", "Capacity_Status", "Geometry_Confidence", "Crossing", "Reserved", "Usable_New"]
 UG_SURVEY_ISSUE_FIELDS = ["Severity", "Code", "Message", "Placemark"]
 UG_ROAD_WIDTH_FIELDS = ["Road_ID", "Highway", "Width_m", "Width_Source", "Confidence", "Issues"]
 UG_CORRIDOR_FIELDS = ["Corridor_ID", "Kind", "Length_m", "Road_IDs"]
@@ -464,6 +467,9 @@ class UndergroundStrategy:
         self._ledger: Optional['DuctOccupancyLedger'] = None
         self._dist_calc: Optional['DistanceCalculator'] = None
         self._logger: Optional['PerformanceLogger'] = None
+        from ..civil import CivilCatalogue
+        self._catalogue = CivilCatalogue.defaults()      # replaced by the tenant's (run_fttx_design)
+        self._chamber_info: Dict[str, dict] = {}           # code -> {"type", "flags", "size", "hosted"}
 
     def load_structures(self, layers, roads, dist_calc, config, logger) -> List[SupportStructure]:
         """Surveyed chambers (existing, at their surveyed positions) plus proposed ones.
@@ -601,7 +607,13 @@ class UndergroundStrategy:
             else:
                 s = HandholeStructure(id=sid, geometry=pt, status="existing", hh_id=code, remarks=remarks)
             s.route_id = f"{chamber.name.route}-{chamber.name.side}"
+            kind = "manhole" if chamber.name.kind == "MH" else "handhole"
+            chamber_type = self._catalogue.chamber_for(kind, chamber.keywords.size)
+            s.capacity = chamber_type.hostable if chamber_type else None
+            self._chamber_info[code] = {"type": chamber_type, "flags": set(chamber.keywords.flags),
+                                        "size": chamber.keywords.size, "hosted": 0}
             by_code[code] = s
+        self._survey_verification(model)
         placed = self._associate(model, by_code, logger)
         for seg in model.segments:
             a, b = by_code[seg.start], by_code[seg.end]
@@ -663,9 +675,77 @@ class UndergroundStrategy:
         logger.log(f"UndergroundStrategy.augment_structures: added {added} at FDT/closure sites")
 
     def _new_structure(self, sid: int, pt: 'QgsPointXY') -> SupportStructure:
-        if self._config.ug_infrastructure_type == "manhole":
-            return ManholeStructure(id=sid, geometry=pt, status="proposed", mh_id=f"MH-{sid + 1:04d}")
-        return HandholeStructure(id=sid, geometry=pt, status="proposed", hh_id=f"HH-{sid + 1:04d}")
+        kind = "manhole" if self._config.ug_infrastructure_type == "manhole" else "handhole"
+        chamber_type = self._catalogue.default_chamber(kind)
+        if kind == "manhole":
+            s = ManholeStructure(id=sid, geometry=pt, status="proposed", mh_id=f"MH-{sid + 1:04d}")
+        else:
+            s = HandholeStructure(id=sid, geometry=pt, status="proposed", hh_id=f"HH-{sid + 1:04d}")
+        s.capacity = chamber_type.hostable
+        self._chamber_info[_code(s)] = {"type": chamber_type, "flags": set(), "size": chamber_type.size_class,
+                                        "hosted": 0}
+        return s
+
+    def _survey_verification(self, model) -> None:
+        """Phase 3 verification needs (plan §7.3, §9.4): sizes and capacities the survey left unconfirmed,
+        and damaged infrastructure. Reported once per kind of gap, naming the chambers."""
+        unsized = [c for c, info in self._chamber_info.items() if info["type"] is None]
+        if unsized:
+            model.issue("CHAMBER_SIZE_UNVERIFIED", "warning",
+                        f"{len(unsized)} surveyed chamber(s) have no verified SIZE ({', '.join(unsized[:5])}"
+                        f"{'…' if len(unsized) > 5 else ''}); their hosting capacity is unknown, so they host nothing "
+                        f"until verified.")
+        assumed = [f"{seg.start}→{seg.end}" for seg in model.segments if seg.capacity_status in ("assumed", "unknown")]
+        if assumed:
+            model.issue("CAPACITY_ASSUMED", "warning",
+                        f"{len(assumed)} link(s) have no surveyed duct capacity ({', '.join(assumed[:3])}"
+                        f"{'…' if len(assumed) > 3 else ''}); the default ways are an assumption, not available "
+                        f"capacity, and need verification before final approval.")
+        for code, info in self._chamber_info.items():
+            if "DAMAGED" in info["flags"]:
+                model.issue("DAMAGED_INFRASTRUCTURE", "warning",
+                            f"{code} is marked DAMAGED: it needs inspection or repair, and it can't be reused in a "
+                            f"final design until that is resolved.", code)
+
+    def record_devices(self, fdts, fats, closures) -> None:
+        """Count the FDTs, FATs and closures each chamber hosts (devices snapped onto it)."""
+        by_point = {}
+        for s in self._structures:
+            by_point[(round(s.geometry.x(), 2), round(s.geometry.y(), 2))] = _code(s)
+        for device in list(fdts) + list(fats) + list(closures):
+            pt = getattr(device, "snapped_geometry", None) or getattr(device, "geometry", None)
+            if pt is None:
+                continue
+            code = by_point.get((round(pt.x(), 2), round(pt.y(), 2)))
+            if code is None and self._dist_calc is not None:
+                near = [s for s in self._structures if self._dist_calc.distance_points(pt, s.geometry) < 0.5]
+                code = _code(near[0]) if near else None
+            if code is not None and code in self._chamber_info:
+                self._chamber_info[code]["hosted"] += 1
+
+    def _capacity_issues(self) -> List[tuple]:
+        """(severity, code, message, chamber) for hosting that the chambers can't take (plan §9.3-9.4)."""
+        found = []
+        for code, info in sorted(self._chamber_info.items()):
+            hosted, flags, chamber_type = info["hosted"], info["flags"], info["type"]
+            if not hosted:
+                continue
+            if flags & {"FULL", "TRANSIT"}:
+                found.append(("warning", "CHAMBER_CANNOT_HOST",
+                              f"{code} is marked {'/'.join(sorted(flags & {'FULL', 'TRANSIT'}))} but would host "
+                              f"{hosted} device(s); they need another chamber.", code))
+            elif chamber_type is None:
+                found.append(("warning", "CHAMBER_CAPACITY_UNKNOWN",
+                              f"{code} would host {hosted} device(s) but its size is unverified.", code))
+            elif hosted > chamber_type.hostable:
+                existing = code in self._existing_codes()
+                found.append(("critical" if existing else "warning", "CHAMBER_CAPACITY_EXCEEDED",
+                              f"{code} ({chamber_type.code}) would host {hosted} device(s); it holds "
+                              f"{chamber_type.hostable} with its {chamber_type.reserve_pct} % reserve kept free.", code))
+        return found
+
+    def _existing_codes(self) -> set:
+        return {_code(s) for s in self._structures if s.status == "existing"}
 
     def route_cable(self, fdts, cable_router, logger, profile=None):
         """Box-to-box routing, identical to aerial until the corridor graph exists (plan Phase 2)."""
@@ -692,8 +772,13 @@ class UndergroundStrategy:
         handholes, manholes = [], []
         for s in self._structures:
             geom = QgsGeometry.fromPointXY(s.geometry)
+            info = self._chamber_info.get(_code(s), {})
+            chamber_type = info.get("type")
             common = {"Status": s.status, "Capacity": s.capacity or 0, "Route_ID": s.route_id or "",
-                      "Host_Device": s.host_device or "", "Chainage": round(s.chainage, 3), "Remarks": s.remarks}
+                      "Host_Device": s.host_device or "", "Chainage": round(s.chainage, 3), "Remarks": s.remarks,
+                      "Chamber_Type": chamber_type.code if chamber_type else "", "Size_Class": info.get("size") or "",
+                      "Hostable": chamber_type.hostable if chamber_type else None, "Hosted": info.get("hosted", 0),
+                      "Catalogue_Source": self._catalogue.source}
             if s.structure_type == "manhole":
                 manholes.append({"geometry": geom, "MH_ID": _code(s), **common})
             elif s.structure_type == "handhole":
@@ -704,10 +789,15 @@ class UndergroundStrategy:
                   "Installation_Method": r.installation_method, "Occupied": r.occupied,
                   "Spare": r.spare_ways(), "Status": r.status, "Blocked": r.blocked, "Available": _available(r),
                   "Connectivity": r.connectivity, "Capacity_Status": r.capacity_status,
-                  "Geometry_Confidence": r.geometry_confidence, "Crossing": r.crossing} for r in self._duct_routes]
+                  "Geometry_Confidence": r.geometry_confidence, "Crossing": r.crossing,
+                  **_ways(r, config.ug_spare_capacity_pct)} for r in self._duct_routes]
         issues = []
         model = getattr(self, "_survey", None)
         if model is not None:
+            for severity, code, message, chamber in self._capacity_issues():
+                model.issue(code, severity, message, chamber)
+                (logger.error if severity == "critical" else (lambda t: logger.log(f"WARNING {t}")))(
+                    f"[CIVIL {code}] {message}")
             chambers = {c.code: c for c in model.chambers.values()}
             chambers.update({c.raw_name: c for c in model.chambers.values()})
             structures = {_code(s): s for s in self._structures}
@@ -717,6 +807,10 @@ class UndergroundStrategy:
                 issues.append({"geometry": QgsGeometry.fromPointXY(host.geometry) if host else None,
                                "Severity": issue.severity, "Code": issue.code, "Message": issue.message,
                                "Placemark": issue.placemark or ""})
+        else:
+            # No survey: proposed chambers only; their capacity findings go to Validation Results
+            for severity, code, message, _chamber in self._capacity_issues():
+                logger.log(f"WARNING [CIVIL {code}] {message}")
         return {
             "ug_handholes": QgsVectorLayer.from_records(handholes, field_names=UG_HANDHOLE_FIELDS, crs=crs,
                                                         layer_id="Underground_Handholes"),
@@ -769,3 +863,12 @@ def _sequences_of(model):
     for chamber in model.chambers.values():
         groups.setdefault(chamber.name.sequence, []).append(chamber)
     return [sorted(g, key=lambda c: c.name.number) for _k, g in sorted(groups.items())]
+
+
+def _ways(r: DuctRoute, reserve_pct: int) -> dict:
+    """Reserved and usable-for-new ways (plan §10.1, §10.3); None when the survey's counts are impossible."""
+    from ..civil import duct_capacity
+    if r.capacity_status == "invalid":
+        return {"Reserved": None, "Usable_New": None}
+    cap = duct_capacity(r.duct_ways, r.occupied, r.blocked, reserve_pct)
+    return {"Reserved": cap["reserved"], "Usable_New": cap["usable_new"]}

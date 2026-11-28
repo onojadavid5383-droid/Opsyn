@@ -360,6 +360,56 @@ async def _with_owner(db: AsyncSession, tid: uuid.UUID, runs: list, outs: list[R
     return outs
 
 
+# ── Underground civil catalogue (plan Phase 3; civil_catalogue.py) ────────
+
+from app.modules.fttx_designer import civil_catalogue as _civil  # noqa: E402
+
+_MANAGE_CATALOGUE = check_permission("catalogue.manage")
+
+
+@router.get("/fttx-designer/catalogue")
+async def get_civil_catalogue(db: AsyncSession = Depends(get_db),
+                              caller: User = Depends(check_permission("fttx_designer.view"))) -> Dict[str, Any]:
+    """The tenant's chamber and duct types. ``source: "default"`` means runs use the planning defaults."""
+    return await _civil.list_catalogue(db, caller.tenant_id)
+
+
+@router.post("/fttx-designer/catalogue/chambers", status_code=status.HTTP_201_CREATED)
+async def create_chamber_type(body: _civil.ChamberTypeIn, db: AsyncSession = Depends(get_db),
+                              caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _civil.create(db, caller.tenant_id, caller, "chamber", body)
+
+
+@router.patch("/fttx-designer/catalogue/chambers/{item_id}")
+async def update_chamber_type(item_id: uuid.UUID, body: _civil.ChamberTypePatch, db: AsyncSession = Depends(get_db),
+                              caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _civil.update(db, caller.tenant_id, caller, "chamber", item_id, body)
+
+
+@router.delete("/fttx-designer/catalogue/chambers/{item_id}")
+async def deactivate_chamber_type(item_id: uuid.UUID, db: AsyncSession = Depends(get_db),
+                                  caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _civil.deactivate(db, caller.tenant_id, caller, "chamber", item_id)
+
+
+@router.post("/fttx-designer/catalogue/ducts", status_code=status.HTTP_201_CREATED)
+async def create_duct_type(body: _civil.DuctTypeIn, db: AsyncSession = Depends(get_db),
+                           caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _civil.create(db, caller.tenant_id, caller, "duct", body)
+
+
+@router.patch("/fttx-designer/catalogue/ducts/{item_id}")
+async def update_duct_type(item_id: uuid.UUID, body: _civil.DuctTypePatch, db: AsyncSession = Depends(get_db),
+                           caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _civil.update(db, caller.tenant_id, caller, "duct", item_id, body)
+
+
+@router.delete("/fttx-designer/catalogue/ducts/{item_id}")
+async def deactivate_duct_type(item_id: uuid.UUID, db: AsyncSession = Depends(get_db),
+                               caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _civil.deactivate(db, caller.tenant_id, caller, "duct", item_id)
+
+
 @router.get("/fttx-designer/runs", response_model=List[RunOut])
 async def list_runs(
     db: AsyncSession = Depends(get_db),

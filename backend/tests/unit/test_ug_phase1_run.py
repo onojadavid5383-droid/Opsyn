@@ -37,7 +37,8 @@ from tests.unit.test_ug_phase1_survey import kml, kmz
 # block (avenues at 0 and 110 m), so on one corridor. Phase 2: a link across an avenue would cross a road.
 LAT = 6.611 + 4 / 110_574.0
 M_PER_DEG_LON = 111_320.0 * math.cos(math.radians(6.611))
-SURVEY = [(f"HH-R01-L-00{k + 1}", "WAYS=4 CONFIRMED" if k == 0 else ("NEXT_WAYS=2" if k == 2 else ""),
+# SIZE=MEDIUM on every chamber: verified sizes, so only the issue a test is about is reported (Phase 3)
+SURVEY = [(f"HH-R01-L-00{k + 1}", "SIZE=MEDIUM " + ("WAYS=4 CONFIRMED" if k == 0 else ("NEXT_WAYS=2" if k == 2 else "")),
            (round(3.37 + (15 + k * 20) / M_PER_DEG_LON, 9), round(LAT, 9))) for k in range(5)]
 GRID = {"coverage_pct": 100, "homepass_field_name": "customers", "deployment_type": "underground"}
 

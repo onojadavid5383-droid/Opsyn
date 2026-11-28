@@ -57,6 +57,21 @@ import app.modules.design.models  # noqa: E402,F401
 logger = logging.getLogger(__name__)
 
 
+async def load_underground_catalogue(db, tenant_id):
+    """The run tenant's active chamber and duct types (plan Phase 3). The worker connects as the system role,
+    which bypasses RLS, so the tenant filter here is the isolation (test plan SEC-TENANT-02)."""
+    from sqlalchemy import text
+    from app.modules.fttx_designer.engine.civil import CivilCatalogue
+    chambers = (await db.execute(text(
+        "SELECT code, kind, size_class, internal_length_mm, internal_width_mm, internal_depth_mm, device_slots, "
+        "duct_entries, reserve_pct FROM ug_chamber_types WHERE tenant_id = :t AND is_active ORDER BY code"),
+        {"t": tenant_id})).mappings().all()
+    ducts = (await db.execute(text(
+        "SELECT code, material, internal_diameter_mm, external_diameter_mm, ways, permissible_fill_pct "
+        "FROM ug_duct_types WHERE tenant_id = :t AND is_active ORDER BY code"), {"t": tenant_id})).mappings().all()
+    return CivilCatalogue.from_rows(chambers, ducts)
+
+
 def _soft_limit_s() -> int:
     from app.core.config import settings
     return settings.FTTX_RUN_SOFT_TIME_LIMIT_S
@@ -158,9 +173,12 @@ async def _run(task, run_id: str) -> None:
                 raise InvalidFttxConfigError("Underground design is not enabled on this server.")
             _progress(2, "Preparing uploaded network layers")
             layers, _target_crs = build_input_layers(geojson_by_key, progress_callback=_input_progress)
+            catalogue = None
+            if config.deployment_type == DeploymentType.UNDERGROUND:
+                catalogue = await load_underground_catalogue(db, run.tenant_id)
             result: PipelineResult = run_fttx_design(
                 config=config, layers=layers, progress_callback=_progress,
-                cancel_check=_cancel_check,
+                cancel_check=_cancel_check, underground_catalogue=catalogue,
             )
         except DesignCancelledError as exc:
             await _mark_cancelled(db, run, str(exc), _read_exception_log(exc))

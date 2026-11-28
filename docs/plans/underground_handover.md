@@ -385,3 +385,62 @@ section. The "Next concrete steps" list in between is kept as the plan that was 
 3. Shared chamber and shared duct capacity validation (P3-E05/E06). `FULL`, `DAMAGED` and `TRANSIT` flags (P3-E07).
 4. Replace the SQLite occupancy ledger (C6).
 5. Tenant sweep for new tables (P3-S01).
+
+---
+
+## Phase 3 — Existing civil infrastructure management (2026-11-28, Claude)
+
+**State:** done. Testing is with session `opsyn-v1-1-main-41`: test request sent with this commit.
+
+### What was built
+
+| Piece | Where | Notes |
+|---|---|---|
+| Migration **0145** | `alembic/versions/0145_ug_civil_catalogue.py` | `ug_chamber_types` (kind, size_class, internal L/W/D mm, device_slots, duct_entries, reserve_pct 25, product_id) and `ug_duct_types` (material, internal/external diameter, ways, permissible_fill_pct 40, product_id). Typed columns with **CHECK limits** (P3-S03). Unique `(tenant_id, code)`. `product_id` composite FK to `products(tenant_id, id)`, so it can't cross tenants. **RLS enabled + FORCED with the 0107 policy**. Round-trip 0144→0145→0144→0145 checked |
+| Engine catalogue and rules | `engine/civil/catalogue.py` | `CivilCatalogue` (tenant rows, or planning defaults DEF-HH-S/M/L, DEF-MH-M/L, DEF-HDPE-*; `source` tenant/default). `chamber_for(kind, SIZE)`: no `SIZE` or `SIZE=UNKNOWN` resolves to nothing, never assumed. `hostable = floor(slots × (1 − reserve))`. `duct_capacity`: available = total − occupied − blocked, reserved = ⌈25 %⌉, usable_new = max(0, available − reserved), impossible counts → None. `duct_fill`: Σd²/D² ≤ permissible; an unknown diameter is preliminary (`allowed=None`), never a pass |
+| Engine use | `engine/strategies/underground.py`, `engine/pipeline.py` | `run_fttx_design(..., underground_catalogue=)` and a new `strategy.record_devices(fdts, fats, closures)` hook. Aerial has neither, so it's unchanged. Surveyed chambers get their type and hostable count. Proposed chambers get the MEDIUM of their kind. Issues: `CHAMBER_SIZE_UNVERIFIED`, `CAPACITY_ASSUMED` (aggregated), `DAMAGED_INFRASTRUCTURE`, `CHAMBER_CANNOT_HOST` (FULL/TRANSIT hosting), `CHAMBER_CAPACITY_UNKNOWN`, `CHAMBER_CAPACITY_EXCEEDED` (critical for an existing chamber, warning for a proposed one). Chamber layers gain `Chamber_Type`, `Size_Class`, `Hostable`, `Hosted`, `Catalogue_Source`. The duct layer gains `Reserved` and `Usable_New` |
+| Worker | `tasks/fttx_design_run.py` `load_underground_catalogue(db, tenant_id)` | Underground runs only. The worker connects as the system role (bypasses RLS), so the **explicit `tenant_id` filter is the isolation** (SEC-TENANT-02). Active rows only |
+| API | `fttx_designer/civil_catalogue.py`, routes in `router.py` | `GET /fttx-designer/catalogue` (`fttx_designer.view`). `POST`/`PATCH`/`DELETE /fttx-designer/catalogue/{chambers,ducts}[/{id}]` (`catalogue.manage`). `extra="forbid"` bodies (P3-S05) with the DB limits. Physical fields (`ways`, `kind`, `size_class`, diameters) aren't patchable. A linked product must be the caller tenant's (400; P3-S02). Duplicate code → 409, inside a savepoint. DELETE deactivates. Every write audited in `infrastructure_audit_log` (`ug_chamber_type`/`ug_duct_type`; P3-S04) |
+
+### Decisions (revisit here)
+- **New typed tables instead of `products.specifications` (jsonb).** CHECK constraints can enforce the limits, and
+  the shared product API stays untouched. Products still carry the price, through `product_id`.
+- Catalogue writes reuse `catalogue.manage` (no new permission). Reads use `fttx_designer.view`.
+- One device = one slot until device dimensions exist (Phase 7 optical catalogue). The 25 % reserve is applied on
+  top. A real physical-layout check is still future work.
+- **`net_ducts` gets no blocked or reserved columns yet.** Nothing writes engine ducts into the inventory until a
+  design is applied (INT-06), so those columns arrive with that writer. The engine carries the counts on its duct
+  layer meanwhile.
+- **C6 (SQLite ledger):** resolved by policy. Web runs can't name a file (S1) and no server path is configured, so
+  the ledger never opens. Occupancy comes from the survey (and later `net_cable_ducts`). The ledger code stays for
+  the desktop port only.
+- Proposed chambers use the MEDIUM type of their kind. Sizing them by need is Phase 5.
+
+### Tests (2026-11-28, on `opsyn-ug-ci`)
+- `tests/unit/test_ug_phase3_civil.py` (29): P3-E01, E03, E04, E05, E06 and E07 plus the body-validation tests.
+- `tests/integration/test_ug_phase3_catalogue_db.py` (DB): P3-E08 persistence and deactivation, audit, duplicate
+  409, cross-tenant product refused by the API **and** the FK, CHECK refusals, worker loader isolation and
+  active-only. Run with `test_tenant_sweep_db.py` and `tests/test_migrations.py`: **37 passed**.
+- Updated on purpose: `test_ug_phase1_run.py` and `test_ug_phase2_run.py` fixtures now give chambers
+  `SIZE=MEDIUM` (and `WAYS=4` in Phase 2), so each test still asserts only its own issue. Without them the new
+  Phase 3 verification warnings appear, correctly.
+- Backend `pytest tests/unit` → **1236 passed, 4 skipped, 1 xfailed, 0 failed**. Aerial references unchanged.
+  `ruff` clean.
+
+### Gaps carried forward
+- **Duct fill isn't applied to real cables yet.** B2B and closure cables don't run in ducts until Phase 5, and
+  there's no cable diameter catalogue until Phase 7. The rule is built and tested.
+- **Device hosting is counted by snapped position (≤0.5 m).** FATs offset to a frontage may not count, so Phase 4
+  should make hosting explicit.
+- No catalogue UI yet (Phase 9). No reserved or blocked ways in `net_ducts` yet (INT-06).
+- INT-06 (design auto-design path for underground) still pending.
+
+### Next — plan Phase 4 (customer allocation and splitter integration)
+1. Corridor-based customer clustering: homepasses → corridor (frontage-aware, `fat_generation._road_side`) before
+   FAT generation. This is the `service_unit_for` hook (integration analysis §2 row 3). Aerial keeps the road key.
+2. No-road-crossing drops: route drops inside the corridor, and add a `validate_drops` hook counting crossings
+   (must be 0).
+3. Controlled under-utilisation per isolated corridor, with a reason.
+4. Single/dual PON, cascading and wings preserved.
+5. The aerial references must stay identical. This phase touches shared `homepass_assignment.py` and
+   `fat_generation.py`, the highest regression risk.

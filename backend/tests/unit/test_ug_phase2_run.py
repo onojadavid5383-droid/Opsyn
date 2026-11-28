@@ -30,6 +30,8 @@ def at(x_m, y_m):
 def run(survey=None):
     inputs = {"road": ROADS, "homepass": {"type": "FeatureCollection", "features": HOMES}}
     if survey:
+        # Verified size and ways on every chamber, so only the Phase 2 issue under test is reported
+        survey = [(name, f"SIZE=MEDIUM WAYS=4 {desc}".strip(), pos) for name, desc, pos in survey]
         inputs["survey"] = survey_to_geojson(read_survey(kml(survey)))
     layers, _crs = build_input_layers(inputs)
     return run_fttx_design(config=config_from_dict({"coverage_pct": 100, "homepass_field_name": "customers",

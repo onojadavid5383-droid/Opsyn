@@ -284,8 +284,12 @@ class PipelineResult:
 def run_fttx_design(config: Optional[FTTXConfig] = None,
                     layers: Optional[Dict[str, QgsVectorLayer]] = None,
                     progress_callback: Optional[Callable[[int, str], None]] = None,
-                    cancel_check: Optional[Callable[[], bool]] = None) -> PipelineResult:
+                    cancel_check: Optional[Callable[[], bool]] = None,
+                    underground_catalogue: Optional[Any] = None) -> PipelineResult:
     """Main execution function.
+
+    ``underground_catalogue``: the tenant's chamber/duct types (``engine.civil.CivilCatalogue``), loaded by
+    the worker for underground runs. Absent, the planning defaults apply. Aerial runs ignore it.
 
     ``layers`` is required (unlike the source's GUI-only auto-discovery
     default) and must already be CRS-consistent, projected, and field-
@@ -355,6 +359,8 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
         logger.log("=" * 60)
 
         strategy = _get_strategy(config)
+        if hasattr(strategy, '_catalogue') and underground_catalogue is not None:
+            strategy._catalogue = underground_catalogue
         logger.log(f"Deployment strategy: {config.deployment_type.value.upper()}")
 
         # Phase 8: Open occupancy ledger (UG/Drainage/Hybrid only)
@@ -1110,6 +1116,9 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
             output_layers['noding_defects'] = _noding_repair_layer
             logger.log("Added noding_defects layer to outputs for QGIS inspection")
 
+        if hasattr(strategy, 'record_devices'):
+            # Underground: which chamber hosts which FDT/FAT/closure, for capacity validation (plan §9.4)
+            strategy.record_devices(fdts, fats, closures)
         extra_layers = strategy.create_extra_output_layers(crs, None, config)
         output_layers.update(extra_layers)
         if extra_layers:
