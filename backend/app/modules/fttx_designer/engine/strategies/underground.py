@@ -456,7 +456,7 @@ UG_MANHOLE_FIELDS = ["MH_ID", "Status", "Capacity", "Route_ID", "Host_Device", "
 UG_DUCT_FIELDS = ["Route_ID", "Start_Node", "End_Node", "Length", "Duct_Type", "Duct_Size", "Number_of_Ways",
                   "Cable_Type", "Installation_Method", "Occupied", "Spare", "Status", "Blocked", "Available",
                   "Connectivity", "Capacity_Status", "Geometry_Confidence", "Crossing", "Reserved", "Usable_New",
-                  "Cables"]
+                  "Cables", "Design_Cables"]
 UG_SURVEY_ISSUE_FIELDS = ["Severity", "Code", "Message", "Placemark"]
 UG_ROAD_WIDTH_FIELDS = ["Road_ID", "Highway", "Width_m", "Width_Source", "Confidence", "Issues"]
 UG_CORRIDOR_FIELDS = ["Corridor_ID", "Kind", "Length_m", "Road_IDs"]
@@ -470,7 +470,9 @@ ALLOCATION_ISSUE_CODES = frozenset({"CONTROLLED_UNDERUTILIZATION", "HOMEPASS_ON_
                                     "DROP_ROAD_CROSSING", "DROP_TOO_LONG", "CUSTOMERS_UNSERVED"})
 # Findings of the civil design itself (Phase 5 pulling limits), plus the allocation ones
 DESIGN_ISSUE_CODES = ALLOCATION_ISSUE_CODES | frozenset({
-    "EXCESSIVE_CUMULATIVE_BEND", "EXISTING_EXCESSIVE_CUMULATIVE_BEND", "EXISTING_SECTION_TOO_LONG"})
+    "EXCESSIVE_CUMULATIVE_BEND", "EXISTING_EXCESSIVE_CUMULATIVE_BEND", "EXISTING_SECTION_TOO_LONG",
+    "NO_DUCT_PATH", "NO_EXISTING_DUCT_PATH", "NO_EXISTING_INFRASTRUCTURE", "CAPACITY_CONSTRAINT",
+    "DUCT_ROUTE_OVER_LIMIT", "SURVEY_IGNORED_GREENFIELD"})
 HOST_REUSE_M = 15.0              # a chamber this close to a device's corridor point can host it (plan §9.2)
 DROP_CROSSING_TOLERANCE_M = 0.5  # a drop over a road surface for this long or less doesn't cross it
 AMBIGUOUS_ASSOCIATION_M = 10.0      # a surveyed chamber further than this from every corridor needs verification
@@ -610,11 +612,25 @@ class UndergroundStrategy:
         cross = tx * (point.y - foot.y) - ty * (point.x - foot.x)
         return "L" if cross > 0 else ("R" if cross < 0 else None)
 
+    def _design_mode(self) -> str:
+        """Plan §3.1: existing | expansion | greenfield (see FTTXConfig.ug_design_mode)."""
+        mode = (getattr(self._config, "ug_design_mode", "") or "").lower()
+        if mode:
+            return mode
+        strict = self._config.ug_routing_mode == "strict" and getattr(self, "_survey", None) is not None
+        return "existing" if strict else "expansion"
+
     def _load_survey(self, survey_layer, config, logger) -> List[SupportStructure]:
         """Chambers and links from the run's survey layer (plan Phase 1)."""
         self._survey = None
         self._survey_routes = []
         if survey_layer is None or survey_layer.featureCount() == 0:
+            return []
+        if (getattr(config, "ug_design_mode", "") or "") == "greenfield":
+            self._run_issues.append(("warning", "SURVEY_IGNORED_GREENFIELD",
+                                     f"Greenfield mode designs new infrastructure only: the survey's "
+                                     f"{survey_layer.featureCount()} placemark(s) were not used.", None))
+            logger.log("UndergroundStrategy: greenfield mode, survey ignored")
             return []
         from ..survey import SurveyRead, build_survey_model
         from ..survey.kml_reader import Placemark
@@ -696,8 +712,8 @@ class UndergroundStrategy:
     def augment_structures(self, fdts, closures, dist_calc, logger) -> None:
         """Add chambers at FDT and closure sites, skipping any within the dedup distance of one already placed.
         Strict mode with a survey proposes no civil infrastructure at all (plan §3.1)."""
-        if self._config.ug_routing_mode == "strict" and getattr(self, "_survey", None) is not None:
-            logger.log("UndergroundStrategy.augment_structures: strict mode, survey only: nothing added")
+        if self._design_mode() == "existing":
+            logger.log("UndergroundStrategy.augment_structures: existing mode, survey only: nothing added")
             return
         dedup = TOPOLOGY_SNAP_TOLERANCE * 3
         added = 0
@@ -792,7 +808,7 @@ class UndergroundStrategy:
                 devices.append((fat, "FAT"))
         tally: Dict[str, int] = {}
         self._hosting = []
-        strict = self._config.ug_routing_mode == "strict" and getattr(self, "_survey", None) is not None
+        strict = self._design_mode() == "existing"
         for device, kind in devices:
             pt = (getattr(device, "offset_geometry", None) or getattr(device, "snapped_geometry", None)
                   or device.geometry)
@@ -822,7 +838,7 @@ class UndergroundStrategy:
             else:
                 self._run_issues.append(("warning", "DEVICE_UNHOSTED",
                                          f"{device.name} has no chamber with room on corridor "
-                                         f"{corridor.corridor_id} and strict mode proposes none; it needs a "
+                                         f"{corridor.corridor_id} and existing mode proposes none; it needs a "
                                          f"chamber before construction.", target))
             device.snapped_geometry = QgsPointXY(target.x(), target.y())
             if kind == "FAT":
@@ -1009,7 +1025,7 @@ class UndergroundStrategy:
         if network is None or not network.corridors or self._dist_calc is None:
             return
         from shapely.geometry import Point
-        strict = self._config.ug_routing_mode == "strict" and getattr(self, "_survey", None) is not None
+        strict = self._design_mode() == "existing"
         tally: Dict[str, int] = {}
         for _device, _kind, code, _c, _r in self._hosting:
             if code:
@@ -1026,7 +1042,7 @@ class UndergroundStrategy:
             else:
                 self._run_issues.append(("warning", "DEVICE_UNHOSTED",
                                          f"{closure.name} has no chamber with room on corridor "
-                                         f"{corridor.corridor_id} and strict mode proposes none.", target))
+                                         f"{corridor.corridor_id} and existing mode proposes none.", target))
             closure.snapped_geometry = QgsPointXY(target.x(), target.y())
             self._hosting.append((closure, "CLOSURE", _code(chamber) if chamber else None, corridor.corridor_id,
                                   reused))
@@ -1038,11 +1054,14 @@ class UndergroundStrategy:
         hosting its two ends; crossings cost extra until one is built, then are shared. The corridor pieces
         carrying the same set of cables become one duct section, between chambers: the hosting ones, plus a
         proposed junction chamber where cables join or part. Each section is sized for its cables with the
-        reserve (size_duct); a crossing is its own section, marked crossing and proposed. Strict mode (the
-        survey only) builds none."""
-        if self._config.ug_routing_mode == "strict" and getattr(self, "_survey", None) is not None:
-            return []
-        from ..civil import size_duct
+        reserve (size_duct); a crossing is its own section, marked crossing and proposed.
+
+        Surveyed ducts with free ways (after the reserve) are graph edges too, and cheap, so cables reuse them
+        (expansion, plan §14); each cable takes a way. Existing mode routes on surveyed ducts only and builds
+        nothing: a cable with no surveyed path is reported, and the FATs it would feed are unserved
+        (NO_EXISTING_INFRASTRUCTURE, P5-E01). Every routed cable is redrawn along its duct path."""
+        mode = self._design_mode()
+        from ..civil import duct_capacity, size_duct
         from ..roads.corridor_graph import CorridorGraph, crossing_reach
         cables = list(getattr(self, "_network_cables", []))
         ends: Dict[str, 'QgsPointXY'] = {}
@@ -1054,10 +1073,20 @@ class UndergroundStrategy:
             if code in by_code:
                 chamber_at[_key(pt)] = by_code[code]
         anchors = [(p.x(), p.y()) for p in ends.values()]
+        anchors += [(s.geometry.x(), s.geometry.y()) for s in self._structures if s.status == "existing"]
         widths = [w.width_m for _g, w in getattr(self, "_road_widths", {}).values()]
         graph = CorridorGraph(self._corridors, anchors,
                               reach_m=crossing_reach(widths, config.ug_road_edge_setback_m))
         self._graph = graph
+        for survey in getattr(self, "_survey_routes", []):
+            if survey.capacity_status == "invalid":
+                continue
+            free = duct_capacity(survey.duct_ways, survey.occupied, survey.blocked,
+                                 config.ug_spare_capacity_pct)["usable_new"] or 0
+            a, b = survey.start_structure.geometry, survey.end_structure.geometry
+            graph.add_existing((a.x(), a.y()), (b.x(), b.y()), _route_coords(survey) or [(a.x(), a.y()), (b.x(), b.y())],
+                               survey.length, free, survey)
+        no_path: set = set()
         load: Dict[tuple, List[str]] = {}
         edges: Dict[tuple, object] = {}
         self._cable_ducts = []
@@ -1065,16 +1094,28 @@ class UndergroundStrategy:
             a, b = ends.get(cable.start_device), ends.get(cable.end_device)
             if a is None or b is None:
                 continue
-            route = graph.route((a.x(), a.y()), (b.x(), b.y()))
+            route = graph.route((a.x(), a.y()), (b.x(), b.y()), existing_only=(mode == "existing"))
             if route is None:
-                self._run_issues.append(("warning", "NO_DUCT_PATH",
-                                         f"{cable.name}: no corridor path between {cable.start_device} and "
-                                         f"{cable.end_device}; it needs a duct route before construction.", a))
+                no_path.add(cable.name)
+                code = "NO_EXISTING_DUCT_PATH" if mode == "existing" else "NO_DUCT_PATH"
+                self._run_issues.append(("warning", code,
+                                         f"{cable.name}: no {'surveyed duct' if mode == 'existing' else 'corridor'} "
+                                         f"path between {cable.start_device} and {cable.end_device}; it needs a "
+                                         f"duct route before construction.", a))
                 continue
             self._cable_ducts.append((cable.name, route.length, len(route.crossings)))
+            self._redraw(cable, a, b, route)
             for edge in route.edges:
+                if edge.kind == "existing":
+                    edge.ref.cables.append(cable.name)      # its surveyed Occupied stays as surveyed
+                    continue
                 load.setdefault(edge.id, []).append(cable.name)
                 edges[edge.id] = edge
+        if mode == "existing":
+            self._existing_mode_service(cables, no_path, logger)
+        reused = sum(1 for r in getattr(self, "_survey_routes", []) if r.cables)
+        if reused:
+            logger.log(f"UndergroundStrategy: {reused} surveyed duct(s) reused by this design's cables")
         if not edges:
             return []
         # a surveyed chamber may sit a few metres off its corridor: its graph node is its projection
@@ -1112,6 +1153,53 @@ class UndergroundStrategy:
                    f"{sum(r.length for r in routes):.1f} m, {crossings} proposed road crossing(s), "
                    f"{len(self._cable_ducts)} of {len(cables)} cable(s) in ducts")
         return routes
+
+    def _redraw(self, cable, a, b, route) -> None:
+        """The cable is drawn and measured along its duct path (plus the short legs to a chamber off its
+        corridor). A box-to-box cable that comes out over the limit this way is reported: the hop gates
+        before measured it along the road."""
+        from .. import runtime_config as rc
+        coords = [(a.x(), a.y())] + list(route.coords()) + [(b.x(), b.y())]
+        coords = [c for i, c in enumerate(coords) if i == 0 or math.dist(c, coords[i - 1]) > 1e-6]
+        if len(coords) < 2:
+            return
+        before = cable.length
+        cable.geometry = QgsGeometry.fromPolylineXY([QgsPointXY(x, y) for x, y in coords])
+        cable.length = sum(math.dist(p, q) for p, q in zip(coords, coords[1:]))
+        limit = rc.MAX_BOX_TO_BOX_DISTANCE
+        flagged = bool((cable.core_info or {}).get("length_exception"))
+        if cable.name.startswith("B2B_") and cable.length > limit and not flagged:
+            self._run_issues.append(("critical", "DUCT_ROUTE_OVER_LIMIT",
+                                     f"{cable.name} is {cable.length:.1f} m along its ducts (it was {before:.1f} m "
+                                     f"along the road); the box-to-box limit is {limit:.0f} m.",
+                                     QgsPointXY(*coords[0])))
+
+    def _existing_mode_service(self, cables, no_path, logger) -> None:
+        """Existing mode (plan §3.1, P5-E01): a FAT without a surveyed chamber, or fed through a cable with no
+        surveyed duct path, can't be built; its customers are unserved with NO_EXISTING_INFRASTRUCTURE."""
+        unhosted = {d.name for d, kind, code, _c, _r in self._hosting if code is None}
+        cut = set(unhosted)
+        changed = True
+        while changed:
+            changed = False
+            for cable in cables:
+                if cable.end_device not in cut and (cable.name in no_path or cable.start_device in cut):
+                    cut.add(cable.end_device)
+                    changed = True
+        fats = [d for d, kind, _code, _c, _r in self._hosting if kind == "FAT" and d.name in cut]
+        lost = sum(f.total_customers for f in fats)
+        if not fats:
+            return
+        self._run_issues.append(("warning", "NO_EXISTING_INFRASTRUCTURE",
+                                 f"{lost} customer(s) at {len(fats)} FAT(s) can't be served by the surveyed "
+                                 f"infrastructure alone (no chamber, or no surveyed duct path): "
+                                 f"{', '.join(sorted(f.name for f in fats)[:8])}"
+                                 f"{'…' if len(fats) > 8 else ''}. Expansion mode would add what is missing.", None))
+        if self._allocation is not None:
+            self._allocation["served"] -= lost
+            self._allocation["unserved"] += lost
+            self._allocation["no_existing_infrastructure"] = lost
+        logger.log(f"[UG-ALLOCATION] existing mode: {lost} customer(s) unserved, NO_EXISTING_INFRASTRUCTURE")
 
     def _chamber_for(self, chamber_at, xy) -> SupportStructure:
         """The chamber at a duct section's end: the hosting one, else a proposed junction chamber there."""
@@ -1205,7 +1293,8 @@ class UndergroundStrategy:
                   "Spare": r.spare_ways(), "Status": r.status, "Blocked": r.blocked, "Available": _available(r),
                   "Connectivity": r.connectivity, "Capacity_Status": r.capacity_status,
                   "Geometry_Confidence": r.geometry_confidence, "Crossing": r.crossing,
-                  "Cables": ",".join(r.cables), **_ways(r, config.ug_spare_capacity_pct)} for r in self._duct_routes]
+                  "Cables": ",".join(r.cables), "Design_Cables": len(r.cables),
+                  **_ways(r, config.ug_spare_capacity_pct)} for r in self._duct_routes]
         issues = [{"geometry": QgsGeometry.fromPointXY(pt) if pt is not None else None, "Severity": severity,
                    "Code": code, "Message": message, "Placemark": ""}
                   for severity, code, message, pt in self._run_issues]

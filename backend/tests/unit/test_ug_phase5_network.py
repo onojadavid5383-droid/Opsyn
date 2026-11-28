@@ -187,3 +187,21 @@ def test_routes_never_pass_through_a_block(grid):
         line = f.geometry()._geom
         for x, y in line.coords:
             assert min(c.distance(Point(x, y)) for c in corridors) < 0.01, f.attribute("Route_ID")
+
+
+def test_network_cables_are_redrawn_along_their_ducts(grid):
+    # slice 2b: a box-to-box cable is drawn and measured along its duct path, so it touches the road only where
+    # one of its ducts crosses it
+    surface = surface_of(grid)
+    crossings = {}
+    for d in layer_to_rows(grid.output_layers["ug_duct_routes"]):
+        if d["Crossing"]:
+            for name in d["Cables"].split(","):
+                crossings[name] = crossings.get(name, 0) + 1
+    hosting = {r["Device"]: r for r in layer_to_rows(grid.output_layers["ug_device_hosting"])}
+    for f in grid.output_layers["b2b"].getFeatures():
+        line = f.geometry()._geom
+        assert abs(f.attribute("cable_length") - line.length) < 0.05, f.attribute("name")
+        over = line.intersection(surface).length
+        assert over <= 15.0 * crossings.get(f.attribute("name"), 0) + 0.5, (f.attribute("name"), over)
+        assert hosting[f.attribute("start_device")]["Chamber"] and hosting[f.attribute("end_device")]["Chamber"]

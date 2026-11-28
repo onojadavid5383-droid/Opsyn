@@ -537,7 +537,7 @@ duct fill applied to real cables, drop ducts, and corridor-aware FDT partitionin
 
 ---
 
-## Phase 5 — Intelligent civil infrastructure expansion (IN PROGRESS: slices 1 and 2a of 3, 2026-11-28, Claude)
+## Phase 5 — Intelligent civil infrastructure expansion (IN PROGRESS: slices 1, 2a and 2b of 3, 2026-11-28, Claude)
 
 **State:** slice 1 (pulling limits, duct sizing, config bounds) is committed. Testing is with session
 `opsyn-v1-1-main-41`; the test request was sent with this commit. No migration.
@@ -669,3 +669,54 @@ duct fill applied to real cables, drop ducts, and corridor-aware FDT partitionin
   reporting (P5-E01/E02/E10/E11).
 - Redraw cables along their ducts.
 - Corridor-aware wings and FDTs, to cut crossings and the hop gap.
+
+### Slice 2b: design modes, survey duct reuse, cables along ducts (2026-11-28, Claude)
+
+**State:** committed. Test request sent to `opsyn-v1-1-main-41`. No migration.
+
+| Piece | Where | Notes |
+|---|---|---|
+| Design mode | `FTTXConfig.ug_design_mode` ("" / existing / expansion / greenfield), validated in `config_io`; `UndergroundStrategy._design_mode()` | "" keeps old configs working: strict + a survey = existing, anything else = expansion. Every former "strict with a survey" check now asks `_design_mode() == "existing"`. |
+| Greenfield | `_load_survey` | The survey isn't used; `SURVEY_IGNORED_GREENFIELD` says so. Everything is proposed. |
+| Surveyed ducts in the graph | `CorridorGraph.add_existing`, `Edge.capacity` / `.ref`, `route(existing_only=)` | Each surveyed link becomes an `existing` edge between its chambers' graph nodes. Its capacity is the `usable_new` ways (after blocked, occupied and the reserve). It costs 0.2 × its length while it has a free way; each cable using it takes one. A surveyed CROSS link is reused the same way. `existing_only` routes on surveyed edges alone. |
+| Reuse in the network | `_duct_network` | Cables on a surveyed edge are recorded on that survey duct (`Cables`, `Design_Cables`); **its surveyed `Occupied` stays as surveyed**. Only new edges become proposed sections. |
+| Existing mode (P5-E01) | `_duct_network` → `_existing_mode_service` | Routes on surveyed ducts only and proposes nothing. A cable with no surveyed path gives `NO_EXISTING_DUCT_PATH`. A FAT without a chamber, or fed through such a cable (propagated down the chain), is cut off: its customers are unserved with **`NO_EXISTING_INFRASTRUCTURE`**, and `_allocation` is adjusted (served − n, unserved + n). |
+| Cables redrawn | `_redraw` | Every routed B2B and closure cable is drawn and measured along its duct path, plus the short legs to a chamber off its corridor. A B2B cable that comes out over 250 m this way, and wasn't already a documented exception, gives critical `DUCT_ROUTE_OVER_LIMIT`. |
+| Fixes | `corridor_graph._build` | A corridor's first node was added once per piece, giving duplicate crossing candidates. |
+
+**Decisions (revisit here):**
+- Existing mode still generates FATs and FDTs. Only the civil infrastructure is limited to the survey, so the
+  report shows what the survey can serve. Some FATs are then unhosted and listed.
+- The design's cables don't change a surveyed duct's Occupied/Available. They appear in `Cables` /
+  `Design_Cables`, and must fit within `Usable_New`.
+- Redrawing happens after the hop-limit gates. The optical budget (computed earlier) still uses road lengths, a
+  small mismatch that Phase 7 (optical) should close by using duct lengths.
+- The FDT/wing partition is still corridor-unaware (the Phase 4 gap). Corridor-aware wings stay open: they're
+  shared code and need an INT-07-style hook.
+
+**Tests:**
+- New `tests/unit/test_ug_phase5_modes.py` (19), on an F13-like street (survey along the north side; 12 north
+  and 8 south customers):
+  - P5-E01 existing: nothing proposed; the south FATs are unhosted; one `NO_EXISTING_INFRASTRUCTURE`.
+  - P5-E02 expansion: surveyed chambers host; surveyed ducts carry cables within `Usable_New`; no new duct
+    beside a surveyed one; ≤ 2 crossings.
+  - P5-E03 greenfield: all proposed, survey ignored.
+  - P5-E11: in all 3 modes no drop crosses, no fabricated existing record, nothing proposed is confirmed.
+  - graph: a surveyed duct is preferred and runs out of ways; existing-only routing.
+  - config values.
+- `test_ug_phase5_network.py` +1: B2B cables are drawn along their ducts (length = geometry; over the road only
+  at crossings).
+- `pytest tests/unit` → **1318 passed, 4 skipped, 1 xfailed, 0 failed**. Aerial golden unchanged. UG DB suites +
+  tenant sweep → **83 passed** (before the `Design_Cables` field was added; that change adds a field only).
+  `ruff` clean.
+
+**Phase 5 still open (slice 3):**
+- Crossing policy per road class, and `NO_CROSS` from the survey/config into `CorridorGraph(no_cross=)` (the
+  graph takes it; nothing supplies it yet).
+- Motorway refusal, and a configurable crossing penalty.
+- Crossing methods (HDD / open cut / reuse; always proposed).
+- Direct burial only when configured (P5-E09).
+- `CAPACITY_CONSTRAINT` in existing mode for full surveyed ducts (P5-E10). It is effectively
+  `NO_EXISTING_DUCT_PATH` today; give it its own code.
+- P5-S01 (complexity caps on graph size) and P5-S03 (CONFIRMED on a generated ID).
+- Greenfield chambers at significant bends.

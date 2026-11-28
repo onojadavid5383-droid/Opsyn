@@ -554,6 +554,10 @@ class FTTXConfig:
     ug_infrastructure_type: str = "handhole"  # "handhole" | "manhole"
     ug_spacing_m: float = 80.0  # structure spacing along road
     ug_routing_mode: str = "assisted"  # "strict" | "assisted"
+    # Plan §3.1 design mode: "existing" (surveyed infrastructure only), "expansion" (reuse it, add what is
+    # missing) or "greenfield" (new infrastructure, survey ignored). "" = from ug_routing_mode: strict with a
+    # survey is existing, anything else expansion.
+    ug_design_mode: str = ""
     ug_duct_type: str = "HDPE"  # "HDPE" | "uPVC" | "GI" | "Microduct"
     ug_duct_diameter_mm: int = 50
     ug_duct_ways: int = 4

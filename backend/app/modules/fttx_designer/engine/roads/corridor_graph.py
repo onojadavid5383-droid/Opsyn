@@ -4,6 +4,9 @@ Nodes are corridor vertices plus the points that must be on it (chambers hosting
   corridor   a piece of a corridor between two consecutive nodes (ducts run beside the road, never in it)
   crossing   a straight link across one road between two different corridors, at most ``reach`` long and
              running over the road surface: a proposed road crossing
+  existing   a surveyed duct between two chambers (add_existing), with the ways it still has free for new
+             cables; it costs EXISTING_COST_FACTOR of its length, so routes reuse it (plan §14, expansion),
+             and a cable using it takes one way
 
 A route minimises length plus ``crossing_penalty_m`` for each crossing it uses that no earlier route used, so
 routes keep to their own side when the detour is short and share crossings once one is built (§11.2:
@@ -29,6 +32,7 @@ Key = Tuple[float, float]
 NODE_ROUND = 3                  # node identity: millimetre-rounded coordinates
 CROSSING_PENALTY_M = 60.0       # a new crossing costs this much more than the same length beside the road
 CROSSING_REACH_EXTRA_M = 2.0    # a crossing may be this much longer than the widest corridor-to-corridor gap
+EXISTING_COST_FACTOR = 0.2      # a metre of surveyed duct with free ways costs this much of a new one
 
 
 def key(xy) -> Key:
@@ -40,9 +44,11 @@ class Edge:
     a: Key
     b: Key
     length: float
-    kind: str                     # "corridor" | "crossing"
+    kind: str                     # "corridor" | "crossing" | "existing"
     corridor_id: Optional[int] = None
     coords: List[Key] = field(default_factory=list)
+    capacity: Optional[int] = None   # existing: ways still free for new cables
+    ref: object = None               # existing: the surveyed duct this edge stands for
 
     @property
     def id(self) -> Tuple[Key, Key]:
@@ -60,7 +66,12 @@ class Route:
 
     @property
     def crossings(self) -> List[Edge]:
+        """New (proposed) road crossings on this route."""
         return [e for e in self.edges if e.kind == "crossing"]
+
+    @property
+    def reused(self) -> List[Edge]:
+        return [e for e in self.edges if e.kind == "existing"]
 
     def coords(self) -> List[Key]:
         out: List[Key] = []
@@ -116,7 +127,8 @@ class CorridorGraph:
                 piece = substring(line, lo, hi)
                 coords = [key(xy) for xy in piece.coords]
                 self._add(Edge(coords[0], coords[-1], piece.length, "corridor", c.corridor_id, coords))
-                nodes.extend(coords[:1] if nodes else [coords[0]])
+                if not nodes:
+                    nodes.append(coords[0])
                 nodes.append(coords[-1])
             self._corridor_nodes[c.corridor_id] = nodes
         self._build_crossings(corridors)
@@ -175,6 +187,17 @@ class CorridorGraph:
         self._add(Edge(edge.a, point, first.length, "corridor", corridor_id, c1))
         self._add(Edge(point, edge.b, second.length, "corridor", corridor_id, c2))
 
+    def add_existing(self, a, b, coords: Sequence, length: float, free_ways: int, ref: object = None) -> Optional[Edge]:
+        """A surveyed duct between the chambers at ``a`` and ``b`` (their graph nodes are their projections onto
+        their corridors). Its drawn path keeps its own vertices between those two nodes."""
+        na, nb = self.node_for(a), self.node_for(b)
+        if na is None or nb is None or na == nb:
+            return None
+        inner = [key(xy) for xy in list(coords)[1:-1]]
+        edge = Edge(na, nb, float(length), "existing", None, [na, *inner, nb], max(0, int(free_ways)), ref)
+        self._add(edge)
+        return edge
+
     # ── routing ───────────────────────────────────────────────────────────────────────────────────
 
     def node_for(self, xy) -> Optional[Key]:
@@ -185,13 +208,19 @@ class CorridorGraph:
         p = Point(xy)
         return min(self.adj, key=lambda n: Point(n).distance(p)) if self.adj else None
 
-    def cost(self, edge: Edge) -> float:
+    def cost(self, edge: Edge, existing_only: bool = False) -> float:
+        if edge.kind == "existing":
+            return edge.length * EXISTING_COST_FACTOR if (edge.capacity or 0) > 0 else math.inf
+        if existing_only:
+            return math.inf
         if edge.kind == "crossing" and edge.id not in self.used_crossings:
             return edge.length + self.crossing_penalty_m
         return edge.length
 
-    def route(self, a, b, consolidate: bool = True) -> Optional[Route]:
-        """Cheapest route between two points on corridors; crossings it uses become shared for later routes."""
+    def route(self, a, b, consolidate: bool = True, existing_only: bool = False) -> Optional[Route]:
+        """Cheapest route between two points on corridors; crossings it uses become shared for later routes,
+        and each surveyed duct it uses gives up one free way. ``existing_only`` (existing mode, plan §3.1)
+        uses surveyed ducts and nothing else."""
         start, goal = self.node_for(a), self.node_for(b)
         if start is None or goal is None:
             return None
@@ -207,8 +236,11 @@ class CorridorGraph:
             if cost > best.get(node, math.inf):
                 continue
             for edge in self.adj.get(node, []):
+                step = self.cost(edge, existing_only)
+                if step == math.inf:
+                    continue
                 nxt = edge.b if edge.a == node else edge.a
-                c = cost + self.cost(edge)
+                c = cost + step
                 if c < best.get(nxt, math.inf) - 1e-9:
                     best[nxt] = c
                     back[nxt] = (node, edge)
@@ -224,6 +256,9 @@ class CorridorGraph:
         edges.reverse()
         if consolidate:
             self.used_crossings.update(e.id for e in edges if e.kind == "crossing")
+            for e in edges:
+                if e.kind == "existing":
+                    e.capacity = (e.capacity or 0) - 1
         return Route(nodes, edges)
 
 

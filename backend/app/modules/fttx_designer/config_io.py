@@ -108,6 +108,10 @@ def config_from_dict(data: Dict[str, Any] | None) -> FTTXConfig:
             low, high = _BOUNDED_INTEGERS[key]
             if isinstance(value, bool) or not isinstance(value, int) or not (low <= value <= high):
                 raise InvalidFttxConfigError(f"{key} must be a whole number from {low} to {high}")
+        if key == "ug_design_mode" and value not in ("", None, "existing", "expansion", "greenfield"):
+            raise InvalidFttxConfigError("ug_design_mode must be one of existing, expansion, greenfield")
+        if key == "ug_design_mode" and value is None:
+            value = ""
         if key == "ug_width_override_field" and (
                 not isinstance(value, str) or not value.strip() or len(value) > 64 or not value.isprintable()):
             raise InvalidFttxConfigError("ug_width_override_field must be a field name of 1-64 printable characters")
