@@ -73,7 +73,7 @@ def _finite_number(value: Any) -> bool:
 
 
 def _check_optical(key: str, value: Any) -> None:
-    from app.modules.fttx_designer.engine.config import OPTICAL_BUDGET_DB
+    from app.modules.fttx_designer.engine.config import OPTICAL_BUDGET_DB, OPTICAL_WAVELENGTHS
     if key in _OPTICAL_LOSSES and not (_finite_number(value) and value >= 0):
         raise InvalidFttxConfigError(f"{key} must be a number of 0 dB or more")
     if key in _OPTICAL_LEVELS and not _finite_number(value):
@@ -83,9 +83,11 @@ def _check_optical(key: str, value: Any) -> None:
     if key in ("optical_enabled", "optical_trace_table_enabled") and not isinstance(value, bool):
         raise InvalidFttxConfigError(f"{key} must be a boolean")
     if key == "optical_fiber_atten_db_per_km" and not (
-            isinstance(value, dict) and value
+            isinstance(value, dict) and set(OPTICAL_WAVELENGTHS) <= set(value)
             and all(isinstance(k, str) and _finite_number(v) and v >= 0 for k, v in value.items())):
-        raise InvalidFttxConfigError("optical_fiber_atten_db_per_km must map each wavelength to a number of 0 or more")
+        # every traced wavelength needs a figure: a missing one made fiber_loss_db raise mid-trace
+        raise InvalidFttxConfigError(f"optical_fiber_atten_db_per_km must give each of {', '.join(OPTICAL_WAVELENGTHS)} "
+                                     f"a number of 0 or more")
     if key == "optical_splitter_library" and not isinstance(value, dict):
         raise InvalidFttxConfigError("optical_splitter_library must be an object")
     # Planning ranges, the same as the tenant spec table's CHECKs (migration 0147), so a run config can't pick a

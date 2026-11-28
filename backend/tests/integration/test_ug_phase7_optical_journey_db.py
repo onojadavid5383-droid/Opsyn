@@ -55,7 +55,11 @@ BAD = {
     "atten bad value": ("optical_fiber_atten_db_per_km", {"1310": "x"}),
     "atten negative": ("optical_fiber_atten_db_per_km", {"1310": -5}),
     "atten empty": ("optical_fiber_atten_db_per_km", {}),
+    "atten missing 1490": ("optical_fiber_atten_db_per_km", {"1310": 0.35}),
     "splitters list": ("optical_splitter_library", ["1x8"]),
+    "margin over range": ("optical_engineering_margin_db", 10.5),
+    "launch over range": ("olt_launch_power_dbm", 16),
+    "connector over range": ("optical_connector_loss_db", 2.5),
 }
 
 
