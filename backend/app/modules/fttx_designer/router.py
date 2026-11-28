@@ -520,6 +520,13 @@ async def upload_layer(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="geojson must be a GeoJSON FeatureCollection",
         )
+    # U48: ownership and status first, so a body is only ever reprojected for the caller's own editable run
+    run = await _get_run_or_404(db, run_id, caller.tenant_id)
+    if run.status not in ("draft", "layers_pending", "ready"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot upload layers for a run in status '{run.status}'",
+        )
     # Store every layer in WGS84 longitude/latitude: a file that declares its
     # own CRS (QGIS exports often do, e.g. UTM) is reprojected now, and one
     # whose coordinates cannot be longitude/latitude is refused instead of
@@ -528,13 +535,6 @@ async def upload_layer(
         geojson = await run_in_threadpool(to_wgs84, body.geojson, layer_key.capitalize())
     except GeoJsonLayerError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-
-    run = await _get_run_or_404(db, run_id, caller.tenant_id)
-    if run.status not in ("draft", "layers_pending", "ready"):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Cannot upload layers for a run in status '{run.status}'",
-        )
 
     existing = (await db.execute(
         select(FttxDesignRunLayer).where(
