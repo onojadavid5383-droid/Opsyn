@@ -562,6 +562,9 @@ class FTTXConfig:
     # this method ("hdd" | "open_cut") and stay proposed until verified and approved
     ug_allow_motorway_crossing: bool = False
     ug_crossing_method: str = "hdd"
+    # Phase 6: flag a design whose cost per served homepass is above this (0 = no flag), in the rate card's
+    # currency
+    ug_cost_alert_per_homepass: float = 0.0
     ug_duct_type: str = "HDPE"  # "HDPE" | "uPVC" | "GI" | "Microduct"
     ug_duct_diameter_mm: int = 50
     ug_duct_ways: int = 4

@@ -288,6 +288,7 @@ class DuctRoute:
     geometry_confidence: str = "routed"  # "straight_line" for survey links until corridors (Phase 2)
     crossing: bool = False
     cables: List[str] = field(default_factory=list)   # network cables this design runs in it (Phase 5)
+    type_code: str = ""                               # the catalogue duct type sized for it (Phase 5/6)
 
     def spare_ways(self) -> int:
         """Ways held in reserve: CEILING(duct_ways x spare_pct %), plan §10.3 (was the floor)."""

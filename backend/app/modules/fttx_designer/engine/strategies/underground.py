@@ -30,6 +30,7 @@ same bound-construction pattern ``boq.py`` already relies on) plus
 from __future__ import annotations
 
 import math
+from decimal import Decimal
 from typing import TYPE_CHECKING, Dict, List, Optional
 
 from ..cascade import _project_tag
@@ -463,6 +464,7 @@ UG_ROAD_WIDTH_FIELDS = ["Road_ID", "Highway", "Width_m", "Width_Source", "Confid
 UG_CORRIDOR_FIELDS = ["Corridor_ID", "Kind", "Length_m", "Road_IDs"]
 UG_DEVICE_HOSTING_FIELDS = ["Device", "Device_Type", "Chamber", "Chamber_Status", "Reused", "Corridor_ID",
                             "Customers", "Spare_Ports", "Underutilised_Reason"]
+UG_COST_FIELDS = ["Item", "Description", "Quantity", "Unit", "Rate", "Total", "Currency", "Source"]
 UG_DROP_CHECK_FIELDS = ["FAT", "Customer", "Length", "FAT_Corridor", "Customer_Corridor", "Crosses_Road",
                         "Crossed_m"]
 
@@ -473,7 +475,8 @@ ALLOCATION_ISSUE_CODES = frozenset({"CONTROLLED_UNDERUTILIZATION", "HOMEPASS_ON_
 DESIGN_ISSUE_CODES = ALLOCATION_ISSUE_CODES | frozenset({
     "EXCESSIVE_CUMULATIVE_BEND", "EXISTING_EXCESSIVE_CUMULATIVE_BEND", "EXISTING_SECTION_TOO_LONG",
     "NO_DUCT_PATH", "NO_EXISTING_DUCT_PATH", "NO_EXISTING_INFRASTRUCTURE", "CAPACITY_CONSTRAINT",
-    "DUCT_ROUTE_OVER_LIMIT", "SURVEY_IGNORED_GREENFIELD"})
+    "DUCT_ROUTE_OVER_LIMIT", "SURVEY_IGNORED_GREENFIELD", "COST_RATE_MISSING", "COSTS_NOT_CONFIGURED",
+    "HIGH_COST_PER_HOMEPASS"})
 NO_CROSS_RADIUS_M = 10.0         # no new crossing starts or ends this close to a chamber marked NO_CROSS
 HOST_REUSE_M = 15.0              # a chamber this close to a device's corridor point can host it (plan §9.2)
 DROP_CROSSING_TOLERANCE_M = 0.5  # a drop over a road surface for this long or less doesn't cross it
@@ -506,6 +509,10 @@ class UndergroundStrategy:
         self._run_issues: List[tuple] = []                 # (severity, code, message, QgsPointXY or None)
         self._drop_checks: List[dict] = []
         self._allocation: Optional[dict] = None
+        from ..civil.costing import RateCard
+        self._rates = RateCard()                            # replaced by the tenant's (run_fttx_design)
+        self._served_fids: set = set()
+        self._cost = None
 
     def load_structures(self, layers, roads, dist_calc, config, logger) -> List[SupportStructure]:
         """Surveyed chambers (existing, at their surveyed positions) plus proposed ones.
@@ -949,6 +956,7 @@ class UndergroundStrategy:
         wanted = {h.fid: max(_parse_homepass_value(h.customer_count), 0) for h in homepasses}
         served = sum(min(allocated.get(fid, 0), n) for fid, n in wanted.items())
         unserved = {fid: n - allocated.get(fid, 0) for fid, n in wanted.items() if allocated.get(fid, 0) < n}
+        self._served_fids = {fid for fid, n in wanted.items() if n > 0 and fid not in unserved}
         self._allocation = {"total": sum(wanted.values()), "served": served, "unserved": sum(unserved.values()),
                             "unserved_homepasses": sorted(unserved), "drop_crossings": crossings,
                             "drops": len(self._drop_checks), "drops_too_long": too_long}
@@ -1171,7 +1179,8 @@ class UndergroundStrategy:
                 installation_method=config.ug_crossing_method if crossing else config.ug_installation_method,
                 spare_pct=reserve, occupied=len(names),
                 status="proposed", route_id=f"UD-{n:04d}", connectivity="proposed", capacity_status="proposed",
-                geometry_confidence="corridor", crossing=crossing, cables=sorted(names)))
+                geometry_confidence="corridor", crossing=crossing, cables=sorted(names),
+                type_code=chosen.code if chosen else ""))
         crossings = sum(1 for r in routes if r.crossing)
         logger.log(f"UndergroundStrategy: duct network {len(routes)} section(s), "
                    f"{sum(r.length for r in routes):.1f} m, {crossings} proposed road crossing(s), "
@@ -1211,6 +1220,8 @@ class UndergroundStrategy:
                     cut.add(cable.end_device)
                     changed = True
         fats = [d for d, kind, _code, _c, _r in self._hosting if kind == "FAT" and d.name in cut]
+        for fat in fats:
+            self._served_fids -= set(fat.customer_allocations)
         lost = sum(f.total_customers for f in fats)
         if not fats:
             return
@@ -1224,6 +1235,68 @@ class UndergroundStrategy:
             self._allocation["unserved"] += lost
             self._allocation["no_existing_infrastructure"] = lost
         logger.log(f"[UG-ALLOCATION] existing mode: {lost} customer(s) unserved, NO_EXISTING_INFRASTRUCTURE")
+
+    def cost_quantities(self, config) -> List[tuple]:
+        """What this design builds and reuses, as (item code, Decimal quantity) for costing (plan §16.3).
+        Each new chamber and duct section is counted once; a crossing is priced as a crossing, not trench."""
+        from ..civil.costing import to_decimal
+        out: List[tuple] = []
+        for s in self._structures:
+            info = self._chamber_info.get(_code(s), {})
+            if s.status == "existing":
+                if info.get("hosted"):
+                    out.append(("REUSE_CHAMBER", Decimal(1)))
+                continue
+            chamber_type = info.get("type")
+            out.append((f"CHAMBER:{chamber_type.code if chamber_type else 'UNTYPED'}", Decimal(1)))
+            out.append(("CHAMBER_INSTALL", Decimal(1)))
+        for r in self._duct_routes:
+            metres = to_decimal(r.length)
+            if r.status == "existing":
+                if r.cables:
+                    out.append(("REUSE_DUCT", metres))
+                continue
+            out.append((f"DUCT:{r.type_code or f'{r.duct_type}-{r.duct_ways}W'}", metres))
+            method = (r.installation_method or "duct").upper()
+            out.append((f"CROSSING_{method}" if r.crossing else f"TRENCH_{method}", metres))
+        return out
+
+    def _cost_lines(self, config, logger) -> List[dict]:
+        """The ug_costs rows: every priced or unpriced line, then TOTAL and PER_HOMEPASS (amounts as exact
+        decimal strings). Rates come only from the rate card (P6-S03)."""
+        from ..civil.costing import cost_design
+        result = cost_design(self.cost_quantities(config), self._rates, len(self._served_fids))
+        self._cost = result
+        rows = [{"geometry": None, "Item": line.code, "Description": line.description, "Quantity": str(line.quantity),
+                 "Unit": line.unit, "Rate": None if line.rate is None else str(line.rate),
+                 "Total": None if line.total is None else str(line.total), "Currency": result.currency,
+                 "Source": line.source} for line in result.lines]
+        rows.append({"geometry": None, "Item": "TOTAL", "Description": "Total deployment cost (priced lines)"
+                     + ("" if result.complete else ", incomplete: some rates are missing"),
+                     "Quantity": None, "Unit": "", "Rate": None, "Total": str(result.total),
+                     "Currency": result.currency, "Source": ""})
+        per = result.per_homepass
+        rows.append({"geometry": None, "Item": "PER_HOMEPASS", "Description": "Cost per served homepass",
+                     "Quantity": str(result.served_homepasses), "Unit": "homepass", "Rate": None,
+                     "Total": None if per is None else str(per), "Currency": result.currency, "Source": ""})
+        if not self._rates.rates:
+            self._run_issues.append(("warning", "COSTS_NOT_CONFIGURED",
+                                     "No construction rates are set up for this tenant: the cost lines give "
+                                     "quantities only.", None))
+        elif result.missing:
+            self._run_issues.append(("warning", "COST_RATE_MISSING",
+                                     f"{len(result.missing)} cost item(s) have no rate: "
+                                     f"{', '.join(result.missing[:8])}{'…' if len(result.missing) > 8 else ''}. "
+                                     f"The total covers the priced lines only.", None))
+        threshold = getattr(config, "ug_cost_alert_per_homepass", 0.0) or 0.0
+        if per is not None and threshold > 0 and per > to_threshold(threshold):
+            self._run_issues.append(("warning", "HIGH_COST_PER_HOMEPASS",
+                                     f"{per} {result.currency} per served homepass is above the "
+                                     f"{to_threshold(threshold)} alert ({result.served_homepasses} served).", None))
+        logger.log(f"UndergroundStrategy: cost {result.total} {result.currency} "
+                   f"({'complete' if result.complete else f'{len(result.missing)} item(s) unpriced'}), "
+                   f"{per} per served homepass")
+        return rows
 
     def _chamber_for(self, chamber_at, xy) -> SupportStructure:
         """The chamber at a duct section's end: the hosting one, else a proposed junction chamber there."""
@@ -1319,6 +1392,7 @@ class UndergroundStrategy:
                   "Geometry_Confidence": r.geometry_confidence, "Crossing": r.crossing,
                   "Cables": ",".join(r.cables), "Design_Cables": len(r.cables),
                   **_ways(r, config.ug_spare_capacity_pct)} for r in self._duct_routes]
+        costs = self._cost_lines(config, logger)            # before the issues layer: it adds cost findings
         issues = [{"geometry": QgsGeometry.fromPointXY(pt) if pt is not None else None, "Severity": severity,
                    "Code": code, "Message": message, "Placemark": ""}
                   for severity, code, message, pt in self._run_issues]
@@ -1353,6 +1427,8 @@ class UndergroundStrategy:
             for severity, code, message, _chamber in self._capacity_issues():
                 logger.log(f"WARNING [CIVIL {code}] {message}")
         return {
+            "ug_costs": QgsVectorLayer.from_records(costs, field_names=UG_COST_FIELDS, crs=crs,
+                                                    layer_id="Underground_Costs"),
             "ug_handholes": QgsVectorLayer.from_records(handholes, field_names=UG_HANDHOLE_FIELDS, crs=crs,
                                                         layer_id="Underground_Handholes"),
             "ug_manholes": QgsVectorLayer.from_records(manholes, field_names=UG_MANHOLE_FIELDS, crs=crs,
@@ -1400,6 +1476,10 @@ def _route_coords(route: DuctRoute) -> List[tuple]:
         from shapely.ops import linemerge
         shape = linemerge(shape)
     return [tuple(c[:2]) for c in shape.coords] if shape.geom_type == "LineString" else []
+
+
+def to_threshold(value: float) -> Decimal:
+    return Decimal(str(value)).quantize(Decimal("0.01"))
 
 
 def _key(pt) -> tuple:

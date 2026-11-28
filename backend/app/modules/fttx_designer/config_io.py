@@ -52,6 +52,7 @@ _BOUNDED_NUMBERS = {
     "ug_max_section_m": (20.0, 1000.0),
     "ug_significant_bend_deg": (10.0, 90.0),
     "ug_max_cumulative_bend_deg": (90.0, 720.0),
+    "ug_cost_alert_per_homepass": (0.0, 10_000_000.0),
 }
 # Whole-number settings, bounded the same way and kept as integers
 _BOUNDED_INTEGERS = {

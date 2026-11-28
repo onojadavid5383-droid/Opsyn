@@ -285,11 +285,14 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
                     layers: Optional[Dict[str, QgsVectorLayer]] = None,
                     progress_callback: Optional[Callable[[int, str], None]] = None,
                     cancel_check: Optional[Callable[[], bool]] = None,
-                    underground_catalogue: Optional[Any] = None) -> PipelineResult:
+                    underground_catalogue: Optional[Any] = None,
+                    underground_rates: Optional[Any] = None) -> PipelineResult:
     """Main execution function.
 
     ``underground_catalogue``: the tenant's chamber/duct types (``engine.civil.CivilCatalogue``), loaded by
     the worker for underground runs. Absent, the planning defaults apply. Aerial runs ignore it.
+    ``underground_rates``: the tenant's construction rates (``engine.civil.costing.RateCard``), loaded by the
+    worker. Absent, the underground cost lines are quantities without prices. Aerial runs ignore it.
 
     ``layers`` is required (unlike the source's GUI-only auto-discovery
     default) and must already be CRS-consistent, projected, and field-
@@ -361,6 +364,8 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
         strategy = _get_strategy(config)
         if hasattr(strategy, '_catalogue') and underground_catalogue is not None:
             strategy._catalogue = underground_catalogue
+        if hasattr(strategy, '_rates') and underground_rates is not None:
+            strategy._rates = underground_rates
         logger.log(f"Deployment strategy: {config.deployment_type.value.upper()}")
 
         # Phase 8: Open occupancy ledger (UG/Drainage/Hybrid only)

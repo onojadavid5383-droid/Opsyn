@@ -809,3 +809,35 @@ corridor-aware wing hook if Phase 6 needs crossings and hop lengths to be realis
   - NO_CROSS from KMZ
   - WAYS=1 → CAPACITY_CONSTRAINT
   - UG_NETWORK_TOO_LARGE through the worker: the run fails cleanly with no outputs stored
+
+---
+
+## Phase 6 — Cost and material optimisation (IN PROGRESS, 2026-11-28, Claude)
+
+### Slice 1a: costing in the engine
+**State:** committed. The test request goes with slice 1b (the catalogue that supplies the rates).
+
+| Piece | Where | Notes |
+|---|---|---|
+| Costing | `engine/civil/costing.py`: `RateCard`, `cost_design`, `CostResult`, `COST_ITEMS`, `to_decimal` | Pure `Decimal`. Line total = quantity × rate, rounded half-up to 0.01. Total = sum of line totals. Equal item codes are added up first, so shared trench and chambers count once (P6-E01). A missing rate leaves its line unpriced and the total incomplete; a rate is never guessed. |
+| Items | `CHAMBER:<type>` and `DUCT:<type>` (material), `TRENCH_<METHOD>`, `CROSSING_<METHOD>`, `CHAMBER_INSTALL`, `REUSE_CHAMBER`, `REUSE_DUCT` | Quantities come from `UndergroundStrategy.cost_quantities`: each proposed chamber (type + install); each proposed duct section (type metres, plus trench by installation method, or crossing by crossing method); each existing chamber hosting a device; each surveyed duct carrying design cables. |
+| Rates in | `run_fttx_design(..., underground_rates=RateCard)` → `strategy._rates` | **Rates never come from the run config or the survey** (P6-S03; `config_from_dict` refuses unknown keys). Without a card: quantities only, plus `COSTS_NOT_CONFIGURED`. |
+| Output | Layer `ug_costs` (Item, Description, Quantity, Unit, Rate, Total, Currency, Source; amounts are exact decimal strings), then `TOTAL` and `PER_HOMEPASS` rows | Per served homepass = total ÷ homepasses fully served (existing mode leaves out the cut FATs' homepasses). Issues: `COST_RATE_MISSING`, `HIGH_COST_PER_HOMEPASS` (config `ug_cost_alert_per_homepass`, 0 = off, bounded 0–1e7). `DuctRoute.type_code` carries the sized duct type. |
+
+**Tests:**
+- New `tests/unit/test_ug_phase6_costing.py` (20):
+  - exact sums and half-up rounding; missing rates; per homepass
+  - quantities agree with the duct and chamber layers
+  - the run total is the sum of its lines
+  - the alert fires above the threshold and not below it
+  - partial card; determinism (P6-E07); config can't carry costs; threshold bounds
+- `pytest tests/unit` → **1359 passed**. Aerial golden unchanged. All 8 UG DB journeys + catalogue + tenant sweep →
+  **124 passed**. `ruff` clean.
+
+**Next, slice 1b:**
+- Migration 0146 `ug_cost_items`: tenant, item code from `COST_ITEMS`, `product_id` composite FK, RLS.
+- Rates are the linked products' `standard_cost` (`numeric(15,2)`), in the tenant's base currency, the platform's
+  priced-BOQ convention (DC-11). Chamber and duct material comes from the product linked to each type.
+- CRUD under `catalogue.manage`, audited (P6-S04); read under `fttx_designer.view`, tenant-scoped (P6-S01).
+- A worker loader builds the `RateCard`. The run's stored `ug_costs` is the snapshot (P6-E06).
+- **Then slice 2:** alternatives and profiles (P6-E02/E03/E04).
