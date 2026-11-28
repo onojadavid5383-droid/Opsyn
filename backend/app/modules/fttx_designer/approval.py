@@ -51,6 +51,12 @@ def validation_summary(run: FttxDesignRun, output: FttxDesignRunOutput) -> Dict[
     for p in _features(layers, "validation_results"):
         if str(p.get("severity", "")).upper() in ("ERROR", "CRITICAL"):
             criticals.append(f"{p.get('category')}: {p.get('message')}")
+    # P7-E04 core-plan faults, from the stored optical verdict (aerial has no issues layer for them)
+    verdict = (output.optical_loss_summary or {}).get("validation") or {}
+    for f in verdict.get("structure_findings") or []:
+        line = f"{f.get('code')}: {f.get('message')}"
+        if f.get("severity") == "critical" and line not in criticals:
+            criticals.append(line)
     optical = (run.result_summary or {}).get("optical") or {}
     mode = (run.result_summary or {}).get("optical_mode") or "preliminary"
     if optical.get("failed_customers") or optical.get("invalid_customers"):

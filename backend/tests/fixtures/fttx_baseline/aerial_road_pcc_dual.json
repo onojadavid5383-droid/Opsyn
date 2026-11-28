@@ -4,7 +4,7 @@
   "homepass_field_name": "customers",
   "pon_architecture": "dual_pon"
  },
- "sha256": "4f76a44df3e29874fe1075e1e87a8d87c1036bf474c8d1a0aa4963c649cf914f",
+ "sha256": "dd4146705a12b2f71fb4263018be5830f2c7f18184f8f547f0f16fa36cf90778",
  "summary": {
   "boq_fdt_rows": [
    {
@@ -551,7 +551,16 @@
     "worst_margin_db": 0.0006,
     "worst_power_dbm": -20.9994
    },
-   "splice_loss_db_per_splice": 0.05
+   "splice_loss_db_per_splice": 0.05,
+   "validation": {
+    "failed_customers": 0,
+    "final_ready": false,
+    "invalid_customers": 0,
+    "mode": "preliminary",
+    "reason": "preliminary: equipment specs not confirmed",
+    "specs": "planning defaults",
+    "structure_findings": []
+   }
   }
  },
  "variant": "road_pcc_dual"

@@ -495,7 +495,9 @@ DESIGN_ISSUE_CODES = ALLOCATION_ISSUE_CODES | frozenset({
     "EXCESSIVE_CUMULATIVE_BEND", "EXISTING_EXCESSIVE_CUMULATIVE_BEND", "EXISTING_SECTION_TOO_LONG",
     "NO_DUCT_PATH", "NO_EXISTING_DUCT_PATH", "NO_EXISTING_INFRASTRUCTURE", "CAPACITY_CONSTRAINT",
     "DUCT_ROUTE_OVER_LIMIT", "SURVEY_IGNORED_GREENFIELD", "COST_RATE_MISSING", "COSTS_NOT_CONFIGURED",
-    "HIGH_COST_PER_HOMEPASS", "OPTICAL_BUDGET_EXCEEDED", "OPTICAL_PATH_INVALID", "OPTICAL_VALIDATION_PRELIMINARY"})
+    "HIGH_COST_PER_HOMEPASS", "OPTICAL_BUDGET_EXCEEDED", "OPTICAL_PATH_INVALID", "OPTICAL_VALIDATION_PRELIMINARY",
+    "FAT_WITHOUT_FDT", "FAT_WITHOUT_PON", "CORE_OVER_CAPACITY", "CORE_COLOUR_MISMATCH", "CORE_DUPLICATE",
+    "NO_SPARE_CORES"})
 NO_CROSS_RADIUS_M = 10.0         # no new crossing starts or ends this close to a chamber marked NO_CROSS
 HOST_REUSE_M = 15.0              # a chamber this close to a device's corridor point can host it (plan §9.2)
 DROP_CROSSING_TOLERANCE_M = 0.5  # a drop over a road surface for this long or less doesn't cross it
@@ -1358,7 +1360,7 @@ class UndergroundStrategy:
         self._served_fids = set(snap["served"])
         self._duct_routes = list(snap["routes"])
 
-    def record_optical(self, result, crs) -> Dict[str, 'QgsVectorLayer']:
+    def record_optical(self, result, crs, structure=()) -> Dict[str, 'QgsVectorLayer']:
         """Plan §13.5 (Phase 7): the optical verdict of the built design, after the run's trace.
 
         Without the tenant's confirmed equipment specs the results are preliminary (P7-E03): a customer over
@@ -1383,17 +1385,21 @@ class UndergroundStrategy:
             if invalid:
                 new.append(("critical", "OPTICAL_PATH_INVALID",
                             f"{invalid} customer(s) have no complete optical path from the OLT."))
+            # P7-E04: the hierarchy and core plan (optical_validation.check_optical_structure)
+            new.extend(structure)
             if not confirmed:
                 new.append(("warning", "OPTICAL_VALIDATION_PRELIMINARY",
                             "No confirmed optical equipment specs for this tenant: the optical results use planning "
                             "defaults and are preliminary; final validation is blocked until the specs are set."))
-            reason = ("final-ready" if confirmed and not failed and not invalid else
+            faults = any(sev == "critical" for sev, _c, _m in structure)
+            reason = ("final-ready" if confirmed and not failed and not invalid and not faults else
                       "preliminary: equipment specs not confirmed" if not confirmed else
-                      "over the optical budget or with invalid paths")
+                      "over the optical budget, with invalid paths or with core plan faults")
         rows = [{"geometry": None, "Severity": sev, "Code": code, "Message": msg, "Placemark": ""}
                 for sev, code, msg in new]
         self._issue_rows = list(self._issue_rows) + rows
-        ready = bool(overview) and confirmed and not overview["failed_customers"] and not overview["invalid_customers"]
+        ready = (bool(overview) and confirmed and not overview["failed_customers"] and not overview["invalid_customers"]
+                 and not any(sev == "critical" for sev, _c, _m in structure))
         summary = [{"geometry": None, "Mode": "final" if confirmed else "preliminary",
                     "Specs_Source": "tenant" if confirmed else "planning defaults",
                     "Customers": overview["total_customers"] if overview else None,

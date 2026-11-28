@@ -1165,13 +1165,21 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
                 fdts, fats, b2b_cables, b2c_cables, homepasses, config, _arch,
                 logger, profile=profile, dist_calc=dist_calc,
             )
+        # Phase 7 (§13.3-13.5): the hierarchy and core plan the trace relies on, and the verdict, for every
+        # deployment (P7-E04 / P7-E06)
+        from .optical_validation import build_optical_validation, check_optical_structure
+        _optical_structure = check_optical_structure(fdts, closures, closure_cables, profile)
+        _optical_verdict = build_optical_validation(
+            optical_result, optical_specs is not None, _optical_structure,
+            getattr(optical_specs, "source", None))
         if hasattr(strategy, 'record_optical'):
             # Underground: optical findings and the preliminary/final-ready verdict (plan §13.5, P7-E02/E03)
-            output_layers.update(strategy.record_optical(optical_result, crs))
+            output_layers.update(strategy.record_optical(optical_result, crs, structure=_optical_structure))
 
         optical_loss_summary: Optional[Dict[str, Any]] = None
         if optical_result is not None:
             optical_loss_summary = build_optical_loss_summary(optical_result, config)
+            optical_loss_summary["validation"] = _optical_verdict
         project_identity = {
             "project_name": config.project_name,
             "project_abbreviation": config.project_abbreviation,

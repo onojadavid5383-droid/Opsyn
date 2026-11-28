@@ -919,7 +919,7 @@ corridor-aware wing hook if Phase 6 needs crossings and hop lengths to be realis
 
 ---
 
-## Phase 7 — Optical validation (IN PROGRESS, 2026-11-28, Claude)
+## Phase 7 — Optical validation (DONE: slices 1-3, 2026-11-29, Claude)
 
 ### Slice 1: optical verdict for underground designs, and optics in alternative selection
 **State:** committed. Test request sent to `opsyn-v1-1-main-41`. No migration.
@@ -1008,3 +1008,30 @@ testing session, which fixes what it finds and reports the corrections.
 
 **Next, slice 3:** P7-E04 (hierarchy / cores / buffers; transit chambers add no splice) and P7-E06 (an optical
 verdict for aerial, with a deliberate golden update justified here).
+
+### Between slices 2 and 3
+- Testing session: **slice 1 (`a40b1f2`) PASS**, with one correction, **U55** (`7c82674`). `config_io` accepted any
+  optical value: a string margin crashed the trace, NaN, inf or negative losses gave meaningless verdicts,
+  `optical_enabled: "no"` counted as on. Now type checks. Journey test `307a0ce` (`test_ug_phase7_optical_journey_db.py`).
+- My follow-up `ad50941`: run-config **ranges** equal to the 0147 spec CHECKs (launch −10..15 dBm, splice ≤ 1,
+  connector ≤ 2, margin ≤ 10 dB). The journey's extreme margin moves from 20 to 10 dB.
+- Notes kept as decided: `ug_optical_validation.Customers` counts traced **homepasses** (what
+  `evaluate_optical_design` reports). Optical off with specs active isn't refused: approval needs final mode anyway.
+
+### Slice 3: hierarchy and core checks, and the aerial verdict
+**State:** committed. Phase 7 is done. Test request sent.
+
+| Piece | Where | Notes |
+|---|---|---|
+| Structure checks (P7-E04) | `engine/optical_validation.check_optical_structure(fdts, closures, closure_cables, profile)` | `FAT_WITHOUT_FDT` and `FAT_WITHOUT_PON` (critical; relay FATs skipped). Per closure feed: `CORE_DUPLICATE`, `CORE_COLOUR_MISMATCH` against `generate_core_list`, `CORE_OVER_CAPACITY` (critical), and `NO_SPARE_CORES` (warning). Transit chambers adding no splice is true by construction, since the trace counts splices at devices only. A test proves it: 20 m pulling sections add more than 10 chambers and no customer's splice count changes. |
+| Verdict for every deployment (P7-E06) | `build_optical_validation`; the pipeline puts it at `optical_loss_summary["validation"]` (mode, specs, failed / invalid customers, structure findings, final_ready, reason) | Underground also gets the structure findings in `ug_survey_issues`; core-plan criticals make `Final_Ready` false. Approval reads the stored verdict's critical structure findings too, so aerial runs are covered. |
+| **Aerial golden update (deliberate, P7-E06)** | `tests/fixtures/fttx_baseline/aerial_*.json` regenerated | The only change is the added `optical_loss_summary.validation` key. Checked when regenerating: (1) in every variant the summary differs only in `optical_loss_summary`, and inside it only `validation`; (2) with `validation` removed, each variant's stored output hashes **exactly** to the old reference. The verdict says preliminary with no tenant specs; road_pcc_single and pole_to_pole have 6 failed customers, dual 0. |
+
+**Tests:**
+- New `tests/unit/test_ug_phase7_structure.py` (11): clean plan; FATs without FDT or PON; relay skipped; core
+  faults; no spare; the engine's own plans are clean; transit chambers add no splice; aerial verdict preliminary,
+  and final with specs.
+- `test_ug_phase7_approval_db.py` +1: core-plan criticals in the stored verdict block approval.
+- Targeted: Phase 7 structure + optical + aerial golden 24 passed; approval DB 23 passed. `ruff` clean.
+
+### Next: plan Phase 8 (BOQ and reporting)

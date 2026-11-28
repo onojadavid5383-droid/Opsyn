@@ -3,7 +3,7 @@
   "coverage_pct": 100,
   "homepass_field_name": "customers"
  },
- "sha256": "742466de366e84c74534749b2b6c26812e7e40131e7af56be0d87702083337a9",
+ "sha256": "44768f56dc986d3078c81ff96b92dc50014923bcada96c2a72d0942f0b55b1d1",
  "summary": {
   "boq_fdt_rows": [
    {
@@ -646,7 +646,16 @@
     "worst_margin_db": -0.07616,
     "worst_power_dbm": -21.07616
    },
-   "splice_loss_db_per_splice": 0.05
+   "splice_loss_db_per_splice": 0.05,
+   "validation": {
+    "failed_customers": 6,
+    "final_ready": false,
+    "invalid_customers": 0,
+    "mode": "preliminary",
+    "reason": "preliminary: equipment specs not confirmed",
+    "specs": "planning defaults",
+    "structure_findings": []
+   }
   }
  },
  "variant": "road_pcc_single"

@@ -230,3 +230,17 @@ async def test_only_a_completed_run_can_be_decided(db, users):
 def test_the_summary_hash_is_deterministic():
     s = {"run_id": "r", "output_id": "o", "optical_mode": "final", "optical": {"a": 1}, "criticals": ["x", "y"]}
     assert approval.summary_hash(s) == approval.summary_hash(dict(reversed(list(s.items()))))
+
+
+async def test_core_plan_faults_in_the_optical_verdict_block_approval(db, users):
+    designer, approver = users
+    run = await make_run(db, designer)
+    output = (await db.execute(select(FttxDesignRunOutput).where(FttxDesignRunOutput.run_id == run.id))).scalar_one()
+    output.optical_loss_summary = {"validation": {"structure_findings": [
+        {"severity": "critical", "code": "CORE_DUPLICATE", "message": "C1: core Blue-2 is given twice"},
+        {"severity": "warning", "code": "NO_SPARE_CORES", "message": "C1: none spare"}]}}
+    await db.flush()
+    with pytest.raises(HTTPException) as exc:
+        await approval.decide(db, run, approver, "approve", decision())
+    named = exc.value.detail["criticals"]
+    assert any("CORE_DUPLICATE" in c for c in named) and not any("NO_SPARE_CORES" in c for c in named)
