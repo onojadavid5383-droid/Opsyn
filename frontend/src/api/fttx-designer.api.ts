@@ -55,7 +55,25 @@ export interface FttxDesignRun {
   design_name?: string | null;
   project_id?: string | null;
   project_name?: string | null;
+  /** Underground plan Phase 7: final approval (set only by the approve / reject endpoints) */
+  approval_status?: 'none' | 'approved' | 'rejected';
+  approved_by?: string | null;
+  approved_at?: string | null;
+  approval_note?: string | null;
+  approval_version?: number;
 }
+
+/** GET /fttx-designer/runs/{id}/validation: what an approver decides on. */
+export interface FttxRunValidation {
+  summary: { optical_mode: 'final' | 'preliminary'; criticals: string[]; optical: Record<string, number> };
+  summary_hash: string;
+  approval_status: 'none' | 'approved' | 'rejected';
+  approval_version: number;
+  approvable: boolean;
+}
+
+export type FttxReportKind = 'validation' | 'coverage' | 'survey_verification' | 'costs' | 'alternatives' | 'boq';
+export interface FttxReport { run_id: string; report: FttxReportKind; headers: string[]; rows: unknown[][] }
 
 export interface FttxRunStatus {
   id: string;
@@ -259,6 +277,21 @@ export const fttxDesignerApi = {
 
   deleteRun: (runId: string) =>
     apiClient.delete(`/fttx-designer/runs/${runId}`).then(r => r.data),
+
+  getValidation: (runId: string) =>
+    apiClient.get<FttxRunValidation>(`/fttx-designer/runs/${runId}/validation`).then(r => r.data),
+
+  /** The server decides final validation; the body is only the version reviewed and a note. */
+  decideRun: (runId: string, action: 'approve' | 'reject', approvalVersion: number, note: string) =>
+    apiClient.post(`/fttx-designer/runs/${runId}/${action}`, { approval_version: approvalVersion, note: note || null })
+      .then(r => r.data),
+
+  getReport: (runId: string, kind: FttxReportKind) =>
+    apiClient.get<FttxReport>(`/fttx-designer/runs/${runId}/reports/${kind}`, { params: { format: 'json' } }).then(r => r.data),
+
+  downloadReportCsv: (runId: string, kind: FttxReportKind) =>
+    apiClient.get<Blob>(`/fttx-designer/runs/${runId}/reports/${kind}`, { params: { format: 'csv' }, responseType: 'blob' })
+      .then(r => r.data),
 
   generateDedReport: (runId: string) =>
     // Longer timeout than the client default (30s) — map rendering

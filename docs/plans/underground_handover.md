@@ -1141,3 +1141,34 @@ defaults within them); with `fttx-underground-switch.test.tsx`: 20 passed. `tsc 
   creator), and report downloads (CSV) and DED.
 - **Slice 3, catalogue screens:** chamber / duct types, cost items, optical specs.
 - **Slice 4:** the security review (P9-S05) and dependency / secret scan (P9-S06).
+
+### Slice 2: results, validation and approval in the UI
+**State:** committed. Test request sent.
+
+- `frontend/src/components/fttx/RunAssurancePanel.tsx`, shown under a completed run's results
+  (`FttxDesignerWizardPage` StepResults):
+  - **Validation:** the optical mode and approval status badges, the verdict's reason, and every critical /
+    error / warning from the validation report (as text, up to 200).
+  - **Underground only:** the alternatives table (selected marked; "not a proven optimum"), the total and per
+    served homepass cost (incomplete flagged), and CSV downloads of the BOQ, costs, alternatives, coverage,
+    survey verification and validation reports.
+  - **Approval:** a note field and Approve / Reject. Approve is disabled unless the server's `/validation` says
+    approvable, the user isn't the creator, and the run isn't approved; the reasons are listed, criticals
+    expandable. Reject is disabled only for the creator. Approved runs show read-only.
+  - Decisions post only `{approval_version, note}`; the server decides everything (P9-S02).
+- `api/fttx-designer.api.ts`: approval fields on `FttxDesignRun`, `FttxRunValidation`, `getValidation`,
+  `decideRun`, `getReport`, `downloadReportCsv`.
+- **Not done:** clicking a finding to zoom the map to its placemark (P9-E02). The map page has no focus
+  parameter yet; it's a follow-up in the network-map feature.
+
+**Tests:** new `src/__tests__/fttx-run-assurance.test.tsx` (8):
+- another user approves, posting only version and note
+- the creator can't approve or reject, with the reason shown
+- preliminary or criticals block approval, while reject stays possible
+- an approved run is read-only
+- XSS payloads render as text (no element, no script)
+- the selected alternative and the cost are shown
+- CSV download
+- aerial gets approval without the underground tables
+
+With the underground switch and customer-count tests: 24 passed. `tsc` clean.

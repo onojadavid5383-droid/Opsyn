@@ -38,6 +38,7 @@ import { Button, Spinner, Input, Select, Badge } from '../../components/ui';
 import { FttxConfigFields } from '../../components/fttx/FttxConfigFields';
 import { DEPLOYMENT_OPTIONS, malformedOpticalSettings, settingsFromConfig, settingsToConfig } from '../../components/fttx/fttxSettings';
 import { OpticalSettingsRecovery } from '../../components/fttx/OpticalSettingsRecovery';
+import { RunAssurancePanel } from '../../components/fttx/RunAssurancePanel';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import type { ApiError } from '../../api/client';
 import s from './FttxDesignerWizardPage.module.css';
@@ -735,6 +736,12 @@ function StepResults({ run, navigate }: { run: FttxDesignRun; navigate: (path: s
         <FileText size={16} />
         {resultsQuery.isLoading ? 'Loading bill of quantities…' : resultsQuery.isError ? 'Bill of quantities could not be loaded.' : `${boqCount ?? 0} bill of quantities line items generated.`}
       </div>
+
+      <RunAssurancePanel
+        run={run}
+        opticalVerdict={(resultsQuery.data?.optical_loss_summary as Record<string, unknown> | null | undefined)?.validation as Record<string, unknown> | undefined}
+        onError={(title, detail) => toast.error(title, detail)}
+      />
 
       <div className={s.resultActions}>
         <div className={s.primaryAction}>
