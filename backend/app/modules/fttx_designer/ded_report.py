@@ -1185,6 +1185,36 @@ def _write_report_document(
     return document
 
 
+def _add_underground_section(document, output_layers, optical_summary) -> None:
+    """Underground plan Phase 8 (P8-E06): the civil design of an underground run (its BOQ, cost, chosen network
+    alternative, coverage and optical verdict), read from the stored layers. Aerial runs have none of these
+    layers and get nothing here. Every value is written as plain text into table cells: no field, macro, link
+    or image comes from run data (P8-S02)."""
+    from app.modules.fttx_designer.underground_reports import ReportUnavailable, build_report
+    if "ug_boq" not in (output_layers or {}):
+        return
+    document.add_page_break()
+    document.add_heading("Underground civil design", level=1)
+    verdict = (optical_summary or {}).get("validation") or {}
+    if verdict:
+        document.add_paragraph(
+            f"Optical validation: {verdict.get('mode')} ({verdict.get('reason')}); "
+            f"customers over budget: {verdict.get('failed_customers')}; final-ready: {verdict.get('final_ready')}.")
+    for kind, title in (("boq", "Bill of quantities"), ("costs", "Construction cost"),
+                        ("alternatives", "Network alternatives evaluated"), ("coverage", "Coverage")):
+        try:
+            headers, rows = build_report(kind, output_layers, optical_summary)
+        except ReportUnavailable:
+            continue
+        if kind == "boq":
+            headers, rows = headers[1:], [r[1:] for r in rows]            # the line key is for machines
+        document.add_heading(title, level=2)
+        if not rows:
+            document.add_paragraph("None.")
+            continue
+        _add_table(document, headers, rows)
+
+
 def generate_ded_report(
     output_layers: Optional[Dict[str, Dict[str, Any]]],
     output_path: str,
@@ -1228,6 +1258,7 @@ def generate_ded_report(
 
     report = build_report_data(output_layers, optical_summary, project_identity)
     document = _write_report_document(report, output_layers, project_name, include_maps)
+    _add_underground_section(document, output_layers, optical_summary)
     document.save(output_path)
 
     warnings_path = _default_warnings_path(output_path)

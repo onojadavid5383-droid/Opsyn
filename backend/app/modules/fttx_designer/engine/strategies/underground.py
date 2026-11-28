@@ -483,6 +483,7 @@ NETWORK_ALTERNATIVES = (
 UNPRICED_CROSSING_WEIGHT = 5     # without rates the cost basis is a length proxy: a crossing metre counts this much
 UNPRICED_CHAMBER_M = 10          # ... and a new chamber this many metres of trench
 
+UG_COVERAGE_FIELDS = ["Total_Customers", "Served", "Unserved", "Unserved_Homepasses", "Reasons"]
 UG_BOQ_FIELDS = ["Line_Key", "Section", "Item", "Status", "Quantity", "Unit", "Basis", "Note"]
 SLACK_ALLOWANCE = 0.05          # cable slack allowance on fibre lengths (coils at chambers and devices): an estimate
 
@@ -1260,6 +1261,9 @@ class UndergroundStrategy:
         fats = [d for d, kind, _code, _c, _r in self._hosting if kind == "FAT" and d.name in cut]
         for fat in fats:
             self._served_fids -= set(fat.customer_allocations)
+        if self._allocation is not None:
+            cut_fids = sorted({fid for fat in fats for fid in fat.customer_allocations})
+            self._allocation["no_infrastructure_homepasses"] = cut_fids
         lost = sum(f.total_customers for f in fats)
         if not fats:
             return
@@ -1421,6 +1425,20 @@ class UndergroundStrategy:
                                                                      layer_id="Underground_Optical_Validation")}
 
     # -- Phase 8: the underground BOQ (plan §18) ---------------------------------------------------------
+
+    def _coverage_row(self) -> List[dict]:
+        """Plan §17 / P8-E05: served + unserved = total customers, with the unserved homepasses and why."""
+        a = self._allocation
+        if a is None:
+            return []
+        unserved = sorted(set(a.get("unserved_homepasses") or []) | set(a.get("no_infrastructure_homepasses") or []))
+        reasons = []
+        if a.get("unserved_homepasses"):
+            reasons.append("CUSTOMERS_UNSERVED")
+        if a.get("no_existing_infrastructure"):
+            reasons.append("NO_EXISTING_INFRASTRUCTURE")
+        return [{"geometry": None, "Total_Customers": a["total"], "Served": a["served"], "Unserved": a["unserved"],
+                 "Unserved_Homepasses": ",".join(str(f) for f in unserved), "Reasons": ",".join(reasons)}]
 
     def _boq_lines(self, config) -> List[dict]:
         """The BOQ of the built design, one row per line (plan §18.1-18.3, test plan P8-E01..E04).
@@ -1683,6 +1701,7 @@ class UndergroundStrategy:
                   **_ways(r, config.ug_spare_capacity_pct)} for r in self._duct_routes]
         costs = self._cost_lines(config, logger)            # before the issues layer: it adds cost findings
         boq = self._boq_lines(config)
+        coverage = self._coverage_row()
         issues = [{"geometry": QgsGeometry.fromPointXY(pt) if pt is not None else None, "Severity": severity,
                    "Code": code, "Message": message, "Placemark": ""}
                   for severity, code, message, pt in self._run_issues]
@@ -1722,6 +1741,8 @@ class UndergroundStrategy:
                                                     layer_id="Underground_Costs"),
             "ug_boq": QgsVectorLayer.from_records(boq, field_names=UG_BOQ_FIELDS, crs=crs,
                                                   layer_id="Underground_BOQ"),
+            "ug_coverage": QgsVectorLayer.from_records(coverage, field_names=UG_COVERAGE_FIELDS, crs=crs,
+                                                       layer_id="Underground_Coverage"),
             "ug_alternatives": QgsVectorLayer.from_records(
                 [{"geometry": None, **row} for row in self._alternatives], field_names=UG_ALTERNATIVE_FIELDS,
                 crs=crs, layer_id="Underground_Alternatives"),

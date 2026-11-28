@@ -1038,7 +1038,7 @@ verdict for aerial, with a deliberate golden update justified here).
 
 ---
 
-## Phase 8 — BOQ and reporting (IN PROGRESS, 2026-11-29, Claude)
+## Phase 8 — BOQ and reporting (DONE: slices 1-2, 2026-11-29, Claude)
 
 ### Slice 1: the structured underground BOQ (`ug_boq`)
 **State:** committed. Test request sent; targeted tests only, per the protocol.
@@ -1081,3 +1081,31 @@ Targeted with Phase 0.5 and Phase 4: passed. `ruff` clean.
 **Next, slice 2:** reports (validation, coverage, survey verification, cost, alternatives: P8-E05/E07), the
 extended DED .docx (P8-E06), and export security (P8-S01..S05: sanitised names, tenant- and permission-gated,
 capped, audited).
+
+### Slice 2: reports, DED section, export security
+**State:** committed. Phase 8 is done. Test request sent; targeted tests only.
+
+| Piece | Where | Notes |
+|---|---|---|
+| Coverage layer | `UndergroundStrategy._coverage_row` → `ug_coverage` (Total_Customers, Served, Unserved, Unserved_Homepasses, Reasons) | Existing mode adds the cut FATs' homepasses (`no_infrastructure_homepasses`) with reason `NO_EXISTING_INFRASTRUCTURE`. |
+| Reports | `fttx_designer/underground_reports.py`: `build_report(kind, output_layers, optical_summary)` for `validation`, `coverage`, `survey_verification`, `costs`, `alternatives`, `boq` | Read from stored results only. Validation = underground issues + engine findings + the optical verdict and structure findings, critical first. **Survey verification (P8-E07)** = chambers the design uses (hosting) with an unverified or UNKNOWN size, DAMAGED or UNKNOWN; and surveyed segments carrying design cables with inferred connectivity or assumed/unknown capacity. Nothing else. Aerial runs: validation only; the others raise `ReportUnavailable` (404). |
+| Export endpoint | `GET /fttx-designer/runs/{id}/reports/{kind}?format=json|csv` (`fttx_designer.view`) | `export_guard` (per-user / IP rate and global concurrency caps); unknown query params 422; > `EXPORT_MAX_ROWS` rows → 413; CSV through `csv_bytes` (formula-safe, quoted); file name from `_safe_filename_stem` (alphanumerics, `_`, `-`); an audit row per export (`record_export_event`, resource `fttx_run_report:<kind>`). |
+| DED .docx | `ded_report._add_underground_section` (called before save) | Underground runs only (a `ug_boq` layer is present): the optical verdict line, then BOQ, cost, alternatives and coverage tables as plain text cells (no fields, links or images from data). Aerial reports are unchanged. |
+
+**Tests:** new `tests/unit/test_ug_phase8_reports.py` (15):
+- coverage adds up, including existing mode with the cut homepasses
+- validation is ordered and includes the optical verdict
+- each table matches its layer; aerial gets validation only
+- P8-E07: exactly what the design relies on
+- P8-E06: python-docx parse, the BOQ table equals `ug_boq`
+- formula-safe CSV; sanitised names
+
+With the BOQ tests: 24 passed. `ruff` clean.
+
+**Left for the testing session (L2):**
+- the export endpoint over HTTP: permission, tenant scope, 404 / 409 / 413 / 422, Content-Disposition, audit
+  rows, rate and concurrency caps
+- DED over HTTP for an underground run
+- SEC-OUT-02 with M10 payloads in placemark names and catalogue labels
+
+### Next: plan Phase 9 (GUI integration and testing)

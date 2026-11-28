@@ -33,7 +33,7 @@ import tempfile
 import uuid
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -42,6 +42,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.celery_app import celery_app
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.export_security import export_guard
 from app.dependencies.permissions import check_permission
 from app.modules.staff.models import User
 from app.modules.fttx_designer.cancellation import request_cancellation
@@ -446,6 +447,49 @@ async def save_optical_spec(body: _optical.OpticalSpecIn, db: AsyncSession = Dep
 async def retire_optical_spec(db: AsyncSession = Depends(get_db),
                               caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
     return await _optical.retire_active(db, caller.tenant_id, caller)
+
+
+@router.get("/fttx-designer/runs/{run_id}/reports/{kind}")
+async def get_run_report(run_id: uuid.UUID, kind: str, request: Request, db: AsyncSession = Depends(get_db),
+                         caller: User = Depends(check_permission("fttx_designer.view")),
+                         lease=Depends(export_guard)):
+    """Phase 8 reports of a completed run (underground_reports.REPORT_KINDS), from its stored results.
+    ``?format=json`` (default) or ``csv``. Tenant-scoped, permission-gated, rate- and concurrency-capped by
+    export_guard, capped at EXPORT_MAX_ROWS rows, formula-safe CSV, a sanitised file name, and an audit row per
+    export (P8-S01..S05)."""
+    from app.core.config import settings
+    from app.core.export_security import csv_bytes, leased_response, record_export_event, reject_unknown_query_params
+    from app.modules.fttx_designer import underground_reports as reports
+    from app.modules.fttx_designer.models import FttxDesignRunOutput
+    reject_unknown_query_params(request, {"format"})
+    fmt = request.query_params.get("format", "json")
+    if kind not in reports.REPORT_KINDS or fmt not in ("json", "csv"):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown report or format")
+    run = await _get_run_or_404(db, run_id, caller.tenant_id)
+    if run.status != "completed":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Run has not completed")
+    output = (await db.execute(select(FttxDesignRunOutput).where(FttxDesignRunOutput.run_id == run.id))
+              ).scalar_one_or_none()
+    if output is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The run has no stored results")
+    try:
+        headers, rows = reports.build_report(kind, output.output_layers, output.optical_loss_summary)
+    except reports.ReportUnavailable as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    if len(rows) > settings.EXPORT_MAX_ROWS:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                            f"The report has {len(rows)} rows (limit {settings.EXPORT_MAX_ROWS})")
+    resource = f"fttx_run_report:{kind}"
+    if fmt == "json":
+        await record_export_event(request, resource, "success", 200, len(rows), headers)
+        return {"run_id": str(run.id), "report": kind, "headers": headers, "rows": rows}
+    stem = _safe_filename_stem(output.project_identity, run)
+    filename = f"{stem}_{kind}.csv"
+    return leased_response(iter([csv_bytes(rows, headers)]), lease, request=request, audit_resource=resource,
+                           audit_columns=headers, audit_rows=len(rows), media_type="text/csv; charset=utf-8",
+                           headers={"Content-Disposition": f'attachment; filename="{filename}"',
+                                    "X-Content-Type-Options": "nosniff",
+                                    "Cache-Control": "no-store, no-cache, must-revalidate, private"})
 
 
 @router.get("/fttx-designer/runs/{run_id}/validation")
