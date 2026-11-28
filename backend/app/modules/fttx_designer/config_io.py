@@ -88,6 +88,19 @@ def _check_optical(key: str, value: Any) -> None:
         raise InvalidFttxConfigError("optical_fiber_atten_db_per_km must map each wavelength to a number of 0 or more")
     if key == "optical_splitter_library" and not isinstance(value, dict):
         raise InvalidFttxConfigError("optical_splitter_library must be an object")
+    # Planning ranges, the same as the tenant spec table's CHECKs (migration 0147), so a run config can't pick a
+    # figure no datasheet would give (Phase 7 decision on U55)
+    low_high = _OPTICAL_RANGES.get(key)
+    if low_high and not (low_high[0] <= value <= low_high[1]):
+        raise InvalidFttxConfigError(f"{key} must be from {low_high[0]:g} to {low_high[1]:g}")
+
+
+_OPTICAL_RANGES = {
+    "olt_launch_power_dbm": (-10.0, 15.0),
+    "optical_splice_loss_db": (0.0, 1.0),
+    "optical_connector_loss_db": (0.0, 2.0),
+    "optical_engineering_margin_db": (0.0, 10.0),
+}
 
 
 class InvalidFttxConfigError(ValueError):

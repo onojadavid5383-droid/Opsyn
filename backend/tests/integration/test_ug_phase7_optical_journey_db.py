@@ -98,7 +98,7 @@ async def test_the_client_cant_make_the_optics_final(client, a, underground_on, 
 
 async def test_a_high_margin_is_a_preliminary_warning_and_rules_out_every_alternative(client, a, underground_on,
                                                                                       queued):
-    results = await _grid(client, a, queued, optical_engineering_margin_db=20.0)       # the run still completes
+    results = await _grid(client, a, queued, optical_engineering_margin_db=10.0)       # the ceiling; the run still completes
     v = _verdict(results)
     assert v["Failed"] > 0 and v["Worst_Margin_dB"] < 0 and v["Final_Ready"] is False
     assert ("OPTICAL_BUDGET_EXCEEDED", "warning") in _issues(results)
