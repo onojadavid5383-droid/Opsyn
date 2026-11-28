@@ -43,6 +43,7 @@ const InfrastructureDeletionPage  = lazy(() => import('./pages/infrastructure/In
 const InfrastructureAuditPage     = lazy(() => import('./pages/infrastructure/InfrastructureAuditPage'));
 const FttxDesignerListPage        = lazy(() => import('./pages/fttx-designer/FttxDesignerListPage'));
 const FttxDesignerWizardPage      = lazy(() => import('./pages/fttx-designer/FttxDesignerWizardPage'));
+const FttxCataloguePage           = lazy(() => import('./pages/fttx-designer/FttxCataloguePage'));
 const NetworkMapPage              = lazy(() => import('./features/network-map/NetworkMapPage'));
 const CataloguePage               = lazy(() => import('./pages/catalogue/CataloguePage'));
 const BoqListPage                 = lazy(() => import('./pages/boq/BoqListPage'));
@@ -217,6 +218,7 @@ export default function App() {
               <Route path="infrastructure/settings"  element={<InfrastructureSettingsPage />} />
               <Route path="infrastructure/audit"     element={<InfrastructureAuditPage />} />
               <Route path="fttx-designer"            element={<FttxDesignerListPage />} />
+              <Route path="fttx-designer/catalogue"  element={<FttxCataloguePage />} />
               <Route path="fttx-designer/:runId"     element={<FttxDesignerWizardPage />} />
               <Route path="network"                  element={<NetworkMapPage />} />
               <Route path="settings"                  element={<SettingsPage />} />

@@ -72,6 +72,26 @@ export interface FttxRunValidation {
   approvable: boolean;
 }
 
+export interface FttxCivilCatalogue {
+  chambers: Array<Record<string, unknown> & { id: string; code: string; is_active: boolean }>;
+  ducts: Array<Record<string, unknown> & { id: string; code: string; is_active: boolean }>;
+  cost_items: Array<{ id: string; item_code: string; product_id: string; is_active: boolean; product_code: string;
+                      product_name: string; unit: string; standard_cost: string | null }>;
+  source: 'tenant' | 'default';
+  currency: string;
+}
+export interface FttxOpticalSpecs {
+  specs: Array<Record<string, unknown> & { id: string; code: string; is_active: boolean }>;
+  active: (Record<string, unknown> & { code: string; name: string }) | null;
+  mode: 'final' | 'preliminary';
+}
+export const FTTX_COST_ITEMS: [string, string][] = [
+  ['TRENCH_DUCT', 'Trench and duct laying (pulled cable), per m'], ['TRENCH_BLOWN', 'Trench and duct laying (blown), per m'],
+  ['TRENCH_DIRECT_BURIED', 'Direct burial trench, per m'], ['CROSSING_HDD', 'Road crossing by HDD, per m'],
+  ['CROSSING_OPEN_CUT', 'Road crossing by open cut, per m'], ['CHAMBER_INSTALL', 'Chamber installation, each'],
+  ['REUSE_CHAMBER', 'Existing chamber preparation, each'], ['REUSE_DUCT', 'Existing duct rodding and proving, per m'],
+];
+
 export type FttxReportKind = 'validation' | 'coverage' | 'survey_verification' | 'costs' | 'alternatives' | 'boq';
 export interface FttxReport { run_id: string; report: FttxReportKind; headers: string[]; rows: unknown[][] }
 
@@ -292,6 +312,22 @@ export const fttxDesignerApi = {
   downloadReportCsv: (runId: string, kind: FttxReportKind) =>
     apiClient.get<Blob>(`/fttx-designer/runs/${runId}/reports/${kind}`, { params: { format: 'csv' }, responseType: 'blob' })
       .then(r => r.data),
+
+  // ── Underground catalogue (plan Phases 3, 6, 7): chamber / duct types, cost items, optical specs ──
+  getCivilCatalogue: () =>
+    apiClient.get<FttxCivilCatalogue>('/fttx-designer/catalogue').then(r => r.data),
+  createCatalogueItem: (kind: 'chambers' | 'ducts' | 'cost-items', body: Record<string, unknown>) =>
+    apiClient.post(`/fttx-designer/catalogue/${kind}`, body).then(r => r.data),
+  updateCatalogueItem: (kind: 'chambers' | 'ducts' | 'cost-items', id: string, body: Record<string, unknown>) =>
+    apiClient.patch(`/fttx-designer/catalogue/${kind}/${id}`, body).then(r => r.data),
+  deactivateCatalogueItem: (kind: 'chambers' | 'ducts' | 'cost-items', id: string) =>
+    apiClient.delete(`/fttx-designer/catalogue/${kind}/${id}`).then(r => r.data),
+  getOpticalSpecs: () =>
+    apiClient.get<FttxOpticalSpecs>('/fttx-designer/optical-specs').then(r => r.data),
+  saveOpticalSpec: (body: Record<string, unknown>) =>
+    apiClient.post('/fttx-designer/optical-specs', body).then(r => r.data),
+  retireOpticalSpec: () =>
+    apiClient.delete('/fttx-designer/optical-specs/active').then(r => r.data),
 
   generateDedReport: (runId: string) =>
     // Longer timeout than the client default (30s) — map rendering

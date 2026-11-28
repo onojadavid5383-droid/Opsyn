@@ -1172,3 +1172,30 @@ defaults within them); with `fttx-underground-switch.test.tsx`: 20 passed. `tsc 
 - aerial gets approval without the underground tables
 
 With the underground switch and customer-count tests: 24 passed. `tsc` clean.
+
+### Slice 3: the underground catalogue screen
+**State:** committed. Test request sent.
+
+- New page `frontend/src/pages/fttx-designer/FttxCataloguePage.tsx` at `/fttx-designer/catalogue` ("Underground
+  catalogue" under Projects in the navigation):
+  - **Optical equipment spec:** the active one, or a "preliminary" badge; a manager form with the 0147 limits
+    as min/max/step; "Save as the active spec"; "Retire the active spec".
+  - **Construction cost items:** the 8 items, each mapped to a product, showing its rate (the product's
+    standard cost, tenant currency). Choosing a product creates or updates the mapping; "No product"
+    deactivates it. The body is never a rate (P6-S03).
+  - **Chamber and duct types:** tables with status; add forms with the server's limits; Deactivate (never
+    delete) on active rows.
+  - Viewers see everything with no editing control ("View only"). `catalogueApi.access().can_manage` decides
+    what is shown; the server checks every write (catalogue.manage).
+- `api/fttx-designer.api.ts`: `getCivilCatalogue`, `create`/`update`/`deactivateCatalogueItem`,
+  `get`/`save`/`retireOpticalSpec`, the `FttxCivilCatalogue` / `FttxOpticalSpecs` types, `FTTX_COST_ITEMS`.
+
+**Tests:** new `src/__tests__/fttx-catalogue-page.test.tsx` (4):
+- viewers get no controls
+- a cost item maps to a product with no rate
+- the optical spec posts typed numbers
+- only active types can be deactivated
+
+With the run assurance and settings tests: 25 passed. `tsc` clean.
+
+**Next, slice 4:** the security review over the branch diff (P9-S05), and the dependency / secret scan (P9-S06).

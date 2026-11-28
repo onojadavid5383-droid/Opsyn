@@ -109,6 +109,7 @@ export const NAV_SECTIONS: NavSection[] = [
         pages: [
           { id: 'projects-all', label: 'Engineering projects', path: '/projects' },
           { id: 'projects-runs', label: 'Design runs', path: '/fttx-designer', keywords: ['fttx designer', 'auto design', 'engine runs'] },
+          { id: 'projects-ug-catalogue', label: 'Underground catalogue', path: '/fttx-designer/catalogue', keywords: ['chamber types', 'duct types', 'construction rates', 'optical specs', 'underground'] },
         ],
       },
       { id: 'boqs', label: 'BOQs', path: '/boqs', icon: ReceiptText,
