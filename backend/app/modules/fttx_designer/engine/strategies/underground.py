@@ -474,6 +474,7 @@ DESIGN_ISSUE_CODES = ALLOCATION_ISSUE_CODES | frozenset({
     "EXCESSIVE_CUMULATIVE_BEND", "EXISTING_EXCESSIVE_CUMULATIVE_BEND", "EXISTING_SECTION_TOO_LONG",
     "NO_DUCT_PATH", "NO_EXISTING_DUCT_PATH", "NO_EXISTING_INFRASTRUCTURE", "CAPACITY_CONSTRAINT",
     "DUCT_ROUTE_OVER_LIMIT", "SURVEY_IGNORED_GREENFIELD"})
+NO_CROSS_RADIUS_M = 10.0         # no new crossing starts or ends this close to a chamber marked NO_CROSS
 HOST_REUSE_M = 15.0              # a chamber this close to a device's corridor point can host it (plan §9.2)
 DROP_CROSSING_TOLERANCE_M = 0.5  # a drop over a road surface for this long or less doesn't cross it
 AMBIGUOUS_ASSOCIATION_M = 10.0      # a surveyed chamber further than this from every corridor needs verification
@@ -1076,8 +1077,20 @@ class UndergroundStrategy:
         anchors = [(p.x(), p.y()) for p in ends.values()]
         anchors += [(s.geometry.x(), s.geometry.y()) for s in self._structures if s.status == "existing"]
         widths = [w.width_m for _g, w in getattr(self, "_road_widths", {}).values()]
+        from shapely.geometry import Point
+        from ..roads.corridor_graph import REFUSED_CROSSING_CLASSES
+        roads = []
+        for _rid, (geom, measured) in getattr(self, "_road_widths", {}).items():
+            shape = getattr(geom, "_geom", None)
+            if shape is not None and not shape.is_empty:
+                parts = list(shape.geoms) if shape.geom_type == "MultiLineString" else [shape]
+                roads += [(part, measured.highway) for part in parts if part.geom_type == "LineString"]
+        no_cross = [Point(by_code[c].geometry.x(), by_code[c].geometry.y()).buffer(NO_CROSS_RADIUS_M)
+                    for c, info in self._chamber_info.items() if "NO_CROSS" in info.get("flags", ()) and c in by_code]
         graph = CorridorGraph(self._corridors, anchors,
-                              reach_m=crossing_reach(widths, config.ug_road_edge_setback_m))
+                              reach_m=crossing_reach(widths, config.ug_road_edge_setback_m),
+                              no_cross=no_cross, roads=roads,
+                              refused_classes=() if config.ug_allow_motorway_crossing else REFUSED_CROSSING_CLASSES)
         self._graph = graph
         for survey in getattr(self, "_survey_routes", []):
             if survey.capacity_status == "invalid":
@@ -1099,6 +1112,15 @@ class UndergroundStrategy:
             if route is None:
                 no_path.add(cable.name)
                 code = "NO_EXISTING_DUCT_PATH" if mode == "existing" else "NO_DUCT_PATH"
+                if mode == "existing" and graph.route((a.x(), a.y()), (b.x(), b.y()), existing_only=True,
+                                                      ignore_capacity=True) is not None:
+                    # §23: the surveyed ducts reach, but their usable ways (after the reserve) are taken
+                    self._run_issues.append(("warning", "CAPACITY_CONSTRAINT",
+                                             f"{cable.name}: the surveyed ducts between {cable.start_device} and "
+                                             f"{cable.end_device} have no usable way left after the "
+                                             f"{config.ug_spare_capacity_pct} % reserve; expansion mode would add "
+                                             f"duct capacity.", a))
+                    continue
                 self._run_issues.append(("warning", code,
                                          f"{cable.name}: no {'surveyed duct' if mode == 'existing' else 'corridor'} "
                                          f"path between {cable.start_device} and {cable.end_device}; it needs a "
@@ -1146,7 +1168,8 @@ class UndergroundStrategy:
                 duct_type=chosen.material if chosen else config.ug_duct_type,
                 duct_diameter=int(round(chosen.external_diameter_mm)) if chosen else config.ug_duct_diameter_mm,
                 duct_ways=chosen.ways if chosen else config.ug_duct_ways,
-                installation_method=config.ug_installation_method, spare_pct=reserve, occupied=len(names),
+                installation_method=config.ug_crossing_method if crossing else config.ug_installation_method,
+                spare_pct=reserve, occupied=len(names),
                 status="proposed", route_id=f"UD-{n:04d}", connectivity="proposed", capacity_status="proposed",
                 geometry_confidence="corridor", crossing=crossing, cables=sorted(names)))
         crossings = sum(1 for r in routes if r.crossing)

@@ -34,6 +34,12 @@ CROSSING_PENALTY_M = 60.0       # a new crossing costs this much more than the s
 CROSSING_REACH_EXTRA_M = 2.0    # a crossing may be this much longer than the widest corridor-to-corridor gap
 EXISTING_COST_FACTOR = 0.2      # a metre of surveyed duct with free ways costs this much of a new one
 BESIDE_EXISTING_FACTOR = 3.0    # a new duct alongside a surveyed one costs this many times its length
+# Plan §11.3: road class sets how hard a crossing is. A refused class is never crossed by a new duct; the others
+# multiply the new-crossing penalty. OSM classes are planning inputs, never construction authorisation.
+REFUSED_CROSSING_CLASSES = frozenset({"motorway", "motorway_link"})
+CROSSING_CLASS_FACTOR = {"trunk": 3.0, "trunk_link": 3.0, "primary": 2.0, "primary_link": 2.0,
+                         "secondary": 1.5, "secondary_link": 1.5}
+MAX_GRAPH_NODES = 250_000       # P5-S01: a corridor graph bigger than this fails the run cleanly
 CROSSING_SAMPLE_M = 5.0         # crossings start from every chamber, and from other corridor points this far apart
 
 
@@ -52,6 +58,8 @@ class Edge:
     capacity: Optional[int] = None   # existing: ways still free for new cables
     ref: object = None               # existing: the surveyed duct this edge stands for
     beside: list = field(default_factory=list)   # corridor: the surveyed-duct edges it runs alongside
+    factor: float = 1.0              # crossing: road-class multiplier on the new-crossing penalty
+    road_classes: Tuple[str, ...] = ()   # crossing: the classes of the roads it crosses
 
     @property
     def id(self) -> Tuple[Key, Key]:
@@ -87,10 +95,17 @@ class Route:
 class CorridorGraph:
     def __init__(self, network: CorridorNetwork, anchors: Iterable[Tuple[float, float]] = (),
                  reach_m: float = 30.0, crossing_penalty_m: float = CROSSING_PENALTY_M,
-                 no_cross: Optional[Sequence[LineString]] = None):
+                 no_cross: Optional[Sequence] = None, roads: Sequence[Tuple[LineString, str]] = (),
+                 refused_classes: Iterable[str] = REFUSED_CROSSING_CLASSES):
+        """``no_cross``: geometries no crossing may touch (NO_CROSS places). ``roads``: (centreline, highway class)
+        pairs, so a crossing knows what it crosses; a class in ``refused_classes`` is never crossed."""
         self.network = network
         self.reach_m = reach_m
         self.crossing_penalty_m = crossing_penalty_m
+        self._roads = [(line, str(cls or "")) for line, cls in roads]
+        self._road_tree = STRtree([line for line, _c in self._roads]) if self._roads else None
+        self._refused = frozenset(refused_classes)
+        self._node_corridor: Dict[Key, Tuple[int, float]] = {}
         self.adj: Dict[Key, List[Edge]] = {}
         self.used_crossings: Set[Tuple[Key, Key]] = set()
         self.anchor_keys: Set[Key] = set()
@@ -127,12 +142,16 @@ class CorridorGraph:
             stops[c.corridor_id].add(at)
             anchored[c.corridor_id].add(at)
             self.anchor_keys.add(key(c.geometry.interpolate(at).coords[0]))
+        self._check_size(sum(len(v) for v in stops.values()))
         found = self._find_crossings(corridors, lines, tree, index, stops, anchored)
+        self._check_size(sum(len(v) for v in stops.values()))
         self._corridor_nodes: Dict[int, List[Key]] = {}
         for c in corridors:
             line = c.geometry
             ordered = sorted(stops[c.corridor_id])
             node_at = {t: key(line.interpolate(t).coords[0]) for t in ordered}
+            for t, k in node_at.items():
+                self._node_corridor.setdefault(k, (c.corridor_id, t))
             nodes: List[Key] = []
             for lo, hi in zip(ordered, ordered[1:]):
                 if hi - lo <= 1e-6:
@@ -145,11 +164,11 @@ class CorridorGraph:
                     nodes.append(coords[0])
                 nodes.append(coords[-1])
             self._corridor_nodes[c.corridor_id] = nodes
-        for (ca, ta), (cb, tb) in found:
+        for (ca, ta), (cb, tb), factor, classes in found:
             a = key(lines[index[ca]].interpolate(ta).coords[0])
             b = key(lines[index[cb]].interpolate(tb).coords[0])
             if a != b and a in self.adj and b in self.adj:
-                self._add(Edge(a, b, math.dist(a, b), "crossing", None, [a, b]))
+                self._add(Edge(a, b, math.dist(a, b), "crossing", None, [a, b], factor=factor, road_classes=classes))
 
     def _find_crossings(self, corridors, lines, tree, index, stops, anchored) -> List[tuple]:
         """Crossings from a corridor's stops (every anchor, other stops at least CROSSING_SAMPLE_M apart) to the
@@ -187,9 +206,27 @@ class CorridorGraph:
                     if any(corridors[int(i)].corridor_id not in (c.corridor_id, other.corridor_id)
                            and lines[int(i)].intersects(link) for i in tree.query(link)):
                         continue                       # it would pass through a third corridor
+                    classes = self._crossed_classes(link)
+                    if set(classes) & self._refused:
+                        continue                       # §11.3: a refused road class (motorway)
+                    factor = max([CROSSING_CLASS_FACTOR.get(k, 1.0) for k in classes] or [1.0])
                     stops[other.corridor_id].add(t2)
-                    found.append(((c.corridor_id, t), (other.corridor_id, t2)))
+                    found.append(((c.corridor_id, t), (other.corridor_id, t2), factor, classes))
         return found
+
+    @staticmethod
+    def _check_size(total: int) -> None:
+        if total > MAX_GRAPH_NODES:
+            from ..errors import ValidationError
+            raise ValidationError(
+                f"[UG_NETWORK_TOO_LARGE] The underground corridor network has {total} nodes (limit "
+                f"{MAX_GRAPH_NODES}); split the design area into smaller runs.")
+
+    def _crossed_classes(self, link: LineString) -> Tuple[str, ...]:
+        if self._road_tree is None:
+            return ()
+        return tuple(sorted({self._roads[int(i)][1] for i in self._road_tree.query(link)
+                             if self._roads[int(i)][0].intersects(link)}))
 
     def add_existing(self, a, b, coords: Sequence, length: float, free_ways: int, ref: object = None) -> Optional[Edge]:
         """A surveyed duct between the chambers at ``a`` and ``b`` (their graph nodes are their projections onto
@@ -204,6 +241,14 @@ class CorridorGraph:
         # chambers rather than run new duct beside it to a crossing or junction. Once it is full, a new duct
         # beside it costs its plain length again.
         zone = LineString(edge.coords).buffer(1.0)
+        ca, cb = self._node_corridor.get(na), self._node_corridor.get(nb)
+        if ca and cb and ca[0] == cb[0]:
+            # the chambers may sit metres off their corridor: the stretch of corridor between their projections
+            # is what a parallel new duct would use
+            from .corridors import path_along
+            corridor = next(c for c in self.network.corridors if c.corridor_id == ca[0])
+            ends = corridor.geometry.interpolate(ca[1]), corridor.geometry.interpolate(cb[1])
+            zone = zone.union(path_along(corridor, *ends).buffer(1.0))
         for edges in self.adj.values():
             for e in edges:
                 if e.kind == "corridor" and edge not in e.beside and LineString(e.coords).within(zone):
@@ -220,21 +265,26 @@ class CorridorGraph:
         p = Point(xy)
         return min(self.adj, key=lambda n: Point(n).distance(p)) if self.adj else None
 
-    def cost(self, edge: Edge, existing_only: bool = False) -> float:
+    def cost(self, edge: Edge, existing_only: bool = False, ignore_capacity: bool = False) -> float:
         if edge.kind == "existing":
-            return edge.length * EXISTING_COST_FACTOR if (edge.capacity or 0) > 0 else math.inf
+            free = ignore_capacity or (edge.capacity or 0) > 0
+            return edge.length * EXISTING_COST_FACTOR if free else math.inf
         if existing_only:
             return math.inf
         if edge.kind == "crossing" and edge.id not in self.used_crossings:
-            return edge.length + self.crossing_penalty_m
+            return edge.length + self.crossing_penalty_m * edge.factor
         if any((x.capacity or 0) > 0 for x in edge.beside):
             return edge.length * BESIDE_EXISTING_FACTOR      # while the surveyed duct beside it has room
         return edge.length
 
-    def route(self, a, b, consolidate: bool = True, existing_only: bool = False) -> Optional[Route]:
+    def route(self, a, b, consolidate: bool = True, existing_only: bool = False,
+              ignore_capacity: bool = False) -> Optional[Route]:
         """Cheapest route between two points on corridors; crossings it uses become shared for later routes,
         and each surveyed duct it uses gives up one free way. ``existing_only`` (existing mode, plan §3.1)
-        uses surveyed ducts and nothing else."""
+        uses surveyed ducts and nothing else. ``ignore_capacity`` treats full surveyed ducts as usable (to tell a
+        capacity shortfall from a missing path); such a route takes nothing."""
+        if ignore_capacity:
+            consolidate = False
         start, goal = self.node_for(a), self.node_for(b)
         if start is None or goal is None:
             return None
@@ -250,7 +300,7 @@ class CorridorGraph:
             if cost > best.get(node, math.inf):
                 continue
             for edge in self.adj.get(node, []):
-                step = self.cost(edge, existing_only)
+                step = self.cost(edge, existing_only, ignore_capacity)
                 if step == math.inf:
                     continue
                 nxt = edge.b if edge.a == node else edge.a

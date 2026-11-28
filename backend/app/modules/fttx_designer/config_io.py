@@ -108,6 +108,13 @@ def config_from_dict(data: Dict[str, Any] | None) -> FTTXConfig:
             low, high = _BOUNDED_INTEGERS[key]
             if isinstance(value, bool) or not isinstance(value, int) or not (low <= value <= high):
                 raise InvalidFttxConfigError(f"{key} must be a whole number from {low} to {high}")
+        if key == "ug_installation_method" and value not in ("duct", "blown", "direct_buried"):
+            # §12.3: direct burial is a choice, never a default or a cost optimisation
+            raise InvalidFttxConfigError("ug_installation_method must be one of duct, blown, direct_buried")
+        if key == "ug_crossing_method" and value not in ("hdd", "open_cut"):
+            raise InvalidFttxConfigError("ug_crossing_method must be one of hdd, open_cut")
+        if key == "ug_allow_motorway_crossing" and not isinstance(value, bool):
+            raise InvalidFttxConfigError("ug_allow_motorway_crossing must be a boolean")
         if key == "ug_design_mode" and value not in ("", None, "existing", "expansion", "greenfield"):
             raise InvalidFttxConfigError("ug_design_mode must be one of existing, expansion, greenfield")
         if key == "ug_design_mode" and value is None:

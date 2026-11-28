@@ -558,6 +558,10 @@ class FTTXConfig:
     # missing) or "greenfield" (new infrastructure, survey ignored). "" = from ug_routing_mode: strict with a
     # survey is existing, anything else expansion.
     ug_design_mode: str = ""
+    # Plan §11.3-11.4: a motorway is never crossed by a new duct unless this is set; new crossings are built by
+    # this method ("hdd" | "open_cut") and stay proposed until verified and approved
+    ug_allow_motorway_crossing: bool = False
+    ug_crossing_method: str = "hdd"
     ug_duct_type: str = "HDPE"  # "HDPE" | "uPVC" | "GI" | "Microduct"
     ug_duct_diameter_mm: int = 50
     ug_duct_ways: int = 4

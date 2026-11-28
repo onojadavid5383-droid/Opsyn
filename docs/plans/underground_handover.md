@@ -537,7 +537,7 @@ duct fill applied to real cables, drop ducts, and corridor-aware FDT partitionin
 
 ---
 
-## Phase 5 — Intelligent civil infrastructure expansion (IN PROGRESS: slices 1, 2a and 2b of 3, 2026-11-28, Claude)
+## Phase 5 — Intelligent civil infrastructure expansion (DONE: slices 1, 2a, 2b and 3, 2026-11-28, Claude)
 
 **State:** slice 1 (pulling limits, duct sizing, config bounds) is committed. Testing is with session
 `opsyn-v1-1-main-41`; the test request was sent with this commit. No migration.
@@ -748,3 +748,53 @@ duct fill applied to real cables, drop ducts, and corridor-aware FDT partitionin
   - UG DB journeys (all 7) + tenant sweep + aerial design import: **116 passed** (U52's test passes without its
     xfail)
   - `ruff` clean
+
+### Slice 3: crossings and installation; Phase 5 closed (2026-11-28, Claude)
+
+**State:** committed. **Phase 5 is done**, with the gaps below carried forward. Test request sent to
+`opsyn-v1-1-main-41`. No migration.
+
+| Piece | Where | Notes |
+|---|---|---|
+| Road class on crossings (§11.3) | `corridor_graph`: `REFUSED_CROSSING_CLASSES` = motorway (and `_link`), `CROSSING_CLASS_FACTOR` (trunk 3×, primary 2×, secondary 1.5×), `CorridorGraph(roads=, refused_classes=)`, `Edge.factor` / `.road_classes` | Each crossing knows the classes of the centrelines it crosses. A refused class is never crossed by a new duct. The others multiply the new-crossing penalty; once built, a crossing is shared at its plain length. `ug_allow_motorway_crossing` (bool, default False) clears the refusal. |
+| NO_CROSS (§11.2) | `_duct_network` passes a 10 m disc (`NO_CROSS_RADIUS_M`) round every surveyed chamber flagged `NO_CROSS` as `no_cross` | No crossing starts, ends or passes within 10 m of it. |
+| Crossing method (§11.4) | `ug_crossing_method` "hdd" (default) / "open_cut" | Crossing sections take it as their installation method. They stay `proposed`, never approved. |
+| Installation method (§12.3, P5-E09) | `config_io` now validates `ug_installation_method` ∈ duct / blown / direct_buried | The past defaults were `direct_buried` and `duct`, so stored configs keep working. The engine never picks a method itself: proposed non-crossing ducts take the configured one. |
+| CAPACITY_CONSTRAINT in existing mode (P5-E10) | `_duct_network`; `route(ignore_capacity=)` | If a cable has no existing-only path, the router retries with full surveyed ducts allowed. A path then means `CAPACITY_CONSTRAINT`, otherwise `NO_EXISTING_DUCT_PATH`. Either way the FATs downstream are unserved. |
+| Size cap (P5-S01) | `corridor_graph.MAX_GRAPH_NODES` = 250,000, checked before and after the crossing scan | Over the cap: `ValidationError [UG_NETWORK_TOO_LARGE]`, a clean run failure. |
+| Offset survey (testing session's note) | `add_existing` | The "beside a surveyed duct" zone now also covers the corridor stretch between the two chambers' projections. A survey a few metres off its corridor still prevents a parallel new duct. |
+
+**Decisions (revisit here):**
+- Only motorways are refused by default. Trunk and primary roads are crossed, at a higher cost. Plan §11.3 says
+  "configurable": a per-class refusal list could become a setting if engineers want one.
+- P5-S03 needed no code. Survey names must match `HH|MH-Rnn-L|R-nnn`, so a placemark named like a generated
+  chamber (`HH-0008 CONFIRMED`) is `INVALID_NAMING` and never becomes a chamber; the generated chamber stays
+  proposed.
+
+**Tests:**
+- New `tests/unit/test_ug_phase5_crossings.py` (20):
+  - P5-E08: motorway refused; allowed by config; class factors and penalty; NO_CROSS chambers keep crossings
+    ≥ 10 m away, with the south side still served
+  - P5-E09: default duct + hdd; direct_buried + open_cut only when configured
+  - P5-E10: a WAYS=1 survey in existing mode gives `CAPACITY_CONSTRAINT` + `NO_EXISTING_INFRASTRUCTURE`
+  - P5-S01: the cap fails cleanly
+  - P5-S03: a generated ID with CONFIRMED stays proposed; `INVALID_NAMING`
+  - an offset survey is reused, with no parallel new duct
+  - config refusals
+- `pytest tests/unit` → **1339 passed, 4 skipped, 1 xfailed, 0 failed**. Aerial golden unchanged. All 7 UG DB
+  journeys + catalogue + tenant sweep → **102 passed**. `ruff` clean.
+
+**Phase 5 gaps carried forward:**
+- **Corridor-aware wings / FDTs (shared code).** These cause the extra crossings, the Phase 4 hop exception and
+  most of the large-grid run time (U54). This needs an INT-07-style hook in `assign_wings_per_fdt` /
+  `_rebalance_fdts_for_capacity` / `_repair_wing_chain_continuity`. It is the next big item; Phase 6's cost
+  work benefits from it.
+- P5-E03 detail: no chamber at every significant bend in greenfield (only cumulative-bend pulling chambers).
+- P5-E11 was run for 3 modes on one profile, not 3 × 3 profiles.
+- The crossing penalty and road-class factors are constants, not settings.
+- The cable diameter catalogue (duct fill on real cables) is Phase 7.
+- BOQ display of underground items (Phase 8/9). No catalogue UI or pulling settings in the UI (Phase 9).
+
+### Next: plan Phase 6 (cost and material optimisation)
+Read §16 and Phase 6 of the implementation plan, and the P6 rows of the test plan. Start with the
+corridor-aware wing hook if Phase 6 needs crossings and hop lengths to be realistic; record that decision here.
