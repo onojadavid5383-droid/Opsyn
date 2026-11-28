@@ -394,6 +394,14 @@ def _build_underground_boq(
         ("Duct Couplers",           n_segments,                        "no."),
         ("End Caps",                n_structures * config.ug_duct_ways,"no."),
     ]
+    crossings = [r for r in duct_routes if r.crossing]
+    if crossings:
+        items.append(("Proposed Road Crossings", len(crossings), "no."))
+    by_ways: Dict[int, float] = {}
+    for r in duct_routes:
+        by_ways[r.duct_ways] = by_ways.get(r.duct_ways, 0.0) + r.length
+    if len(by_ways) > 1 or any(r.cables for r in duct_routes):
+        items += [(f"Duct {ways}-way", round(m, 2), "m") for ways, m in sorted(by_ways.items())]
     if reused_chambers or reused_routes:
         items += [
             ("Existing Chambers Reused", reused_chambers,                                "no."),
@@ -447,7 +455,8 @@ UG_MANHOLE_FIELDS = ["MH_ID", "Status", "Capacity", "Route_ID", "Host_Device", "
                      *_CHAMBER_CAPACITY_FIELDS]
 UG_DUCT_FIELDS = ["Route_ID", "Start_Node", "End_Node", "Length", "Duct_Type", "Duct_Size", "Number_of_Ways",
                   "Cable_Type", "Installation_Method", "Occupied", "Spare", "Status", "Blocked", "Available",
-                  "Connectivity", "Capacity_Status", "Geometry_Confidence", "Crossing", "Reserved", "Usable_New"]
+                  "Connectivity", "Capacity_Status", "Geometry_Confidence", "Crossing", "Reserved", "Usable_New",
+                  "Cables"]
 UG_SURVEY_ISSUE_FIELDS = ["Severity", "Code", "Message", "Placemark"]
 UG_ROAD_WIDTH_FIELDS = ["Road_ID", "Highway", "Width_m", "Width_Source", "Confidence", "Issues"]
 UG_CORRIDOR_FIELDS = ["Corridor_ID", "Kind", "Length_m", "Road_IDs"]
@@ -507,7 +516,8 @@ class UndergroundStrategy:
             self._corridors = self._build_corridors(config, logger)
         existing = self._load_survey(layers.get('survey'), config, logger)
         self._structures = list(existing)
-        if not (existing and config.ug_routing_mode == "strict"):
+        on_corridors = self._corridors is not None and bool(self._corridors.corridors)
+        if not (existing and config.ug_routing_mode == "strict") and not on_corridors:
             dedup = TOPOLOGY_SNAP_TOLERANCE * 3
             for p in place_ug_structures(roads, self._topo, [], [], config, dist_calc, logger):
                 if not any(dist_calc.distance_points(p.geometry, e.geometry) < dedup for e in existing):
@@ -693,7 +703,7 @@ class UndergroundStrategy:
         added = 0
         points = [s.geometry for s in self._structures]
         if self._corridors is not None and self._corridors.corridors:
-            fdts = []          # FDTs are hosted on their corridor after snapping (host_devices)
+            return             # FDTs, FATs and closures are hosted on their corridor (host_devices, record_cables)
         for device in list(fdts) + list(closures):
             pt = device.snapped_geometry if device.snapped_geometry else device.geometry
             if not pt or any(dist_calc.distance_points(pt, p) < dedup for p in points):
@@ -992,6 +1002,128 @@ class UndergroundStrategy:
         """Not called by the web pipeline (it populates the shared BOQ itself); see extend_boq."""
         return None
 
+    def record_cables(self, b2b_cables, closure_cables, closures) -> None:
+        """The network cables that need ducts. Closures are hosted on their nearest corridor first, like FDTs."""
+        self._network_cables = list(b2b_cables) + list(closure_cables)
+        network = self._corridors
+        if network is None or not network.corridors or self._dist_calc is None:
+            return
+        from shapely.geometry import Point
+        strict = self._config.ug_routing_mode == "strict" and getattr(self, "_survey", None) is not None
+        tally: Dict[str, int] = {}
+        for _device, _kind, code, _c, _r in self._hosting:
+            if code:
+                tally[code] = tally.get(code, 0) + 1
+        for closure in closures:
+            pt = closure.snapped_geometry or closure.geometry
+            corridor = network.nearest(Point(pt.x(), pt.y()))[0]
+            spot = corridor.geometry.interpolate(corridor.geometry.project(Point(pt.x(), pt.y())))
+            target = QgsPointXY(spot.x, spot.y)
+            chamber, reused = self._host_chamber(corridor.corridor_id, target, tally, self._dist_calc, strict)
+            if chamber is not None:
+                target = chamber.geometry
+                tally[_code(chamber)] = tally.get(_code(chamber), 0) + 1
+            else:
+                self._run_issues.append(("warning", "DEVICE_UNHOSTED",
+                                         f"{closure.name} has no chamber with room on corridor "
+                                         f"{corridor.corridor_id} and strict mode proposes none.", target))
+            closure.snapped_geometry = QgsPointXY(target.x(), target.y())
+            self._hosting.append((closure, "CLOSURE", _code(chamber) if chamber else None, corridor.corridor_id,
+                                  reused))
+
+    def _duct_network(self, config, logger) -> List[DuctRoute]:
+        """Plan §10-§11 (Phase 5 slice 2): proposed ducts are the corridor paths the network cables take.
+
+        Each FDT->FAT, FAT->FAT and closure->FDT cable is routed on the corridor graph between the chambers
+        hosting its two ends; crossings cost extra until one is built, then are shared. The corridor pieces
+        carrying the same set of cables become one duct section, between chambers: the hosting ones, plus a
+        proposed junction chamber where cables join or part. Each section is sized for its cables with the
+        reserve (size_duct); a crossing is its own section, marked crossing and proposed. Strict mode (the
+        survey only) builds none."""
+        if self._config.ug_routing_mode == "strict" and getattr(self, "_survey", None) is not None:
+            return []
+        from ..civil import size_duct
+        from ..roads.corridor_graph import CorridorGraph, crossing_reach
+        cables = list(getattr(self, "_network_cables", []))
+        ends: Dict[str, 'QgsPointXY'] = {}
+        chamber_at: Dict[tuple, SupportStructure] = {}
+        by_code = {_code(s): s for s in self._structures}
+        for device, _kind, code, _c, _r in self._hosting:
+            pt = device.snapped_geometry or device.geometry
+            ends[device.name] = pt
+            if code in by_code:
+                chamber_at[_key(pt)] = by_code[code]
+        anchors = [(p.x(), p.y()) for p in ends.values()]
+        widths = [w.width_m for _g, w in getattr(self, "_road_widths", {}).values()]
+        graph = CorridorGraph(self._corridors, anchors,
+                              reach_m=crossing_reach(widths, config.ug_road_edge_setback_m))
+        self._graph = graph
+        load: Dict[tuple, List[str]] = {}
+        edges: Dict[tuple, object] = {}
+        self._cable_ducts = []
+        for cable in cables:
+            a, b = ends.get(cable.start_device), ends.get(cable.end_device)
+            if a is None or b is None:
+                continue
+            route = graph.route((a.x(), a.y()), (b.x(), b.y()))
+            if route is None:
+                self._run_issues.append(("warning", "NO_DUCT_PATH",
+                                         f"{cable.name}: no corridor path between {cable.start_device} and "
+                                         f"{cable.end_device}; it needs a duct route before construction.", a))
+                continue
+            self._cable_ducts.append((cable.name, route.length, len(route.crossings)))
+            for edge in route.edges:
+                load.setdefault(edge.id, []).append(cable.name)
+                edges[edge.id] = edge
+        if not edges:
+            return []
+        # a surveyed chamber may sit a few metres off its corridor: its graph node is its projection
+        for device, _kind, code, _c, _r in self._hosting:
+            if code in by_code:
+                pt = device.snapped_geometry or device.geometry
+                chamber_at.setdefault(graph.node_for((pt.x(), pt.y())), by_code[code])
+        sections = _sections(edges, load, set(chamber_at) | graph.anchor_keys)
+        routes: List[DuctRoute] = []
+        reserve = config.ug_spare_capacity_pct
+        ducts = self._catalogue.ducts
+        biggest = max(ducts, key=lambda d: d.ways) if ducts else None
+        for n, (coords, names, crossing) in enumerate(sections, 1):
+            start = self._chamber_for(chamber_at, coords[0])
+            end = self._chamber_for(chamber_at, coords[-1])
+            chosen = size_duct(len(names), ducts, reserve) if ducts else None
+            if chosen is None:
+                self._run_issues.append(("warning", "CAPACITY_CONSTRAINT",
+                                         f"{len(names)} cable(s) share a duct section with no catalogue duct big "
+                                         f"enough after the {reserve} % reserve; the largest is used and the "
+                                         f"section needs a second duct.", QgsPointXY(*coords[0])))
+                chosen = biggest
+            geometry = QgsGeometry.fromPolylineXY([QgsPointXY(x, y) for x, y in coords])
+            routes.append(DuctRoute(
+                start_structure=start, end_structure=end, geometry=geometry,
+                length=sum(math.dist(p, q) for p, q in zip(coords, coords[1:])),
+                duct_type=chosen.material if chosen else config.ug_duct_type,
+                duct_diameter=int(round(chosen.external_diameter_mm)) if chosen else config.ug_duct_diameter_mm,
+                duct_ways=chosen.ways if chosen else config.ug_duct_ways,
+                installation_method=config.ug_installation_method, spare_pct=reserve, occupied=len(names),
+                status="proposed", route_id=f"UD-{n:04d}", connectivity="proposed", capacity_status="proposed",
+                geometry_confidence="corridor", crossing=crossing, cables=sorted(names)))
+        crossings = sum(1 for r in routes if r.crossing)
+        logger.log(f"UndergroundStrategy: duct network {len(routes)} section(s), "
+                   f"{sum(r.length for r in routes):.1f} m, {crossings} proposed road crossing(s), "
+                   f"{len(self._cable_ducts)} of {len(cables)} cable(s) in ducts")
+        return routes
+
+    def _chamber_for(self, chamber_at, xy) -> SupportStructure:
+        """The chamber at a duct section's end: the hosting one, else a proposed junction chamber there."""
+        k = _key(QgsPointXY(*xy))
+        found = chamber_at.get(k)
+        if found is None:
+            found = self._new_structure(len(self._structures), QgsPointXY(*xy))
+            found.remarks = "junction chamber"
+            self._structures.append(found)
+            chamber_at[k] = found
+        return found
+
     def _apply_pulling_limits(self, survey_routes, proposed_routes, config, logger) -> List[DuctRoute]:
         """Plan §12.1-12.2 (Phase 5): a proposed duct longer than the maximum section, or bending more than the
         cumulative limit between its chambers, gets intermediate proposed chambers and is split there. A
@@ -1045,7 +1177,9 @@ class UndergroundStrategy:
         survey_routes = list(getattr(self, "_survey_routes", []))
         proposed = [s for s in self._structures if s.status != "existing"]
         proposed_routes: List[DuctRoute] = []
-        if self._cable_router is not None and len(proposed) >= 2:
+        if self._corridors is not None and self._corridors.corridors:
+            proposed_routes = self._duct_network(config, logger)
+        elif self._cable_router is not None and len(proposed) >= 2:
             # Proposed ducts join proposed chambers only; linking them into the surveyed network is plan Phase 5.
             proposed_routes = route_duct_segments_with_ledger(
                 proposed, self._roads, self._cable_router, config, self._ledger, logger)
@@ -1071,7 +1205,7 @@ class UndergroundStrategy:
                   "Spare": r.spare_ways(), "Status": r.status, "Blocked": r.blocked, "Available": _available(r),
                   "Connectivity": r.connectivity, "Capacity_Status": r.capacity_status,
                   "Geometry_Confidence": r.geometry_confidence, "Crossing": r.crossing,
-                  **_ways(r, config.ug_spare_capacity_pct)} for r in self._duct_routes]
+                  "Cables": ",".join(r.cables), **_ways(r, config.ug_spare_capacity_pct)} for r in self._duct_routes]
         issues = [{"geometry": QgsGeometry.fromPointXY(pt) if pt is not None else None, "Severity": severity,
                    "Code": code, "Message": message, "Placemark": ""}
                   for severity, code, message, pt in self._run_issues]
@@ -1153,6 +1287,68 @@ def _route_coords(route: DuctRoute) -> List[tuple]:
         from shapely.ops import linemerge
         shape = linemerge(shape)
     return [tuple(c[:2]) for c in shape.coords] if shape.geom_type == "LineString" else []
+
+
+def _key(pt) -> tuple:
+    return (round(pt.x(), 3), round(pt.y(), 3))
+
+
+def _sections(edges, load, stops) -> List[tuple]:
+    """Join used corridor-graph edges into duct sections: (coords, cable names, is_crossing). A section ends at
+    a chamber (``stops``), where the cables carried change, at a junction of three or more used edges, and on
+    either side of a crossing (a crossing is a section of its own)."""
+    from collections import defaultdict
+    touching = defaultdict(list)
+    for eid, edge in edges.items():
+        touching[edge.a].append(eid)
+        touching[edge.b].append(eid)
+
+    def label(eid):
+        return (frozenset(load[eid]), edges[eid].kind == "crossing")
+
+    def through(node, eid) -> Optional[tuple]:
+        """The edge a section continues on past ``node``, or None when it ends there."""
+        if node in stops or len(touching[node]) != 2:
+            return None
+        other = touching[node][0] if touching[node][1] == eid else touching[node][1]
+        if edges[eid].kind == "crossing" or edges[other].kind == "crossing" or label(other) != label(eid):
+            return None
+        return other
+
+    done = set()
+    out = []
+    for eid in sorted(edges):
+        if eid in done:
+            continue
+        chain = [eid]
+        done.add(eid)
+        edge = edges[eid]
+        # walk both ways from this edge
+        left, right = edge.a, edge.b
+        nodes = [left, right]
+        for forward in (False, True):
+            node, cur = (right, eid) if forward else (left, eid)
+            while True:
+                nxt = through(node, cur)
+                if nxt is None or nxt in done:
+                    break
+                done.add(nxt)
+                e = edges[nxt]
+                node = e.b if e.a == node else e.a
+                if forward:
+                    chain.append(nxt)
+                    nodes.append(node)
+                else:
+                    chain.insert(0, nxt)
+                    nodes.insert(0, node)
+                cur = nxt
+        coords = []
+        for start, e_id in zip(nodes, chain):
+            e = edges[e_id]
+            piece = e.coords if e.coords and e.coords[0] == start else list(reversed(e.coords))
+            coords.extend(piece if not coords else piece[1:])
+        out.append((coords, set(load[eid]), edge.kind == "crossing"))
+    return out
 
 
 def _code(s: SupportStructure) -> str:

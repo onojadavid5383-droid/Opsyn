@@ -537,7 +537,7 @@ duct fill applied to real cables, drop ducts, and corridor-aware FDT partitionin
 
 ---
 
-## Phase 5 — Intelligent civil infrastructure expansion (IN PROGRESS: slice 1 of 3, 2026-11-28, Claude)
+## Phase 5 — Intelligent civil infrastructure expansion (IN PROGRESS: slices 1 and 2a of 3, 2026-11-28, Claude)
 
 **State:** slice 1 (pulling limits, duct sizing, config bounds) is committed. Testing is with session
 `opsyn-v1-1-main-41`; the test request was sent with this commit. No migration.
@@ -615,3 +615,57 @@ duct fill applied to real cables, drop ducts, and corridor-aware FDT partitionin
   - The wizard's number inputs have no min, max or step.
   - A cleared field sends 0, which the server refuses, instead of falling back to the default.
   - The pulling settings aren't in the UI yet.
+
+### Slice 2a: corridor duct network (2026-11-28, Claude)
+
+**State:** committed. Test request sent to `opsyn-v1-1-main-41`. No migration.
+
+| Piece | Where | Notes |
+|---|---|---|
+| Corridor graph | `engine/roads/corridor_graph.py`: `CorridorGraph`, `Route`, `crossing_reach` | Nodes are corridor vertices plus anchors (chamber points, projected onto their corridor). `corridor` edges follow a corridor between consecutive nodes. A `crossing` edge is a straight link from a node to the nearest point of another corridor within `reach`, when the link: is at least half over the road surface; doesn't touch a third corridor; and doesn't touch a NO_CROSS line. Reach = widest road + 2 × setback + 2 m. Dijkstra (`heapq`). A crossing costs +`CROSSING_PENALTY_M` = 60 m until a route uses it; after that it's free, so later cables share it (§11.2). |
+| Closures on corridors | `UndergroundStrategy.record_cables` (new pipeline hook, before `record_devices`) | Closures are hosted like FDTs: nearest corridor, then a chamber in §9.2 order. `closure.snapped_geometry` moves there, so the closure layer shows the chamber. `augment_structures` now adds nothing when corridors exist. |
+| No chambers in the road | `load_structures` | With corridors, `place_ug_structures` (centreline spacing and bend chambers) isn't used. Proposed chambers are now hosting, junction and pulling chambers only, all on corridors. |
+| Duct network | `UndergroundStrategy._duct_network`, `_sections`, `_chamber_for` | Each B2B and closure cable is routed on the graph between its two ends' chambers. Corridor pieces carrying the same cable set join into one duct section. A section ends: at a chamber; where the cable set changes; at a junction of 3+ used edges; and on both sides of a crossing (a crossing is its own section, `Crossing` = true). A section end that isn't a hosting chamber gets a proposed **junction chamber**. Sections are sized with `size_duct(cables, catalogue.ducts, reserve)`, so `Occupied` = cable count. With no duct big enough, the largest is used and `CAPACITY_CONSTRAINT` is reported. A cable with no path gives `NO_DUCT_PATH`. Strict mode with a survey builds none. Then the slice 1 pulling limits split long or bendy sections. Replaces `route_duct_segments` whenever corridors exist; it stays for runs without a road width layer. |
+| Duct layer and BOQ | `UG_DUCT_FIELDS` + `Cables`; `DuctRoute.cables`; `_build_underground_boq` | New BOQ rows: `Proposed Road Crossings: n no.` and `Duct {ways}-way: m`. |
+
+**Dense grid:**
+- **Ducts:** 49 sections, 1,629 m in all, with 18 proposed crossings.
+- **Sizing:** 2-way where a section carries 1 cable, 4-way where it carries 2–3.
+- **Chambers:** 49 proposed: 22 hosting (18 FAT + 3 FDT + 1 closure, the closure sharing FDT-02's chamber), 27 junction, 1 pulling.
+- **Cables:** every routed cable is in ducts. The closure → FDT-02 cable shares one chamber and so needs no duct.
+
+**Decisions (revisit here):**
+- **Cable geometry isn't redrawn yet.** B2B and closure cables keep their road-centreline geometry and lengths, so the
+  hop-limit gates are unchanged. The duct network is derived from them. Redrawing cables along their duct route
+  (shorter here: e.g. 445.8 m becomes 421.9 m) would change B2B validation, and is for slice 2b, together with
+  corridor-aware FDT partitioning.
+- 18 crossings for 21 cables is high. Wing chains alternate street sides, because the shared wing assignment
+  doesn't know corridors. That's the same root cause as the Phase 4 hop gap.
+- Each crossing has a chamber on both sides (junction chambers). That is normal practice for a crossing duct.
+- `crossing_penalty_m` = 60 m is a planning constant, not a setting yet; it goes to config in slice 3, with road
+  classes.
+
+**Tests:**
+- New `tests/unit/test_ug_phase5_network.py` (14):
+  - graph: a route on one side stays off the road; across, it uses one perpendicular crossing; crossings are
+    shared; NO_CROSS is honoured; the reach rule
+  - run: every network cable is in ducts; non-crossing ducts are never over the road; crossings carry B2B and
+    closure cables only and are proposed (P5-E07); each section has the smallest duct that fits (P5-E06)
+  - run: ducts end at chambers; BOQ crossings and per-way metres; no chamber in the road; strict mode adds
+    nothing; no duct cuts through a block
+- Updated on purpose:
+  - `test_ug_phase05_switch.py` and `test_ug_phase1_run.py`: proposed chambers are hosting, junction or
+    pulling only; Phase 1 also checks that none sits on a surveyed chamber.
+  - `test_ug_phase4_allocation.py`: the hosting types include CLOSURE.
+  - `tests/integration/test_ug_phase4_journey_db.py` (the testing session's): closures are checked like FDTs
+    and FATs.
+- `pytest tests/unit` → **1298 passed, 4 skipped, 1 xfailed, 0 failed**. Aerial golden unchanged. UG DB suites +
+  tenant sweep → **83 passed**. `ruff` clean.
+
+**Next (slice 2b):**
+- Reuse surveyed ducts in expansion mode: map the graph's edges onto surveyed links; prefer them at zero
+  build cost, within their usable ways.
+- Modes: existing / expansion / greenfield, with `NO_EXISTING_INFRASTRUCTURE` and `CAPACITY_CONSTRAINT`
+  reporting (P5-E01/E02/E10/E11).
+- Redraw cables along their ducts.
+- Corridor-aware wings and FDTs, to cut crossings and the hop gap.

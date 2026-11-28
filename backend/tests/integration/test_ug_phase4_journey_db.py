@@ -59,7 +59,8 @@ async def test_allocation_layers_come_back_over_http_and_agree(client, a, underg
         assert layers[key]["features"], key
         assert all(set(fields) <= set(f["properties"]) for f in layers[key]["features"]), key
 
-    # §9.2: every FDT and FAT hosted exactly once, at a chamber ug_handholes returns at that very point
+    # §9.2: every FDT, FAT and (Phase 5 slice 2) closure hosted exactly once, at a chamber ug_handholes returns at
+    # that very point
     hosting = layers["ug_device_hosting"]["features"]
     devices = [f["properties"]["Device"] for f in hosting]
     assert len(devices) == len(set(devices))
@@ -67,12 +68,15 @@ async def test_allocation_layers_come_back_over_http_and_agree(client, a, underg
     fdts = {_name(f["properties"]): f for f in layers["fdt"]["features"]}
     assert {d for d, f in zip(devices, hosting) if f["properties"]["Device_Type"] == "FAT"} == set(fats)
     assert {d for d, f in zip(devices, hosting) if f["properties"]["Device_Type"] == "FDT"} == set(fdts)
+    closures = {_name(f["properties"]): f for f in layers.get("closure", {}).get("features", [])}
+    assert {d for d, f in zip(devices, hosting) if f["properties"]["Device_Type"] == "CLOSURE"} == set(closures)
+    placed_by_type = {"FAT": fats, "FDT": fdts, "CLOSURE": closures}
     chambers = {f["properties"]["HH_ID"]: _point(f) for f in layers["ug_handholes"]["features"]}
     for f in hosting:
         p = f["properties"]
         assert p["Chamber"], f"{p['Device']} is unhosted"
         assert chambers.get(p["Chamber"]) == _point(f), p
-        placed = (fats if p["Device_Type"] == "FAT" else fdts)[p["Device"]]
+        placed = placed_by_type[p["Device_Type"]][p["Device"]]
         assert _point(placed) == _point(f), f"{p['Device']}: device layer and hosting layer disagree"
 
     # P4-E01/E02: one check per drop, no crossing, same corridor both ends, within the limit

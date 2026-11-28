@@ -136,7 +136,7 @@ def test_p4_e08_every_customer_served_or_listed(grid):
 
 def test_every_device_is_hosted_on_a_corridor_chamber(grid):
     hosting = rows(grid, "ug_device_hosting")
-    assert {r["Device_Type"] for r in hosting} == {"FDT", "FAT"}
+    assert {r["Device_Type"] for r in hosting} == {"FDT", "FAT", "CLOSURE"}
     assert all(r["Chamber"] for r in hosting)
     hosted = {}
     for r in hosting:

@@ -72,16 +72,17 @@ def test_underground_designs_the_grid_without_any_pole_layer(underground_grid):
     # On this grid that takes 18 FATs (aerial 16) and so 3 single-PON FDTs (aerial 2).
     assert counts["fat"] == 18 and counts["fdt"] == 3 and counts["b2c"] == 120
     assert counts["pole_output"] == 0
-    # 32 spacing + 4 corner bends (test_ug_phase0_baseline.py), plus one per closure site, plus the chambers
-    # proposed on corridors to host FDTs and FATs (Phase 4)
+    # With corridors no chamber is placed in the road (Phase 5 slice 2): every proposed chamber hosts a device
+    # (FDT, FAT, closure), joins duct sections (junction) or splits a long or bendy one (pulling)
     hosting = {r["Chamber"] for r in layer_to_rows(result.output_layers["ug_device_hosting"])
                if r["Chamber_Status"] == "proposed"}
-    # (a closure within 4.5 m of a hosting chamber shares it), plus Phase 5 pulling chambers on long or bendy ducts
-    pulling = sum(1 for r in layer_to_rows(result.output_layers["ug_handholes"]) if r["Remarks"] == "pulling chamber")
-    base = 36 + len(hosting) + pulling
-    assert base <= counts["ug_handholes"] <= base + counts["closure"]
+    chambers = layer_to_rows(result.output_layers["ug_handholes"])
+    assert {r["Remarks"] for r in chambers if r["HH_ID"] not in hosting} <= {"junction chamber", "pulling chamber"}
+    assert hosting <= {r["HH_ID"] for r in chambers}
     assert counts["ug_manholes"] == 0
-    assert counts["ug_duct_routes"] == counts["ug_handholes"] - 1                  # consecutive pairs, all routable
+    # every duct section runs between two of those chambers
+    ends = {d["Start_Node"] for d in layer_to_rows(result.output_layers["ug_duct_routes"])} |            {d["End_Node"] for d in layer_to_rows(result.output_layers["ug_duct_routes"])}
+    assert ends <= {r["HH_ID"] for r in chambers}
     assert {s.structure_type for s in result.structures} == {"handhole"}
 
 

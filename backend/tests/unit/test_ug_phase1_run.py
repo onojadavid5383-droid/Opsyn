@@ -84,14 +84,16 @@ def test_survey_links_are_existing_ducts_with_their_connectivity(assisted):
 def test_proposed_chambers_skip_surveyed_positions(assisted):
     rows = _rows(assisted, "ug_handholes")
     proposed = [r for r in rows if r["Status"] == "proposed"]
-    # 36 grid chambers (32 spacing + 4 corners), plus closure sites, minus any within 4.5 m of a surveyed one, plus
-    # the chambers Phase 4 proposes on corridors to host FDTs and FATs. The nearest proposed point is street 1's
-    # 80 m spacing point: 5 m along and 4 m across from the 75 m chamber (6.4 m), so none are dropped.
+    # Phase 5 slice 2: proposed chambers host a device, join duct sections or split long ones; never one on a
+    # surveyed chamber's position (a surveyed chamber with room hosts instead, plan §9.2)
     hosting = {r["Chamber"] for r in _rows(assisted, "ug_device_hosting") if r["Chamber_Status"] == "proposed"}
-    # (a closure within 4.5 m of a hosting chamber shares it), plus Phase 5 pulling chambers on long or bendy ducts
-    base = 36 + len(hosting) + sum(1 for r in proposed if r["Remarks"] == "pulling chamber")
-    assert base <= len(proposed) <= base + assisted.output_layers["closure"].featureCount()
     assert hosting <= {r["HH_ID"] for r in proposed}
+    assert {r["Remarks"] for r in proposed if r["HH_ID"] not in hosting} <= {"junction chamber", "pulling chamber"}
+    surveyed = [f.geometry()._geom for f in assisted.output_layers["ug_handholes"].getFeatures()
+                if f.attribute("Status") == "existing"]
+    for f in assisted.output_layers["ug_handholes"].getFeatures():
+        if f.attribute("Status") == "proposed":
+            assert all(f.geometry()._geom.distance(s) > 0.5 for s in surveyed), f.attribute("HH_ID")
 
 
 def test_boq_buys_only_proposed_and_counts_reuse_apart(assisted):

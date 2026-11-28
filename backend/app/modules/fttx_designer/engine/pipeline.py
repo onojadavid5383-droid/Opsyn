@@ -1132,6 +1132,9 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
             output_layers['noding_defects'] = _noding_repair_layer
             logger.log("Added noding_defects layer to outputs for QGIS inspection")
 
+        if hasattr(strategy, 'record_cables'):
+            # Underground: the network cables that need ducts (plan §10, §11)
+            strategy.record_cables(b2b_cables, closure_cables, closures)
         if hasattr(strategy, 'record_devices'):
             # Underground: which chamber hosts which FDT/FAT/closure, for capacity validation (plan §9.4)
             strategy.record_devices(fdts, fats, closures)
