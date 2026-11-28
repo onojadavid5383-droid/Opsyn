@@ -96,12 +96,15 @@ class CorridorGraph:
     def __init__(self, network: CorridorNetwork, anchors: Iterable[Tuple[float, float]] = (),
                  reach_m: float = 30.0, crossing_penalty_m: float = CROSSING_PENALTY_M,
                  no_cross: Optional[Sequence] = None, roads: Sequence[Tuple[LineString, str]] = (),
-                 refused_classes: Iterable[str] = REFUSED_CROSSING_CLASSES):
+                 refused_classes: Iterable[str] = REFUSED_CROSSING_CLASSES,
+                 existing_factor: float = EXISTING_COST_FACTOR, beside_factor: float = BESIDE_EXISTING_FACTOR):
         """``no_cross``: geometries no crossing may touch (NO_CROSS places). ``roads``: (centreline, highway class)
         pairs, so a crossing knows what it crosses; a class in ``refused_classes`` is never crossed."""
         self.network = network
         self.reach_m = reach_m
         self.crossing_penalty_m = crossing_penalty_m
+        self.existing_factor = existing_factor      # Phase 6 alternatives vary these three
+        self.beside_factor = beside_factor
         self._roads = [(line, str(cls or "")) for line, cls in roads]
         self._road_tree = STRtree([line for line, _c in self._roads]) if self._roads else None
         self._refused = frozenset(refused_classes)
@@ -268,13 +271,13 @@ class CorridorGraph:
     def cost(self, edge: Edge, existing_only: bool = False, ignore_capacity: bool = False) -> float:
         if edge.kind == "existing":
             free = ignore_capacity or (edge.capacity or 0) > 0
-            return edge.length * EXISTING_COST_FACTOR if free else math.inf
+            return edge.length * self.existing_factor if free else math.inf
         if existing_only:
             return math.inf
         if edge.kind == "crossing" and edge.id not in self.used_crossings:
             return edge.length + self.crossing_penalty_m * edge.factor
         if any((x.capacity or 0) > 0 for x in edge.beside):
-            return edge.length * BESIDE_EXISTING_FACTOR      # while the surveyed duct beside it has room
+            return edge.length * self.beside_factor          # while the surveyed duct beside it has room
         return edge.length
 
     def route(self, a, b, consolidate: bool = True, existing_only: bool = False,

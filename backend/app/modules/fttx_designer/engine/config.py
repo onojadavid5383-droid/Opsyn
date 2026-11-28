@@ -565,6 +565,9 @@ class FTTXConfig:
     # Phase 6: flag a design whose cost per served homepass is above this (0 = no flag), in the rate card's
     # currency
     ug_cost_alert_per_homepass: float = 0.0
+    # Phase 6 (§16.2): which of the evaluated duct-network alternatives is built:
+    # "minimum_cost" | "maximum_reuse" | "balanced"
+    ug_optimisation_profile: str = "balanced"
     ug_duct_type: str = "HDPE"  # "HDPE" | "uPVC" | "GI" | "Microduct"
     ug_duct_diameter_mm: int = 50
     ug_duct_ways: int = 4

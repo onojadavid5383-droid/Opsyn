@@ -812,7 +812,7 @@ corridor-aware wing hook if Phase 6 needs crossings and hop lengths to be realis
 
 ---
 
-## Phase 6 — Cost and material optimisation (IN PROGRESS, 2026-11-28, Claude)
+## Phase 6 — Cost and material optimisation (slices 1a, 1b, 2 done, 2026-11-28, Claude)
 
 ### Slice 1a: costing in the engine
 **State:** committed. The test request goes with slice 1b (the catalogue that supplies the rates).
@@ -867,3 +867,46 @@ corridor-aware wing hook if Phase 6 needs crossings and hop lengths to be realis
   weighted mix.
 - Mandatory constraints first (§16.1): an alternative with a critical finding is never selected (P6-E04).
 - Store them in the run's outputs; never say "globally optimal".
+
+### Slice 2: duct-network alternatives and profiles (2026-11-28, Claude)
+
+**State:** committed. Test request sent to `opsyn-v1-1-main-41`. No migration.
+
+| Piece | Where | Notes |
+|---|---|---|
+| Alternatives | `strategies/underground.py` `NETWORK_ALTERNATIVES` (fixed order) | `shared_crossings` (penalty 60 m, surveyed duct ×0.2, beside ×3; the Phase 5 behaviour), `fewer_crossings` (200 m), `maximum_reuse` (×0.02, beside ×6), `shortest_new` (20 m, ×1, ×1). `CorridorGraph` takes `crossing_penalty_m`, `existing_factor` and `beside_factor` per instance. |
+| Evaluation | `_choose_network` → `_duct_network` + `_apply_pulling_limits` per alternative → `_measure`, then `_restore(_snapshot())` | Each alternative is planned in full (routes, sections, junction and pulling chambers, redraws), measured and costed, then everything is put back. That covers issues, chambers, chamber info, cable geometry and length, survey duct cable lists, existing-mode accounting and routes. The selected one is then built for real; the build is deterministic, so it equals its trial. A test checks that building with all four alternatives gives the same layers as building the selected one alone. |
+| Figures | `_measure` | Total (`priced` from the rate card, else a `length proxy`: new trench m + 5 × crossing m + 10 m per new chamber), new duct m, crossings, crossing m, reused surveyed duct m, new chambers, violations. |
+| Mandatory first (§16.1, P6-E04) | `_rank_alternatives` | A violation is `NO_DUCT_PATH`, `DUCT_ROUTE_OVER_LIMIT`, or a section `CAPACITY_CONSTRAINT`. A feasible alternative always ranks before any infeasible one, however cheap the infeasible one is. On the dense grid `fewer_crossings` pushes a B2B cable over 250 m along its ducts, so it ranks last and is never selected. |
+| Profiles | `ug_optimisation_profile`: `minimum_cost` / `maximum_reuse` / `balanced` (default) | minimum_cost: total, then reuse. maximum_reuse: reuse, then total. balanced: smallest sum of how far an alternative is from the best total and from the most reuse, each scaled 0–1 over the alternatives evaluated. Ties go by total, then the fixed order. |
+| Output | Layer `ug_alternatives` (Rank, Alternative, Selected, Profile, Feasible, Violations, Total, Currency, Cost_Basis, New_Duct_m, Crossings, Crossing_m, Reused_Duct_m, New_Chambers, Description) | Never says "optimal". The log says "the best of those evaluated, not a proven optimum" (§16.2). |
+| Fix found on the way | `_duct_network` | Every surveyed chamber now maps to its graph node, so a new section meeting the survey at a non-hosting surveyed chamber ends in it. Before, it got a new junction chamber beside it; this surfaced when the default profile picked a different alternative. |
+
+**Decisions (revisit here):**
+- Alternatives vary the duct network only. Re-running the whole engine per alternative (single vs dual PON,
+  splitter positions) would multiply run time. Choosing single vs dual PON stays the user's choice, and a later
+  phase can add whole-run alternatives behind a budget.
+- **Run time:** each underground run evaluates 4 networks, so the duct-network share is ×5 (4 trials plus the
+  build). Grid: about 0.4 s → 2 s. 10 × 10: about 2.4 s → 12 s, still small beside the shared wing repair (U54).
+  The full unit suite now takes about 5 min (was 2).
+- The unpriced proxy weights are planning constants.
+
+**Tests:**
+- New `tests/unit/test_ug_phase6_alternatives.py` (22):
+  - P6-E03: all alternatives stored with their figures, one selected and ranked first, no "optimal"
+  - the built network equals the selected figures
+  - P6-E04: synthetic (cheapest infeasible never first, in every profile), and on the grid
+  - profiles order by their own measure
+  - P6-E02 on F13: min-cost total ≤ max-reuse total; max-reuse reuse ≥ min-cost reuse; balanced between
+    on both; every profile feasible with no drop crossings; every profile sees the same alternatives
+  - P6-E07: determinism
+  - 7 layers identical with all four alternatives vs only the selected one
+  - profile refusals
+- `pytest tests/unit` → **1381 passed, 4 skipped, 1 xfailed, 0 failed**. Aerial golden unchanged. All 8 UG
+  journeys + rates + catalogue + tenant sweep → **136 passed**. `ruff` clean.
+
+**Phase 6 remaining:**
+- the cost in `result_summary` and in the BOQ / outputs (Phase 8)
+- whole-run alternatives (PON choice) behind a budget
+- cost per homepass flag test on an F14-like sparse fixture over HTTP (testing session)
+- the corridor-aware wing/FDT hook (Phase 5 carry-over), which would change every alternative's figures

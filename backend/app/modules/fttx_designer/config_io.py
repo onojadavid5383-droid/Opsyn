@@ -112,6 +112,8 @@ def config_from_dict(data: Dict[str, Any] | None) -> FTTXConfig:
         if key == "ug_installation_method" and value not in ("duct", "blown", "direct_buried"):
             # §12.3: direct burial is a choice, never a default or a cost optimisation
             raise InvalidFttxConfigError("ug_installation_method must be one of duct, blown, direct_buried")
+        if key == "ug_optimisation_profile" and value not in ("minimum_cost", "maximum_reuse", "balanced"):
+            raise InvalidFttxConfigError("ug_optimisation_profile must be one of minimum_cost, maximum_reuse, balanced")
         if key == "ug_crossing_method" and value not in ("hdd", "open_cut"):
             raise InvalidFttxConfigError("ug_crossing_method must be one of hdd, open_cut")
         if key == "ug_allow_motorway_crossing" and not isinstance(value, bool):

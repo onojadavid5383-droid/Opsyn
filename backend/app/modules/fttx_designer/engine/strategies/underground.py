@@ -464,6 +464,23 @@ UG_ROAD_WIDTH_FIELDS = ["Road_ID", "Highway", "Width_m", "Width_Source", "Confid
 UG_CORRIDOR_FIELDS = ["Corridor_ID", "Kind", "Length_m", "Road_IDs"]
 UG_DEVICE_HOSTING_FIELDS = ["Device", "Device_Type", "Chamber", "Chamber_Status", "Reused", "Corridor_ID",
                             "Customers", "Spare_Ports", "Underutilised_Reason"]
+UG_ALTERNATIVE_FIELDS = ["Rank", "Alternative", "Selected", "Profile", "Feasible", "Violations", "Total", "Currency",
+                         "Cost_Basis", "New_Duct_m", "Crossings", "Crossing_m", "Reused_Duct_m", "New_Chambers",
+                         "Description"]
+
+# Plan §16.2: the duct-network alternatives every expansion/greenfield run evaluates, in this fixed order
+# (P6-E07). Each varies how the corridor graph weighs a new crossing against a detour beside the road, and
+# reuse of a surveyed duct against a new one. (name, crossing penalty m, existing-duct factor, beside factor, text)
+NETWORK_ALTERNATIVES = (
+    ("shared_crossings", 60.0, 0.2, 3.0, "Crossings cost 60 m extra until built, then are shared; surveyed ducts "
+                                         "cost a fifth of new ones"),
+    ("fewer_crossings", 200.0, 0.2, 3.0, "Crossings cost 200 m extra: longer detours beside the road instead"),
+    ("maximum_reuse", 60.0, 0.02, 6.0, "Surveyed ducts are nearly free, and new duct beside them twice as costly"),
+    ("shortest_new", 20.0, 1.0, 1.0, "Plain lengths: reuse only where it is also the shorter way, cheap crossings"),
+)
+UNPRICED_CROSSING_WEIGHT = 5     # without rates the cost basis is a length proxy: a crossing metre counts this much
+UNPRICED_CHAMBER_M = 10          # ... and a new chamber this many metres of trench
+
 UG_COST_FIELDS = ["Item", "Description", "Quantity", "Unit", "Rate", "Total", "Currency", "Source"]
 UG_DROP_CHECK_FIELDS = ["FAT", "Customer", "Length", "FAT_Corridor", "Customer_Corridor", "Crosses_Road",
                         "Crossed_m"]
@@ -513,6 +530,8 @@ class UndergroundStrategy:
         self._rates = RateCard()                            # replaced by the tenant's (run_fttx_design)
         self._served_fids: set = set()
         self._cost = None
+        self._network_params = NETWORK_ALTERNATIVES[0]
+        self._alternatives: List[dict] = []
 
     def load_structures(self, layers, roads, dist_calc, config, logger) -> List[SupportStructure]:
         """Surveyed chambers (existing, at their surveyed positions) plus proposed ones.
@@ -1095,9 +1114,11 @@ class UndergroundStrategy:
                 roads += [(part, measured.highway) for part in parts if part.geom_type == "LineString"]
         no_cross = [Point(by_code[c].geometry.x(), by_code[c].geometry.y()).buffer(NO_CROSS_RADIUS_M)
                     for c, info in self._chamber_info.items() if "NO_CROSS" in info.get("flags", ()) and c in by_code]
+        _name, penalty, existing_factor, beside_factor, _text = self._network_params
         graph = CorridorGraph(self._corridors, anchors,
                               reach_m=crossing_reach(widths, config.ug_road_edge_setback_m),
-                              no_cross=no_cross, roads=roads,
+                              crossing_penalty_m=penalty, existing_factor=existing_factor,
+                              beside_factor=beside_factor, no_cross=no_cross, roads=roads,
                               refused_classes=() if config.ug_allow_motorway_crossing else REFUSED_CROSSING_CLASSES)
         self._graph = graph
         for survey in getattr(self, "_survey_routes", []):
@@ -1149,11 +1170,17 @@ class UndergroundStrategy:
             logger.log(f"UndergroundStrategy: {reused} surveyed duct(s) reused by this design's cables")
         if not edges:
             return []
-        # a surveyed chamber may sit a few metres off its corridor: its graph node is its projection
+        # a surveyed chamber may sit a few metres off its corridor: its graph node is its projection. Every
+        # surveyed chamber is mapped, hosting or not, so a new section that meets the survey there ends in it
+        # rather than in a new junction chamber beside it
         for device, _kind, code, _c, _r in self._hosting:
             if code in by_code:
                 pt = device.snapped_geometry or device.geometry
                 chamber_at.setdefault(graph.node_for((pt.x(), pt.y())), by_code[code])
+        for s in self._structures:
+            if s.status == "existing":
+                chamber_at.setdefault(_key(s.geometry), s)
+                chamber_at.setdefault(graph.node_for((s.geometry.x(), s.geometry.y())), s)
         sections = _sections(edges, load, set(chamber_at) | graph.anchor_keys)
         routes: List[DuctRoute] = []
         reserve = config.ug_spare_capacity_pct
@@ -1235,6 +1262,87 @@ class UndergroundStrategy:
             self._allocation["unserved"] += lost
             self._allocation["no_existing_infrastructure"] = lost
         logger.log(f"[UG-ALLOCATION] existing mode: {lost} customer(s) unserved, NO_EXISTING_INFRASTRUCTURE")
+
+    # -- Phase 6: alternatives and profiles (plan §16.1-16.2) -------------------------------------------
+
+    def _choose_network(self, config, survey_routes, logger) -> List[DuctRoute]:
+        """Evaluate every NETWORK_ALTERNATIVES duct network, keep the best under the run's profile, and build it.
+
+        Each alternative is planned in full (routes, sections, chambers, pulling limits) and costed, then
+        everything it changed is put back. The mandatory constraints come first (§16.1): an alternative with a
+        violation (a cable without a duct path, a cable over its limit along its ducts, a section no catalogue
+        duct can hold) is never selected while one without exists, however cheap it is (P6-E04). The result is
+        the best of the alternatives evaluated, never claimed to be globally optimal (§16.2)."""
+        snapshot = self._snapshot()
+        trials = []
+        quiet = _QuietLogger()
+        for params in NETWORK_ALTERNATIVES:
+            self._network_params = params
+            first_issue = len(self._run_issues)
+            routes = self._duct_network(config, quiet)
+            self._duct_routes = self._apply_pulling_limits(survey_routes, routes, config, quiet)
+            trials.append(self._measure(config, params, self._run_issues[first_issue:]))
+            self._restore(snapshot)
+        profile = getattr(config, "ug_optimisation_profile", "balanced") or "balanced"
+        order = _rank_alternatives(trials, profile)
+        best = order[0]
+        for rank, index in enumerate(order, 1):
+            trials[index]["Rank"] = rank
+            trials[index]["Selected"] = index == best
+            trials[index]["Profile"] = profile
+        self._alternatives = [trials[i] for i in order]
+        self._network_params = NETWORK_ALTERNATIVES[best]
+        routes = self._duct_network(config, logger)
+        built = self._apply_pulling_limits(survey_routes, routes, config, logger)
+        logger.log(f"UndergroundStrategy: {len(trials)} duct-network alternative(s) evaluated, profile {profile}: "
+                   f"selected {trials[best]['Alternative']} (the best of those evaluated, not a proven optimum)")
+        return built
+
+    def _measure(self, config, params, new_issues) -> dict:
+        """One alternative's figures, from the state it left (its routes and chambers are still in place)."""
+        from ..civil.costing import cost_design
+        result = cost_design(self.cost_quantities(config), self._rates, len(self._served_fids))
+        proposed = [r for r in self._duct_routes if r.status != "existing"]
+        crossing_m = sum(r.length for r in proposed if r.crossing)
+        new_m = sum(r.length for r in proposed if not r.crossing)
+        chambers = sum(1 for s in self._structures if s.status != "existing")
+        violations = sorted({code for _sev, code, _msg, _pt in new_issues
+                             if code in ("NO_DUCT_PATH", "DUCT_ROUTE_OVER_LIMIT", "CAPACITY_CONSTRAINT")})
+        priced = bool(self._rates.rates)
+        if priced:
+            total = result.total
+        else:
+            total = (Decimal(str(round(new_m, 3))) + UNPRICED_CROSSING_WEIGHT * Decimal(str(round(crossing_m, 3)))
+                     + UNPRICED_CHAMBER_M * chambers).quantize(Decimal("0.01"))
+        return {"Alternative": params[0], "Description": params[4], "Feasible": not violations,
+                "Violations": ",".join(violations), "Total": str(total), "_total": total,
+                "Currency": result.currency if priced else "", "Cost_Basis": "priced" if priced else "length proxy",
+                "New_Duct_m": round(new_m, 3), "Crossings": sum(1 for r in proposed if r.crossing),
+                "Crossing_m": round(crossing_m, 3),
+                "Reused_Duct_m": round(sum(r.length for r in self._duct_routes if r.status == "existing" and r.cables), 3),
+                "New_Chambers": chambers}
+
+    def _snapshot(self) -> dict:
+        return {"issues": len(self._run_issues), "structures": len(self._structures),
+                "info": set(self._chamber_info),
+                "cables": [(c, c.geometry, c.length) for c in getattr(self, "_network_cables", [])],
+                "survey": [(r, list(r.cables)) for r in getattr(self, "_survey_routes", [])],
+                "allocation": dict(self._allocation) if self._allocation is not None else None,
+                "served": set(self._served_fids), "routes": list(self._duct_routes)}
+
+    def _restore(self, snap: dict) -> None:
+        del self._run_issues[snap["issues"]:]
+        del self._structures[snap["structures"]:]
+        for code in set(self._chamber_info) - snap["info"]:
+            del self._chamber_info[code]
+            self._chamber_corridor.pop(code, None)
+        for cable, geometry, length in snap["cables"]:
+            cable.geometry, cable.length = geometry, length
+        for route, cables in snap["survey"]:
+            route.cables = list(cables)
+        self._allocation = dict(snap["allocation"]) if snap["allocation"] is not None else None
+        self._served_fids = set(snap["served"])
+        self._duct_routes = list(snap["routes"])
 
     def cost_quantities(self, config) -> List[tuple]:
         """What this design builds and reuses, as (item code, Decimal quantity) for costing (plan §16.3).
@@ -1362,13 +1470,15 @@ class UndergroundStrategy:
         survey_routes = list(getattr(self, "_survey_routes", []))
         proposed = [s for s in self._structures if s.status != "existing"]
         proposed_routes: List[DuctRoute] = []
+        chosen = None
         if self._corridors is not None and self._corridors.corridors:
-            proposed_routes = self._duct_network(config, logger)
+            chosen = self._choose_network(config, survey_routes, logger)
         elif self._cable_router is not None and len(proposed) >= 2:
             # Proposed ducts join proposed chambers only; linking them into the surveyed network is plan Phase 5.
             proposed_routes = route_duct_segments_with_ledger(
                 proposed, self._roads, self._cable_router, config, self._ledger, logger)
-        self._duct_routes = self._apply_pulling_limits(survey_routes, proposed_routes, config, logger)
+        self._duct_routes = chosen if chosen is not None else \
+            self._apply_pulling_limits(survey_routes, proposed_routes, config, logger)
         handholes, manholes = [], []
         for s in self._structures:
             geom = QgsGeometry.fromPointXY(s.geometry)
@@ -1429,6 +1539,9 @@ class UndergroundStrategy:
         return {
             "ug_costs": QgsVectorLayer.from_records(costs, field_names=UG_COST_FIELDS, crs=crs,
                                                     layer_id="Underground_Costs"),
+            "ug_alternatives": QgsVectorLayer.from_records(
+                [{"geometry": None, **row} for row in self._alternatives], field_names=UG_ALTERNATIVE_FIELDS,
+                crs=crs, layer_id="Underground_Alternatives"),
             "ug_handholes": QgsVectorLayer.from_records(handholes, field_names=UG_HANDHOLE_FIELDS, crs=crs,
                                                         layer_id="Underground_Handholes"),
             "ug_manholes": QgsVectorLayer.from_records(manholes, field_names=UG_MANHOLE_FIELDS, crs=crs,
@@ -1476,6 +1589,39 @@ def _route_coords(route: DuctRoute) -> List[tuple]:
         from shapely.ops import linemerge
         shape = linemerge(shape)
     return [tuple(c[:2]) for c in shape.coords] if shape.geom_type == "LineString" else []
+
+
+class _QuietLogger:
+    """Swallows the log lines of alternatives that are evaluated and then put back."""
+
+    def log(self, *_a, **_k):
+        return None
+
+    error = start_module = end_module = log
+
+
+def _rank_alternatives(trials: List[dict], profile: str) -> List[int]:
+    """Alternative indexes, best first, under a profile (§16.1-16.2). Feasible ones always come before the
+    others. minimum_cost: total, then more reuse. maximum_reuse: more reused duct, then total. balanced: the
+    smallest sum of how far an alternative is from the best total and from the most reuse, each scaled 0-1 over
+    the alternatives evaluated (ties by total). The fixed alternative order breaks any remaining tie."""
+    totals = [float(t["_total"]) for t in trials]
+    reuse = [float(t["Reused_Duct_m"]) for t in trials]
+
+    def spread(values, i, best_low):
+        lo, hi = min(values), max(values)
+        if hi - lo <= 1e-9:
+            return 0.0
+        return (values[i] - lo) / (hi - lo) if best_low else (hi - values[i]) / (hi - lo)
+
+    if profile == "minimum_cost":
+        key = lambda i: (not trials[i]["Feasible"], totals[i], -reuse[i], i)                # noqa: E731
+    elif profile == "maximum_reuse":
+        key = lambda i: (not trials[i]["Feasible"], -reuse[i], totals[i], i)                # noqa: E731
+    else:
+        key = lambda i: (not trials[i]["Feasible"],                                         # noqa: E731
+                         round(spread(totals, i, True) + spread(reuse, i, False), 9), totals[i], i)
+    return sorted(range(len(trials)), key=key)
 
 
 def to_threshold(value: float) -> Decimal:
