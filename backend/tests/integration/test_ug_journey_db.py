@@ -380,16 +380,25 @@ def _run_routes():
                 yield method, route.path
 
 
-async def test_other_tenant_gets_404_on_every_run_route(client, a, db_session, underground_on, queued):
+async def test_other_tenant_gets_404_on_every_run_route(client, a, db_session, underground_on, queued, monkeypatch):
+    # The export quota is per user and per IP, and every test client shares one IP: earlier export tests in a full
+    # run would answer the report route 429 before its tenant check. A missing run gets the same 429, so it
+    # leaks nothing, but this probe is about the lookup.
+    monkeypatch.setattr(settings, "EXPORT_RATE_LIMIT", 1000)
     tag = uuid.uuid4().hex[:6]
     b = await _login(client, await _user(db_session, await _tenant_b(db_session, tag), 5, f"b-{tag}"))
     rid = await _ready_ug_run(client, a)
     assert (await _survey(client, a, rid, kml(SURVEY))).status_code == 201
     probed, leaks = [], []
     for method, path in _run_routes():
-        url = path.replace("{run_id}", rid).replace("{layer_key}", "survey" if method == "GET" else "road")
-        kwargs = {"files": {"file": ("s.kml", kml(SURVEY), "application/octet-stream")}} if path.endswith("/survey") \
-            else {"json": {"layer_key": "road", "geojson": ROADS, "config": UG}}
+        url = (path.replace("{run_id}", rid).replace("{layer_key}", "survey" if method == "GET" else "road")
+               .replace("{kind}", "validation"))
+        if path.endswith("/survey"):
+            kwargs = {"files": {"file": ("s.kml", kml(SURVEY), "application/octet-stream")}}
+        elif path.endswith(("/approve", "/reject")):
+            kwargs = {"json": {"approval_version": 1, "note": "tenant B"}}       # a valid decision body
+        else:
+            kwargs = {"json": {"layer_key": "road", "geojson": ROADS, "config": UG}}
         if method == "GET":
             kwargs = {}
         r = await client.request(method, url, headers=b, **kwargs)
