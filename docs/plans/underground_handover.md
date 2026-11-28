@@ -589,3 +589,29 @@ duct fill applied to real cables, drop ducts, and corridor-aware FDT partitionin
   - New crossings always proposed.
   - Direct burial only when configured.
   - Expansion candidate pruning with a cap, and the CONFIRMED-on-proposed check.
+
+### After slice 1 (2026-11-28): testing verdicts, cherry-picks, U50
+- Testing session verdicts: **Phase 4 (`bb41b9c`) PASS** and **Phase 5 slice 1 (`8b3f8a8`) PASS**. Its counts
+  matched mine (1251 and 1284 unit tests).
+- Cherry-picked from `test/underground`:
+  - `59db398` (U51, not underground): 0087 freezes its 7 port types. It had imported the live list, so 0136's
+    downgrade on a fresh DB no longer restored the 0109 schema. **This also needs to reach main.**
+  - `4646af6`: new `tests/integration/test_ug_phase4_journey_db.py`, the Phase 4 layers, hosting and drops
+    over HTTP.
+  - `3427fbf`: config bounds compare the raw value. `float()` of a huge JSON integer raised `OverflowError`,
+    which gave a 500. Adds `tests/integration/test_ug_phase5_config_journey_db.py` (43 cases).
+- **U50 fixed here.** `design/auto_design.importable_runs` offers aerial runs only, and `import_run` refuses
+  any other deployment with 409. Designs are aerial-only: `apply_output` knows no chambers or ducts, and
+  findings come from `validation_results` only. Underground import into designs is INT-06 / future work.
+  The U50 test no longer has its xfail mark; `unfixed-issues.md` is updated.
+- Tests on `opsyn-ug-ci`:
+  - unit: 1284 passed
+  - UG DB suites + tenant sweep + migration rehearsal: **91 passed**
+  - aerial design import (`test_auto_design_db.py`, `test_design_methods_runs_db.py`,
+    `test_validation_paths_db.py`): **21 passed**
+- Accepted risk: a run stored before the bounds with an out-of-range value (e.g. `ug_spacing_m` < 10) now
+  gets a 400 at execute or rerun. The UI default is 80, so this is unlikely.
+- UX gaps for Phase 9:
+  - The wizard's number inputs have no min, max or step.
+  - A cleared field sends 0, which the server refuses, instead of falling back to the default.
+  - The pulling settings aren't in the UI yet.

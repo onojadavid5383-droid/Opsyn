@@ -10,7 +10,7 @@
 #   §9.2          every FDT and FAT has exactly one hosting row, in a chamber that ug_handholes returns at the
 #                 device's own position
 #   P4-E03        a FAT below the minimum carries its reason, and the issue layer reports it
-#   U50           an underground run imported into a design keeps its findings (or is refused)
+#   U50           an underground run is neither offered nor imported into an (aerial-only) design
 # ============================================================
 import uuid
 
@@ -95,7 +95,6 @@ async def test_allocation_layers_come_back_over_http_and_agree(client, a, underg
     assert len(low) <= 1, low                                 # at most the single global final-FAT exception
 
 
-@pytest.mark.xfail(strict=True, reason="U50: import_run accepts an underground run into an aerial-only design")
 async def test_an_underground_run_cant_be_imported_into_a_design(client, a, db_session, underground_on, queued):
     """Design auto-design is aerial-only (handover, Phase 0.5: its apply_output knows no chambers or ducts), so
     a completed underground run must be refused by import-run, not land as a design that has lost its chambers,
