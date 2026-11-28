@@ -444,3 +444,63 @@ section. The "Next concrete steps" list in between is kept as the plan that was 
 4. Single/dual PON, cascading and wings preserved.
 5. The aerial references must stay identical. This phase touches shared `homepass_assignment.py` and
    `fat_generation.py`, the highest regression risk.
+
+### Between phases (2026-11-28)
+- `5056514`: the testing session's L2 journey and security suite (`tests/integration/test_ug_journey_db.py`), 16
+  tests over HTTP on PostGIS. Cherry-picked; 16/16 pass on top of Phase 3.
+- `be9cb52`: **U48 fixed.** `upload_layer` checks run ownership and status before reprojecting the body.
+- Testing session verdicts: Phase 2 (`219ac55`) **PASS** (1250 passed, 0 failed on its stack). Phase 3
+  (`eef1e8b`) is being tested.
+
+---
+
+## Phase 4 — Customer allocation and splitter integration (STARTED, design notes only, 2026-11-28, Claude)
+
+**State: no code committed.** An exploratory drop check was written, measured, and **reverted** because its metric
+turned out unreliable (see "Finding 2"). Pick up here.
+
+### Measured on the dense grid (underground run, today's aerial allocation)
+- Finding 1: **14 of 16 FATs serve customers on both sides of their street**, because FATs are generated per road
+  centreline. Drops cross roads in about **70 of 120** cases (by a centreline test).
+- Finding 2: **FATs are placed 0–1 m from the road centreline, i.e. inside the carriageway** (the aerial
+  convention: a box on a pole at the kerb). For a FAT in the road, "which corridor is it on" is undefined, so:
+  - classifying drops by the nearest corridor of each end gave 73 crossings
+  - the centreline test gave 70
+  - they disagreed in **both directions** on about 35 drops each
+
+  **A crossing metric is only meaningful once underground FATs sit in chambers on a corridor.**
+
+### Design for Phase 4 (do in this order)
+1. **Underground FAT/FDT placement on corridors.** After FAT generation (still per road), move each underground FAT
+   to a hosting point on the corridor of the side its customers are on. Prefer an existing surveyed chamber with
+   capacity on that corridor (plan §9.2 order: reuse → adjust → share → new HH → new MH), else a proposed chamber
+   on that corridor. Record hosting explicitly (FAT → chamber code) and replace the ≤0.5 m position match in
+   `record_devices`. The hook point is after `snap_to_structures` and before routing. Aerial must not see it.
+2. **Corridor-based clustering (§8.2).** Recommended low-risk route: for underground only, split each road's
+   homepasses by side **before** `generate_fats`. Give the core two virtual service units per road that keep the
+   real `road_id` and geometry, so routing and anchors are unchanged, while FAT grouping keys on
+   `(road_id, side)`.
+   - The side is `fat_generation._road_side(point, road_geom)` (+1 left, −1 right).
+   - Corner buildings use the frontage with the shorter feasible drop (P4-E05).
+   - Expect touch points in `homepass_assignment.assign_homepasses_to_roads`, `fat_generation.generate_fats` and
+     `_rebalance_fats_for_capacity`. Each needs an optional `side_of`/`unit_key` callable that defaults to today's
+     behaviour, so the aerial references stay byte-identical. Write characterisation tests for each function
+     first (INT-07).
+3. **Drop check (`validate_drops` hook after `route_fat_to_homepasses`)**, once FATs sit on corridors:
+   - crossing ⇔ FAT corridor ≠ customer corridor, with both corridors determined from points on corridors
+   - critical `DROP_ROAD_CROSSING`; acceptance needs 0
+   - output layer `ug_drop_checks`
+   - P4-E08 accounting: served + unserved = total, with unserved reported
+4. **Controlled under-utilisation (§8.3)** per isolated corridor: a FAT below 7 customers is allowed with a recorded
+   reason when the corridor can't reach 7 without a crossing (P4-E03/E04). This needs a hook in the FAT capacity
+   rule (`MIN 7`), which currently raises `FAT-MIN-CAPACITY`.
+5. Single and dual PON, cascading and wings (P4-E06/E07): unchanged algorithms. Verify with the 64/128-customer
+   fixtures.
+6. Tests: P4-E01…E09, plus the aerial references every step.
+
+### Risks
+- `fat_generation.py` (1374 lines), `wing_assignment.py`, `repair/*` and `final_settle.py` assume one FAT chain
+  per road. Side-splitting doubles the units per road. Wing, chain and repair logic may refuse shapes it never saw,
+  and the dense grid raised `FAT-MIN-CAPACITY` before chunk 0.7.
+- Moving FATs onto corridors changes B2B distances (FDT→FAT ≤ 250 m and FAT→FAT ≤ 150 m are measured on the
+  road graph). Re-run the hop-limit validations after the move.
