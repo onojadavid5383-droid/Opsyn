@@ -297,9 +297,12 @@ async def _run(task, run_id: str) -> None:
         run.progress_message = "Completed"
         run.error_message = None
         run.result_summary = json_safe(_build_result_summary(result))
-        # Phase 7: final only when traced with the tenant's confirmed specs (decided here, server-side: P7-S02)
+        # Phase 7: final only when traced with the tenant's confirmed specs (decided here, server-side: P7-S02).
+        # The trace must also have run: a run config with optical_enabled false has no optical result, so with a
+        # spec loaded it would have been "final" with nothing checked, and approvable.
+        traced_final = optical_specs is not None and getattr(result, "optical_result", None) is not None
         run.result_summary = {**run.result_summary,
-                              "optical_mode": "final" if optical_specs is not None else "preliminary",
+                              "optical_mode": "final" if traced_final else "preliminary",
                               "optical_specs": optical_specs.source if optical_specs is not None else None}
         if run.design_id is not None:
             run.result_summary = {**run.result_summary, "design": applied}

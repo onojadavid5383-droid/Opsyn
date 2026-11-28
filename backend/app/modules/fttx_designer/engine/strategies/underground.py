@@ -1408,7 +1408,7 @@ class UndergroundStrategy:
         self._issue_rows = list(self._issue_rows) + rows
         ready = (bool(overview) and confirmed and not overview["failed_customers"] and not overview["invalid_customers"]
                  and not any(sev == "critical" for sev, _c, _m in structure))
-        summary = [{"geometry": None, "Mode": "final" if confirmed else "preliminary",
+        summary = [{"geometry": None, "Mode": "final" if confirmed and overview else "preliminary",
                     "Specs_Source": "tenant" if confirmed else "planning defaults",
                     "Customers": overview["total_customers"] if overview else None,
                     "Passed": overview["passed_customers"] if overview else None,
