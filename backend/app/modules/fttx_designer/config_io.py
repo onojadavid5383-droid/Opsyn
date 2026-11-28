@@ -99,7 +99,9 @@ def config_from_dict(data: Dict[str, Any] | None) -> FTTXConfig:
             value = [item.strip() for item in value]
         if key in _BOUNDED_NUMBERS:
             low, high = _BOUNDED_NUMBERS[key]
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not (low <= float(value) <= high):
+            # compared as given (int and float compare exactly): float() of a huge JSON integer raises
+            # OverflowError, a 500, before the range check could refuse it
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not (low <= value <= high):
                 raise InvalidFttxConfigError(f"{key} must be a number from {low:g} to {high:g}")
             value = float(value)
         if key in _BOUNDED_INTEGERS:
