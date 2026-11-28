@@ -1035,3 +1035,49 @@ verdict for aerial, with a deliberate golden update justified here).
 - Targeted: Phase 7 structure + optical + aerial golden 24 passed; approval DB 23 passed. `ruff` clean.
 
 ### Next: plan Phase 8 (BOQ and reporting)
+
+---
+
+## Phase 8 — BOQ and reporting (IN PROGRESS, 2026-11-29, Claude)
+
+### Slice 1: the structured underground BOQ (`ug_boq`)
+**State:** committed. Test request sent; targeted tests only, per the protocol.
+
+`UndergroundStrategy._boq_lines` produces layer `ug_boq` (Line_Key, Section, Item, Status, Quantity, Unit, Basis,
+Note), deterministic and sorted civil → optical, proposed → reused:
+
+- **Civil, proposed:**
+  - new chambers by kind and type, plus "of which" pulling and junction chambers
+  - excavation (trench) = proposed non-crossing sections, each once
+  - surface reinstatement = trench, **estimated** (surfaces not surveyed)
+  - new duct by type (m) and **duct-way length** (m × ways)
+  - road crossings by method (count and m), proposed until approved
+- **Civil, reused:**
+  - existing chambers hosting devices: estimated when a size is unverified
+  - existing duct carrying design cables: estimated when a link's capacity is assumed or its connectivity
+    inferred (only CONFIRMED placemarks confirm)
+  - reused lines are never bought; `ug_costs` prices proposed items only
+- **Optical:**
+  - level-1 1x2 splitters = FDTs × PONs; level-2 splitters by FAT ratio; closures
+  - fibre cable total length by kind (B2B cable type, or "N-core feed" for closure cables) with a
+    `SLACK_ALLOWANCE` = 5 % line (estimated)
+  - **cable route length** (each duct carrying network cables, once) shown apart from total cable length
+  - drop cable length and terminations
+- The old street_name-style rows in the shared `boq` layer are unchanged (the testing session's Phase 3 note).
+  `ug_boq` is the structured one for the reports and the Phase 9 UI.
+
+**Not covered:** splices and connectors as BOQ items (the optical trace counts losses per path, not physical
+joints; a physical splice plan is future work). Installation materials beyond the existing aerial accessories.
+
+**Tests:** new `tests/unit/test_ug_phase8_boq.py` (9):
+- P8-E01: trench, duct ways, chambers once, route vs cable length
+- P8-E02: reused apart from proposed
+- P8-E03: estimated vs verified, including unsized chambers
+- P8-E04: deterministic lines
+- optical lines; dual PON doubles L1
+
+Targeted with Phase 0.5 and Phase 4: passed. `ruff` clean.
+
+**Next, slice 2:** reports (validation, coverage, survey verification, cost, alternatives: P8-E05/E07), the
+extended DED .docx (P8-E06), and export security (P8-S01..S05: sanitised names, tenant- and permission-gated,
+capped, audited).

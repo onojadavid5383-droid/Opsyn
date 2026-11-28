@@ -483,6 +483,9 @@ NETWORK_ALTERNATIVES = (
 UNPRICED_CROSSING_WEIGHT = 5     # without rates the cost basis is a length proxy: a crossing metre counts this much
 UNPRICED_CHAMBER_M = 10          # ... and a new chamber this many metres of trench
 
+UG_BOQ_FIELDS = ["Line_Key", "Section", "Item", "Status", "Quantity", "Unit", "Basis", "Note"]
+SLACK_ALLOWANCE = 0.05          # cable slack allowance on fibre lengths (coils at chambers and devices): an estimate
+
 UG_COST_FIELDS = ["Item", "Description", "Quantity", "Unit", "Rate", "Total", "Currency", "Source"]
 UG_DROP_CHECK_FIELDS = ["FAT", "Customer", "Length", "FAT_Corridor", "Customer_Corridor", "Crosses_Road",
                         "Crossed_m"]
@@ -921,6 +924,7 @@ class UndergroundStrategy:
         fat_unit = {h[0].name: h[3] for h in self._hosting if h[1] == "FAT"}
         limit = rc.MAX_BOX_TO_CUSTOMER_DISTANCE + rc.DROP_LENGTH_TOLERANCE
         self._drop_checks = []
+        self._b2c_cables = list(b2c_cables)                  # Phase 8 BOQ: drop cable quantities
         crossings = too_long = 0
         on_surface: set = set()
         for cable in b2c_cables:
@@ -1416,6 +1420,109 @@ class UndergroundStrategy:
                 "ug_optical_validation": QgsVectorLayer.from_records(summary, field_names=UG_OPTICAL_FIELDS, crs=crs,
                                                                      layer_id="Underground_Optical_Validation")}
 
+    # -- Phase 8: the underground BOQ (plan §18) ---------------------------------------------------------
+
+    def _boq_lines(self, config) -> List[dict]:
+        """The BOQ of the built design, one row per line (plan §18.1-18.3, test plan P8-E01..E04).
+
+        Integrity: each chamber and each duct section is counted once (a section is one trench carrying one duct
+        whatever its cables); reused (existing) infrastructure is listed apart from proposed, never in both;
+        route length (the ducts the cables run in) is listed apart from total cable length, and trench length
+        apart from duct-way length (length x ways). Basis: "verified" when the quantity rests on the design and
+        confirmed survey data, "estimated" when it rests on assumed or inferred data (an unverified chamber size,
+        a link of assumed capacity or inferred connectivity) or on an allowance. Line keys are deterministic, so
+        the same run gives the same lines (P8-E04)."""
+        rows: List[dict] = []
+
+        def add(section, key, item, status, quantity, unit, basis="verified", note=""):
+            rows.append({"geometry": None, "Line_Key": f"{section}:{status}:{key}", "Section": section, "Item": item,
+                         "Status": status, "Quantity": round(quantity, 3) if isinstance(quantity, float) else quantity,
+                         "Unit": unit, "Basis": basis, "Note": note})
+
+        # -- civil, proposed
+        proposed = [s for s in self._structures if s.status != "existing"]
+        by_type: Dict[tuple, int] = {}
+        for s in proposed:
+            chamber_type = self._chamber_info.get(_code(s), {}).get("type")
+            k = (s.structure_type, chamber_type.code if chamber_type else "UNTYPED")
+            by_type[k] = by_type.get(k, 0) + 1
+        for (kind, code), n in sorted(by_type.items()):
+            add("civil", f"chamber:{code}", f"New {kind} {code}", "proposed", n, "ea")
+        for remark, label in (("pulling chamber", "of which intermediate pulling chambers"),
+                              ("junction chamber", "of which junction chambers")):
+            n = sum(1 for s in proposed if s.remarks == remark)
+            if n:
+                add("civil", f"chamber-role:{remark.split()[0]}", label, "proposed", n, "ea")
+        new_ducts = [r for r in self._duct_routes if r.status != "existing"]
+        trench = [r for r in new_ducts if not r.crossing]
+        if trench:
+            metres = sum(r.length for r in trench)
+            add("civil", "trench", "Excavation (trench) length", "proposed", metres, "m")
+            add("civil", "reinstatement", "Surface reinstatement", "proposed", metres, "m", "estimated",
+                "trench length; surface types not surveyed")
+        by_duct: Dict[tuple, List[float]] = {}
+        for r in new_ducts:
+            by_duct.setdefault((r.type_code or f"{r.duct_type}-{r.duct_ways}W", r.duct_ways), []).append(r.length)
+        for (code, ways), lengths in sorted(by_duct.items()):
+            add("civil", f"duct:{code}", f"New duct {code} ({ways}-way)", "proposed", sum(lengths), "m")
+            add("civil", f"duct-ways:{code}", f"Duct-way length {code} (length x {ways} ways)", "proposed",
+                sum(lengths) * ways, "m")
+        by_method: Dict[str, List[float]] = {}
+        for r in new_ducts:
+            if r.crossing:
+                by_method.setdefault(r.installation_method or "hdd", []).append(r.length)
+        for method, lengths in sorted(by_method.items()):
+            add("civil", f"crossing:{method}", f"Road crossings by {method}", "proposed", len(lengths), "ea",
+                note="proposed until technically verified and approved (§11.4)")
+            add("civil", f"crossing-length:{method}", f"Road-crossing length by {method}", "proposed", sum(lengths), "m")
+        # -- civil, reused (zero purchase: listed, never bought)
+        hosting = [s for s in self._structures if s.status == "existing" and self._chamber_info.get(_code(s), {}).get("hosted")]
+        if hosting:
+            unverified = [s for s in hosting if self._chamber_info.get(_code(s), {}).get("type") is None]
+            add("civil", "reuse-chamber", "Existing chambers reused", "reused", len(hosting), "ea",
+                "estimated" if unverified else "verified",
+                f"{len(unverified)} with an unverified size" if unverified else "")
+        reused = [r for r in self._duct_routes if r.status == "existing" and r.cables]
+        if reused:
+            uncertain = [r for r in reused if r.capacity_status != "surveyed" or r.connectivity != "confirmed"]
+            add("civil", "reuse-duct", "Existing duct reused", "reused", sum(r.length for r in reused), "m",
+                "estimated" if uncertain else "verified",
+                f"{len(uncertain)} link(s) of assumed capacity or inferred connectivity" if uncertain else "")
+        # -- optical
+        fats = [d for d, kind, _c, _x, _r in self._hosting if kind == "FAT" and not getattr(d, "is_relay", False)]
+        fdts = [d for d, kind, _c, _x, _r in self._hosting if kind == "FDT"]
+        closures = [d for d, kind, _c, _x, _r in self._hosting if kind == "CLOSURE"]
+        pons = 2 if str(getattr(config.pon_architecture, "value", config.pon_architecture)) == "dual_pon" else 1
+        if fdts:
+            add("optical", "splitter:1x2:L1", "Splitter 1x2 (level 1, at the FDT)", "proposed", len(fdts) * pons, "ea")
+        by_ratio: Dict[str, int] = {}
+        for fat in fats:
+            by_ratio[fat.splitter_type or "unknown"] = by_ratio.get(fat.splitter_type or "unknown", 0) + 1
+        for ratio, n in sorted(by_ratio.items()):
+            add("optical", f"splitter:{ratio}:L2", f"Splitter {ratio} (level 2, at the FAT)", "proposed", n, "ea")
+        if closures:
+            add("optical", "closure", "Dome closures", "proposed", len(closures), "ea")
+        cables = list(getattr(self, "_network_cables", []))
+        by_cable: Dict[str, List[float]] = {}
+        for c in cables:
+            ci = c.core_info or {}
+            kind = (f"{ci['cable_capacity']}-core feed" if ci.get("cable_capacity") else
+                    str(ci.get("cable_type") or "network"))
+            by_cable.setdefault(kind, []).append(c.length)
+        for kind, lengths in sorted(by_cable.items()):
+            add("optical", f"cable:{kind}", f"Fibre cable, {kind}: total cable length", "proposed", sum(lengths), "m")
+            add("optical", f"slack:{kind}", f"Slack allowance, {kind} ({int(SLACK_ALLOWANCE * 100)} %)", "proposed",
+                sum(lengths) * SLACK_ALLOWANCE, "m", "estimated", "planning allowance for coils")
+        route = sum(r.length for r in self._duct_routes if r.cables)
+        if route:
+            add("optical", "route", "Cable route length (ducts carrying network cables, each once)", "proposed",
+                route, "m", note="route length, not cable length: several cables share a route")
+        drops = list(getattr(self, "_b2c_cables", []))
+        if drops:
+            add("optical", "drop", "Customer drop cable length", "proposed", sum(c.length for c in drops), "m")
+            add("optical", "termination", "Customer terminations (drops)", "proposed", len(drops), "ea")
+        return sorted(rows, key=lambda r: (r["Section"] != "civil", r["Status"] != "proposed", r["Line_Key"]))
+
     def cost_quantities(self, config) -> List[tuple]:
         """What this design builds and reuses, as (item code, Decimal quantity) for costing (plan §16.3).
         Each new chamber and duct section is counted once; a crossing is priced as a crossing, not trench."""
@@ -1575,6 +1682,7 @@ class UndergroundStrategy:
                   "Cables": ",".join(r.cables), "Design_Cables": len(r.cables),
                   **_ways(r, config.ug_spare_capacity_pct)} for r in self._duct_routes]
         costs = self._cost_lines(config, logger)            # before the issues layer: it adds cost findings
+        boq = self._boq_lines(config)
         issues = [{"geometry": QgsGeometry.fromPointXY(pt) if pt is not None else None, "Severity": severity,
                    "Code": code, "Message": message, "Placemark": ""}
                   for severity, code, message, pt in self._run_issues]
@@ -1612,6 +1720,8 @@ class UndergroundStrategy:
         return {
             "ug_costs": QgsVectorLayer.from_records(costs, field_names=UG_COST_FIELDS, crs=crs,
                                                     layer_id="Underground_Costs"),
+            "ug_boq": QgsVectorLayer.from_records(boq, field_names=UG_BOQ_FIELDS, crs=crs,
+                                                  layer_id="Underground_BOQ"),
             "ug_alternatives": QgsVectorLayer.from_records(
                 [{"geometry": None, **row} for row in self._alternatives], field_names=UG_ALTERNATIVE_FIELDS,
                 crs=crs, layer_id="Underground_Alternatives"),
