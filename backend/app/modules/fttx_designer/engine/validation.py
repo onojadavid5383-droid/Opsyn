@@ -796,7 +796,8 @@ def validate_capacity_and_absorption_model(
         )
     fat_below_min = [f for f in capacity_checked_fats if f.total_customers < MIN_FAT_CAPACITY]
     flagged_fat_exceptions = [f for f in fat_below_min if f.is_global_final_fat_exception]
-    unflagged_fat_below_min = [f for f in fat_below_min if not f.is_global_final_fat_exception]
+    unflagged_fat_below_min = [f for f in fat_below_min
+                               if not f.is_global_final_fat_exception and not f.underutilised_reason]
     if len(flagged_fat_exceptions) > 1:
         raise ValidationError(
             "[FAT-MIN-CAPACITY] More than one FAT is flagged as the global "
@@ -859,7 +860,7 @@ def log_final_capacity_audit(
         and not fats_above_max
         and len(final_fat_exceptions) <= 1
         and len([f for f in capacity_checked_fats if f.total_customers < MIN_FAT_CAPACITY
-                  and not f.is_global_final_fat_exception]) == 0
+                  and not f.is_global_final_fat_exception and not f.underutilised_reason]) == 0
         and len(final_fdt_exceptions) <= 1
     )
 

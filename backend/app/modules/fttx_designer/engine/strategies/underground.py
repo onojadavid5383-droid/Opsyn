@@ -450,6 +450,16 @@ UG_DUCT_FIELDS = ["Route_ID", "Start_Node", "End_Node", "Length", "Duct_Type", "
 UG_SURVEY_ISSUE_FIELDS = ["Severity", "Code", "Message", "Placemark"]
 UG_ROAD_WIDTH_FIELDS = ["Road_ID", "Highway", "Width_m", "Width_Source", "Confidence", "Issues"]
 UG_CORRIDOR_FIELDS = ["Corridor_ID", "Kind", "Length_m", "Road_IDs"]
+UG_DEVICE_HOSTING_FIELDS = ["Device", "Device_Type", "Chamber", "Chamber_Status", "Reused", "Corridor_ID",
+                            "Customers", "Spare_Ports", "Underutilised_Reason"]
+UG_DROP_CHECK_FIELDS = ["FAT", "Customer", "Length", "FAT_Corridor", "Customer_Corridor", "Crosses_Road",
+                        "Crossed_m"]
+
+# Findings of customer allocation itself (Phase 4), as opposed to the survey or civil checks
+ALLOCATION_ISSUE_CODES = frozenset({"CONTROLLED_UNDERUTILIZATION", "HOMEPASS_ON_ROAD_SURFACE", "DEVICE_UNHOSTED",
+                                    "DROP_ROAD_CROSSING", "DROP_TOO_LONG", "CUSTOMERS_UNSERVED"})
+HOST_REUSE_M = 15.0              # a chamber this close to a device's corridor point can host it (plan §9.2)
+DROP_CROSSING_TOLERANCE_M = 0.5  # a drop over a road surface for this long or less doesn't cross it
 AMBIGUOUS_ASSOCIATION_M = 10.0      # a surveyed chamber further than this from every corridor needs verification
 
 
@@ -470,6 +480,15 @@ class UndergroundStrategy:
         from ..civil import CivilCatalogue
         self._catalogue = CivilCatalogue.defaults()      # replaced by the tenant's (run_fttx_design)
         self._chamber_info: Dict[str, dict] = {}           # code -> {"type", "flags", "size", "hosted"}
+        # Phase 4 (customer allocation): corridors are built once, before FAT generation (service_unit_for)
+        self._road_widths: Dict[int, tuple] = {}
+        self._corridors = None
+        self._unit_of = None
+        self._chamber_corridor: Dict[str, int] = {}        # chamber code -> corridor id it sits on
+        self._hosting: List[tuple] = []                    # (device, type, chamber code or None, corridor id, reused)
+        self._run_issues: List[tuple] = []                 # (severity, code, message, QgsPointXY or None)
+        self._drop_checks: List[dict] = []
+        self._allocation: Optional[dict] = None
 
     def load_structures(self, layers, roads, dist_calc, config, logger) -> List[SupportStructure]:
         """Surveyed chambers (existing, at their surveyed positions) plus proposed ones.
@@ -479,8 +498,9 @@ class UndergroundStrategy:
         duplicated (plan §17.2).
         """
         self._roads, self._dist_calc, self._logger = roads, dist_calc, logger
-        self._road_widths = self._measure_roads(layers.get('road'), config, logger)
-        self._corridors = self._build_corridors(config, logger)
+        if self._corridors is None:                    # service_unit_for normally built them already
+            self._road_widths = self._measure_roads(layers.get('road'), config, logger)
+            self._corridors = self._build_corridors(config, logger)
         existing = self._load_survey(layers.get('survey'), config, logger)
         self._structures = list(existing)
         if not (existing and config.ug_routing_mode == "strict"):
@@ -615,6 +635,9 @@ class UndergroundStrategy:
             by_code[code] = s
         self._survey_verification(model)
         placed = self._associate(model, by_code, logger)
+        for code, (corridor, distance) in placed.items():
+            if distance <= AMBIGUOUS_ASSOCIATION_M:
+                self._chamber_corridor[code] = corridor.corridor_id
         for seg in model.segments:
             a, b = by_code[seg.start], by_code[seg.end]
             geometry, length, confidence = QgsGeometry.fromPolylineXY([a.geometry, b.geometry]), seg.length_m, seg.geometry_confidence
@@ -665,6 +688,8 @@ class UndergroundStrategy:
         dedup = TOPOLOGY_SNAP_TOLERANCE * 3
         added = 0
         points = [s.geometry for s in self._structures]
+        if self._corridors is not None and self._corridors.corridors:
+            fdts = []          # FDTs are hosted on their corridor after snapping (host_devices)
         for device in list(fdts) + list(closures):
             pt = device.snapped_geometry if device.snapped_geometry else device.geometry
             if not pt or any(dist_calc.distance_points(pt, p) < dedup for p in points):
@@ -707,12 +732,216 @@ class UndergroundStrategy:
                             f"{code} is marked DAMAGED: it needs inspection or repair, and it can't be reused in a "
                             f"final design until that is resolved.", code)
 
+    # -- Phase 4: customer allocation on corridors (plan §8, §9.2) ---------------------------------
+
+    def service_unit_for(self, layers, roads, dist_calc, config, logger):
+        """A homepass's service unit = the corridor nearest to it, which its drop reaches without crossing a
+        road. A corner building takes the nearer of its two frontages (P4-E05). None when there are no
+        corridors: allocation is then per road, as aerial."""
+        self._roads, self._dist_calc, self._logger = roads, dist_calc, logger
+        if self._corridors is None:
+            self._road_widths = self._measure_roads(layers.get('road'), config, logger)
+            self._corridors = self._build_corridors(config, logger)
+        network = self._corridors
+        if not network.corridors:
+            return None
+        from shapely import STRtree
+        from shapely.geometry import Point
+        tree = STRtree([c.geometry for c in network.corridors])
+        cache: Dict[tuple, int] = {}
+
+        def unit_of(hp) -> int:
+            key = (round(hp.geometry.x(), 3), round(hp.geometry.y(), 3))
+            if key not in cache:
+                cache[key] = network.corridors[int(tree.nearest(Point(*key)))].corridor_id
+            return cache[key]
+
+        self._unit_of = unit_of
+        units = {unit_of(hp) for road in roads.values() for hp in road.homepasses}
+        logger.log(f"UndergroundStrategy: customers grouped into {len(units)} corridor service unit(s)")
+        return unit_of
+
+    def host_devices(self, fdts, fats, homepasses, dist_calc, logger) -> None:
+        """Move each FDT and FAT off the road into a chamber on a corridor (plan §9.2: reuse an existing
+        chamber with room, share one this run proposed, else propose a new one). A FAT goes on its
+        customers' corridor, an FDT on the corridor nearest to it. Hosting is recorded explicitly."""
+        from shapely.geometry import Point
+        network = self._corridors
+        if network is None or not network.corridors:
+            return
+        by_id = {c.corridor_id: c for c in network.corridors}
+        hp_by_fid = {h.fid: h for h in homepasses}
+        seen, devices = set(), [(fdt, "FDT") for fdt in fdts]
+        for fat in [f for fdt in fdts for f in fdt.fats] + list(fats):
+            if id(fat) not in seen:
+                seen.add(id(fat))
+                devices.append((fat, "FAT"))
+        tally: Dict[str, int] = {}
+        self._hosting = []
+        strict = self._config.ug_routing_mode == "strict" and getattr(self, "_survey", None) is not None
+        for device, kind in devices:
+            pt = (getattr(device, "offset_geometry", None) or getattr(device, "snapped_geometry", None)
+                  or device.geometry)
+            here = Point(pt.x(), pt.y())
+            corridor = None
+            if kind == "FAT" and self._unit_of is not None and device.customer_allocations:
+                votes: Dict[int, int] = {}
+                for fid, count in device.customer_allocations.items():
+                    hp = hp_by_fid.get(fid)
+                    if hp is not None:
+                        unit = self._unit_of(hp)
+                        votes[unit] = votes.get(unit, 0) + count
+                if votes:
+                    corridor = by_id.get(max(sorted(votes), key=lambda u: votes[u]))
+            if corridor is None:
+                corridor = network.nearest(here)[0]
+            line = corridor.geometry
+            customers = ([hp_by_fid[fid].geometry for fid in device.customer_allocations if fid in hp_by_fid]
+                         if kind == "FAT" else [])
+            spot = line.interpolate(_minimax_position(line, line.project(here),
+                                                      [Point(p.x(), p.y()) for p in customers]))
+            target = QgsPointXY(spot.x, spot.y)
+            chamber, reused = self._host_chamber(corridor.corridor_id, target, tally, dist_calc, strict)
+            if chamber is not None:
+                target = chamber.geometry
+                tally[_code(chamber)] = tally.get(_code(chamber), 0) + 1
+            else:
+                self._run_issues.append(("warning", "DEVICE_UNHOSTED",
+                                         f"{device.name} has no chamber with room on corridor "
+                                         f"{corridor.corridor_id} and strict mode proposes none; it needs a "
+                                         f"chamber before construction.", target))
+            device.snapped_geometry = QgsPointXY(target.x(), target.y())
+            if kind == "FAT":
+                device.offset_geometry = QgsPointXY(target.x(), target.y())
+            self._hosting.append((device, kind, _code(chamber) if chamber else None, corridor.corridor_id, reused))
+        logger.log(f"UndergroundStrategy.host_devices: {len(self._hosting)} device(s) on corridors, "
+                   f"{sum(1 for h in self._hosting if h[4])} in existing chambers, "
+                   f"{sum(1 for h in self._hosting if h[2] is None)} unhosted")
+
+    def _host_chamber(self, corridor_id, target, tally, dist_calc, strict):
+        """(chamber, reused) for a device at ``target`` on a corridor, in plan §9.2 order."""
+        def room(s) -> bool:
+            info = self._chamber_info.get(_code(s), {})
+            chamber_type = info.get("type")
+            if chamber_type is None or info.get("flags", set()) & {"FULL", "TRANSIT", "DAMAGED"}:
+                return False
+            return tally.get(_code(s), 0) < chamber_type.hostable
+
+        near = sorted(((dist_calc.distance_points(target, s.geometry), _code(s), s) for s in self._structures
+                       if self._chamber_corridor.get(_code(s)) == corridor_id), key=lambda t: (t[0], t[1]))
+        for status in ("existing", "proposed"):
+            for gap, _c, s in near:
+                if gap <= HOST_REUSE_M and s.status == status and room(s):
+                    return s, status == "existing"
+        if strict:
+            return None, False
+        chamber = self._new_structure(len(self._structures), target)
+        self._structures.append(chamber)
+        self._chamber_corridor[_code(chamber)] = corridor_id
+        return chamber, False
+
+    def route_drops(self, fdts, homepasses, b2c_cables, logger) -> None:
+        """Drops run underground along the corridor (plan §8.1): a drop whose FAT and customer share a
+        corridor follows it from the FAT's chamber to the customer's frontage, then goes straight in. Then
+        the checks: no drop crosses a road, i.e. runs over the road surface for more than
+        DROP_CROSSING_TOLERANCE_M (P4-E01, measured on the road polygons); the routed length is within the
+        drop limit (P4-E02); and every customer is served or listed as unserved (P4-E08)."""
+        from shapely.geometry import LineString, Point
+        from .. import runtime_config as rc
+        from ..homepass_assignment import _parse_homepass_value
+        from ..roads.corridors import path_along
+        network = self._corridors
+        surface = network.surface if network is not None else None
+        by_id = {c.corridor_id: c for c in network.corridors} if network is not None else {}
+        fat_unit = {h[0].name: h[3] for h in self._hosting if h[1] == "FAT"}
+        limit = rc.MAX_BOX_TO_CUSTOMER_DISTANCE + rc.DROP_LENGTH_TOLERANCE
+        self._drop_checks = []
+        crossings = too_long = 0
+        on_surface: set = set()
+        for cable in b2c_cables:
+            shape = getattr(cable.geometry, "_geom", None)
+            if shape is None or shape.is_empty:
+                continue
+            start, end = Point(shape.coords[0]), Point(shape.coords[-1])
+            customer_unit = network.nearest(end)[0].corridor_id if by_id else None
+            corridor = by_id.get(fat_unit.get(cable.start_device))
+            if corridor is not None and corridor.corridor_id == customer_unit:
+                along = list(path_along(corridor, start, end).coords)
+                if along and Point(along[0]).distance(end) < Point(along[-1]).distance(end):
+                    along.reverse()
+                coords = [shape.coords[0]] + along + [shape.coords[-1]]
+                coords = [c for i, c in enumerate(coords) if i == 0 or Point(c).distance(Point(coords[i - 1])) > 1e-6]
+                shape = LineString(coords)
+                cable.geometry = QgsGeometry.fromPolylineXY([QgsPointXY(x, y) for x, y in coords])
+                cable.length = shape.length
+            measured = shape
+            if (surface is not None and not surface.is_empty and len(shape.coords) > 2
+                    and surface.contains(end)):
+                # The homepass point itself lies on the road surface (its position, or the road's width, is
+                # wrong): the last leg in can't avoid the road polygon, so it isn't counted as a crossing.
+                # The drop up to the customer's frontage on the corridor still is.
+                measured = LineString(shape.coords[:-1])
+                if cable.end_device not in on_surface:
+                    on_surface.add(cable.end_device)
+                    self._run_issues.append(("warning", "HOMEPASS_ON_ROAD_SURFACE",
+                                             f"{cable.end_device} lies inside the road surface: its position "
+                                             f"or the road's width needs checking. Its drop is measured to "
+                                             f"its frontage.", QgsPointXY(end.x, end.y)))
+            crossed = measured.intersection(surface).length if surface is not None and not surface.is_empty else 0.0
+            crosses = crossed > DROP_CROSSING_TOLERANCE_M
+            crossings += crosses
+            self._drop_checks.append({"geometry": cable.geometry, "FAT": cable.start_device,
+                                      "Customer": cable.end_device, "Length": round(cable.length, 3),
+                                      "FAT_Corridor": fat_unit.get(cable.start_device),
+                                      "Customer_Corridor": customer_unit, "Crosses_Road": crosses,
+                                      "Crossed_m": round(crossed, 3)})
+            if crosses:
+                where = measured.intersection(surface).representative_point()
+                self._run_issues.append(("critical", "DROP_ROAD_CROSSING",
+                                         f"The drop {cable.start_device} -> {cable.end_device} crosses a road "
+                                         f"({crossed:.1f} m over the road surface).", QgsPointXY(where.x, where.y)))
+            if cable.length > limit:
+                too_long += 1
+                self._run_issues.append(("critical", "DROP_TOO_LONG",
+                                         f"The drop {cable.start_device} -> {cable.end_device} is "
+                                         f"{cable.length:.1f} m along the corridor (limit {limit:.0f} m).", None))
+        allocated: Dict[int, int] = {}
+        for fat in [f for fdt in fdts for f in fdt.fats]:
+            for fid, count in fat.customer_allocations.items():
+                allocated[fid] = allocated.get(fid, 0) + count
+            if fat.underutilised_reason:
+                spare = _fat_ports(fat) - fat.total_customers
+                self._run_issues.append(("warning", "CONTROLLED_UNDERUTILIZATION",
+                                         f"{fat.name}: {fat.total_customers} customer(s), {spare} spare port(s). "
+                                         f"{fat.underutilised_reason}", fat.snapped_geometry or fat.geometry))
+        wanted = {h.fid: max(_parse_homepass_value(h.customer_count), 0) for h in homepasses}
+        served = sum(min(allocated.get(fid, 0), n) for fid, n in wanted.items())
+        unserved = {fid: n - allocated.get(fid, 0) for fid, n in wanted.items() if allocated.get(fid, 0) < n}
+        self._allocation = {"total": sum(wanted.values()), "served": served, "unserved": sum(unserved.values()),
+                            "unserved_homepasses": sorted(unserved), "drop_crossings": crossings,
+                            "drops": len(self._drop_checks), "drops_too_long": too_long}
+        if unserved:
+            self._run_issues.append(("warning", "CUSTOMERS_UNSERVED",
+                                     f"{sum(unserved.values())} customer(s) at {len(unserved)} homepass(es) have "
+                                     f"no FAT: {sorted(unserved)[:10]}", None))
+        logger.log(f"[UG-ALLOCATION] customers total={self._allocation['total']} served={served} "
+                   f"unserved={self._allocation['unserved']}; drops={len(self._drop_checks)} "
+                   f"road crossings={crossings}")
+        if crossings:
+            logger.error(f"[UG-DROP_ROAD_CROSSING] {crossings} drop(s) cross a road surface")
+
     def record_devices(self, fdts, fats, closures) -> None:
-        """Count the FDTs, FATs and closures each chamber hosts (devices snapped onto it)."""
+        """Count the FDTs, FATs and closures each chamber hosts: the explicit hosting from host_devices, and
+        for anything it didn't place (closures), the chamber the device was snapped onto."""
+        hosted = set()
+        for device, _kind, code, _corridor, _reused in self._hosting:
+            hosted.add(id(device))
+            if code is not None and code in self._chamber_info:
+                self._chamber_info[code]["hosted"] += 1
         by_point = {}
         for s in self._structures:
             by_point[(round(s.geometry.x(), 2), round(s.geometry.y(), 2))] = _code(s)
-        for device in list(fdts) + list(fats) + list(closures):
+        for device in [d for d in list(fdts) + list(fats) + list(closures) if id(d) not in hosted]:
             pt = getattr(device, "snapped_geometry", None) or getattr(device, "geometry", None)
             if pt is None:
                 continue
@@ -791,7 +1020,20 @@ class UndergroundStrategy:
                   "Connectivity": r.connectivity, "Capacity_Status": r.capacity_status,
                   "Geometry_Confidence": r.geometry_confidence, "Crossing": r.crossing,
                   **_ways(r, config.ug_spare_capacity_pct)} for r in self._duct_routes]
-        issues = []
+        issues = [{"geometry": QgsGeometry.fromPointXY(pt) if pt is not None else None, "Severity": severity,
+                   "Code": code, "Message": message, "Placemark": ""}
+                  for severity, code, message, pt in self._run_issues]
+        by_code = {_code(s): s for s in self._structures}
+        hosting = []
+        for device, kind, code, corridor_id, reused in self._hosting:
+            chamber = by_code.get(code) if code else None
+            customers = device.total_customers if kind == "FAT" else None
+            hosting.append({"geometry": QgsGeometry.fromPointXY(device.snapped_geometry or device.geometry),
+                            "Device": device.name, "Device_Type": kind, "Chamber": code or "",
+                            "Chamber_Status": chamber.status if chamber else "", "Reused": reused,
+                            "Corridor_ID": corridor_id, "Customers": customers,
+                            "Spare_Ports": (_fat_ports(device) - customers) if kind == "FAT" else None,
+                            "Underutilised_Reason": getattr(device, "underutilised_reason", "") or ""})
         model = getattr(self, "_survey", None)
         if model is not None:
             for severity, code, message, chamber in self._capacity_issues():
@@ -830,6 +1072,10 @@ class UndergroundStrategy:
                   "Length_m": round(c.length_m, 3), "Road_IDs": ",".join(map(str, c.road_ids))}
                  for c in (getattr(self, "_corridors", None).corridors if getattr(self, "_corridors", None) else [])],
                 field_names=UG_CORRIDOR_FIELDS, crs=crs, layer_id="Underground_Corridors"),
+            "ug_device_hosting": QgsVectorLayer.from_records(hosting, field_names=UG_DEVICE_HOSTING_FIELDS,
+                                                             crs=crs, layer_id="Underground_Device_Hosting"),
+            "ug_drop_checks": QgsVectorLayer.from_records(self._drop_checks, field_names=UG_DROP_CHECK_FIELDS,
+                                                          crs=crs, layer_id="Underground_Drop_Checks"),
         }
 
     def extend_boq(self, output_layers, config, logger) -> None:
@@ -848,6 +1094,43 @@ class UndergroundStrategy:
 
 def _code(s: SupportStructure) -> str:
     return getattr(s, "hh_id", "") or getattr(s, "mh_id", "") or f"S-{s.id + 1:04d}"
+
+
+def _minimax_position(line, current: float, customers) -> float:
+    """The distance along a corridor that makes the longest drop (along the corridor, then straight in) the
+    shortest; ties go to the position nearest ``current``. With no customers, ``current`` itself.
+
+    Along a line, the best position for two customers a, b balances them: t = (t_a + t_b + l_b - l_a) / 2,
+    with t the position along the corridor and l the straight leg in. The optimum for all of them is one
+    of those pair positions (or a customer's own), so only those are tried. On a closed corridor, the
+    wrapped variants are tried too."""
+    if not customers:
+        return current
+    total, closed = line.length, line.is_closed
+    stops = [(line.project(c), c.distance(line)) for c in customers]
+
+    def gap(a: float, b: float) -> float:
+        d = abs(a - b)
+        return min(d, total - d) if closed else d
+
+    def cost(t: float) -> float:
+        return max(gap(t, ti) + li for ti, li in stops)
+
+    candidates = {current} | {ti for ti, _l in stops}
+    for ta, la in stops:
+        for tb, lb in stops:
+            for shift in ((0.0, total) if closed else (0.0,)):
+                t = (ta + tb + shift + lb - la) / 2.0
+                candidates.add(t % total if closed and total else min(max(t, 0.0), total))
+    return min(sorted(candidates), key=lambda t: (round(cost(t), 6), gap(t, current)))
+
+
+def _fat_ports(fat) -> int:
+    """Customer ports of a FAT: its splitter's output count ("1:8" -> 8), else the FAT maximum."""
+    from ..config import MAX_FAT_CAPACITY
+    text = str(getattr(fat, "splitter_type", "") or "")
+    tail = text.rsplit(":", 1)[-1] if ":" in text else ""
+    return int(tail) if tail.isdigit() else MAX_FAT_CAPACITY
 
 
 def _available(r: DuctRoute):

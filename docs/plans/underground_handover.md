@@ -454,53 +454,83 @@ section. The "Next concrete steps" list in between is kept as the plan that was 
 
 ---
 
-## Phase 4 — Customer allocation and splitter integration (STARTED, design notes only, 2026-11-28, Claude)
+## Phase 4 — Customer allocation and splitter integration (2026-11-28, Claude)
 
-**State: no code committed.** An exploratory drop check was written, measured, and **reverted** because its metric
-turned out unreliable (see "Finding 2"). Pick up here.
+**State:** done for the core of plan §8 and §9.2. Testing is with session `opsyn-v1-1-main-41`; the test
+request was sent with this commit. No migration.
 
-### Measured on the dense grid (underground run, today's aerial allocation)
-- Finding 1: **14 of 16 FATs serve customers on both sides of their street**, because FATs are generated per road
-  centreline. Drops cross roads in about **70 of 120** cases (by a centreline test).
-- Finding 2: **FATs are placed 0–1 m from the road centreline, i.e. inside the carriageway** (the aerial
-  convention: a box on a pole at the kerb). For a FAT in the road, "which corridor is it on" is undefined, so:
-  - classifying drops by the nearest corridor of each end gave 73 crossings
-  - the centreline test gave 70
-  - they disagreed in **both directions** on about 35 drops each
+### Measured on the dense grid (underground, before → after)
+| | Phase 3 | Phase 4 |
+|---|---|---|
+| Drops crossing a road (drop line over the road polygons) | ~70 of 120 | **0 of 120** |
+| FATs serving both sides of a street | 14 of 16 | 0 |
+| FATs / FDTs | 16 / 2 | 18 / 3 (single PON: 7, 7, 4 FATs) |
+| Longest drop | 107 m straight | 95 m along the corridor |
+| Customers served / unserved | 120 / not counted | 120 / 0 (counted) |
+| B2B hops over limit (documented exceptions) | 0 | **1** (FDT-01 wing B, 445.8 m vs 250 m) |
 
-  **A crossing metric is only meaningful once underground FATs sit in chambers on a corridor.**
+### What was built
+| Piece | Where | Notes |
+|---|---|---|
+| Service unit hook | `fat_generation.generate_fats(..., unit_of=None)` and `_rebalance_fats_for_capacity(..., unit_of=None)` | `unit_of(homepass)` names the corridor a customer's drop reaches without crossing a road. With it, a road's homepasses are grouped per unit before the gap split, tail-borrow only merges clusters of the same unit, and rebalancing pools only same-unit FATs. **`None` (aerial) and any constant unit reproduce today's design exactly** (INT-07 test). |
+| Controlled under-utilisation (§8.3) | same rebalancer; `FAT.underutilised_reason` (`domain.py`); the two FAT-MIN gates in `validation.py` | With `unit_of`, a FAT still below 7 afterwards keeps its customers with a reason, instead of the single global final-FAT exception. The reason names the corridor, its customer total and why: either the total can't be split into FATs of 7–8, or pooling was blocked by drop reach. The gates accept a FAT with a reason. Aerial never sets it. |
+| Corridors before FAT generation | `UndergroundStrategy.service_unit_for` (pipeline calls it before `generate_fats`, `hasattr` pattern) | Builds widths and corridors once (`load_structures` reuses them). Unit = nearest corridor (shapely STRtree), cached per position. A corner building takes its nearer frontage (P4-E05). |
+| Device hosting (§9.2) | `UndergroundStrategy.host_devices`, called right after `snap_to_structures` | Each FDT and FAT moves off the centreline onto a corridor: a FAT onto its customers' corridor (vote by customer count), at the position that minimises its longest drop along the corridor (`_minimax_position`); an FDT onto the nearest corridor. Then a chamber is picked in plan order: an existing surveyed chamber on that corridor within `HOST_REUSE_M` = 15 m with room (type known; not FULL/TRANSIT/DAMAGED; hosted < hostable), else one this run already proposed there, else a new proposed one. **Strict mode with a survey proposes none: `DEVICE_UNHOSTED`.** The endpoint reconciliation, the post-snap wing settle and routing all run after it, on the hosted positions. `augment_structures` no longer adds chambers at FDT centreline sites. |
+| Explicit hosting | `record_devices` | Counts from the hosting list (device → chamber code). Closures still use the ≤0.5 m position match. |
+| Drops along the corridor + checks | `UndergroundStrategy.route_drops`, called after `route_fat_to_homepasses` | A drop whose FAT and customer share a corridor is re-drawn along it (`path_along`) and straight in. Then it is measured: over the road surface for more than 0.5 m → **critical `DROP_ROAD_CROSSING`**; routed length > 151 m → **critical `DROP_TOO_LONG`**. A homepass point that itself lies inside the road polygon gets `HOMEPASS_ON_ROAD_SURFACE` (warning, data quality), and its last leg in isn't counted. Accounting (P4-E08): served + unserved = total, with `CUSTOMERS_UNSERVED` listing any gap. |
+| Output layers | `ug_device_hosting` (Device, Device_Type, Chamber, Chamber_Status, Reused, Corridor_ID, Customers, Spare_Ports, Underutilised_Reason) and `ug_drop_checks` (FAT, Customer, Length, FAT_Corridor, Customer_Corridor, Crosses_Road, Crossed_m) | Allocation issues join `ug_survey_issues` with a location, with or without a survey. `ALLOCATION_ISSUE_CODES` lists them. |
 
-### Design for Phase 4 (do in this order)
-1. **Underground FAT/FDT placement on corridors.** After FAT generation (still per road), move each underground FAT
-   to a hosting point on the corridor of the side its customers are on. Prefer an existing surveyed chamber with
-   capacity on that corridor (plan §9.2 order: reuse → adjust → share → new HH → new MH), else a proposed chamber
-   on that corridor. Record hosting explicitly (FAT → chamber code) and replace the ≤0.5 m position match in
-   `record_devices`. The hook point is after `snap_to_structures` and before routing. Aerial must not see it.
-2. **Corridor-based clustering (§8.2).** Recommended low-risk route: for underground only, split each road's
-   homepasses by side **before** `generate_fats`. Give the core two virtual service units per road that keep the
-   real `road_id` and geometry, so routing and anchors are unchanged, while FAT grouping keys on
-   `(road_id, side)`.
-   - The side is `fat_generation._road_side(point, road_geom)` (+1 left, −1 right).
-   - Corner buildings use the frontage with the shorter feasible drop (P4-E05).
-   - Expect touch points in `homepass_assignment.assign_homepasses_to_roads`, `fat_generation.generate_fats` and
-     `_rebalance_fats_for_capacity`. Each needs an optional `side_of`/`unit_key` callable that defaults to today's
-     behaviour, so the aerial references stay byte-identical. Write characterisation tests for each function
-     first (INT-07).
-3. **Drop check (`validate_drops` hook after `route_fat_to_homepasses`)**, once FATs sit on corridors:
-   - crossing ⇔ FAT corridor ≠ customer corridor, with both corridors determined from points on corridors
-   - critical `DROP_ROAD_CROSSING`; acceptance needs 0
-   - output layer `ug_drop_checks`
-   - P4-E08 accounting: served + unserved = total, with unserved reported
-4. **Controlled under-utilisation (§8.3)** per isolated corridor: a FAT below 7 customers is allowed with a recorded
-   reason when the corridor can't reach 7 without a crossing (P4-E03/E04). This needs a hook in the FAT capacity
-   rule (`MIN 7`), which currently raises `FAT-MIN-CAPACITY`.
-5. Single and dual PON, cascading and wings (P4-E06/E07): unchanged algorithms. Verify with the 64/128-customer
-   fixtures.
-6. Tests: P4-E01…E09, plus the aerial references every step.
+### Decisions (revisit here)
+- **Service unit = nearest corridor.** A block corridor wraps every road round its block, so a FAT may serve
+  a block's corner from two streets without crossing either. Plan §8.2's "side of road" is the special case.
+- **Under-utilisation applies to every FAT left below minimum** once units are on, not only isolated
+  corridors. On the grid, every 12-customer block corridor gets 6 + 6, since 12 can't be split into 7–8s.
+  The reason text says which case applies. If an approver wants 8 + 4 instead, change it in
+  `_balanced_partition_sizes`; that's shared, so it would need its own aerial-safe hook.
+- Drops are drawn along the corridor for underground only. The straight-line check in
+  `route_fat_to_homepasses` still runs first, unchanged, so it can't get looser.
+- `HOMEPASS_ON_ROAD_SURFACE` is a warning, not a crossing: the input data is wrong, not the design.
+- A FAT's position minimises its longest drop and ignores B2B. Hop limits are left to the post-snap settle and
+  the existing gates.
 
-### Risks
-- `fat_generation.py` (1374 lines), `wing_assignment.py`, `repair/*` and `final_settle.py` assume one FAT chain
-  per road. Side-splitting doubles the units per road. Wing, chain and repair logic may refuse shapes it never saw,
-  and the dense grid raised `FAT-MIN-CAPACITY` before chunk 0.7.
-- Moving FATs onto corridors changes B2B distances (FDT→FAT ≤ 250 m and FAT→FAT ≤ 150 m are measured on the
-  road graph). Re-run the hop-limit validations after the move.
+### Tests (2026-11-28, on `opsyn-ug-ci`)
+- New `tests/unit/test_ug_phase4_allocation.py` (15):
+  - INT-07: a constant unit equals the aerial stored design; aerial runs have no `ug_*` layers
+  - P4-E01: 0 crossings, every FAT on one corridor, and the drops re-measured against road polygons rebuilt
+    independently from `ug_road_widths`
+  - P4-E02: FAT 7–8 or a reason; drops ≤ 151 m routed
+  - P4-E03 / E04: lone-street fixture with 8 + 3 customers gives FATs [3, 8]; the 3 has 5 spare ports, a
+    reason, and no crossing
+  - P4-E06: dual PON designs without crossings, with no more FDTs than single PON
+  - P4-E08: all customers accounted for
+  - hosting: every device in a chamber on its corridor; `Hosted` = hosting rows; a surveyed LARGE chamber at
+    a FAT's spot is reused; strict mode adds no chambers and reports `DEVICE_UNHOSTED`
+  - `_minimax_position`: line, ring, no customers
+- Updated on purpose:
+  - `test_ug_phase05_switch.py`: the grid now has 18 FATs and 3 FDTs (it said "same as aerial today"), and
+    the chamber count includes hosting chambers.
+  - `test_ug_phase1_run.py`: the proposed-chamber count includes hosting chambers; a closure may share one.
+  - The `codes()` helpers in `test_ug_phase1_run.py`, `test_ug_phase2_run.py` and `test_ug_phase3_civil.py`
+    leave out `ALLOCATION_ISSUE_CODES`, so each file still asserts only its own findings.
+- Backend `pytest tests/unit` → **1251 passed, 4 skipped, 1 xfailed, 0 failed**. Aerial golden references
+  unchanged. `ruff` clean on the changed files.
+- `tests/integration/test_ug_journey_db.py`, `test_ug_phase3_journey_db.py`, `test_ug_phase3_catalogue_db.py`
+  and `test_tenant_sweep_db.py` → **38 passed** (after `alembic upgrade head` and
+  `python -m scripts.prepare_network_gis_test_db`, since the test DB is tmpfs).
+
+### Gaps carried forward
+- **B2B hop over limit on the grid (1 cable, documented exception).** 18 FATs need 3 single-PON FDTs, and the
+  FDT/wing partition (shared code) leaves FDT-01 with 4 scattered FATs. It is reported and needs sign-off,
+  as for aerial. The fix is FDT partitioning aware of corridor units (Phase 5 network design, or a hook in
+  `_rebalance_fdts_for_capacity`).
+- Repair passes after hosting (`repair_routed_violations`) could move a FAT's membership. Positions aren't
+  moved there today, and the drop check runs on final positions anyway.
+- Drops follow the corridor line, not real ducts: duct fill on drops and drop ducts in the BOQ are Phase 5.
+- Coverage-trimmed homepasses aren't in P4-E08 accounting (they're out of scope by configuration).
+- P4-S01–S03 (results-route isolation, homepass field injection, caps on underground) aren't re-tested
+  here. S01 and S03 are in the journey suite; S02 is the existing `homepass_field_problem`.
+- Phase 3 gaps still open: duct fill on real cables, catalogue UI, INT-06.
+
+### Next — plan Phase 5 (underground network design)
+Corridor routing graph for B2B and closure cables (ducts follow corridors, crossings only where planned),
+duct fill applied to real cables, drop ducts, and corridor-aware FDT partitioning for the hop gap above.

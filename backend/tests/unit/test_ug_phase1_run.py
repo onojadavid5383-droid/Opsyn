@@ -26,6 +26,7 @@ from starlette.datastructures import UploadFile
 from app.modules.fttx_designer import router as fttx_router
 from app.modules.fttx_designer.config_io import config_from_dict
 from app.modules.fttx_designer.engine.pipeline import run_fttx_design
+from app.modules.fttx_designer.engine.strategies.underground import ALLOCATION_ISSUE_CODES
 from app.modules.fttx_designer.engine.survey import read_survey, survey_from_geojson, survey_to_geojson
 from app.modules.fttx_designer.engine.survey.serialize import READ_ISSUES_MEMBER
 from app.modules.fttx_designer.geojson_io import build_input_layers, layer_to_geojson, layer_to_rows
@@ -83,10 +84,13 @@ def test_survey_links_are_existing_ducts_with_their_connectivity(assisted):
 def test_proposed_chambers_skip_surveyed_positions(assisted):
     rows = _rows(assisted, "ug_handholes")
     proposed = [r for r in rows if r["Status"] == "proposed"]
-    # 36 grid chambers (32 spacing + 4 corners), plus FDT/closure sites, minus any within 4.5 m of a surveyed one.
-    # The nearest proposed point is street 1's 80 m spacing point: 5 m along and 4 m across from the 75 m chamber
-    # (6.4 m), so none are dropped.
-    assert len(proposed) == 36 + assisted.output_layers["fdt"].featureCount() + assisted.output_layers["closure"].featureCount()
+    # 36 grid chambers (32 spacing + 4 corners), plus closure sites, minus any within 4.5 m of a surveyed one, plus
+    # the chambers Phase 4 proposes on corridors to host FDTs and FATs. The nearest proposed point is street 1's
+    # 80 m spacing point: 5 m along and 4 m across from the 75 m chamber (6.4 m), so none are dropped.
+    hosting = {r["Chamber"] for r in _rows(assisted, "ug_device_hosting") if r["Chamber_Status"] == "proposed"}
+    # (a closure within 4.5 m of a hosting chamber shares it)
+    assert 36 + len(hosting) <= len(proposed) <= 36 + len(hosting) + assisted.output_layers["closure"].featureCount()
+    assert hosting <= {r["HH_ID"] for r in proposed}
 
 
 def test_boq_buys_only_proposed_and_counts_reuse_apart(assisted):
@@ -107,7 +111,7 @@ def test_strict_mode_uses_the_survey_only():
 
 def test_survey_issues_reach_the_run():
     result = _design(survey=[SURVEY[0], SURVEY[1], SURVEY[3], SURVEY[4]])          # 003 missing
-    issues = _rows(result, "ug_survey_issues")
+    issues = [r for r in _rows(result, "ug_survey_issues") if r["Code"] not in ALLOCATION_ISSUE_CODES]
     assert [(r["Severity"], r["Code"]) for r in issues] == [("warning", "MISSING_SEQUENCE")]
     findings = [r["message"] for r in _rows(result, "validation_results")]
     assert any("SURVEY MISSING_SEQUENCE" in m for m in findings)

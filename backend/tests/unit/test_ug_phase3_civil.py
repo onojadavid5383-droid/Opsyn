@@ -21,6 +21,7 @@ from app.modules.fttx_designer.engine.civil import (
     CivilCatalogue, DuctType, duct_capacity, duct_fill, reserved_ways,
 )
 from app.modules.fttx_designer.engine.pipeline import run_fttx_design
+from app.modules.fttx_designer.engine.strategies.underground import ALLOCATION_ISSUE_CODES
 from app.modules.fttx_designer.engine.strategies.underground import UndergroundStrategy
 from app.modules.fttx_designer.engine.survey import read_survey, survey_to_geojson
 from app.modules.fttx_designer.geojson_io import build_input_layers, layer_to_rows
@@ -48,7 +49,8 @@ def rows(result, key):
 
 
 def codes(result):
-    return sorted(r["Code"] for r in rows(result, "ug_survey_issues"))
+    # The Phase 4 allocation findings are tested in test_ug_phase4_allocation.py; this file asserts its own
+    return sorted(r["Code"] for r in rows(result, "ug_survey_issues") if r["Code"] not in ALLOCATION_ISSUE_CODES)
 
 
 # ── Capacity arithmetic ────────────────────────────────────────────────────

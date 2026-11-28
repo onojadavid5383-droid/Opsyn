@@ -425,6 +425,12 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
                 homepasses, roads, config.coverage_pct, logger
             )
 
+        # Underground: each customer's service unit is the corridor its drop reaches without crossing a
+        # road (plan §8.2). Aerial has no service_unit_for, so unit_of stays None: per-road, as before.
+        _unit_of = None
+        if hasattr(strategy, 'service_unit_for'):
+            _unit_of = strategy.service_unit_for(layers, roads, dist_calc, config, logger)
+
         # Generate FATs
         _update_progress(40, "FAT Generation")
         fats = generate_fats(
@@ -435,6 +441,7 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
             dist_calc,
             logger,
             topo=topo,
+            unit_of=_unit_of,
         )
 
         # Global FAT capacity balancing — dedicated stage, runs AFTER FAT
@@ -442,7 +449,7 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
         _update_progress(45, "FAT Capacity Balancing")
         fats = _rebalance_fats_for_capacity(
             fats, roads, layers['road'], index_mgr, layers.get('building'),
-            dist_calc, logger, topo=topo,
+            dist_calc, logger, topo=topo, unit_of=_unit_of,
         )
 
         # ── Stand up the routing graph BEFORE anything measures ─────────────
@@ -793,6 +800,12 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
             ),
         )
 
+        # Underground: FDTs and FATs move off the road centreline into chambers on a corridor (plan §9.2),
+        # before the endpoints are reconciled, re-ordered and routed below.
+        if hasattr(strategy, 'host_devices'):
+            strategy.host_devices(fdts, fats, homepasses, dist_calc, logger)
+            structures = strategy._structures
+
         if (config.deployment_type == DeploymentType.AERIAL
                 and config.b2b_routing_mode == B2BRoutingMode.POLE_TO_POLE):
             structures += propose_missing_device_poles(
@@ -1098,6 +1111,9 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
         # Route FAT to homepass cables
         b2c_cables = route_fat_to_homepasses(fats, homepasses, dist_calc, logger)
         validate_drop_cable_constraints(b2c_cables, logger)
+        if hasattr(strategy, 'route_drops'):
+            # Underground: drops follow the corridor; none crosses a road, every customer is served or listed
+            strategy.route_drops(fdts, homepasses, b2c_cables, logger)
 
         # Optical power budget trace (additive).
         optical_result: Optional[OpticalDesignResult] = None

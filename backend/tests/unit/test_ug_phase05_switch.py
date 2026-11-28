@@ -68,10 +68,16 @@ def underground_grid():
 def test_underground_designs_the_grid_without_any_pole_layer(underground_grid):
     result = underground_grid
     counts = {key: layer.featureCount() for key, layer in result.output_layers.items()}
-    assert counts["fat"] == 16 and counts["fdt"] == 2 and counts["b2c"] == 120     # same allocation as aerial today
+    # Phase 4: customers are grouped per corridor (aerial: per road), so no FAT serves both sides of a street.
+    # On this grid that takes 18 FATs (aerial 16) and so 3 single-PON FDTs (aerial 2).
+    assert counts["fat"] == 18 and counts["fdt"] == 3 and counts["b2c"] == 120
     assert counts["pole_output"] == 0
-    # 32 spacing + 4 corner bends (test_ug_phase0_baseline.py), plus one per FDT/closure site
-    assert counts["ug_handholes"] == 36 + counts["fdt"] + counts["closure"]
+    # 32 spacing + 4 corner bends (test_ug_phase0_baseline.py), plus one per closure site, plus the chambers
+    # proposed on corridors to host FDTs and FATs (Phase 4)
+    hosting = {r["Chamber"] for r in layer_to_rows(result.output_layers["ug_device_hosting"])
+               if r["Chamber_Status"] == "proposed"}
+    # (a closure within 4.5 m of a hosting chamber shares it)
+    assert 36 + len(hosting) <= counts["ug_handholes"] <= 36 + len(hosting) + counts["closure"]
     assert counts["ug_manholes"] == 0
     assert counts["ug_duct_routes"] == counts["ug_handholes"] - 1                  # consecutive pairs, all routable
     assert {s.structure_type for s in result.structures} == {"handhole"}

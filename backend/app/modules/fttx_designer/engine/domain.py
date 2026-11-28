@@ -117,6 +117,10 @@ class FAT:
     # participate normally in FDT membership, wings, and cascading. Set
     # exactly once, at construction, in insert_intermediate_fats().
     is_relay: bool = False
+    # Underground only (plan §8.3): set by _rebalance_fats_for_capacity when this FAT stays below
+    # MIN_FAT_CAPACITY because its service unit (corridor) can't reach it without a road crossing.
+    # Non-empty = a controlled, reported under-utilisation; aerial never sets it.
+    underutilised_reason: str = ""
     # Human-readable identity of the physical structure (pole/handhole/...)
     # this FAT is mounted on — stamped by snap_to_structures from
     # SupportStructure.name. "" when unsnapped (see snap_to_structures'
