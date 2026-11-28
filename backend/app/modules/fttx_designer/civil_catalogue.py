@@ -125,7 +125,11 @@ async def create(db: AsyncSession, tid: uuid.UUID, caller: Any, kind: str, body:
                 {"tenant_id": tid, "created_by": getattr(caller, "id", None), **{f: data[f] for f in fields}})
             ).mappings().one()
     except IntegrityError as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"A {kind} type with code {data['code']!r} already exists") from exc
+        if f"uq_{table}_code" in str(exc.orig):
+            raise HTTPException(status.HTTP_409_CONFLICT,
+                                f"A {kind} type with code {data['code']!r} already exists") from exc
+        # Any other refusal is a catalogue limit the database enforces (CHECK / foreign key)
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"The {kind} type breaks a catalogue limit") from exc
     out = _out(row)
     await _audit(db, tid, caller, asset_type, row["id"], row["code"], "create", None, out)
     await db.commit()
