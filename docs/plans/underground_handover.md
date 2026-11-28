@@ -1109,3 +1109,35 @@ With the BOQ tests: 24 passed. `ruff` clean.
 - SEC-OUT-02 with M10 payloads in placemark names and catalogue labels
 
 ### Next: plan Phase 9 (GUI integration and testing)
+
+---
+
+## Phase 9 — GUI integration and testing (IN PROGRESS, 2026-11-29, Claude)
+
+### Slice 1: the design form
+**State:** committed. Test request sent; targeted tests only.
+
+- **Underground network group** (the main form, §22): design mode (automatic / existing / expansion /
+  greenfield), optimisation profile, installation method (duct pulled / blown / direct buried), crossing method
+  (HDD / open cut). PON stays in Architecture.
+- **Advanced underground settings** (kept apart, §22): chamber kind, survey use (legacy `ug_routing_mode`),
+  spare capacity, pulling limits (max section, significant bend, cumulative bend), lane width, corridor setback,
+  motorway crossing, cost alert, plus the planning fallbacks (spacing, duct type, diameter, ways). A note says
+  sizes and types come from the tenant catalogue.
+- **UX gaps found by the testing session, fixed:**
+  - Number inputs carry the server's min / max / step (`NUMBER_LIMITS`, the config_io bounds); `Input` gains
+    a `step` prop.
+  - A cleared number field falls back to the saved or default value instead of sending 0.
+  - Whole-number settings are rounded to integers.
+- New defaults: `ug_design_mode` "" (automatic), profile balanced, hdd, motorway off, pulling 150 / 45 / 180,
+  lane 3.5, setback 1, alert 0.
+
+**Tests:** `fttxSettings.test.ts` +4 (cleared field, integers, round trip, limits vs server bounds and
+defaults within them); with `fttx-underground-switch.test.tsx`: 20 passed. `tsc --noEmit` clean.
+
+**Next:**
+- **Slice 2, results view:** the optical verdict, the validation summary (click to zoom), the alternatives
+  table, the approval panel (Approve / Reject with approval_version; disabled with the reasons; never the
+  creator), and report downloads (CSV) and DED.
+- **Slice 3, catalogue screens:** chamber / duct types, cost items, optical specs.
+- **Slice 4:** the security review (P9-S05) and dependency / secret scan (P9-S06).

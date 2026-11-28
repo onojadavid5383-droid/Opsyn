@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { Input, Select } from '../ui';
 import { ChevronDown, SlidersHorizontal, Radio, Cable, Play } from 'lucide-react';
-import { CASCADE_OPTIONS, DEPLOYMENT_OPTIONS, PON_OPTIONS, type FttxSettings } from './fttxSettings';
+import { CASCADE_OPTIONS, DEPLOYMENT_OPTIONS, NUMBER_LIMITS, PON_OPTIONS, type FttxSettings } from './fttxSettings';
 import styles from './FttxConfigFields.module.css';
 
 interface Props {
@@ -26,6 +26,12 @@ const LABELS: Record<string, string> = {
   optical_engineering_margin_db:'Engineering margin (dB)', optical_margin_pass_db:'Pass margin threshold (dB)',
   optical_margin_marginal_db:'Marginal threshold (dB)', ug_existing_handholes_layer:'Existing handholes layer key',
   ug_existing_manholes_layer:'Existing manholes layer key', dr_channel_layer:'Drainage channel layer key', hy_boundary_layer:'Hybrid boundary layer key',
+  ug_design_mode:'Design mode', ug_optimisation_profile:'Optimisation profile', ug_crossing_method:'Road-crossing method',
+  ug_allow_motorway_crossing:'Allow new duct crossings of motorways', ug_max_section_m:'Maximum duct section between chambers (m)',
+  ug_significant_bend_deg:'Significant bend (°)', ug_max_cumulative_bend_deg:'Maximum cumulative bend between chambers (°)',
+  ug_lane_width_m:'Lane width for road widths (m)', ug_road_edge_setback_m:'Corridor setback from the road edge (m)',
+  ug_cost_alert_per_homepass:'Alert above this cost per homepass (0 = off)', ug_installation_method:'Installation method',
+  ug_routing_mode:'Survey use (legacy setting)',
 };
 const GROUPS: [string, string[]][] = [
   ['Placement & coverage',['coverage_pct','growth_reserve_pct','max_box_to_box_distance','max_box_to_customer_distance','drop_length_tolerance','snap_offset_distance','fat_offset_radius','splitter_pattern','enable_closure_generation','fast_mode']],
@@ -38,14 +44,17 @@ const GROUPS: [string, string[]][] = [
   ['Optical budget',['optical_enabled','olt_launch_power_dbm','optical_budget_class','optical_splice_loss_db','optical_connector_loss_db','optical_engineering_margin_db','optical_margin_pass_db','optical_margin_marginal_db','optical_trace_table_enabled']],
 ];
 const CONFIG_TABS = ['Parameters', 'Optical', 'Deployment', 'Execution'] as const;
-const NUMERIC = new Set(['coverage_pct','growth_reserve_pct','max_box_to_box_distance','max_box_to_customer_distance','drop_length_tolerance','snap_offset_distance','fat_offset_radius','marker_interval_m','pole_max_spacing_m','pole_proposal_search_radius_m','ug_spacing_m','ug_duct_diameter_mm','ug_duct_ways','ug_spare_capacity_pct','dr_spacing_m','dr_duct_diameter_mm','dr_duct_ways','olt_launch_power_dbm','optical_splice_loss_db','optical_connector_loss_db','optical_engineering_margin_db','optical_margin_pass_db','optical_margin_marginal_db']);
+const NUMERIC = new Set(['ug_max_section_m','ug_significant_bend_deg','ug_max_cumulative_bend_deg','ug_lane_width_m','ug_road_edge_setback_m','ug_cost_alert_per_homepass','coverage_pct','growth_reserve_pct','max_box_to_box_distance','max_box_to_customer_distance','drop_length_tolerance','snap_offset_distance','fat_offset_radius','marker_interval_m','pole_max_spacing_m','pole_proposal_search_radius_m','ug_spacing_m','ug_duct_diameter_mm','ug_duct_ways','ug_spare_capacity_pct','dr_spacing_m','dr_duct_diameter_mm','dr_duct_ways','olt_launch_power_dbm','optical_splice_loss_db','optical_connector_loss_db','optical_engineering_margin_db','optical_margin_pass_db','optical_margin_marginal_db']);
 const NOT_APPLIED = new Set(['growth_reserve_pct','fast_mode','optical_trace_table_enabled']);
 const OPTIONS: Record<string, {label:string;value:string}[]> = {
   ug_infrastructure_type:[{label:'Handhole',value:'handhole'},{label:'Manhole',value:'manhole'}],
   ug_routing_mode:[{label:'Assisted',value:'assisted'},{label:'Strict',value:'strict'}],
   ug_duct_type:[{label:'HDPE',value:'HDPE'},{label:'uPVC',value:'uPVC'},{label:'GI',value:'GI'},{label:'Microduct',value:'Microduct'}],
   dr_duct_type:[{label:'HDPE',value:'HDPE'},{label:'uPVC',value:'uPVC'},{label:'GI',value:'GI'},{label:'Microduct',value:'Microduct'}],
-  ug_installation_method:[{label:'Duct (pulled)',value:'duct'},{label:'Direct buried',value:'direct_buried'}],
+  ug_installation_method:[{label:'Duct (pulled)',value:'duct'},{label:'Duct (blown fibre)',value:'blown'},{label:'Direct buried',value:'direct_buried'}],
+  ug_design_mode:[{label:'Automatic (strict with a survey = existing)',value:''},{label:'Existing infrastructure only',value:'existing'},{label:'Expansion (reuse, add what is missing)',value:'expansion'},{label:'Greenfield (new build, survey ignored)',value:'greenfield'}],
+  ug_optimisation_profile:[{label:'Balanced',value:'balanced'},{label:'Minimum cost',value:'minimum_cost'},{label:'Maximum reuse',value:'maximum_reuse'}],
+  ug_crossing_method:[{label:'Horizontal directional drilling (HDD)',value:'hdd'},{label:'Open cut',value:'open_cut'}],
   optical_budget_class:[{label:'B+',value:'B+'},{label:'C+',value:'C+'},{label:'D',value:'D'}],
 };
 
@@ -93,7 +102,8 @@ export function FttxConfigFields({ value, onChange, showProject = true, unavaila
     const options = OPTIONS[key];
     if (options) return <Select key={key} label={label} value={String(value[key] ?? '')} onChange={v=>set(key,v)} options={options}/>;
     if(key==='occupancy_gpkg_path') return <Input key={key} label={label} value="Managed by the server deployment" onChange={()=>{}} disabled hint="Browser runs cannot select or send a local GeoPackage path."/>;
-    return <Input key={key} label={label} type={!NUMERIC.has(key) ? 'text' : 'number'} value={String(value[key] ?? '')} onChange={v=>set(key,v)} disabled={NOT_APPLIED.has(key)} placeholder={key==='splitter_pattern' ? '1x9,1x9,1x8' : undefined} hint={NOT_APPLIED.has(key) ? 'This option is accepted and saved but currently has no effect in the web engine.' : undefined}/>;
+    const limits = NUMBER_LIMITS[key];
+    return <Input key={key} label={label} type={!NUMERIC.has(key) ? 'text' : 'number'} min={limits?.min} max={limits?.max} step={limits?.step} value={String(value[key] ?? '')} onChange={v=>set(key,v)} disabled={NOT_APPLIED.has(key)} placeholder={key==='splitter_pattern' ? '1x9,1x9,1x8' : undefined} hint={NOT_APPLIED.has(key) ? 'This option is accepted and saved but currently has no effect in the web engine.' : undefined}/>;
   };
   const renderGroup = (title: string, content: React.ReactNode) => {
     const expanded = !collapsedGroups.has(title);
@@ -138,7 +148,11 @@ export function FttxConfigFields({ value, onChange, showProject = true, unavaila
       </>)}
       {renderGroup('Placement & coverage', <div className="fttx-config-grid">{['coverage_pct','growth_reserve_pct','max_box_to_box_distance','max_box_to_customer_distance','drop_length_tolerance','snap_offset_distance','fat_offset_radius','splitter_pattern','enable_closure_generation'].map(renderField)}</div>)}
       {renderGroup('Aerial network', <div className="fttx-config-grid">{['b2b_routing_mode','allow_proposed_poles','pole_max_spacing_m','pole_proposal_search_radius_m'].map(renderField)}</div>)}
-      {renderGroup('Underground network', <div className="fttx-config-grid">{['ug_infrastructure_type','ug_spacing_m','ug_routing_mode','ug_duct_type','ug_duct_diameter_mm','ug_duct_ways','ug_installation_method','ug_spare_capacity_pct'].map(renderField)}</div>)}
+      {renderGroup('Underground network', <div className="fttx-config-grid">{['ug_design_mode','ug_optimisation_profile','ug_installation_method','ug_crossing_method'].map(renderField)}</div>)}
+      {renderGroup('Advanced underground settings', <>
+        <div className="fttx-config-grid">{['ug_infrastructure_type','ug_routing_mode','ug_spare_capacity_pct','ug_max_section_m','ug_significant_bend_deg','ug_max_cumulative_bend_deg','ug_lane_width_m','ug_road_edge_setback_m','ug_allow_motorway_crossing','ug_cost_alert_per_homepass','ug_spacing_m','ug_duct_type','ug_duct_diameter_mm','ug_duct_ways'].map(renderField)}</div>
+        <p className="fttx-config-note">Duct sizes and chamber types come from the tenant catalogue; spacing, duct type, diameter and ways are planning fallbacks. Pulling limits are planning defaults: use the manufacturer's when stricter.</p>
+      </>)}
       {renderGroup('Drainage network', <div className="fttx-config-grid">{['dr_spacing_m','dr_duct_type','dr_duct_diameter_mm','dr_duct_ways'].map(renderField)}</div>)}
     </>,
     Optical: renderGroupByTitle('Optical budget'),
