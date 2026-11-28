@@ -76,8 +76,10 @@ def test_underground_designs_the_grid_without_any_pole_layer(underground_grid):
     # proposed on corridors to host FDTs and FATs (Phase 4)
     hosting = {r["Chamber"] for r in layer_to_rows(result.output_layers["ug_device_hosting"])
                if r["Chamber_Status"] == "proposed"}
-    # (a closure within 4.5 m of a hosting chamber shares it)
-    assert 36 + len(hosting) <= counts["ug_handholes"] <= 36 + len(hosting) + counts["closure"]
+    # (a closure within 4.5 m of a hosting chamber shares it), plus Phase 5 pulling chambers on long or bendy ducts
+    pulling = sum(1 for r in layer_to_rows(result.output_layers["ug_handholes"]) if r["Remarks"] == "pulling chamber")
+    base = 36 + len(hosting) + pulling
+    assert base <= counts["ug_handholes"] <= base + counts["closure"]
     assert counts["ug_manholes"] == 0
     assert counts["ug_duct_routes"] == counts["ug_handholes"] - 1                  # consecutive pairs, all routable
     assert {s.structure_type for s in result.structures} == {"handhole"}

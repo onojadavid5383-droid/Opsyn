@@ -26,7 +26,7 @@ from starlette.datastructures import UploadFile
 from app.modules.fttx_designer import router as fttx_router
 from app.modules.fttx_designer.config_io import config_from_dict
 from app.modules.fttx_designer.engine.pipeline import run_fttx_design
-from app.modules.fttx_designer.engine.strategies.underground import ALLOCATION_ISSUE_CODES
+from app.modules.fttx_designer.engine.strategies.underground import DESIGN_ISSUE_CODES
 from app.modules.fttx_designer.engine.survey import read_survey, survey_from_geojson, survey_to_geojson
 from app.modules.fttx_designer.engine.survey.serialize import READ_ISSUES_MEMBER
 from app.modules.fttx_designer.geojson_io import build_input_layers, layer_to_geojson, layer_to_rows
@@ -88,8 +88,9 @@ def test_proposed_chambers_skip_surveyed_positions(assisted):
     # the chambers Phase 4 proposes on corridors to host FDTs and FATs. The nearest proposed point is street 1's
     # 80 m spacing point: 5 m along and 4 m across from the 75 m chamber (6.4 m), so none are dropped.
     hosting = {r["Chamber"] for r in _rows(assisted, "ug_device_hosting") if r["Chamber_Status"] == "proposed"}
-    # (a closure within 4.5 m of a hosting chamber shares it)
-    assert 36 + len(hosting) <= len(proposed) <= 36 + len(hosting) + assisted.output_layers["closure"].featureCount()
+    # (a closure within 4.5 m of a hosting chamber shares it), plus Phase 5 pulling chambers on long or bendy ducts
+    base = 36 + len(hosting) + sum(1 for r in proposed if r["Remarks"] == "pulling chamber")
+    assert base <= len(proposed) <= base + assisted.output_layers["closure"].featureCount()
     assert hosting <= {r["HH_ID"] for r in proposed}
 
 
@@ -111,7 +112,7 @@ def test_strict_mode_uses_the_survey_only():
 
 def test_survey_issues_reach_the_run():
     result = _design(survey=[SURVEY[0], SURVEY[1], SURVEY[3], SURVEY[4]])          # 003 missing
-    issues = [r for r in _rows(result, "ug_survey_issues") if r["Code"] not in ALLOCATION_ISSUE_CODES]
+    issues = [r for r in _rows(result, "ug_survey_issues") if r["Code"] not in DESIGN_ISSUE_CODES]
     assert [(r["Severity"], r["Code"]) for r in issues] == [("warning", "MISSING_SEQUENCE")]
     findings = [r["message"] for r in _rows(result, "validation_results")]
     assert any("SURVEY MISSING_SEQUENCE" in m for m in findings)

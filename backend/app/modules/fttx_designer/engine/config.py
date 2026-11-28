@@ -563,6 +563,10 @@ class FTTXConfig:
     ug_lane_width_m: float = 3.5           # width = lanes x this, when only lanes=* is known
     ug_road_edge_setback_m: float = 1.0    # corridor offset = road width / 2 + this
     ug_width_override_field: str = "opsyn_width_m"   # road attribute holding a manual width, which wins
+    # Phase 5 pulling limits (plan §12.1): preliminary planning defaults, overridden by stricter site limits
+    ug_max_section_m: float = 150.0          # longest duct section between pulling chambers
+    ug_significant_bend_deg: float = 45.0    # a bend at least this sharp is a significant bend
+    ug_max_cumulative_bend_deg: float = 180.0  # bends between two pulling chambers add up to at most this
     ug_existing_handholes_layer: Optional[str] = None  # layer name string
     ug_existing_manholes_layer: Optional[str] = None
     # Phase 4: aerial accessory BOQ

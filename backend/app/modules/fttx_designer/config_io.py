@@ -47,6 +47,16 @@ SERVER_ONLY_FIELDS = frozenset({"occupancy_gpkg_path"})
 _BOUNDED_NUMBERS = {
     "ug_lane_width_m": (2.0, 6.0),
     "ug_road_edge_setback_m": (0.0, 10.0),
+    # Phase 5 (P5-S02)
+    "ug_spacing_m": (10.0, 500.0),
+    "ug_max_section_m": (20.0, 1000.0),
+    "ug_significant_bend_deg": (10.0, 90.0),
+    "ug_max_cumulative_bend_deg": (90.0, 720.0),
+}
+# Whole-number settings, bounded the same way and kept as integers
+_BOUNDED_INTEGERS = {
+    "ug_spare_capacity_pct": (0, 90),
+    "ug_duct_ways": (1, 48),
 }
 
 
@@ -92,6 +102,10 @@ def config_from_dict(data: Dict[str, Any] | None) -> FTTXConfig:
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not (low <= float(value) <= high):
                 raise InvalidFttxConfigError(f"{key} must be a number from {low:g} to {high:g}")
             value = float(value)
+        if key in _BOUNDED_INTEGERS:
+            low, high = _BOUNDED_INTEGERS[key]
+            if isinstance(value, bool) or not isinstance(value, int) or not (low <= value <= high):
+                raise InvalidFttxConfigError(f"{key} must be a whole number from {low} to {high}")
         if key == "ug_width_override_field" and (
                 not isinstance(value, str) or not value.strip() or len(value) > 64 or not value.isprintable()):
             raise InvalidFttxConfigError("ug_width_override_field must be a field name of 1-64 printable characters")

@@ -60,6 +60,11 @@ DEFAULT_CHAMBERS: Tuple[ChamberType, ...] = (
 DEFAULT_DUCTS: Tuple[DuctType, ...] = (
     DuctType("DEF-HDPE-50", "HDPE", 41.0, 50.0, 1),
     DuctType("DEF-HDPE-110-4", "HDPE", 94.0, 110.0, 4),
+    # Multi-way configurations for dynamic sizing (plan §10.2); planning estimates until a tenant defines its own
+    DuctType("DEF-HDPE-2W", "HDPE", 41.0, 50.0, 2),
+    DuctType("DEF-HDPE-6W", "HDPE", 41.0, 50.0, 6),
+    DuctType("DEF-HDPE-8W", "HDPE", 41.0, 50.0, 8),
+    DuctType("DEF-HDPE-12W", "HDPE", 41.0, 50.0, 12),
 )
 
 

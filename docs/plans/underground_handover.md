@@ -534,3 +534,58 @@ request was sent with this commit. No migration.
 ### Next — plan Phase 5 (underground network design)
 Corridor routing graph for B2B and closure cables (ducts follow corridors, crossings only where planned),
 duct fill applied to real cables, drop ducts, and corridor-aware FDT partitioning for the hop gap above.
+
+---
+
+## Phase 5 — Intelligent civil infrastructure expansion (IN PROGRESS: slice 1 of 3, 2026-11-28, Claude)
+
+**State:** slice 1 (pulling limits, duct sizing, config bounds) is committed. Testing is with session
+`opsyn-v1-1-main-41`; the test request was sent with this commit. No migration.
+
+### Slice 1: what was built
+| Piece | Where | Notes |
+|---|---|---|
+| Pulling planner | `engine/civil/pulling.py`: `plan_sections`, `bends`, `split_path`, `point_at`, `PullingLimits` | Pure functions on (x, y). Bends: deflections within `BEND_WINDOW_M` = 10 m add up to one bend, so a rounded corner is one 90 deg bend. Walking a path, a bend that would take a section over `max_cumulative_bend_deg` gets a chamber at the bend (`EXCESSIVE_CUMULATIVE_BEND`). Then every section over `max_section_m` gets the fewest evenly spaced chambers (`SECTION_TOO_LONG`). |
+| Duct sizing | `size_duct(cables, ducts, reserve_pct)` | The fewest ways whose usable ways (total minus ⌈reserve⌉) carry the cables; None means no catalogue duct does. New planning defaults `DEF-HDPE-2W/6W/8W/12W` (plan §10.2). **Not yet applied in runs:** cables aren't assigned to ducts until slice 2. |
+| In the run | `UndergroundStrategy._apply_pulling_limits` (from `create_extra_output_layers`) | Each proposed duct route is split at the planned points, with new proposed chambers (`Remarks` = "pulling chamber", counted in the BOQ). Surveyed ducts are never changed; they get `EXISTING_SECTION_TOO_LONG` / `EXISTING_EXCESSIVE_CUMULATIVE_BEND` for verification. |
+| Settings | `config.py` `ug_max_section_m` 150, `ug_significant_bend_deg` 45, `ug_max_cumulative_bend_deg` 180; bounds in `config_io.py` | Floats: `ug_spacing_m` 10–500, `ug_max_section_m` 20–1000, `ug_significant_bend_deg` 10–90, `ug_max_cumulative_bend_deg` 90–720. Whole numbers (a new `_BOUNDED_INTEGERS`): `ug_spare_capacity_pct` 0–90, `ug_duct_ways` 1–48. NaN, inf, bool and strings are refused (P5-S02). |
+| Issue codes | `DESIGN_ISSUE_CODES` = the allocation codes plus the pulling ones | The earlier-phase tests filter by it. |
+
+### Decisions (revisit here)
+- Splitting is evenly spaced, not at the preferred 80 m spacing: it gives the fewest chambers within the limit.
+- `ug_significant_bend_deg` is stored and bounded, but only cumulative bend creates chambers so far. A chamber
+  at every significant bend is the greenfield rule (P5-E03), and that comes with slice 2's corridor network.
+- The existing `ug_spacing_m` was not bounded before: it is now (10–500 m).
+
+### Tests (on `opsyn-ug-ci`)
+- New `tests/unit/test_ug_phase5_pulling.py` (33):
+  - P5-E04: 400 m → 3 sections of 133.3 m
+  - P5-E05: 50 + 60 + 80 deg → a chamber at the 80 deg bend
+  - one rounded corner counts as one bend
+  - P5-E06: 5 cables need the 8-way, 3 cables the 4-way, 20 fit none; blocked ways are never spare
+  - P5-S02: 18 bad values refused, good ones kept with the right types
+  - in a run with a 60 m maximum: every proposed section ≤ 60 m and ≤ 180 deg; pulling chambers are
+    proposed, joined to their sections and counted in the BOQ
+- Updated: the chamber-count bounds in `test_ug_phase05_switch.py` and `test_ug_phase1_run.py` include
+  pulling chambers.
+- `pytest tests/unit` → **1284 passed, 4 skipped, 1 xfailed, 0 failed**. Aerial golden unchanged. Journey,
+  catalogue and tenant-sweep DB suites → **38 passed**. `ruff` clean on `app/modules/fttx_designer` and the
+  changed tests.
+
+### Next: slices 2 and 3
+- **Slice 2: corridor duct network and modes (P5-E01/E02/E03/E10/E11).**
+  - Build proposed ducts along corridors instead of today's chaining of consecutive chambers along road
+    centrelines (`route_duct_segments`).
+  - Link them into the surveyed network.
+  - Assign B2B and closure cables to ducts, then apply `size_duct` and `duct_fill`.
+  - Add an existing / expansion / greenfield mode setting (`ug_routing_mode` today is strict / assisted:
+    map strict → existing and assisted → expansion, then add greenfield).
+  - In existing mode, report customers without infrastructure as `NO_EXISTING_INFRASTRUCTURE` (unserved,
+    with a reason) and capacity as `CAPACITY_CONSTRAINT`.
+  - Corridor-aware FDT partitioning for the Phase 4 hop gap.
+- **Slice 3: crossings and installation (P5-E07/E08/E09, P5-S01, P5-S03).**
+  - Crossing selection per cable type (§11.1).
+  - `NO_CROSS` and road-class restrictions.
+  - New crossings always proposed.
+  - Direct burial only when configured.
+  - Expansion candidate pruning with a cap, and the CONFIRMED-on-proposed check.

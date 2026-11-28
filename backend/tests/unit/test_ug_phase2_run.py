@@ -12,7 +12,7 @@ import math
 
 from app.modules.fttx_designer.config_io import config_from_dict
 from app.modules.fttx_designer.engine.pipeline import run_fttx_design
-from app.modules.fttx_designer.engine.strategies.underground import ALLOCATION_ISSUE_CODES
+from app.modules.fttx_designer.engine.strategies.underground import DESIGN_ISSUE_CODES
 from app.modules.fttx_designer.engine.survey import read_survey, survey_to_geojson
 from app.modules.fttx_designer.geojson_io import build_input_layers, layer_to_geojson, layer_to_rows
 from tests.unit.test_engine_dense_grid_regression import HOMES, ROADS
@@ -44,8 +44,8 @@ def rows(result, key):
 
 
 def codes(result):
-    # The Phase 4 allocation findings are tested in test_ug_phase4_allocation.py; this file asserts its own
-    return sorted(r["Code"] for r in rows(result, "ug_survey_issues") if r["Code"] not in ALLOCATION_ISSUE_CODES)
+    # Allocation and pulling findings (Phases 4-5) are tested in their own files; this file asserts its own
+    return sorted(r["Code"] for r in rows(result, "ug_survey_issues") if r["Code"] not in DESIGN_ISSUE_CODES)
 
 
 def test_grid_corridors():

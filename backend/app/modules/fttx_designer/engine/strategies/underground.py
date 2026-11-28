@@ -29,6 +29,7 @@ same bound-construction pattern ``boq.py`` already relies on) plus
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING, Dict, List, Optional
 
 from ..cascade import _project_tag
@@ -458,6 +459,9 @@ UG_DROP_CHECK_FIELDS = ["FAT", "Customer", "Length", "FAT_Corridor", "Customer_C
 # Findings of customer allocation itself (Phase 4), as opposed to the survey or civil checks
 ALLOCATION_ISSUE_CODES = frozenset({"CONTROLLED_UNDERUTILIZATION", "HOMEPASS_ON_ROAD_SURFACE", "DEVICE_UNHOSTED",
                                     "DROP_ROAD_CROSSING", "DROP_TOO_LONG", "CUSTOMERS_UNSERVED"})
+# Findings of the civil design itself (Phase 5 pulling limits), plus the allocation ones
+DESIGN_ISSUE_CODES = ALLOCATION_ISSUE_CODES | frozenset({
+    "EXCESSIVE_CUMULATIVE_BEND", "EXISTING_EXCESSIVE_CUMULATIVE_BEND", "EXISTING_SECTION_TOO_LONG"})
 HOST_REUSE_M = 15.0              # a chamber this close to a device's corridor point can host it (plan §9.2)
 DROP_CROSSING_TOLERANCE_M = 0.5  # a drop over a road surface for this long or less doesn't cross it
 AMBIGUOUS_ASSOCIATION_M = 10.0      # a surveyed chamber further than this from every corridor needs verification
@@ -988,6 +992,54 @@ class UndergroundStrategy:
         """Not called by the web pipeline (it populates the shared BOQ itself); see extend_boq."""
         return None
 
+    def _apply_pulling_limits(self, survey_routes, proposed_routes, config, logger) -> List[DuctRoute]:
+        """Plan §12.1-12.2 (Phase 5): a proposed duct longer than the maximum section, or bending more than the
+        cumulative limit between its chambers, gets intermediate proposed chambers and is split there. A
+        surveyed duct is never changed: it is reported for verification instead."""
+        import dataclasses
+        from ..civil import PullingLimits, plan_sections, point_at, split_path
+        limits = PullingLimits(config.ug_max_section_m, config.ug_significant_bend_deg,
+                               config.ug_max_cumulative_bend_deg)
+        out: List[DuctRoute] = []
+        for route in survey_routes:
+            coords = _route_coords(route)
+            for code, message, at in (plan_sections(coords, limits).issues if coords else []):
+                where = point_at(coords, at)
+                self._run_issues.append(("warning", f"EXISTING_{code}",
+                                         f"Surveyed duct {route.route_id}: {message}; it needs verification.",
+                                         QgsPointXY(*where)))
+            out.append(route)
+        added = 0
+        for route in proposed_routes:
+            coords = _route_coords(route)
+            plan = plan_sections(coords, limits) if coords else None
+            if not plan or not plan.breaks:
+                out.append(route)
+                continue
+            for code, message, at in plan.issues:
+                if code == "EXCESSIVE_CUMULATIVE_BEND":
+                    self._run_issues.append(("warning", code, f"Duct {route.route_id}: {message} (proposed).",
+                                             QgsPointXY(*point_at(coords, at))))
+            pieces = split_path(coords, plan.breaks)
+            chambers = [route.start_structure]
+            for at in plan.breaks:
+                chamber = self._new_structure(len(self._structures), QgsPointXY(*point_at(coords, at)))
+                chamber.remarks = "pulling chamber"
+                self._structures.append(chamber)
+                chambers.append(chamber)
+                added += 1
+            chambers.append(route.end_structure)
+            for k, piece in enumerate(pieces):
+                geometry = QgsGeometry.fromPolylineXY([QgsPointXY(x, y) for x, y in piece])
+                out.append(dataclasses.replace(
+                    route, start_structure=chambers[k], end_structure=chambers[k + 1], geometry=geometry,
+                    length=sum(math.dist(p, q) for p, q in zip(piece, piece[1:])),
+                    route_id=f"{route.route_id}-{k + 1}"))
+        if added:
+            logger.log(f"UndergroundStrategy: {added} intermediate pulling chamber(s) proposed "
+                       f"(sections <= {limits.max_section_m:g} m, bends <= {limits.max_cumulative_bend_deg:g} deg)")
+        return out
+
     def create_extra_output_layers(self, crs, project, config) -> Dict[str, 'QgsVectorLayer']:
         logger = self._logger or PerformanceLogger()
         survey_routes = list(getattr(self, "_survey_routes", []))
@@ -997,7 +1049,7 @@ class UndergroundStrategy:
             # Proposed ducts join proposed chambers only; linking them into the surveyed network is plan Phase 5.
             proposed_routes = route_duct_segments_with_ledger(
                 proposed, self._roads, self._cable_router, config, self._ledger, logger)
-        self._duct_routes = survey_routes + proposed_routes
+        self._duct_routes = self._apply_pulling_limits(survey_routes, proposed_routes, config, logger)
         handholes, manholes = [], []
         for s in self._structures:
             geom = QgsGeometry.fromPointXY(s.geometry)
@@ -1090,6 +1142,17 @@ class UndergroundStrategy:
                 feat.setAttribute("total_structures", poles)
             feat.setAttribute("total_poles", 0)
         _build_underground_boq(boq, self._structures, self._duct_routes, config, logger)
+
+
+def _route_coords(route: DuctRoute) -> List[tuple]:
+    """A duct route's path as (x, y) pairs in the run's metric CRS; [] when it isn't a single line."""
+    shape = getattr(route.geometry, "_geom", None)
+    if shape is None or shape.is_empty:
+        return []
+    if shape.geom_type == "MultiLineString":
+        from shapely.ops import linemerge
+        shape = linemerge(shape)
+    return [tuple(c[:2]) for c in shape.coords] if shape.geom_type == "LineString" else []
 
 
 def _code(s: SupportStructure) -> str:
