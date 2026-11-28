@@ -466,7 +466,9 @@ UG_DEVICE_HOSTING_FIELDS = ["Device", "Device_Type", "Chamber", "Chamber_Status"
                             "Customers", "Spare_Ports", "Underutilised_Reason"]
 UG_ALTERNATIVE_FIELDS = ["Rank", "Alternative", "Selected", "Profile", "Feasible", "Violations", "Total", "Currency",
                          "Cost_Basis", "New_Duct_m", "Crossings", "Crossing_m", "Reused_Duct_m", "New_Chambers",
-                         "Description"]
+                         "Optical_Failed", "Description"]
+UG_OPTICAL_FIELDS = ["Mode", "Specs_Source", "Customers", "Passed", "Marginal", "Failed", "Invalid", "Worst_Margin_dB",
+                     "Final_Ready", "Reason"]
 
 # Plan §16.2: the duct-network alternatives every expansion/greenfield run evaluates, in this fixed order
 # (P6-E07). Each varies how the corridor graph weighs a new crossing against a detour beside the road, and
@@ -493,7 +495,7 @@ DESIGN_ISSUE_CODES = ALLOCATION_ISSUE_CODES | frozenset({
     "EXCESSIVE_CUMULATIVE_BEND", "EXISTING_EXCESSIVE_CUMULATIVE_BEND", "EXISTING_SECTION_TOO_LONG",
     "NO_DUCT_PATH", "NO_EXISTING_DUCT_PATH", "NO_EXISTING_INFRASTRUCTURE", "CAPACITY_CONSTRAINT",
     "DUCT_ROUTE_OVER_LIMIT", "SURVEY_IGNORED_GREENFIELD", "COST_RATE_MISSING", "COSTS_NOT_CONFIGURED",
-    "HIGH_COST_PER_HOMEPASS"})
+    "HIGH_COST_PER_HOMEPASS", "OPTICAL_BUDGET_EXCEEDED", "OPTICAL_PATH_INVALID", "OPTICAL_VALIDATION_PRELIMINARY"})
 NO_CROSS_RADIUS_M = 10.0         # no new crossing starts or ends this close to a chamber marked NO_CROSS
 HOST_REUSE_M = 15.0              # a chamber this close to a device's corridor point can host it (plan §9.2)
 DROP_CROSSING_TOLERANCE_M = 0.5  # a drop over a road surface for this long or less doesn't cross it
@@ -531,6 +533,9 @@ class UndergroundStrategy:
         self._served_fids: set = set()
         self._cost = None
         self._network_params = NETWORK_ALTERNATIVES[0]
+        self._optical_trace = None              # set by run_fttx_design: traces the cables as they stand
+        self._optical_confirmed = False         # True only with the tenant's confirmed equipment specs
+        self._issue_rows: List[dict] = []
         self._alternatives: List[dict] = []
 
     def load_structures(self, layers, roads, dist_calc, config, logger) -> List[SupportStructure]:
@@ -1306,8 +1311,17 @@ class UndergroundStrategy:
         crossing_m = sum(r.length for r in proposed if r.crossing)
         new_m = sum(r.length for r in proposed if not r.crossing)
         chambers = sum(1 for s in self._structures if s.status != "existing")
-        violations = sorted({code for _sev, code, _msg, _pt in new_issues
-                             if code in ("NO_DUCT_PATH", "DUCT_ROUTE_OVER_LIMIT", "CAPACITY_CONSTRAINT")})
+        violations = {code for _sev, code, _msg, _pt in new_issues
+                      if code in ("NO_DUCT_PATH", "DUCT_ROUTE_OVER_LIMIT", "CAPACITY_CONSTRAINT")}
+        optical_failed = None
+        if self._optical_trace is not None:
+            # §16.2 / P7-E05: an alternative that puts a customer over the optical budget is a violation
+            from ..optical import evaluate_optical_design
+            overview = evaluate_optical_design(self._optical_trace())
+            optical_failed = overview["failed_customers"] + overview["invalid_customers"]
+            if optical_failed:
+                violations.add("OPTICAL_BUDGET_EXCEEDED")
+        violations = sorted(violations)
         priced = bool(self._rates.rates)
         if priced:
             total = result.total
@@ -1320,7 +1334,7 @@ class UndergroundStrategy:
                 "New_Duct_m": round(new_m, 3), "Crossings": sum(1 for r in proposed if r.crossing),
                 "Crossing_m": round(crossing_m, 3),
                 "Reused_Duct_m": round(sum(r.length for r in self._duct_routes if r.status == "existing" and r.cables), 3),
-                "New_Chambers": chambers}
+                "New_Chambers": chambers, "Optical_Failed": optical_failed}
 
     def _snapshot(self) -> dict:
         return {"issues": len(self._run_issues), "structures": len(self._structures),
@@ -1343,6 +1357,58 @@ class UndergroundStrategy:
         self._allocation = dict(snap["allocation"]) if snap["allocation"] is not None else None
         self._served_fids = set(snap["served"])
         self._duct_routes = list(snap["routes"])
+
+    def record_optical(self, result, crs) -> Dict[str, 'QgsVectorLayer']:
+        """Plan §13.5 (Phase 7): the optical verdict of the built design, after the run's trace.
+
+        Without the tenant's confirmed equipment specs the results are preliminary (P7-E03): a customer over
+        budget is a warning, and final validation is not possible. With them, a customer over budget is
+        critical (OPTICAL_BUDGET_EXCEEDED, P7-E02) and the design isn't final-ready. An optical path that can't
+        be traced is always critical. Returns the issues layer (with these findings) and ug_optical_validation."""
+        from ..optical import evaluate_optical_design
+        confirmed = bool(self._optical_confirmed)
+        new = []
+        if result is None:
+            overview = None
+            reason = "the optical trace is turned off for this run"
+        else:
+            overview = evaluate_optical_design(result)
+            failed, invalid = overview["failed_customers"], overview["invalid_customers"]
+            worst = overview["worst_margin_db"]
+            if failed:
+                new.append(("critical" if confirmed else "warning", "OPTICAL_BUDGET_EXCEEDED",
+                            f"{failed} customer(s) are over the optical budget (worst margin {worst:.2f} dB)"
+                            + ("." if confirmed else ", by the planning defaults: preliminary until the "
+                                                     "equipment specs are confirmed.")))
+            if invalid:
+                new.append(("critical", "OPTICAL_PATH_INVALID",
+                            f"{invalid} customer(s) have no complete optical path from the OLT."))
+            if not confirmed:
+                new.append(("warning", "OPTICAL_VALIDATION_PRELIMINARY",
+                            "No confirmed optical equipment specs for this tenant: the optical results use planning "
+                            "defaults and are preliminary; final validation is blocked until the specs are set."))
+            reason = ("final-ready" if confirmed and not failed and not invalid else
+                      "preliminary: equipment specs not confirmed" if not confirmed else
+                      "over the optical budget or with invalid paths")
+        rows = [{"geometry": None, "Severity": sev, "Code": code, "Message": msg, "Placemark": ""}
+                for sev, code, msg in new]
+        self._issue_rows = list(self._issue_rows) + rows
+        ready = bool(overview) and confirmed and not overview["failed_customers"] and not overview["invalid_customers"]
+        summary = [{"geometry": None, "Mode": "final" if confirmed else "preliminary",
+                    "Specs_Source": "tenant" if confirmed else "planning defaults",
+                    "Customers": overview["total_customers"] if overview else None,
+                    "Passed": overview["passed_customers"] if overview else None,
+                    "Marginal": overview["marginal_customers"] if overview else None,
+                    "Failed": overview["failed_customers"] if overview else None,
+                    "Invalid": overview["invalid_customers"] if overview else None,
+                    "Worst_Margin_dB": round(overview["worst_margin_db"], 3)
+                    if overview and overview["worst_margin_db"] is not None else None,
+                    "Final_Ready": ready, "Reason": reason}]
+        self._optical_ready = ready
+        return {"ug_survey_issues": QgsVectorLayer.from_records(self._issue_rows, field_names=UG_SURVEY_ISSUE_FIELDS,
+                                                                crs=crs, layer_id="Underground_Survey_Issues"),
+                "ug_optical_validation": QgsVectorLayer.from_records(summary, field_names=UG_OPTICAL_FIELDS, crs=crs,
+                                                                     layer_id="Underground_Optical_Validation")}
 
     def cost_quantities(self, config) -> List[tuple]:
         """What this design builds and reuses, as (item code, Decimal quantity) for costing (plan §16.3).
@@ -1506,6 +1572,7 @@ class UndergroundStrategy:
         issues = [{"geometry": QgsGeometry.fromPointXY(pt) if pt is not None else None, "Severity": severity,
                    "Code": code, "Message": message, "Placemark": ""}
                   for severity, code, message, pt in self._run_issues]
+        self._issue_rows = issues                            # record_optical adds its findings after the trace
         by_code = {_code(s): s for s in self._structures}
         hosting = []
         for device, kind, code, corridor_id, reused in self._hosting:

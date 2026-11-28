@@ -910,3 +910,45 @@ corridor-aware wing hook if Phase 6 needs crossings and hop lengths to be realis
 - whole-run alternatives (PON choice) behind a budget
 - cost per homepass flag test on an F14-like sparse fixture over HTTP (testing session)
 - the corridor-aware wing/FDT hook (Phase 5 carry-over), which would change every alternative's figures
+
+---
+
+## Phase 7 — Optical validation (IN PROGRESS, 2026-11-28, Claude)
+
+### Slice 1: optical verdict for underground designs, and optics in alternative selection
+**State:** committed. Test request sent to `opsyn-v1-1-main-41`. No migration.
+
+| Piece | Where | Notes |
+|---|---|---|
+| Equipment specs | `engine/optical_specs.py`: `OpticalSpecs(values, source)`, `apply_specs`, `OPTICAL_SPEC_FIELDS` (launch power, budget class, splitter library, fibre attenuation, splice / connector loss, engineering margin) | `run_fttx_design(..., optical_specs=)` replaces the config's optical defaults for the run. **Their presence is what makes results final-ready**, decided server-side (P7-S02); without them every result is preliminary (P7-E03). Unknown fields are refused. Where tenant specs are stored is slice 2. |
+| Verdict | `UndergroundStrategy.record_optical` (pipeline calls it right after the optical trace) | Preliminary: a customer over budget gives `OPTICAL_BUDGET_EXCEEDED` (warning; the design is kept), plus `OPTICAL_VALIDATION_PRELIMINARY`. Confirmed specs: over budget is **critical**, and the design is not final-ready (P7-E02). An untraceable path is always critical (`OPTICAL_PATH_INVALID`). It rebuilds `ug_survey_issues` with these findings and adds a one-row `ug_optical_validation` layer: Mode, Specs_Source, Customers, Passed, Marginal, Failed, Invalid, Worst_Margin_dB, Final_Ready, Reason. |
+| Optics in alternatives (§16.2, P7-E05) | the pipeline sets `strategy._optical_trace` (a closure over the run's devices, cables and homepasses, with a quiet logger); `_measure` traces each alternative as it stands | Any failed or invalid customer makes `OPTICAL_BUDGET_EXCEEDED` a violation, so that alternative is infeasible and never selected while a feasible one exists. `ug_alternatives` gains `Optical_Failed`. The trace only reads its inputs, so trials stay side-effect free. |
+
+**Findings and decisions:**
+- **Pass/fail is the loss against the budget class** (budget − (physical loss + margin)). The launch power only
+  moves the expected power. Expected power excludes the engineering margin; available margin includes it.
+- On the dense grid the four alternatives trace the same: the worst loss is splitter loss, which no duct route
+  changes. P7-E05 is tested by making the usual alternative fail the way `_measure` records a real failure (the
+  choice moves); a separate test shows a real trace failure becomes that violation.
+- Aerial is not touched yet. P7-E06 (an optical section for aerial, with a deliberate golden update) is its own
+  slice.
+
+**Tests:**
+- New `tests/unit/test_ug_phase7_optical.py` (9):
+  - P7-E01 by hand on the longest path: fibre = km × dB/km, splices, connectors; expected power = launch −
+    physical; margin = budget − physical − margin
+  - the fibre is measured along the ducts
+  - P7-E03 preliminary
+  - confirmed specs within budget are final-ready
+  - P7-E02: critical with confirmed specs, a warning with planning defaults
+  - P7-E05: alternatives carry their optical result, and a failing one is never chosen
+  - unknown spec fields are refused
+- `pytest tests/unit` → **1390 passed, 4 skipped, 1 xfailed, 0 failed**. Aerial golden unchanged. All 8 UG
+  journeys + rates + catalogue + tenant sweep → **136 passed**. `ruff` clean.
+
+**Next:**
+- **Slice 2:** a tenant optical spec store plus a worker loader (P7-E03 through the worker), and the approval
+  journey: `fttx_designer.approve`, approve/reject endpoints, the run made immutable, self-approval 403,
+  unresolved criticals 409, a version token, an audit row with the validation summary hash (P7-E07,
+  P7-S01..S03).
+- **Slice 3:** P7-E04 hierarchy / cores / buffers checks (transit chambers add no splice) and P7-E06 aerial.

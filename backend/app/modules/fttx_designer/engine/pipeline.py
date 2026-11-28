@@ -286,13 +286,16 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
                     progress_callback: Optional[Callable[[int, str], None]] = None,
                     cancel_check: Optional[Callable[[], bool]] = None,
                     underground_catalogue: Optional[Any] = None,
-                    underground_rates: Optional[Any] = None) -> PipelineResult:
+                    underground_rates: Optional[Any] = None,
+                    optical_specs: Optional[Any] = None) -> PipelineResult:
     """Main execution function.
 
     ``underground_catalogue``: the tenant's chamber/duct types (``engine.civil.CivilCatalogue``), loaded by
     the worker for underground runs. Absent, the planning defaults apply. Aerial runs ignore it.
     ``underground_rates``: the tenant's construction rates (``engine.civil.costing.RateCard``), loaded by the
     worker. Absent, the underground cost lines are quantities without prices. Aerial runs ignore it.
+    ``optical_specs``: the tenant's confirmed optical equipment figures (``engine.optical_specs.OpticalSpecs``),
+    loaded server-side; they replace the config's optical defaults. Absent, optical results are preliminary.
 
     ``layers`` is required (unlike the source's GUI-only auto-discovery
     default) and must already be CRS-consistent, projected, and field-
@@ -366,6 +369,12 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
             strategy._catalogue = underground_catalogue
         if hasattr(strategy, '_rates') and underground_rates is not None:
             strategy._rates = underground_rates
+        if optical_specs is not None:
+            from .optical_specs import apply_specs
+            config = apply_specs(config, optical_specs)
+        if hasattr(strategy, '_optical_confirmed'):
+            strategy._optical_confirmed = optical_specs is not None
+            strategy._config = config
         logger.log(f"Deployment strategy: {config.deployment_type.value.upper()}")
 
         # Phase 8: Open occupancy ledger (UG/Drainage/Hybrid only)
@@ -1128,6 +1137,13 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
             output_layers['noding_defects'] = _noding_repair_layer
             logger.log("Added noding_defects layer to outputs for QGIS inspection")
 
+        if hasattr(strategy, '_optical_trace') and config.optical_enabled:
+            # Underground: each duct-network alternative is traced optically as it is evaluated (P7-E05)
+            def _trial_trace():
+                from .strategies.underground import _QuietLogger
+                return build_optical_paths(fdts, fats, b2b_cables, b2c_cables, homepasses, config, _arch,
+                                           _QuietLogger(), profile=profile, dist_calc=dist_calc)
+            strategy._optical_trace = _trial_trace
         if hasattr(strategy, 'record_cables'):
             # Underground: the network cables that need ducts (plan §10, §11)
             strategy.record_cables(b2b_cables, closure_cables, closures)
@@ -1149,6 +1165,9 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
                 fdts, fats, b2b_cables, b2c_cables, homepasses, config, _arch,
                 logger, profile=profile, dist_calc=dist_calc,
             )
+        if hasattr(strategy, 'record_optical'):
+            # Underground: optical findings and the preliminary/final-ready verdict (plan §13.5, P7-E02/E03)
+            output_layers.update(strategy.record_optical(optical_result, crs))
 
         optical_loss_summary: Optional[Dict[str, Any]] = None
         if optical_result is not None:
