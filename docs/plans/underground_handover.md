@@ -841,3 +841,29 @@ corridor-aware wing hook if Phase 6 needs crossings and hop lengths to be realis
 - CRUD under `catalogue.manage`, audited (P6-S04); read under `fttx_designer.view`, tenant-scoped (P6-S01).
 - A worker loader builds the `RateCard`. The run's stored `ug_costs` is the snapshot (P6-E06).
 - **Then slice 2:** alternatives and profiles (P6-E02/E03/E04).
+
+### Slice 1b: the rate catalogue (migration 0146)
+**State:** committed. Test request (slices 1a + 1b) sent to `opsyn-v1-1-main-41`.
+
+| Piece | Where | Notes |
+|---|---|---|
+| Migration **0146** | `alembic/versions/0146_ug_cost_items.py` | `ug_cost_items` (tenant, `item_code` CHECK in the frozen 8 codes, `product_id` NOT NULL with composite FK to `products(tenant_id, id)`, unique `(tenant_id, item_code)`, `is_active`). RLS enabled + FORCED (0107 policy). Round trip 0145→0146→0145→0146 checked. |
+| Where rates live | the linked product's `standard_cost` (`numeric(15,2)`), in the tenant's base currency (`boq_pricing.currency`: `tenants.settings.currency`, else NGN) | The platform's priced-BOQ convention (DC-11). The product API already validates rates (≥ 0, bounded) and **audits every rate change** (`catalogue.service.update_product`), so P6-S02 and P6-S04 hold where rates live. A mapping change is audited here (`ug_cost_item`). Chamber and duct material is priced through `ug_chamber_types` / `ug_duct_types` `product_id` (0145). |
+| API | `civil_catalogue.py` (generic CRUD now takes the code column per table); `POST`/`PATCH`/`DELETE /fttx-designer/catalogue/cost-items[/{id}]` (`catalogue.manage`); `GET /fttx-designer/catalogue` adds `cost_items` (with product code/name/unit/`standard_cost` as a string) and `currency` | `CostItemIn` = `item_code` (8-value Literal) + `product_id`, `extra="forbid"`: **a body can't carry a rate** (P6-S03). A cost item always has a product (PATCH `product_id: null` → 400). Another tenant's product → 400; the FK refuses it too. Duplicate → 409. DELETE deactivates. |
+| Worker | `tasks/fttx_design_run.load_underground_rates(db, tenant_id)` → `RateCard` | Underground runs only. Three queries: cost items, and chamber/duct types joined to their products. **Each filters by tenant** (the system role bypasses RLS: SEC-TENANT-02 / P6-S01). Active items, types and products only; no `standard_cost` = no rate (never 0). It is read once per run, and the run's stored `ug_costs` is the snapshot (P6-E06: a re-run reads the new rate; a finished run's outputs don't change). |
+
+**Tests:**
+- New `tests/integration/test_ug_phase6_rates_db.py` (12): persist / list-with-rate / 409 / deactivate / audit;
+  another tenant's product refused by the API and the FK; the CHECK refuses an unknown code; 5 body refusals
+  (rate, standard_cost, unknown code, missing product, tenant_id); a product is always required; the loader reads
+  tenant A's active priced rows as Decimals and skips unpriced, inactive and tenant B's; a re-run reads the
+  updated rate.
+- With `test_tenant_sweep_db.py` + `tests/test_migrations.py`: 39 passed. Unit: 1359 passed. `ruff` clean.
+
+**Next: slice 2 (alternatives and profiles, P6-E02/E03/E04).**
+- Generate a few feasible alternatives per run: e.g. crossing penalty low/high, reuse factor (max reuse:
+  existing-cost factor → 0), single vs dual PON where permitted.
+- Score each by the profile: Minimum Cost = total; Maximum Reuse = reused metres, then total; Balanced = a
+  weighted mix.
+- Mandatory constraints first (§16.1): an alternative with a critical finding is never selected (P6-E04).
+- Store them in the run's outputs; never say "globally optimal".

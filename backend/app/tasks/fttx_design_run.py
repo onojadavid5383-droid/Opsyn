@@ -72,6 +72,32 @@ async def load_underground_catalogue(db, tenant_id):
     return CivilCatalogue.from_rows(chambers, ducts)
 
 
+async def load_underground_rates(db, tenant_id):
+    """The run tenant's construction rates as a RateCard (plan Phase 6), for underground runs: each active cost
+    item's product, and the products linked to the active chamber and duct types; the rate is the product's
+    standard_cost (numeric), in the tenant's base currency. The worker bypasses RLS, so every query filters
+    by tenant (SEC-TENANT-02, P6-S01). A product without a standard_cost gives no rate (the run reports it)."""
+    from decimal import Decimal
+    from sqlalchemy import text
+    from app.modules.design.boq_pricing import currency
+    from app.modules.fttx_designer.engine.civil.costing import RateCard
+    rates = {}
+    for prefix, sql in (
+            ("", "SELECT c.item_code AS code, p.product_code, p.standard_cost FROM ug_cost_items c "
+                 "JOIN products p ON p.id = c.product_id AND p.tenant_id = c.tenant_id "
+                 "WHERE c.tenant_id = :t AND c.is_active AND p.is_active"),
+            ("CHAMBER:", "SELECT t.code, p.product_code, p.standard_cost FROM ug_chamber_types t "
+                         "JOIN products p ON p.id = t.product_id AND p.tenant_id = t.tenant_id "
+                         "WHERE t.tenant_id = :t AND t.is_active AND p.is_active"),
+            ("DUCT:", "SELECT t.code, p.product_code, p.standard_cost FROM ug_duct_types t "
+                      "JOIN products p ON p.id = t.product_id AND p.tenant_id = t.tenant_id "
+                      "WHERE t.tenant_id = :t AND t.is_active AND p.is_active")):
+        for row in (await db.execute(text(sql), {"t": tenant_id})).mappings().all():
+            if row["standard_cost"] is not None:
+                rates[f"{prefix}{row['code']}"] = (Decimal(row["standard_cost"]), row["product_code"])
+    return RateCard(rates, await currency(db, tenant_id))
+
+
 def _soft_limit_s() -> int:
     from app.core.config import settings
     return settings.FTTX_RUN_SOFT_TIME_LIMIT_S
@@ -173,12 +199,14 @@ async def _run(task, run_id: str) -> None:
                 raise InvalidFttxConfigError("Underground design is not enabled on this server.")
             _progress(2, "Preparing uploaded network layers")
             layers, _target_crs = build_input_layers(geojson_by_key, progress_callback=_input_progress)
-            catalogue = None
+            catalogue = rates = None
             if config.deployment_type == DeploymentType.UNDERGROUND:
                 catalogue = await load_underground_catalogue(db, run.tenant_id)
+                # read once here: the run's stored ug_costs is the snapshot of these rates (P6-E06)
+                rates = await load_underground_rates(db, run.tenant_id)
             result: PipelineResult = run_fttx_design(
                 config=config, layers=layers, progress_callback=_progress,
-                cancel_check=_cancel_check, underground_catalogue=catalogue,
+                cancel_check=_cancel_check, underground_catalogue=catalogue, underground_rates=rates,
             )
         except DesignCancelledError as exc:
             await _mark_cancelled(db, run, str(exc), _read_exception_log(exc))

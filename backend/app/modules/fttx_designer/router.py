@@ -410,6 +410,25 @@ async def deactivate_duct_type(item_id: uuid.UUID, db: AsyncSession = Depends(ge
     return await _civil.deactivate(db, caller.tenant_id, caller, "duct", item_id)
 
 
+# Phase 6: which product each civil-works cost item is bought as (its rate is the product's standard_cost)
+@router.post("/fttx-designer/catalogue/cost-items", status_code=status.HTTP_201_CREATED)
+async def create_cost_item(body: _civil.CostItemIn, db: AsyncSession = Depends(get_db),
+                           caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _civil.create(db, caller.tenant_id, caller, "cost", body)
+
+
+@router.patch("/fttx-designer/catalogue/cost-items/{item_id}")
+async def update_cost_item(item_id: uuid.UUID, body: _civil.CostItemPatch, db: AsyncSession = Depends(get_db),
+                           caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _civil.update(db, caller.tenant_id, caller, "cost", item_id, body)
+
+
+@router.delete("/fttx-designer/catalogue/cost-items/{item_id}")
+async def deactivate_cost_item(item_id: uuid.UUID, db: AsyncSession = Depends(get_db),
+                               caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _civil.deactivate(db, caller.tenant_id, caller, "cost", item_id)
+
+
 @router.get("/fttx-designer/runs", response_model=List[RunOut])
 async def list_runs(
     db: AsyncSession = Depends(get_db),

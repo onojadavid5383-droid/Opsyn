@@ -1,7 +1,9 @@
 # ============================================================
 # OPSYN — app/modules/fttx_designer/civil_catalogue.py
 # Underground plan Phase 3: the tenant's chamber and duct types
-# (tables ug_chamber_types / ug_duct_types, migration 0145).
+# (tables ug_chamber_types / ug_duct_types, migration 0145), and Phase 6: the
+# cost items that say which product each civil-works item is bought as
+# (ug_cost_items, migration 0146; the rate is the product's standard_cost).
 #
 #   read    fttx_designer.view      write   catalogue.manage (who already manages the product catalogue)
 #   bodies refuse unknown fields (tenant_id, id included: test plan P3-S05); limits match the CHECKs
@@ -24,7 +26,10 @@ CHAMBER_COLS = ("code", "name", "kind", "size_class", "internal_length_mm", "int
                 "device_slots", "duct_entries", "reserve_pct", "product_id", "is_active")
 DUCT_COLS = ("code", "name", "material", "internal_diameter_mm", "external_diameter_mm", "ways",
              "permissible_fill_pct", "product_id", "is_active")
+COST_COLS = ("item_code", "product_id", "is_active")
 _CODE = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$"
+CostItemCode = Literal["TRENCH_DUCT", "TRENCH_BLOWN", "TRENCH_DIRECT_BURIED", "CROSSING_HDD", "CROSSING_OPEN_CUT",
+                       "CHAMBER_INSTALL", "REUSE_CHAMBER", "REUSE_DUCT"]
 
 
 class ChamberTypeIn(BaseModel):
@@ -81,8 +86,24 @@ class DuctTypePatch(BaseModel):
     is_active: Optional[bool] = None
 
 
-_TABLES = {"chamber": ("ug_chamber_types", CHAMBER_COLS, "ug_chamber_type"),
-           "duct": ("ug_duct_types", DUCT_COLS, "ug_duct_type")}
+class CostItemIn(BaseModel):
+    """Which product a civil-works cost item is bought as (Phase 6). Its rate is that product's standard_cost:
+    a rate is never posted here (P6-S03)."""
+    model_config = ConfigDict(extra="forbid")
+    item_code: CostItemCode
+    product_id: uuid.UUID
+
+
+class CostItemPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    product_id: Optional[uuid.UUID] = None
+    is_active: Optional[bool] = None
+
+
+# kind -> (table, columns, audit asset type, the column holding its code)
+_TABLES = {"chamber": ("ug_chamber_types", CHAMBER_COLS, "ug_chamber_type", "code"),
+           "duct": ("ug_duct_types", DUCT_COLS, "ug_duct_type", "code"),
+           "cost": ("ug_cost_items", COST_COLS, "ug_cost_item", "item_code")}
 
 
 def _out(row) -> dict[str, Any]:
@@ -92,11 +113,22 @@ def _out(row) -> dict[str, Any]:
 
 async def list_catalogue(db: AsyncSession, tid: uuid.UUID) -> dict[str, Any]:
     out: dict[str, Any] = {}
-    for kind, (table, cols, _a) in _TABLES.items():
-        rows = (await db.execute(text(f"SELECT id, {', '.join(cols)} FROM {table} WHERE tenant_id = :t ORDER BY code"),
+    for kind, (table, cols, _a, code_col) in _TABLES.items():
+        if kind == "cost":
+            continue
+        rows = (await db.execute(text(f"SELECT id, {', '.join(cols)} FROM {table} WHERE tenant_id = :t ORDER BY {code_col}"),
                                  {"t": tid})).mappings().all()
         out[f"{kind}s"] = [_out(r) for r in rows]
     out["source"] = "tenant" if (out["chambers"] or out["ducts"]) else "default"
+    # Phase 6: each cost item with the product it is bought as, and that product's rate (the tenant's own only)
+    rows = (await db.execute(text(
+        "SELECT c.id, c.item_code, c.product_id, c.is_active, p.product_code, p.product_name, p.unit, "
+        "p.standard_cost FROM ug_cost_items c JOIN products p ON p.id = c.product_id AND p.tenant_id = c.tenant_id "
+        "WHERE c.tenant_id = :t ORDER BY c.item_code"), {"t": tid})).mappings().all()
+    out["cost_items"] = [{**_out(r), "standard_cost": None if r["standard_cost"] is None else str(r["standard_cost"])}
+                         for r in rows]
+    from app.modules.design.boq_pricing import currency
+    out["currency"] = await currency(db, tid)
     return out
 
 
@@ -112,7 +144,7 @@ async def _check_product(db: AsyncSession, tid: uuid.UUID, product_id: Optional[
 
 async def create(db: AsyncSession, tid: uuid.UUID, caller: Any, kind: str, body: BaseModel) -> dict[str, Any]:
     from app.modules.catalogue.service import _audit
-    table, cols, asset_type = _TABLES[kind]
+    table, cols, asset_type, code_col = _TABLES[kind]
     data = body.model_dump()
     await _check_product(db, tid, data.get("product_id"))
     fields = [c for c in cols if c in data]
@@ -127,11 +159,12 @@ async def create(db: AsyncSession, tid: uuid.UUID, caller: Any, kind: str, body:
     except IntegrityError as exc:
         if f"uq_{table}_code" in str(exc.orig):
             raise HTTPException(status.HTTP_409_CONFLICT,
-                                f"A {kind} type with code {data['code']!r} already exists") from exc
+                                f"A {kind} {'item' if kind == 'cost' else 'type'} with code {data[code_col]!r} "
+                                f"already exists") from exc
         # Any other refusal is a catalogue limit the database enforces (CHECK / foreign key)
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"The {kind} type breaks a catalogue limit") from exc
     out = _out(row)
-    await _audit(db, tid, caller, asset_type, row["id"], row["code"], "create", None, out)
+    await _audit(db, tid, caller, asset_type, row["id"], row[code_col], "create", None, out)
     await db.commit()
     return out
 
@@ -139,12 +172,14 @@ async def create(db: AsyncSession, tid: uuid.UUID, caller: Any, kind: str, body:
 async def update(db: AsyncSession, tid: uuid.UUID, caller: Any, kind: str, item_id: uuid.UUID,
                  body: BaseModel) -> dict[str, Any]:
     from app.modules.catalogue.service import _audit
-    table, cols, asset_type = _TABLES[kind]
+    table, cols, asset_type, code_col = _TABLES[kind]
     old = (await db.execute(text(f"SELECT id, {', '.join(cols)} FROM {table} WHERE id = :i AND tenant_id = :t FOR UPDATE"),
                             {"i": item_id, "t": tid})).mappings().first()
     if old is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"{kind.capitalize()} type not found")
     changes = body.model_dump(exclude_unset=True)
+    if kind == "cost" and "product_id" in changes and changes["product_id"] is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "A cost item needs a product")
     if "product_id" in changes:
         await _check_product(db, tid, changes["product_id"])
     if not changes:
@@ -153,11 +188,11 @@ async def update(db: AsyncSession, tid: uuid.UUID, caller: Any, kind: str, item_
     row = (await db.execute(text(f"UPDATE {table} SET {sets}, updated_at = now() WHERE id = :i AND tenant_id = :t "
                                  f"RETURNING id, {', '.join(cols)}"), {"i": item_id, "t": tid, **changes})).mappings().one()
     out = _out(row)
-    await _audit(db, tid, caller, asset_type, row["id"], row["code"], "update", _out(old), out)
+    await _audit(db, tid, caller, asset_type, row["id"], row[code_col], "update", _out(old), out)
     await db.commit()
     return out
 
 
 async def deactivate(db: AsyncSession, tid: uuid.UUID, caller: Any, kind: str, item_id: uuid.UUID) -> dict[str, Any]:
-    patch = ChamberTypePatch(is_active=False) if kind == "chamber" else DuctTypePatch(is_active=False)
+    patch = {"chamber": ChamberTypePatch, "duct": DuctTypePatch, "cost": CostItemPatch}[kind](is_active=False)
     return await update(db, tid, caller, kind, item_id, patch)
