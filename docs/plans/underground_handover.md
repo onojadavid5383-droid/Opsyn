@@ -798,3 +798,14 @@ duct fill applied to real cables, drop ducts, and corridor-aware FDT partitionin
 ### Next: plan Phase 6 (cost and material optimisation)
 Read §16 and Phase 6 of the implementation plan, and the P6 rows of the test plan. Start with the
 corridor-aware wing hook if Phase 6 needs crossings and hop lengths to be realistic; record that decision here.
+
+### After slice 3 (2026-11-28)
+- Testing session verdict: **slice 3 (`83f55ab`) PASS**, with no product fixes and no new register rows; Phase 5 is closed
+  on both sides. Cherry-picked `1b06647` (`tests/integration/test_ug_phase5_crossings_journey_db.py`, 22 passed
+  over HTTP):
+  - config refusals
+  - blown + open_cut
+  - motorway refused / allowed, with the uploaded `highway` property surviving the upload
+  - NO_CROSS from KMZ
+  - WAYS=1 → CAPACITY_CONSTRAINT
+  - UG_NETWORK_TOO_LARGE through the worker: the run fails cleanly with no outputs stored
