@@ -1115,15 +1115,6 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
             # Underground: drops follow the corridor; none crosses a road, every customer is served or listed
             strategy.route_drops(fdts, homepasses, b2c_cables, logger)
 
-        # Optical power budget trace (additive).
-        optical_result: Optional[OpticalDesignResult] = None
-        if config.optical_enabled:
-            _update_progress(97, "Optical Power Trace")
-            optical_result = build_optical_paths(
-                fdts, fats, b2b_cables, b2c_cables, homepasses, config, _arch,
-                logger, profile=profile, dist_calc=dist_calc,
-            )
-
         # Create output layers (headless — see module docstring).
         output_layers = _build_output_layers(crs)
 
@@ -1142,6 +1133,17 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
         output_layers.update(extra_layers)
         if extra_layers:
             logger.log(f"Strategy added {len(extra_layers)} extra output layers: {list(extra_layers.keys())}")
+
+        # Optical power budget trace (additive). After the strategy layers: underground redraws its network
+        # cables along their ducts there, and the trace must measure the cables as built (U53). Aerial cables
+        # are unchanged by that step, so its trace is the same as before.
+        optical_result: Optional[OpticalDesignResult] = None
+        if config.optical_enabled:
+            _update_progress(97, "Optical Power Trace")
+            optical_result = build_optical_paths(
+                fdts, fats, b2b_cables, b2c_cables, homepasses, config, _arch,
+                logger, profile=profile, dist_calc=dist_calc,
+            )
 
         optical_loss_summary: Optional[Dict[str, Any]] = None
         if optical_result is not None:

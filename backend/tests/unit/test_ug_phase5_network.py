@@ -205,3 +205,18 @@ def test_network_cables_are_redrawn_along_their_ducts(grid):
         over = line.intersection(surface).length
         assert over <= 15.0 * crossings.get(f.attribute("name"), 0) + 0.5, (f.attribute("name"), over)
         assert hosting[f.attribute("start_device")]["Chamber"] and hosting[f.attribute("end_device")]["Chamber"]
+
+
+def test_u53_the_optical_trace_measures_the_cables_as_drawn_in_ducts(monkeypatch):
+    from app.modules.fttx_designer.engine import pipeline
+    seen = {}
+    real = pipeline.build_optical_paths
+
+    def spy(fdts, fats, b2b, *args, **kwargs):
+        seen.update({c.name: c.length for c in b2b})
+        return real(fdts, fats, b2b, *args, **kwargs)
+
+    monkeypatch.setattr(pipeline, "build_optical_paths", spy)
+    result = run()
+    drawn = {r["name"]: r["cable_length"] for r in layer_to_rows(result.output_layers["b2b"])}
+    assert seen and all(abs(seen[name] - length) < 0.05 for name, length in drawn.items())

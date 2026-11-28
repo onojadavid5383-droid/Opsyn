@@ -390,7 +390,8 @@ def _build_underground_boq(
         ("Proposed Manholes",       n_manholes,                        "no."),
         ("Pull Rope",               round(total_duct_m * 1.05, 2),    "m"),
         ("Warning Tape",            round(total_duct_m, 2),            "m"),
-        ("Marker Tape",             int(total_duct_m / 50) + 1,       "no."),
+        # one every 50 m, plus one; none at all with no new duct (U52: existing mode bought 1)
+        ("Marker Tape",             int(total_duct_m / 50) + 1 if total_duct_m > 0 else 0, "no."),
         ("Duct Couplers",           n_segments,                        "no."),
         ("End Caps",                n_structures * config.ug_duct_ways,"no."),
     ]

@@ -33,6 +33,8 @@ NODE_ROUND = 3                  # node identity: millimetre-rounded coordinates
 CROSSING_PENALTY_M = 60.0       # a new crossing costs this much more than the same length beside the road
 CROSSING_REACH_EXTRA_M = 2.0    # a crossing may be this much longer than the widest corridor-to-corridor gap
 EXISTING_COST_FACTOR = 0.2      # a metre of surveyed duct with free ways costs this much of a new one
+BESIDE_EXISTING_FACTOR = 3.0    # a new duct alongside a surveyed one costs this many times its length
+CROSSING_SAMPLE_M = 5.0         # crossings start from every chamber, and from other corridor points this far apart
 
 
 def key(xy) -> Key:
@@ -49,6 +51,7 @@ class Edge:
     coords: List[Key] = field(default_factory=list)
     capacity: Optional[int] = None   # existing: ways still free for new cables
     ref: object = None               # existing: the surveyed duct this edge stands for
+    beside: list = field(default_factory=list)   # corridor: the surveyed-duct edges it runs alongside
 
     @property
     def id(self) -> Tuple[Key, Key]:
@@ -89,7 +92,6 @@ class CorridorGraph:
         self.reach_m = reach_m
         self.crossing_penalty_m = crossing_penalty_m
         self.adj: Dict[Key, List[Edge]] = {}
-        self._by_corridor: Dict[int, List[Edge]] = {}
         self.used_crossings: Set[Tuple[Key, Key]] = set()
         self.anchor_keys: Set[Key] = set()
         self._no_cross = list(no_cross or [])
@@ -102,90 +104,92 @@ class CorridorGraph:
             return
         self.adj.setdefault(edge.a, []).append(edge)
         self.adj.setdefault(edge.b, []).append(edge)
-        if edge.kind == "corridor":
-            self._by_corridor.setdefault(edge.corridor_id, []).append(edge)
 
     def _build(self, anchors: List[Tuple[float, float]]) -> None:
+        """Two passes (U54: splitting edges after the fact was most of the build time on large grids):
+        1. the stops on each corridor (its vertices, its ends and the anchors), and from them the crossings,
+           whose far ends become stops on the other corridor;
+        2. each corridor cut once at all its stops, then the crossing edges between those nodes."""
         corridors = list(self.network.corridors)
         if not corridors:
             return
-        tree = STRtree([c.geometry for c in corridors])
-        on: Dict[int, List[float]] = {c.corridor_id: [] for c in corridors}
+        lines = [c.geometry for c in corridors]
+        tree = STRtree(lines)
+        index = {c.corridor_id: i for i, c in enumerate(corridors)}
+        stops: Dict[int, Set[float]] = {}
+        anchored: Dict[int, Set[float]] = {c.corridor_id: set() for c in corridors}
+        for c in corridors:
+            line = c.geometry
+            stops[c.corridor_id] = {0.0, line.length, *[line.project(Point(xy)) for xy in line.coords]}
         for xy in anchors:
             c = corridors[int(tree.nearest(Point(xy)))]
             at = c.geometry.project(Point(xy))
-            on[c.corridor_id].append(at)
+            stops[c.corridor_id].add(at)
+            anchored[c.corridor_id].add(at)
             self.anchor_keys.add(key(c.geometry.interpolate(at).coords[0]))
+        found = self._find_crossings(corridors, lines, tree, index, stops, anchored)
         self._corridor_nodes: Dict[int, List[Key]] = {}
         for c in corridors:
             line = c.geometry
-            stops = sorted({0.0, line.length, *[line.project(Point(xy)) for xy in line.coords], *on[c.corridor_id]})
+            ordered = sorted(stops[c.corridor_id])
+            node_at = {t: key(line.interpolate(t).coords[0]) for t in ordered}
             nodes: List[Key] = []
-            for lo, hi in zip(stops, stops[1:]):
+            for lo, hi in zip(ordered, ordered[1:]):
                 if hi - lo <= 1e-6:
                     continue
                 piece = substring(line, lo, hi)
                 coords = [key(xy) for xy in piece.coords]
+                coords[0], coords[-1] = node_at[lo], node_at[hi]
                 self._add(Edge(coords[0], coords[-1], piece.length, "corridor", c.corridor_id, coords))
                 if not nodes:
                     nodes.append(coords[0])
                 nodes.append(coords[-1])
             self._corridor_nodes[c.corridor_id] = nodes
-        self._build_crossings(corridors)
+        for (ca, ta), (cb, tb) in found:
+            a = key(lines[index[ca]].interpolate(ta).coords[0])
+            b = key(lines[index[cb]].interpolate(tb).coords[0])
+            if a != b and a in self.adj and b in self.adj:
+                self._add(Edge(a, b, math.dist(a, b), "crossing", None, [a, b]))
 
-    def _build_crossings(self, corridors) -> None:
-        """A crossing from each node to the nearest point of every other corridor within reach, when the link
-        runs over the road surface (so it really crosses a road, not a block) and touches no third corridor."""
+    def _find_crossings(self, corridors, lines, tree, index, stops, anchored) -> List[tuple]:
+        """Crossings from a corridor's stops (every anchor, other stops at least CROSSING_SAMPLE_M apart) to the
+        nearest point of each other corridor within reach, when the link's middle is on the road surface (it
+        crosses a road, not a block), it touches no third corridor and no NO_CROSS line. The far end is added to
+        the other corridor's stops."""
+        import shapely
         surface = self.network.surface
-        lines = [c.geometry for c in corridors]
-        tree = STRtree(lines)
+        if surface.is_empty:
+            return []
+        shapely.prepare(surface)
+        found = []
         for c in corridors:
-            for node in self._corridor_nodes.get(c.corridor_id, []):
-                here = Point(node)
+            line = c.geometry
+            sources, last = [], -math.inf
+            for t in sorted(stops[c.corridor_id]):
+                if t in anchored[c.corridor_id] or t - last >= CROSSING_SAMPLE_M:
+                    sources.append(t)
+                    last = t
+            for t in sources:
+                here = line.interpolate(t)
                 for j in tree.query(here, predicate="dwithin", distance=self.reach_m):
                     other = corridors[int(j)]
                     if other.corridor_id == c.corridor_id:
                         continue
-                    at = other.geometry.project(here)
-                    far = key(other.geometry.interpolate(at).coords[0])
-                    link = LineString([node, far])
-                    if link.length > self.reach_m or link.length < 1e-6:
+                    t2 = other.geometry.project(here)
+                    far = other.geometry.interpolate(t2)
+                    link = LineString([here, far])
+                    if not 1e-6 < link.length <= self.reach_m:
                         continue
-                    if surface.is_empty or link.intersection(surface).length < 0.5 * link.length:
+                    if not surface.contains(link.interpolate(0.5, normalized=True)):
                         continue
                     if any(link.intersects(n) for n in self._no_cross):
                         continue                       # a NO_CROSS location (§11.2)
                     if any(corridors[int(i)].corridor_id not in (c.corridor_id, other.corridor_id)
                            and lines[int(i)].intersects(link) for i in tree.query(link)):
                         continue                       # it would pass through a third corridor
-                    self._split_at(other.corridor_id, far)
-                    self._add(Edge(node, far, link.length, "crossing", None, [node, far]))
-
-    def _split_at(self, corridor_id: int, point: Key) -> None:
-        """Make ``point`` (on a corridor) a node, splitting the corridor edge it lies on."""
-        if point in self.adj:
-            return
-        p = Point(point)
-        best = None
-        for edge in self._by_corridor.get(corridor_id, []):
-            d = LineString(edge.coords).distance(p)
-            if d < 1e-3 and (best is None or d < best[0]):
-                best = (d, edge)
-        if best is None:
-            return
-        edge = best[1]
-        line = LineString(edge.coords)
-        at = line.project(p)
-        first, second = substring(line, 0, at), substring(line, at, line.length)
-        for e in (edge.a, edge.b):
-            self.adj[e] = [x for x in self.adj[e] if x is not edge]
-        self._by_corridor[corridor_id] = [x for x in self._by_corridor[corridor_id] if x is not edge]
-        c1 = [key(xy) for xy in first.coords]
-        c2 = [key(xy) for xy in second.coords]
-        c1[-1] = point
-        c2[0] = point
-        self._add(Edge(edge.a, point, first.length, "corridor", corridor_id, c1))
-        self._add(Edge(point, edge.b, second.length, "corridor", corridor_id, c2))
+                    stops[other.corridor_id].add(t2)
+                    found.append(((c.corridor_id, t), (other.corridor_id, t2)))
+        return found
 
     def add_existing(self, a, b, coords: Sequence, length: float, free_ways: int, ref: object = None) -> Optional[Edge]:
         """A surveyed duct between the chambers at ``a`` and ``b`` (their graph nodes are their projections onto
@@ -196,6 +200,14 @@ class CorridorGraph:
         inner = [key(xy) for xy in list(coords)[1:-1]]
         edge = Edge(na, nb, float(length), "existing", None, [na, *inner, nb], max(0, int(free_ways)), ref)
         self._add(edge)
+        # While it has free ways, a new duct alongside it costs more, so cables leave the surveyed network at its
+        # chambers rather than run new duct beside it to a crossing or junction. Once it is full, a new duct
+        # beside it costs its plain length again.
+        zone = LineString(edge.coords).buffer(1.0)
+        for edges in self.adj.values():
+            for e in edges:
+                if e.kind == "corridor" and edge not in e.beside and LineString(e.coords).within(zone):
+                    e.beside.append(edge)
         return edge
 
     # ── routing ───────────────────────────────────────────────────────────────────────────────────
@@ -215,6 +227,8 @@ class CorridorGraph:
             return math.inf
         if edge.kind == "crossing" and edge.id not in self.used_crossings:
             return edge.length + self.crossing_penalty_m
+        if any((x.capacity or 0) > 0 for x in edge.beside):
+            return edge.length * BESIDE_EXISTING_FACTOR      # while the surveyed duct beside it has room
         return edge.length
 
     def route(self, a, b, consolidate: bool = True, existing_only: bool = False) -> Optional[Route]:

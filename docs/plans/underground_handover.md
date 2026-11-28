@@ -720,3 +720,31 @@ duct fill applied to real cables, drop ducts, and corridor-aware FDT partitionin
   `NO_EXISTING_DUCT_PATH` today; give it its own code.
 - P5-S01 (complexity caps on graph size) and P5-S03 (CONFIRMED on a generated ID).
 - Greenfield chambers at significant bends.
+
+### After slice 2b (2026-11-28): testing verdicts, cherry-picks, U52–U54
+- Testing session verdicts: **slice 2a (`cf4f376`) and slice 2b (`1d1ce61`) PASS**, with no product fixes. Cherry-
+  picked its HTTP journeys:
+  - `fc53706`: `test_ug_phase5_network_journey_db.py`
+  - `d89e40a`: `test_ug_phase5_modes_journey_db.py`
+  - `103597f`: register rows U52–U54
+- **U52 fixed:** an existing-mode BOQ bought 1 marker tape with 0 m of new duct.
+- **U53 fixed:** the optical trace now runs after the strategy layers (`pipeline.py`), so underground traces the
+  cables as redrawn along their ducts. Aerial is unchanged (its strategy doesn't touch cables; golden identical).
+- **U54, the duct network's part fixed** (`corridor_graph.py`):
+  - The graph is now built in two passes: stops, then crossings whose far ends become stops, then each
+    corridor cut once. No `_split_at`.
+  - A crossing qualifies by its midpoint on the prepared road surface.
+  - Crossing sources: every chamber, and other corridor points every `CROSSING_SAMPLE_M` = 5 m.
+  - 10 × 10 grid: duct network 16.7 s → **2.4 s** (6 × 6: 0.5 s). The whole 10 × 10 run (dual PON) is 128 s,
+    nearly all in the shared wing-chain repair; that part stays open (corridor-aware wings, P5-S01 caps).
+  - With sampled sources, a route could run a few metres of new duct beside a surveyed one to reach a crossing.
+    Corridor edges beside a surveyed duct now cost 3× (`BESIDE_EXISTING_FACTOR`) **while that duct has free
+    ways**, and their plain length once it's full.
+- Open question from the testing session, recorded for Phase 8/9: underground BOQ items arrive as `level_type`
+  UNDERGROUND with the item in `street_name` (the Phase 3 shared-BOQ schema decision). The BOQ display should
+  show them as items, not street names.
+- Tests on `opsyn-ug-ci`:
+  - unit: **1319 passed** (+1: U53)
+  - UG DB journeys (all 7) + tenant sweep + aerial design import: **116 passed** (U52's test passes without its
+    xfail)
+  - `ruff` clean

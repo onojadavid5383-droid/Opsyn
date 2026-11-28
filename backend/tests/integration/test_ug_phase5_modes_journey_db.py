@@ -121,7 +121,6 @@ async def test_existing_mode_with_a_kmz_survey_builds_nothing_new(client, a, und
                for h in _rows(results, "ug_device_hosting"))
 
 
-@pytest.mark.xfail(strict=True, reason="U52: existing-mode BOQ still prices 1 marker tape with 0 m of new duct")
 async def test_existing_mode_boq_has_no_marker_tape(client, a, underground_on, queued):
     results = await _mode_run(client, a, queued, "existing", kml(SURVEY))
     assert _boq(results).get("Marker Tape") == 0
