@@ -952,3 +952,21 @@ corridor-aware wing hook if Phase 6 needs crossings and hop lengths to be realis
   unresolved criticals 409, a version token, an audit row with the validation summary hash (P7-E07,
   P7-S01..S03).
 - **Slice 3:** P7-E04 hierarchy / cores / buffers checks (transit chambers add no splice) and P7-E06 aerial.
+
+### Phase 6 verdict (2026-11-28)
+- Testing session: **slices 1 (`7dc7d37` + `e8ffbe3`, migration 0146) and 2 (`f05e846`) PASS**, with no product
+  fixes and no new register rows. Cherry-picked:
+  - `e37cef6`: `test_ug_phase6_costs_journey_db.py` (12): cost-item CRUD through the real product API, priced
+    and unpriced runs, rate snapshot, alert bounds
+  - `683f121`: `test_ug_phase6_alternatives_journey_db.py` (11): every profile, exact proxy, priced
+    minimum_cost = ug_costs TOTAL
+  - Both pass on top of Phase 7 slice 1 on my stack (23 passed).
+- Run time (their 10 × 10 probe): `_choose_network` 23 s (×6.5 of one network); whole run 432 s, of which the
+  wing repair is 357 s (noisy). U54's open part is still the wing repair.
+- **Test-harness note:** the integration conftest `client` hands the app the test's own `db_session`. One
+  request that leaves that session failed makes every later request in the test fail, clean-up included. That
+  once left priced types active and poisoned later runs. Their journeys now clean up with direct SQL after a
+  rollback. A per-request session (or a savepoint per request) in the conftest would remove the trap; it's
+  shared test infrastructure, so it's not changed here.
+- P6-E05 nuance: per-homepass cost isn't automatically higher for sparse demand (the dense grid's junction
+  chambers and crossings outweighed a short street). The alert test is direction-neutral.
