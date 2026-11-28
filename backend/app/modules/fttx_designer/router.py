@@ -138,6 +138,13 @@ class RunOut(BaseModel):
     design_name: Optional[str] = None
     project_id: Optional[uuid.UUID] = None
     project_name: Optional[str] = None
+    # Phase 7: final approval (read-only here; set by POST .../approve or .../reject)
+    approval_status: str = "none"
+    approved_by: Optional[uuid.UUID] = None
+    approved_at: Optional[str] = None
+    approval_note: Optional[str] = None
+    approval_hash: Optional[str] = None
+    approval_version: int = 1
 
     class Config:
         from_attributes = True
@@ -161,6 +168,12 @@ class RunOut(BaseModel):
             started_at=run.started_at.isoformat() if run.started_at else None,
             completed_at=run.completed_at.isoformat() if run.completed_at else None,
             uploaded_layer_keys=uploaded_layer_keys or [],
+            approval_status=getattr(run, "approval_status", None) or "none",
+            approved_by=getattr(run, "approved_by", None),
+            approved_at=run.approved_at.isoformat() if getattr(run, "approved_at", None) else None,
+            approval_note=getattr(run, "approval_note", None),
+            approval_hash=getattr(run, "approval_hash", None),
+            approval_version=getattr(run, "approval_version", None) or 1,
         )
 
 
@@ -408,6 +421,61 @@ async def update_duct_type(item_id: uuid.UUID, body: _civil.DuctTypePatch, db: A
 async def deactivate_duct_type(item_id: uuid.UUID, db: AsyncSession = Depends(get_db),
                                caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
     return await _civil.deactivate(db, caller.tenant_id, caller, "duct", item_id)
+
+
+# ── Phase 7: optical equipment specs and final approval (optical_store.py, approval.py) ────────────
+
+from app.modules.fttx_designer import approval as _approval  # noqa: E402
+from app.modules.fttx_designer import optical_store as _optical  # noqa: E402
+
+
+@router.get("/fttx-designer/optical-specs")
+async def get_optical_specs(db: AsyncSession = Depends(get_db),
+                            caller: User = Depends(check_permission("fttx_designer.view"))) -> Dict[str, Any]:
+    """The tenant's optical equipment specs; ``mode`` is what a run traced now would be: final or preliminary."""
+    return await _optical.list_specs(db, caller.tenant_id)
+
+
+@router.post("/fttx-designer/optical-specs", status_code=status.HTTP_201_CREATED)
+async def save_optical_spec(body: _optical.OpticalSpecIn, db: AsyncSession = Depends(get_db),
+                            caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _optical.save_spec(db, caller.tenant_id, caller, body)
+
+
+@router.delete("/fttx-designer/optical-specs/active")
+async def retire_optical_spec(db: AsyncSession = Depends(get_db),
+                              caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _optical.retire_active(db, caller.tenant_id, caller)
+
+
+@router.get("/fttx-designer/runs/{run_id}/validation")
+async def get_run_validation(run_id: uuid.UUID, db: AsyncSession = Depends(get_db),
+                             caller: User = Depends(check_permission("fttx_designer.view"))) -> Dict[str, Any]:
+    """The final-validation summary an approver decides on, its hash and the run's approval_version."""
+    from app.modules.fttx_designer.models import FttxDesignRunOutput
+    run = await _get_run_or_404(db, run_id, caller.tenant_id)
+    output = (await db.execute(select(FttxDesignRunOutput).where(FttxDesignRunOutput.run_id == run.id))
+              ).scalar_one_or_none()
+    if output is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The run has no stored results")
+    summary = _approval.validation_summary(run, output)
+    return {"summary": summary, "summary_hash": _approval.summary_hash(summary),
+            "approval_status": run.approval_status, "approval_version": run.approval_version,
+            "approvable": summary["optical_mode"] == "final" and not summary["criticals"]}
+
+
+@router.post("/fttx-designer/runs/{run_id}/approve")
+async def approve_run(run_id: uuid.UUID, body: _approval.DecisionIn, db: AsyncSession = Depends(get_db),
+                      caller: User = Depends(check_permission("fttx_designer.approve"))) -> Dict[str, Any]:
+    run = await _get_run_or_404(db, run_id, caller.tenant_id)
+    return await _approval.decide(db, run, caller, "approve", body)
+
+
+@router.post("/fttx-designer/runs/{run_id}/reject")
+async def reject_run(run_id: uuid.UUID, body: _approval.DecisionIn, db: AsyncSession = Depends(get_db),
+                     caller: User = Depends(check_permission("fttx_designer.approve"))) -> Dict[str, Any]:
+    run = await _get_run_or_404(db, run_id, caller.tenant_id)
+    return await _approval.decide(db, run, caller, "reject", body)
 
 
 # Phase 6: which product each civil-works cost item is bought as (its rate is the product's standard_cost)
@@ -1050,5 +1118,8 @@ async def delete_run(
             status_code=status.HTTP_409_CONFLICT,
             detail="Cannot delete a run while it is queued, running, or cancelling — wait for it to stop first",
         )
+    if getattr(run, "approval_status", "none") == "approved":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="An approved run can't be deleted (Phase 7: approved runs are immutable)")
     await db.delete(run)
     await db.commit()

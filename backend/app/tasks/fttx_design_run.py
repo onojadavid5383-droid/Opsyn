@@ -200,6 +200,9 @@ async def _run(task, run_id: str) -> None:
             _progress(2, "Preparing uploaded network layers")
             layers, _target_crs = build_input_layers(geojson_by_key, progress_callback=_input_progress)
             catalogue = rates = None
+            # Phase 7: the tenant's confirmed optical equipment specs (aerial and underground). None = preliminary.
+            from app.modules.fttx_designer.optical_store import load_optical_specs
+            optical_specs = await load_optical_specs(db, run.tenant_id)
             if config.deployment_type == DeploymentType.UNDERGROUND:
                 catalogue = await load_underground_catalogue(db, run.tenant_id)
                 # read once here: the run's stored ug_costs is the snapshot of these rates (P6-E06)
@@ -207,6 +210,7 @@ async def _run(task, run_id: str) -> None:
             result: PipelineResult = run_fttx_design(
                 config=config, layers=layers, progress_callback=_progress,
                 cancel_check=_cancel_check, underground_catalogue=catalogue, underground_rates=rates,
+                optical_specs=optical_specs,
             )
         except DesignCancelledError as exc:
             await _mark_cancelled(db, run, str(exc), _read_exception_log(exc))
@@ -293,6 +297,10 @@ async def _run(task, run_id: str) -> None:
         run.progress_message = "Completed"
         run.error_message = None
         run.result_summary = json_safe(_build_result_summary(result))
+        # Phase 7: final only when traced with the tenant's confirmed specs (decided here, server-side: P7-S02)
+        run.result_summary = {**run.result_summary,
+                              "optical_mode": "final" if optical_specs is not None else "preliminary",
+                              "optical_specs": optical_specs.source if optical_specs is not None else None}
         if run.design_id is not None:
             run.result_summary = {**run.result_summary, "design": applied}
         run.completed_at = datetime.datetime.now(datetime.timezone.utc)

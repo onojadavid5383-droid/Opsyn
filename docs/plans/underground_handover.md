@@ -41,6 +41,12 @@ continue from the repository alone.
 
 ---
 
+### Test protocol (user, 2026-11-28)
+- **Don't wait for long test runs.** After a slice or phase, run the quick targeted tests, commit, send the
+  test request to the testing session, and move on.
+- The testing session runs the full suites, **fixes any error it finds itself**, and notifies the implementing
+  session of every correction (hash, what, files), which is then cherry-picked.
+
 ## Phase 0 — Existing system audit (2026-11-27, Claude)
 
 **State:** done except the items listed under "Not done". The branch starts from `integration/merge-all` @
@@ -970,3 +976,35 @@ corridor-aware wing hook if Phase 6 needs crossings and hop lengths to be realis
   shared test infrastructure, so it's not changed here.
 - P6-E05 nuance: per-homepass cost isn't automatically higher for sparse demand (the dense grid's junction
   chambers and crossings outweighed a short street). The alert test is direction-neutral.
+
+### Slice 2: tenant optical specs and the final-approval journey (migration 0147)
+**State:** committed. Under the new protocol only targeted tests were run here; the full suites are with the
+testing session, which fixes what it finds and reports the corrections.
+
+| Piece | Where | Notes |
+|---|---|---|
+| Migration **0147** | `alembic/versions/0147_fttx_optical_specs_and_approval.py` | `fttx_optical_specs`: launch power, budget class (B+/C+/D), 1310/1490 attenuation, splice / connector loss, margin, and the 1x2, 1x8, 1x9 cascade / local losses. Typed, with CHECK limits; unique `(tenant, code)`; **at most one active per tenant** (partial unique index); RLS forced. `fttx_design_runs` gains `approval_status` (none/approved/rejected), `approved_by`, `approved_at`, `approval_note`, `approval_hash`, `approval_version`. Permission `fttx_designer.approve`. Round trip checked. |
+| Spec store | `fttx_designer/optical_store.py`; `GET /fttx-designer/optical-specs` (view; `mode` final/preliminary), `POST` (catalogue.manage: makes it active and retires the previous one, both kept and audited), `DELETE …/optical-specs/active` | `load_optical_specs` → engine `OpticalSpecs` (with the splitter library built from the columns), tenant-filtered for the worker. |
+| Worker | `tasks/fttx_design_run.py` | Loads the specs for **every** run (aerial too) and passes `optical_specs=`. Writes `result_summary.optical_mode` (final/preliminary) and `optical_specs` (the spec code), decided server-side (P7-S02). |
+| Approval | `fttx_designer/approval.py`; `GET /runs/{id}/validation` (summary, hash, version, `approvable`), `POST /runs/{id}/approve` and `/reject` (`fttx_designer.approve`) | `DecisionIn` = `approval_version` + `note`, `extra="forbid"`. Checks, in order: completed (else 409); **not the creator** (403, admins included, because the check is in `decide`, not the permission); version matches (else 409 stale); not already approved (409). Then the validation summary from the stored results: unresolved criticals = `ug_survey_issues` Severity critical, `validation_results` ERROR/CRITICAL, and optical failed/invalid customers. **Approve needs optical_mode final and no criticals**, else 409 with `criticals` named; reject is always possible. The decision stores who, when, the note, the sha256 of the canonical summary, and bumps the version. Audited as `fttx_run`, approve/reject, with the hash (P7-S03). `delete_run` refuses an approved run (409). Config and uploads were already closed after execute. |
+
+**Decisions (revisit here):**
+- Aerial runs can be approved through the same path. Their criticals are `validation_results` ERRORs plus optical
+  failures, and they need a tenant spec to be final. If aerial ERROR findings turn out to be routine, that rule
+  needs revisiting.
+- Applying a tenant's specs changes aerial optical results for that tenant; that is plan §13.5. The golden test
+  passes no specs, so it is unchanged.
+
+**Tests:**
+- New `tests/integration/test_ug_phase7_approval_db.py`:
+  - specs: save / retire-previous / load / tenant scope / retire; bad bodies refused
+  - P7-E07: approve by another user, hash and audit; an approved run can't be deleted
+  - P7-S01: self 403; stale 409; criticals named, 409, reject still allowed; optical failures count; already
+    approved 409; not completed 409
+  - P7-S02: preliminary refused; the body forbids validation_mode and other extras
+  - the hash is deterministic
+- With the tenant sweep: **25 passed**. Targeted unit tests (Phase 7 optical, Phase 0.5, aerial golden): 35 passed.
+  `ruff` clean.
+
+**Next, slice 3:** P7-E04 (hierarchy / cores / buffers; transit chambers add no splice) and P7-E06 (an optical
+verdict for aerial, with a deliberate golden update justified here).
