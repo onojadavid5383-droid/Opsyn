@@ -60,6 +60,35 @@ _BOUNDED_INTEGERS = {
     "ug_duct_ways": (1, 48),
 }
 
+# Optical budget settings (U55): types only, no planning bounds. A string made the run crash mid-trace
+# (TypeError), and NaN / inf / a negative loss gave a meaningless verdict. Losses and the margin can't be
+# negative; the launch power and the pass / marginal thresholds are dB levels and may be.
+_OPTICAL_LOSSES = frozenset({"optical_splice_loss_db", "optical_connector_loss_db", "optical_engineering_margin_db"})
+_OPTICAL_LEVELS = frozenset({"olt_launch_power_dbm", "optical_margin_pass_db", "optical_margin_marginal_db"})
+
+
+def _finite_number(value: Any) -> bool:
+    return (not isinstance(value, bool) and isinstance(value, (int, float))
+            and value == value and value not in (float("inf"), float("-inf")))
+
+
+def _check_optical(key: str, value: Any) -> None:
+    from app.modules.fttx_designer.engine.config import OPTICAL_BUDGET_DB
+    if key in _OPTICAL_LOSSES and not (_finite_number(value) and value >= 0):
+        raise InvalidFttxConfigError(f"{key} must be a number of 0 dB or more")
+    if key in _OPTICAL_LEVELS and not _finite_number(value):
+        raise InvalidFttxConfigError(f"{key} must be a number (dB)")
+    if key == "optical_budget_class" and value not in OPTICAL_BUDGET_DB:
+        raise InvalidFttxConfigError(f"optical_budget_class must be one of {', '.join(OPTICAL_BUDGET_DB)}")
+    if key in ("optical_enabled", "optical_trace_table_enabled") and not isinstance(value, bool):
+        raise InvalidFttxConfigError(f"{key} must be a boolean")
+    if key == "optical_fiber_atten_db_per_km" and not (
+            isinstance(value, dict) and value
+            and all(isinstance(k, str) and _finite_number(v) and v >= 0 for k, v in value.items())):
+        raise InvalidFttxConfigError("optical_fiber_atten_db_per_km must map each wavelength to a number of 0 or more")
+    if key == "optical_splitter_library" and not isinstance(value, dict):
+        raise InvalidFttxConfigError("optical_splitter_library must be an object")
+
 
 class InvalidFttxConfigError(ValueError):
     """Raised for an unknown FTTXConfig field name or an invalid enum value."""
@@ -109,6 +138,8 @@ def config_from_dict(data: Dict[str, Any] | None) -> FTTXConfig:
             low, high = _BOUNDED_INTEGERS[key]
             if isinstance(value, bool) or not isinstance(value, int) or not (low <= value <= high):
                 raise InvalidFttxConfigError(f"{key} must be a whole number from {low} to {high}")
+        if key.startswith("optical_") or key == "olt_launch_power_dbm":
+            _check_optical(key, value)
         if key == "ug_installation_method" and value not in ("duct", "blown", "direct_buried"):
             # §12.3: direct burial is a choice, never a default or a cost optimisation
             raise InvalidFttxConfigError("ug_installation_method must be one of duct, blown, direct_buried")
