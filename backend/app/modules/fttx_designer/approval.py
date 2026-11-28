@@ -75,6 +75,11 @@ def summary_hash(summary: Dict[str, Any]) -> str:
 async def decide(db: AsyncSession, run: FttxDesignRun, caller: Any, action: Literal["approve", "reject"],
                  body: DecisionIn) -> Dict[str, Any]:
     from app.modules.catalogue.service import _audit
+    # Lock the run row for the whole decision: two approvers deciding at once must not both pass the version
+    # check (P9-S05 review). The second waits, then sees the bumped version and gets the stale 409.
+    run = (await db.execute(select(FttxDesignRun).where(FttxDesignRun.id == run.id,
+                                                        FttxDesignRun.tenant_id == run.tenant_id)
+                            .with_for_update().execution_options(populate_existing=True))).scalar_one()
     if run.status != "completed":
         raise HTTPException(status.HTTP_409_CONFLICT, "Only a completed run can be approved or rejected")
     if run.created_by is not None and run.created_by == getattr(caller, "id", None):

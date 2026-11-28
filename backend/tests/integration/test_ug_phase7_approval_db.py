@@ -244,3 +244,15 @@ async def test_core_plan_faults_in_the_optical_verdict_block_approval(db, users)
         await approval.decide(db, run, approver, "approve", decision())
     named = exc.value.detail["criticals"]
     assert any("CORE_DUPLICATE" in c for c in named) and not any("NO_SPARE_CORES" in c for c in named)
+
+
+async def test_the_decision_locks_the_run_row(db, users):
+    # P9-S05: the version check runs under SELECT ... FOR UPDATE, so a concurrent second decision waits and then
+    # sees the bumped version. Simulated here: a stale in-memory copy can't win over the stored version.
+    designer, approver = users
+    run = await make_run(db, designer)
+    stale = types.SimpleNamespace(id=run.id, tenant_id=run.tenant_id)          # what a second request loaded
+    await approval.decide(db, run, approver, "reject", decision(1, note="first"))
+    with pytest.raises(HTTPException) as exc:
+        await approval.decide(db, stale, approver, "approve", decision(1))
+    assert exc.value.status_code == 409 and "version" in str(exc.value.detail)

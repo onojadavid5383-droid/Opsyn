@@ -1199,3 +1199,44 @@ With the underground switch and customer-count tests: 24 passed. `tsc` clean.
 With the run assurance and settings tests: 25 passed. `tsc` clean.
 
 **Next, slice 4:** the security review over the branch diff (P9-S05), and the dependency / secret scan (P9-S06).
+
+### Slice 4: security pass (P9-S05 / P9-S06)
+**State:** committed. Test request sent.
+
+**P9-S06, dependency and secret scan** of the whole branch diff (merge base `1982088` → HEAD: 93 files,
++17.5k lines):
+- **No dependency file changed** (no package.json / lock / requirements / pyproject).
+- No secrets added. The secret-like matches are a generated test user's password in the journey suite
+  (`ug-journey-Passw0rd!`, a test value) and the hostile-file fixtures (XXE `file:///etc/passwd`, zip-slip
+  links), which are there on purpose to prove they are refused.
+
+**P9-S05, security review.** The `security-review` skill reviews the session's working directory, which is
+another repository here (`Opsyn-main`), so it wasn't run. This is a targeted manual review of every endpoint and
+loader this work added. **Before production, run `/security-review` from inside this worktree.**
+
+| Area | Checked | Result |
+|---|---|---|
+| Tenant isolation | survey upload, civil catalogue, cost items, optical specs, reports, validation, approval; worker loaders | Every route goes through `_get_run_or_404(…, caller.tenant_id)` or filters `tenant_id`; every worker loader filters by tenant explicitly (it bypasses RLS); new tables RLS-forced and picked up by the tenant sweep. OK. |
+| Authorisation | view / edit / catalogue.manage / fttx_designer.approve | Writes under catalogue.manage; approval under the new permission; self-approval refused in `decide` (admins included). OK. |
+| Mass assignment | run / config / decision / catalogue / spec bodies | All Pydantic bodies are `extra="forbid"`; approval columns are set only by `decide`; config keys go through `config_from_dict` (unknown keys refused, ranges checked). OK. |
+| **Concurrency** | approval | **Found and fixed:** `decide` checked `approval_version` on a row loaded without a lock, so two simultaneous approvals could both pass. Now `SELECT … FOR UPDATE` (populate_existing) for the whole decision; the second waits and gets the stale 409. Test added. |
+| Untrusted files | KML / KMZ | Phase 1 protections (defusedxml, size and entry caps, zip-slip, no external links) unchanged. OK. |
+| Output safety | CSV, DED .docx, UI | CSV via `csv_bytes` (formula-safe); docx text cells only; file names via `_safe_filename_stem`; React renders run data as text (test with an XSS payload). OK. |
+| Resource use | runs, exports | Homepass cap at execute; corridor-graph node cap (UG_NETWORK_TOO_LARGE); export guard rate and concurrency caps, EXPORT_MAX_ROWS. **Open:** U54's shared wing-repair run time. |
+
+**Tests:** `test_ug_phase7_approval_db.py` +1 (a stale copy can't win). Approval DB: 24 passed. `ruff` clean.
+
+### Phase 9 status and what is left (for whoever continues)
+Done: slices 1–4 (form, results / approval UI, catalogue screen, security pass).
+
+Open:
+- **P9-E02:** click a validation finding to zoom the map to its placemark. The network map has no focus
+  parameter yet.
+- **P9-E09 underground pilot:** one real anonymised survey end to end, with the §24 metrics. It needs the real
+  KMZ (e.g. a copy of `Downloads/Underground.kmz`) in the E2E tenant: the testing session's, with the user's file.
+- **P9-E10 performance, and U54's open part:** the shared wing-chain repair dominates large runs. The fix is
+  the **corridor-aware wing/FDT hook** carried since Phase 4, which would also cut crossings and the Phase 4
+  hop exception. It is the biggest remaining engine item; it touches shared aerial code, so it needs INT-07
+  characterisation tests first.
+- The `/security-review` skill run from this worktree, before production.
+- Playwright journeys P9-E01…E08 and P9-S01…S04: the testing session.
