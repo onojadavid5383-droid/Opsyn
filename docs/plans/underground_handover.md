@@ -1335,3 +1335,19 @@ same membership) as part of U54.
 
 With aerial golden and the Phase 0.5, 4, 5 network, 6 alternatives and corridor-wing suites: 90 passed. `ruff`
 clean.
+
+### Follow-up implementation (2026-11-29)
+
+- P9-E02: the validation report includes WGS84 coordinates where stored survey
+  findings have a point geometry. The results panel links these findings to the
+  same run's map, which centres on and marks the finding. Findings without
+  geometry remain readable in the summary.
+- U54: an inexact underground FDT re-pool that leaves the ordered FAT membership
+  and anchors unchanged now blocks that victim until the population changes.
+  The large-grid shared wing-repair runtime still needs measurement.
+- Approval and deletion acquire the same tenant-scoped row lock. A decision
+  that reaches the lock after deletion returns 404.
+- Run names are limited to the database column length and exclude control
+  characters that cannot be stored or safely emitted by the report pipeline.
+- P9-E01 map: the preview renders surveyed and proposed chambers, highlights
+  crossing duct sections, and shows drops by default for underground runs.

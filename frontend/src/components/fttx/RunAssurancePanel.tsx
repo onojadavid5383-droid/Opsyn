@@ -8,6 +8,7 @@
 // criticals); the server re-checks every request. All values are rendered as text (React escapes them).
 // ============================================================
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fttxDesignerApi, type FttxDesignRun, type FttxReportKind } from '../../api/fttx-designer.api';
 import { useAuthStore } from '../../store/auth.store';
@@ -107,9 +108,15 @@ export function RunAssurancePanel({ run, opticalVerdict, onError }: {
       {opticalVerdict?.reason ? <p>{String(opticalVerdict.reason)}</p> : null}
       {rows.length === 0 ? <p>No critical findings or warnings.</p> :
         <ul aria-label="Validation findings" style={{ maxHeight: 220, overflowY: 'auto', paddingLeft: 18 }}>
-          {rows.slice(0, 200).map((r, i) => <li key={i}>
-            <strong>{String(r.Severity)}</strong> {String(r.Code ?? '')}: {String(r.Message ?? '')}
-          </li>)}
+          {rows.slice(0, 200).map((r, i) => {
+            const message = <><strong>{String(r.Severity)}</strong> {String(r.Code ?? '')}: {String(r.Message ?? '')}</>;
+            const { Longitude: lng, Latitude: lat } = r;
+            const hasLocation = typeof lng === 'number' && Math.abs(lng) <= 180
+              && typeof lat === 'number' && Math.abs(lat) <= 90;
+            return <li key={i}>{hasLocation
+              ? <Link to={`/network?fttxRun=${encodeURIComponent(run.id)}&findingLng=${lng}&findingLat=${lat}`}>{message}</Link>
+              : message}</li>;
+          })}
         </ul>}
     </section>
 

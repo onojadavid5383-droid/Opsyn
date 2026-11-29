@@ -979,6 +979,13 @@ def _rebalance_fdts_for_capacity(
             extra.fats = []
             logger.log(f"[FDT-REBALANCE] {extra.name} fully dissolved into pool re-derivation (spec §8)")
 
+    def pool_state(pool_fdts: List['FDT']) -> tuple:
+        return tuple(
+            (f.name, _anchor(f).x(), _anchor(f).y(), f.primary_road_id,
+             tuple(fat.name for fat in f.fats))
+            for f in pool_fdts
+        )
+
     blocked_fdt_victims: Set[str] = set()
     for _iteration in range(max_iterations):
         fdts = [f for f in fdts if f.fats]
@@ -1046,7 +1053,14 @@ def _rebalance_fdts_for_capacity(
         # unavoidable shortfall isolated into exactly one group) instead
         # of looping forever — matching its documented contract and
         # guaranteeing Phase 3 sees at most one exception candidate here.
+        before = None
+        if not exact and any(getattr(fat, "service_unit", None) is not None for f in pool_fdts for fat in f.fats):
+            before = pool_state(pool_fdts)
         _materialize_pool(pool_fdts, sizes, victim)
+        if before is not None and before == pool_state(pool_fdts):
+            blocked_fdt_victims.add(victim.name)
+            logger.log(f"[FDT-REBALANCE] {victim.name}: fallback left the pool unchanged.")
+            continue
         logger.log(
             f"[FDT-REBALANCE] pool-rebalance: {[f.name for f in pool_fdts]} "
             f"({sum(len(f.fats) for f in pool_fdts)} FATs) -> {len(sizes)} FDT(s), "

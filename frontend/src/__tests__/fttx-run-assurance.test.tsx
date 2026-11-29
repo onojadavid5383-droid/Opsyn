@@ -11,6 +11,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import type { FttxDesignRun, FttxRunValidation } from '../api/fttx-designer.api';
 
 vi.mock('../api/fttx-designer.api', async (importOriginal) => {
@@ -51,7 +52,7 @@ function report(kind: string) {
 
 function renderPanel(r: FttxDesignRun) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  return render(<QueryClientProvider client={qc}><RunAssurancePanel run={r} onError={() => {}} /></QueryClientProvider>);
+  return render(<MemoryRouter><QueryClientProvider client={qc}><RunAssurancePanel run={r} onError={() => {}} /></QueryClientProvider></MemoryRouter>);
 }
 
 function signIn(id: string) {
@@ -61,6 +62,17 @@ function signIn(id: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   api.getReport.mockImplementation((_id, kind) => Promise.resolve(report(kind) as never));
+});
+
+it('links a survey finding with coordinates to the run map', async () => {
+  api.getValidation.mockResolvedValue(validation());
+  api.getReport.mockImplementation((_id, kind) => Promise.resolve(kind === 'validation' ? {
+    run_id: 'run1', report: kind, headers: ['Source', 'Severity', 'Code', 'Message', 'Longitude', 'Latitude'],
+    rows: [['underground', 'warning', 'MISSING_SEQUENCE', 'Missing chamber', 3.4, 6.5]],
+  } : report(kind) as never));
+  renderPanel(run());
+  expect(await screen.findByRole('link', { name: /MISSING_SEQUENCE/ }))
+    .toHaveAttribute('href', '/network?fttxRun=run1&findingLng=3.4&findingLat=6.5');
 });
 
 describe('approval', () => {

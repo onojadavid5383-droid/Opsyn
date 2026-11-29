@@ -45,7 +45,7 @@ import { DesignFeatureActions } from './design/DesignFeatureActions';
 import { EDITING } from './design/editMachine';
 import { designError, isEditable } from './design/designFormat';
 import { fttxDesignerApi } from '../../api/fttx-designer.api';
-import { FttxAttributeTable, FttxRelationshipPanel, FttxRunPreviewLayers, FttxRunPreviewPanel } from './FttxRunPreview';
+import { fttxSpatialLayerOrder, FttxAttributeTable, FttxRelationshipPanel, FttxRunPreviewLayers, FttxRunPreviewPanel } from './FttxRunPreview';
 import s from './NetworkMap.module.css';
 import { EquipmentTools } from './EquipmentTools';
 import { LiveMapDraw, type LiveDrawSelection } from './LiveMapDraw';
@@ -72,19 +72,30 @@ export default function NetworkMapPage() {
   const [mapCtx, setMapCtx] = useState<MapCtx | null>(null);
   const [searchedCoordinate, setSearchedCoordinate] = useState<[lng: number, lat: number] | null>(null);
   const map = mapCtx?.map;
+  const [params] = useSearchParams();
+  const fttxRunId = params.get('fttxRun');
+  const findingLng = params.get('findingLng');
+  const findingLat = params.get('findingLat');
+  const findingLocation = useMemo<[number, number] | null>(() => {
+    if (!fttxRunId || !findingLng?.trim() || !findingLat?.trim()) return null;
+    const lng = Number(findingLng);
+    const lat = Number(findingLat);
+    return Math.abs(lng) <= 180 && Math.abs(lat) <= 90 ? [lng, lat] : null;
+  }, [fttxRunId, findingLng, findingLat]);
   useEffect(() => {
-    if (!map || !searchedCoordinate) return;
-    const [lng, lat] = searchedCoordinate;
+    const location = searchedCoordinate ?? findingLocation;
+    if (!map || !location) return;
+    const [lng, lat] = location;
     const element = document.createElement('div');
     element.className = s.coordinateMarker;
     element.setAttribute('role', 'img');
-    element.setAttribute('aria-label', `Search location: ${lat}, ${lng}`);
+    element.setAttribute('aria-label', `${searchedCoordinate ? 'Search location' : 'Validation finding'}: ${lat}, ${lng}`);
     const badge = document.createElement('span');
     badge.className = s.coordinateMarkerBadge;
     element.append(badge);
-    const marker = new Marker({ element, anchor: 'bottom' }).setLngLat(searchedCoordinate).addTo(map);
+    const marker = new Marker({ element, anchor: 'bottom' }).setLngLat(location).addTo(map);
     return () => { marker.remove(); };
-  }, [map, searchedCoordinate]);
+  }, [map, searchedCoordinate, findingLocation]);
 
   const [drawMode, setDrawMode] = useState<LiveDrawSelection | null>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -93,9 +104,7 @@ export default function NetworkMapPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [workspace, setWorkspace] = useState<HTMLDivElement | null>(null);
   const framed = useRef(false);
-  const [params] = useSearchParams();
   const designId = params.get('design');
-  const fttxRunId = params.get('fttxRun');
   const fttxResults = useQuery({
     queryKey: ['fttx-designer', 'run', fttxRunId, 'results'],
     queryFn: () => fttxDesignerApi.getResults(fttxRunId!),
@@ -115,14 +124,13 @@ export default function NetworkMapPage() {
   useEffect(() => {
     if (!fttxResults.data || !fttxRunId || fttxInitializedRun.current === fttxRunId) return;
     fttxInitializedRun.current = fttxRunId;
-    const available = Object.keys(fttxResults.data.output_layers).filter(k=>['fdt','fat','closure','pole_output','pickup_point','b2b','b2c','feeder','closure_cable'].includes(k));
-    const pointLayers = ['fdt','fat','closure','pole_output','pickup_point'];
-    setFttxOrder([...available.filter(k=>pointLayers.includes(k)), ...available.filter(k=>!pointLayers.includes(k))]);
+    setFttxOrder(fttxSpatialLayerOrder(fttxResults.data));
+    setFttxVisible(fttxResults.data.output_layers.ug_duct_routes ? { b2c: true } : {});
     setFttxLabelFields({});
     setFttxSelected(null);
   }, [fttxRunId, fttxResults.data]);
   const moveFttxLayer = useCallback((key:string,direction:-1|1) => setFttxOrder(current => {
-    const keys = [...(fttxResults.data ? Object.keys(fttxResults.data.output_layers).filter(k=>['fdt','fat','closure','pole_output','pickup_point','b2b','b2c','feeder','closure_cable'].includes(k)) : []), ...current].filter((k,i,a)=>a.indexOf(k)===i);
+    const keys = [...new Set([...current, ...(fttxResults.data ? fttxSpatialLayerOrder(fttxResults.data) : [])])];
     const index=keys.indexOf(key), target=index+direction;
     if(index<0||target<0||target>=keys.length) return keys;
     [keys[index],keys[target]]=[keys[target],keys[index]]; return keys;
@@ -360,7 +368,7 @@ export default function NetworkMapPage() {
           {trace && <TraceLayer trace={traceQ.data} />}
           {liveMap && fibrePath && <FibreTraceLayer path={fibrePath} />}
           {design && <DesignMapContent design={design} onPick={onPick} />}
-          {fttxRunId && <FttxRunPreviewLayers runId={fttxRunId} results={fttxResults.data} visible={fttxVisible} order={fttxOrder} labelFields={fttxLabelFields} onSelect={(layer,properties)=>setFttxSelected({layer,properties})} />}
+          {fttxRunId && <FttxRunPreviewLayers runId={fttxRunId} results={fttxResults.data} findingLocation={findingLocation} visible={fttxVisible} order={fttxOrder} labelFields={fttxLabelFields} onSelect={(layer,properties)=>setFttxSelected({layer,properties})} />}
           {/* An open inspector follows the new selection, so it already shows the picked asset: no popup hidden under it (U37) */}
           {picked && !(inspectorOpen && selectedId === picked.id) && (
             <FeaturePopup

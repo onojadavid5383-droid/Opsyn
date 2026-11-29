@@ -37,10 +37,14 @@ def _table(props: Optional[List[dict]], headers: List[str], key: str) -> Table:
 
 
 def validation_report(layers, optical_summary) -> Table:
-    headers = ["Source", "Severity", "Code", "Message"]
+    headers = ["Source", "Severity", "Code", "Message", "Longitude", "Latitude"]
     rows: List[List[Any]] = []
-    for p in _props(layers, "ug_survey_issues") or []:
-        rows.append(["underground", p.get("Severity"), p.get("Code"), p.get("Message")])
+    for feature in ((layers or {}).get("ug_survey_issues") or {}).get("features") or []:
+        p = feature.get("properties") or {}
+        geometry = feature.get("geometry") or {}
+        coordinates = geometry.get("coordinates") if geometry.get("type") == "Point" else None
+        lng, lat = coordinates[:2] if coordinates and len(coordinates) >= 2 else (None, None)
+        rows.append(["underground", p.get("Severity"), p.get("Code"), p.get("Message"), lng, lat])
     for p in _props(layers, "validation_results") or []:
         rows.append(["engine", str(p.get("severity", "")).lower(), p.get("category"), p.get("message")])
     verdict = (optical_summary or {}).get("validation")
@@ -52,7 +56,7 @@ def validation_report(layers, optical_summary) -> Table:
             rows.append(["optical", f.get("severity"), f.get("code"), f.get("message")])
     order = {"critical": 0, "error": 0, "warning": 1, "info": 2}
     rows.sort(key=lambda r: (order.get(str(r[1]).lower(), 3), str(r[2]), str(r[3])))
-    return headers, rows
+    return headers, [row + [None] * (len(headers) - len(row)) for row in rows]
 
 
 def coverage_report(layers) -> Table:

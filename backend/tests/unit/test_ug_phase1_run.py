@@ -31,6 +31,7 @@ from app.modules.fttx_designer.engine.survey import read_survey, survey_from_geo
 from app.modules.fttx_designer.engine.survey.serialize import READ_ISSUES_MEMBER
 from app.modules.fttx_designer.geojson_io import build_input_layers, layer_to_geojson, layer_to_rows
 from app.modules.fttx_designer.router import LayerUploadIn, upload_layer, upload_survey
+from app.modules.fttx_designer.underground_reports import validation_report
 from tests.unit.test_engine_dense_grid_regression import HOMES, ROADS
 from tests.unit.test_ug_phase1_survey import kml, kmz
 
@@ -118,6 +119,11 @@ def test_survey_issues_reach_the_run():
     assert [(r["Severity"], r["Code"]) for r in issues] == [("warning", "MISSING_SEQUENCE")]
     findings = [r["message"] for r in _rows(result, "validation_results")]
     assert any("SURVEY MISSING_SEQUENCE" in m for m in findings)
+
+    layers = {"ug_survey_issues": layer_to_geojson(result.output_layers["ug_survey_issues"])}
+    headers, rows = validation_report(layers, None)
+    gap = next(dict(zip(headers, row)) for row in rows if row[2] == "MISSING_SEQUENCE")
+    assert (gap["Longitude"], gap["Latitude"]) == pytest.approx(SURVEY[1][2], abs=1e-7)
 
 
 def test_serialised_survey_round_trips():

@@ -30,12 +30,13 @@ import datetime
 import os
 import re
 import tempfile
+import unicodedata
 import uuid
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -109,8 +110,15 @@ def _status_for_uploads(current: str, uploaded: set, required: set) -> str:
 class RunCreate(BaseModel):
     # On PUT .../config an omitted ``name`` keeps the stored name; an explicit
     # value (including null, to clear it) replaces it.
-    name: Optional[str] = None
+    name: Optional[str] = Field(default=None, max_length=200)
     config: Dict[str, Any] = {}
+
+    @field_validator("name")
+    @classmethod
+    def _validate_name(cls, name: Optional[str]) -> Optional[str]:
+        if name is not None and any(unicodedata.category(char) == "Cc" for char in name):
+            raise ValueError("Run names cannot contain control characters")
+        return name
 
 
 class RunRerunIn(BaseModel):
@@ -1156,7 +1164,7 @@ async def delete_run(
     db: AsyncSession = Depends(get_db),
     caller: User = Depends(check_permission("fttx_designer.edit")),
 ) -> None:
-    run = await _get_run_or_404(db, run_id, caller.tenant_id)
+    run = await _approval.lock_run(db, run_id, caller.tenant_id)
     if run.status in ("queued", "running", "cancelling"):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
