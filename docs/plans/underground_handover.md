@@ -1291,3 +1291,47 @@ Open:
 - a 400 m detour isn't worth two crossings
 
 With aerial golden, Phase 0.5, Phase 4 and Phase 6 alternatives: 67 passed. `ruff` clean.
+
+### The FDT partition fix (the long hop)
+**State:** committed. Test request sent.
+
+**Traced:**
+- `generate_fdts` gives a sensible 8 + 8 + 2 on the grid; the 2 are neighbours on the south-edge street.
+- `repair/capacity_repair._rebalance_fdts_for_capacity` Phase 2 then pools FDTs and re-splits them in
+  `_materialize_pool`. It sorts every pooled FAT by distance from the victim FDT and slices that list into
+  chunks. **Contiguous slices of a radial order are rings**, so a chunk takes FATs from opposite sides of the
+  pool. That made a 2-FAT FDT of one south-edge FAT and one north-edge FAT, 334 m apart, and a middle FDT over
+  all four streets. That was the 425 m hop.
+
+**Fixed (underground single PON only):**
+- `compact_partition(fats, sizes, distance)` grows each chunk from an outlying seed by single linkage (nearest
+  remaining FAT to the chunk). It tries the 3 most outlying seeds × both size orders and keeps the partition with
+  the smallest widest chunk. One distance matrix, O(n²) per build, deterministic.
+- `_materialize_pool` keeps the ring split unless the compact one has a smaller `_partition_reach` (centre to
+  farthest member) by more than 5 m.
+- **Gated** on FATs carrying `service_unit` (underground) **and** `profile.pon_count == 1`.
+
+**Measured** (dense grid):
+
+| | before | after |
+|---|---|---|
+| single PON: box-to-box hops over 250 m | 1 (425 m, documented exception) | **0** |
+| single PON: crossings | 18 | **13** |
+| dual PON | 2 long hops, 13 crossings | unchanged (gated off) |
+
+With the compact split dual PON measured worse (3 long hops, 16 crossings), and neither width nor reach predicted
+it, so dual PON keeps the ring split. **The gate rests on these two measurements**; revisit with more fixtures.
+Aerial keeps the ring split (golden unchanged); whether aerial should use it too is a separate, deliberate
+decision, since it would move the aerial references.
+
+**Also seen:** Phase 2 re-pools the same unresolvable remainder up to `max_iterations` times (about 50–100 log
+lines). This was already the case; it costs time on big pools and is worth a guard (stop when a re-pool gives the
+same membership) as part of U54.
+
+**Tests:** new `tests/unit/test_ug_fdt_partition.py` (8):
+- far clusters are never mixed; sizes are respected; a 2-FAT remainder is one tight pair; deterministic
+- the reach measure
+- the grid has no hop over 250 m with 3 FDTs; dual PON still 2 FDTs
+
+With aerial golden and the Phase 0.5, 4, 5 network, 6 alternatives and corridor-wing suites: 90 passed. `ruff`
+clean.
