@@ -121,6 +121,9 @@ class FAT:
     # MIN_FAT_CAPACITY because its service unit (corridor) can't reach it without a road crossing.
     # Non-empty = a controlled, reported under-utilisation; aerial never sets it.
     underutilised_reason: str = ""
+    # Underground only (corridor-aware grouping): the corridor this FAT's customers are on. Wing ordering
+    # prefers chains that stay on one corridor before crossing a road. None (aerial) changes nothing.
+    service_unit: Optional[int] = None
     # Human-readable identity of the physical structure (pole/handhole/...)
     # this FAT is mounted on — stamped by snap_to_structures from
     # SupportStructure.name. "" when unsnapped (see snap_to_structures'

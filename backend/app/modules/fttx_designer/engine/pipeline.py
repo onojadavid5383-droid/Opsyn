@@ -465,6 +465,18 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
             fats, roads, layers['road'], index_mgr, layers.get('building'),
             dist_calc, logger, topo=topo, unit_of=_unit_of,
         )
+        if _unit_of is not None:
+            # Corridor-aware grouping: each FAT knows its customers' corridor (wing ordering, wing_chain)
+            _hp_by_fid = {hp.fid: hp for road in roads.values() for hp in road.homepasses}
+            for _fat in fats:
+                _votes: Dict[Any, int] = {}
+                for _fid, _count in _fat.customer_allocations.items():
+                    _hp = _hp_by_fid.get(_fid)
+                    if _hp is not None:
+                        _u = _unit_of(_hp)
+                        _votes[_u] = _votes.get(_u, 0) + _count
+                if _votes:
+                    _fat.service_unit = max(sorted(_votes), key=lambda _k: _votes[_k])
 
         # ── Stand up the routing graph BEFORE anything measures ─────────────
         _update_progress(48, "Routing Graph")

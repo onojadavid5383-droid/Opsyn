@@ -145,6 +145,18 @@ def _straight_distance(pt_a, pt_b, dist_calc: Optional['DistanceCalculator'] = N
     return ((pt_a.x() - pt_b.x()) ** 2 + (pt_a.y() - pt_b.y()) ** 2) ** 0.5
 
 
+# Corridor-aware grouping (underground): a wing order that moves between two FATs on different corridors
+# needs a road crossing, so it costs this much more in the order's length term. Only FATs that both carry a
+# service_unit (set by the pipeline for underground runs) are compared; aerial FATs have none, so aerial
+# objectives are exactly as before. The term never reaches a reported length or a hop-limit check.
+WING_UNIT_CHANGE_PENALTY_M = 60.0
+
+
+def _unit_changes(wing_fats: List[FAT]) -> int:
+    units = [getattr(f, "service_unit", None) for f in wing_fats]
+    return sum(1 for a, b in zip(units, units[1:]) if a is not None and b is not None and a != b)
+
+
 def _wing_chain_objective(
     fdt: FDT,
     wing_fats: List[FAT],
@@ -194,6 +206,9 @@ def _wing_chain_objective(
             worst_excess = excess
         prev_pt = fat_pt
         prev_road = fat.road_id
+    changes = _unit_changes(wing_fats)
+    if changes:
+        total += changes * WING_UNIT_CHANGE_PENALTY_M
     return worst_excess, total
 
 

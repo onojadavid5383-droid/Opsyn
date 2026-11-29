@@ -1240,3 +1240,54 @@ Open:
   characterisation tests first.
 - The `/security-review` skill run from this worktree, before production.
 - Playwright journeys P9-E01…E08 and P9-S01…S04: the testing session.
+
+---
+
+## After Phase 9: corridor-aware grouping (2026-11-29, Claude)
+
+**Cherry-picked from the testing session first:**
+- `7c874eb` (**U56**): a run with the optical trace off was "final" whenever a spec was loaded, and so
+  approvable. Now final needs a spec *and* a trace. It brings `test_ug_phase7_approval_journey_db.py`.
+- `5fb9acb`: the attenuation map must cover every traced wavelength.
+- `0acf6f6`: the tenant probe sends valid bodies to approve / reject / reports. The note for export tests: the
+  per-IP export quota is shared by every test in a run.
+
+**What was measured** (dense grid, underground, single PON):
+- 15 corridor changes along the wing chains make up most of the 18 crossings. Every wing spans 3–4 different
+  block corridors, because each block side holds about one FAT per street.
+- The one long hop (FDT-01 wing B, 425 m) is a **capacity partition** effect, not a corridor effect. Per-corridor
+  FAT generation gives 18 FATs, so 3 single-PON FDTs (7, 7, 4). The 4-FAT FDT takes three FATs on the south-edge
+  street and one on the north-edge street.
+
+**What was tried:**
+1. **A crossing penalty in wing ordering** (`wing_chain._wing_chain_objective`): each change of corridor between
+   consecutive FATs adds `WING_UNIT_CHANGE_PENALTY_M` = 60 m to the order's length term. Not to the
+   worst-excess term, so hop limits are still judged on real lengths. FATs get `service_unit` (their customers'
+   corridor) from the pipeline for underground runs only. **Kept** as a tie-breaker: among compliant orders of
+   similar length it picks fewer crossings, but it never takes a long detour to save a crossing. Aerial FATs
+   have no unit, so aerial objectives are exactly as before (golden unchanged).
+2. **A side-of-street wing split** (one wing per side, per PON half), kept only when the wing objective is
+   better. **Tried and removed:** on the grid it was much worse every time (FDT-03 weighted length 685 → 1183;
+   FDT-01 worst excess 190 → 297 m). Walking each side means doubling back along the street, which costs far
+   more cable than the crossings it saves. With about one FAT per block side the zig-zag is the cheaper layout,
+   so the 18 crossings on this grid are the cost-effective answer under these weights, not a defect.
+
+**Conclusion and what would move the remaining items:**
+- **Crossings:** no grouping change helps on this geometry. Real streets with several FATs per side would
+  benefit from the tie-breaker. If engineers say a crossing costs much more than 60 m of trench, raise
+  `WING_UNIT_CHANGE_PENALTY_M` and `corridor_graph.CROSSING_PENALTY_M` together (or make them settings, a
+  Phase 5 gap).
+- **The 425 m hop:** it comes from FDT capacity partitioning when FATs don't divide into 7–8 per FDT. Options:
+  dual PON for dense areas (16 per FDT), or an FDT partition that weighs hop reach when it splits a remainder.
+  That is in `fdt_generation.generate_fdts` (about 1,500 lines of shared code) and needs its own INT-07
+  characterisation work. It stays a documented exception, as for aerial.
+- **U54 run time:** unchanged by this. It is the shared wing-chain repair; the partition item above is the
+  most likely lever.
+
+**Tests:** new `tests/unit/test_ug_corridor_wings.py` (4):
+- no units → the shortest order, exactly as before
+- units → one crossing instead of three
+- the penalty is in the length term only
+- a 400 m detour isn't worth two crossings
+
+With aerial golden, Phase 0.5, Phase 4 and Phase 6 alternatives: 67 passed. `ruff` clean.
