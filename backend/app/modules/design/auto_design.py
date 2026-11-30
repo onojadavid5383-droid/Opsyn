@@ -483,13 +483,18 @@ def engine_findings(layers: dict[str, Any], cap: int = 300) -> list[dict[str, st
 # ── Import an existing run ───────────────────────────────────
 
 async def importable_runs(db: AsyncSession, tid: uuid.UUID, design: Design) -> list[dict[str, Any]]:
-    """Completed FTTx Designer runs with results: standalone ones, or this design's own."""
+    """Completed aerial FTTx Designer runs with results: standalone ones, or this design's own.
+
+    Designs are aerial-only (underground handover, Phase 0.5): apply_output knows no chambers or ducts, and
+    engine findings come from validation_results only, so an underground run would lose its civil design and
+    its ug_survey_issues findings (U50). Underground runs aren't offered; import_run refuses them."""
     rows = (await db.execute(text("""
         SELECT r.id, r.name, r.completed_at, r.result_summary, r.config, r.design_id
         FROM fttx_design_runs r
         WHERE r.tenant_id = :tid AND r.status = 'completed'
           AND (r.design_id IS NULL OR r.design_id = :d)
           AND EXISTS (SELECT 1 FROM fttx_design_run_outputs o WHERE o.run_id = r.id)
+          AND coalesce(r.config->>'deployment_type', 'aerial') = 'aerial'
         ORDER BY r.completed_at DESC NULLS LAST
         LIMIT 50
     """), {"tid": tid, "d": design.id})).all()
@@ -518,6 +523,11 @@ async def import_run(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Desi
     output = (await db.execute(select(FttxDesignRunOutput).where(FttxDesignRunOutput.run_id == run.id))).scalar_one_or_none()
     if run.status != "completed" or output is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Only a completed run with results can be imported.")
+    deployment = (run.config or {}).get("deployment_type") or "aerial"
+    if deployment != "aerial":
+        # U50: see importable_runs
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            f"Only aerial runs can be imported into a design; this run is {deployment}.")
     await _refuse_if_busy_or_full(db, tid, design, replace)
 
     layers = {r.layer_key: r.geojson for r in (await db.execute(

@@ -22,7 +22,16 @@ const META: Record<string, { label: string; color: string; geometry: 'point' | '
   b2c:            { label: 'Drop cables', color: '#DB2777', geometry: 'line', defaultOn: false },
   feeder:         { label: 'Feeder cables', color: '#D97706', geometry: 'line' },
   closure_cable:  { label: 'Closure-to-FDT cables', color: '#0F766E', geometry: 'line' },
+  ug_handholes:   { label: 'Handholes', color: '#6D28D9', geometry: 'point' },
+  ug_manholes:    { label: 'Manholes', color: '#4338CA', geometry: 'point' },
+  ug_duct_routes: { label: 'Duct routes and road crossings', color: '#047857', geometry: 'line' },
 };
+
+export function fttxSpatialLayerOrder(results: FttxDesignRunResults) {
+  const keys = Object.keys(results.output_layers).filter(key => META[key]);
+  return [...keys.filter(key => META[key].geometry === 'point'),
+    ...keys.filter(key => META[key].geometry === 'line')];
+}
 
 type Visibility = Record<string, boolean>;
 
@@ -136,6 +145,13 @@ export function FttxAttributeTable({ runId, layerKey, results, inputLayers = [],
 
 function previewLayers(key: string, source: string, labelField?: string): LayerSpecification[] {
   const meta = META[key];
+  if (key === 'ug_duct_routes') return [{
+    id: `${source}-line`, type: 'line', source,
+    paint: {
+      'line-color': ['case', ['==', ['get', 'Crossing'], true], '#B45309', meta.color],
+      'line-width': 4,
+    },
+  }];
   if (meta.geometry === 'line') return [{
     id: `${source}-casing`, type: 'line', source,
     layout: { 'line-cap': 'round', 'line-join': 'round' },
@@ -146,7 +162,16 @@ function previewLayers(key: string, source: string, labelField?: string): LayerS
     paint: { 'line-color': meta.color, 'line-width': key === 'b2c' ? 1.2 : 3, 'line-opacity': key === 'b2c' ? 0.72 : 0.95 },
   }];
   const size = key === 'fdt' ? 1 : key === 'fat' ? 0.68 : 0.8;
-  const layers: LayerSpecification[] = [{
+  const civilChamber = key === 'ug_handholes' || key === 'ug_manholes';
+  const layers: LayerSpecification[] = civilChamber ? [{
+    id: `${source}-point`, type: 'circle', source,
+    paint: {
+      'circle-color': meta.color,
+      'circle-radius': key === 'ug_manholes' ? 7 : 5,
+      'circle-stroke-width': 1.5,
+      'circle-stroke-color': '#FFFFFF',
+    },
+  }] : [{
     id: `${source}-point`, type: 'symbol', source,
     layout: { 'icon-image': fttxIconName(key as keyof typeof FTTX_ICON_COLORS), 'icon-size': ['interpolate',['linear'],['zoom'],8,size*0.58,13,size*0.82,16,size,19,size*1.12,21,size*1.2], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-anchor':'center' },
   }];
@@ -158,8 +183,9 @@ function previewLayers(key: string, source: string, labelField?: string): LayerS
   return layers;
 }
 
-export function FttxRunPreviewLayers({ runId, results, visible, order, labelFields, onSelect }: {
+export function FttxRunPreviewLayers({ runId, results, findingLocation, visible, order, labelFields, onSelect }: {
   runId: string; results?: FttxDesignRunResults; visible: Visibility; order:string[]; labelFields:Record<string,string>;
+  findingLocation?: [number, number] | null;
   onSelect:(key:string, properties:Record<string,unknown>)=>void;
 }) {
   const { map } = useMapInstance();
@@ -218,12 +244,17 @@ export function FttxRunPreviewLayers({ runId, results, visible, order, labelFiel
         if (map.getLayer(layer.id)) map.setLayoutProperty(layer.id, 'visibility', (visible[key] ?? META[key].defaultOn !== false) ? 'visible' : 'none');
       }
     }
-    if (framed.current !== runId) {
-      const box = boundsOf(results);
-      if (box) {
-        map.fitBounds([[box[0], box[1]], [box[2], box[3]]], { padding: 90, maxZoom: 17, duration: 0 });
+    const frameKey = JSON.stringify([runId, findingLocation]);
+    if (framed.current !== frameKey) {
+      if (findingLocation) {
+        map.jumpTo({ center: findingLocation, zoom: 18 });
+      } else {
+        const box = boundsOf(results);
+        if (box) {
+          map.fitBounds([[box[0], box[1]], [box[2], box[3]]], { padding: 90, maxZoom: 17, duration: 0 });
+        }
       }
-      framed.current = runId;
+      framed.current = frameKey;
     }
     const mapOrder = [...configs].sort((a,b)=>order.indexOf(b)-order.indexOf(a));
     for (const key of mapOrder) {
@@ -231,7 +262,7 @@ export function FttxRunPreviewLayers({ runId, results, visible, order, labelFiel
         if (map.getLayer(layer.id)) map.moveLayer(layer.id);
       }
     }
-  }, [map, runId, results, visible, order.join('|'), labelFields, configs.join('|'), layerReady]);
+  }, [map, runId, results, findingLocation, visible, order.join('|'), labelFields, configs.join('|'), layerReady]);
   return null;
 }
 

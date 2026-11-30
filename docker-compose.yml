@@ -94,6 +94,7 @@ services:
       CELERY_BROKER_URL:   "redis://redis:6379/1"
       SECRET_KEY:          "${SECRET_KEY:?Set SECRET_KEY in .env}"
       ENVIRONMENT:         "development"
+      FTTX_UNDERGROUND_ENABLED: "${FTTX_UNDERGROUND_ENABLED:-false}"
       FIELD_COLLECTION_CONFIG_FILE: "${FIELD_COLLECTION_CONFIG_FILE:-}"
       PLATFORM_ADMIN_USER_IDS: "${PLATFORM_ADMIN_USER_IDS:-[]}"
       ACCESS_TOKEN_EXPIRE_MINUTES: "15"
@@ -163,6 +164,7 @@ services:
       REDIS_URL:         "redis://redis:6379/0"
       CELERY_BROKER_URL: "redis://redis:6379/1"
       SECRET_KEY:        "${SECRET_KEY:?Set SECRET_KEY in .env}"
+      FTTX_UNDERGROUND_ENABLED: "${FTTX_UNDERGROUND_ENABLED:-false}"
     volumes:
       - ./backend:/app
     command: celery -A app.core.celery_app worker -Q design_runs -n design@%h --pool=solo --loglevel=info

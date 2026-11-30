@@ -38,7 +38,9 @@ from app.modules.network.asset_types import (
     PORT_STATUSES,
 )
 
-# Frozen at this revision (0136 adds 'CABINET', 0143 'FDT_IN'/'FDT_OUT'); never import the live list here.
+# Frozen at this revision: the live asset_types.PORT_TYPES has grown since ('CABINET' in 0136, 'FDT_IN' and
+# 'FDT_OUT' in 0143), and those migrations widen this CHECK themselves. Importing it here gave a fresh database
+# the later types at 0087, so 0136's downgrade no longer restored this revision's schema (U51).
 PORT_TYPES = ('PON', 'UPLINK', 'SPLITTER_IN', 'SPLITTER_OUT', 'FAT_OUT', 'ODF', 'ETHERNET')
 
 # Frozen at this revision; 0088 adds 'IMPORTED'.

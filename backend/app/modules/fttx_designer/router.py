@@ -30,31 +30,79 @@ import datetime
 import os
 import re
 import tempfile
+import unicodedata
 import uuid
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.celery_app import celery_app
+from app.core.config import settings
 from app.core.database import get_db
+from app.core.export_security import export_guard
 from app.dependencies.permissions import check_permission
 from app.modules.staff.models import User
 from app.modules.fttx_designer.cancellation import request_cancellation
 from app.modules.fttx_designer.config_io import InvalidFttxConfigError, config_from_dict
 from app.modules.fttx_designer.ded_report import generate_ded_report
 from app.modules.fttx_designer.geojson_io import GeoJsonLayerError, to_wgs84
-from app.modules.fttx_designer.homepass_field import homepass_field_problem, property_stats
+from app.modules.fttx_designer.homepass_field import homepass_field_problem, property_stats, run_homepass_total
+from app.modules.fttx_designer.engine.survey import (
+    SurveyFileError, build_survey_model, read_survey, survey_to_geojson,
+)
 from app.modules.fttx_designer.models import FttxDesignRun, FttxDesignRunLayer, FttxDesignRunOutput
+from app.modules.infrastructure.xlsx_safety import read_upload_capped
 from app.tasks.fttx_design_run import run_fttx_design_task
 
 router = APIRouter()
 
 _VALID_LAYER_KEYS = {"road", "homepass", "pole", "building", "pickup"}
+# The survey is never uploaded as GeoJSON: only POST .../survey (parsed and checked) writes it.
+_READABLE_LAYER_KEYS = _VALID_LAYER_KEYS | {"survey"}
+_SURVEY_MAX_BYTES = 20 * 1024 * 1024
+# Required uploads follow the run's deployment type (underground plan Phase 0.5): poles are aerial
+# support structures, so an underground run doesn't need them. Anything else needs what aerial needs.
 _REQUIRED_LAYER_KEYS = {"road", "homepass", "pole"}
+_REQUIRED_LAYER_KEYS_BY_DEPLOYMENT = {"underground": {"road", "homepass"}}
+_RUNNABLE_DEPLOYMENTS = ("aerial", "underground")
+
+
+def _deployment(config: Optional[Dict[str, Any]]) -> str:
+    return str((config or {}).get("deployment_type") or "aerial")
+
+
+def _required_layer_keys(config: Optional[Dict[str, Any]]) -> set:
+    return _REQUIRED_LAYER_KEYS_BY_DEPLOYMENT.get(_deployment(config), _REQUIRED_LAYER_KEYS)
+
+
+def _available_deployments() -> List[str]:
+    return ["aerial", "underground"] if settings.FTTX_UNDERGROUND_ENABLED else ["aerial"]
+
+
+def _refuse_unavailable_deployment(config: Optional[Dict[str, Any]]) -> None:
+    """Execution gate. Saving a draft with any deployment type stays allowed (the form offers them all);
+    starting one this server can't run is refused here, and again by the worker."""
+    kind = _deployment(config)
+    if kind in _available_deployments():
+        return
+    if kind == "underground":
+        detail = "Underground design is not enabled on this server."
+    elif kind in _RUNNABLE_DEPLOYMENTS:
+        detail = f"{kind.capitalize()} design is not enabled on this server."
+    else:
+        detail = f"{kind.capitalize()} design is not available yet; choose Aerial or Underground."
+    raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
+
+
+def _status_for_uploads(current: str, uploaded: set, required: set) -> str:
+    """Readiness from what is uploaded; a run with no uploads stays a draft."""
+    if not uploaded:
+        return current
+    return "ready" if required.issubset(uploaded) else "layers_pending"
 
 
 # ── Schemas ──────────────────────────────────────────────────────────────
@@ -62,8 +110,15 @@ _REQUIRED_LAYER_KEYS = {"road", "homepass", "pole"}
 class RunCreate(BaseModel):
     # On PUT .../config an omitted ``name`` keeps the stored name; an explicit
     # value (including null, to clear it) replaces it.
-    name: Optional[str] = None
+    name: Optional[str] = Field(default=None, max_length=200)
     config: Dict[str, Any] = {}
+
+    @field_validator("name")
+    @classmethod
+    def _validate_name(cls, name: Optional[str]) -> Optional[str]:
+        if name is not None and any(unicodedata.category(char) == "Cc" for char in name):
+            raise ValueError("Run names cannot contain control characters")
+        return name
 
 
 class RunRerunIn(BaseModel):
@@ -92,6 +147,13 @@ class RunOut(BaseModel):
     design_name: Optional[str] = None
     project_id: Optional[uuid.UUID] = None
     project_name: Optional[str] = None
+    # Phase 7: final approval (read-only here; set by POST .../approve or .../reject)
+    approval_status: str = "none"
+    approved_by: Optional[uuid.UUID] = None
+    approved_at: Optional[str] = None
+    approval_note: Optional[str] = None
+    approval_hash: Optional[str] = None
+    approval_version: int = 1
 
     class Config:
         from_attributes = True
@@ -115,6 +177,12 @@ class RunOut(BaseModel):
             started_at=run.started_at.isoformat() if run.started_at else None,
             completed_at=run.completed_at.isoformat() if run.completed_at else None,
             uploaded_layer_keys=uploaded_layer_keys or [],
+            approval_status=getattr(run, "approval_status", None) or "none",
+            approved_by=getattr(run, "approved_by", None),
+            approved_at=run.approved_at.isoformat() if getattr(run, "approved_at", None) else None,
+            approval_note=getattr(run, "approval_note", None),
+            approval_hash=getattr(run, "approval_hash", None),
+            approval_version=getattr(run, "approval_version", None) or 1,
         )
 
 
@@ -277,6 +345,25 @@ async def create_run(
     return RunOut.from_orm_obj(run)
 
 
+class CapabilitiesOut(BaseModel):
+    available_deployments: List[str]
+    required_layers: Dict[str, List[str]]
+    max_run_homepasses: int
+
+
+@router.get("/fttx-designer/capabilities", response_model=CapabilitiesOut)
+async def get_capabilities(
+    caller: User = Depends(check_permission("fttx_designer.view")),
+) -> CapabilitiesOut:
+    """Which deployment types this server can run, and what each needs uploaded. The wizard and the
+    auto-design drawer read this instead of hard-coding "aerial only"; the API enforces it regardless."""
+    return CapabilitiesOut(
+        available_deployments=_available_deployments(),
+        required_layers={kind: sorted(_required_layer_keys({"deployment_type": kind})) for kind in _RUNNABLE_DEPLOYMENTS},
+        max_run_homepasses=settings.FTTX_MAX_RUN_HOMEPASSES,
+    )
+
+
 async def _with_owner(db: AsyncSession, tid: uuid.UUID, runs: list, outs: list[RunOut]) -> list[RunOut]:
     """C.5: fill each run's design and project (one query; tenant-scoped)."""
     ids = {r.design_id for r in runs if r.design_id}
@@ -293,6 +380,173 @@ async def _with_owner(db: AsyncSession, tid: uuid.UUID, runs: list, outs: list[R
         if o:
             out.design_id, out.design_name, out.project_id, out.project_name = o.id, o.design_name, o.project_id, o.project_name
     return outs
+
+
+# ── Underground civil catalogue (plan Phase 3; civil_catalogue.py) ────────
+
+from app.modules.fttx_designer import civil_catalogue as _civil  # noqa: E402
+
+_MANAGE_CATALOGUE = check_permission("catalogue.manage")
+
+
+@router.get("/fttx-designer/catalogue")
+async def get_civil_catalogue(db: AsyncSession = Depends(get_db),
+                              caller: User = Depends(check_permission("fttx_designer.view"))) -> Dict[str, Any]:
+    """The tenant's chamber and duct types. ``source: "default"`` means runs use the planning defaults."""
+    return await _civil.list_catalogue(db, caller.tenant_id)
+
+
+@router.post("/fttx-designer/catalogue/chambers", status_code=status.HTTP_201_CREATED)
+async def create_chamber_type(body: _civil.ChamberTypeIn, db: AsyncSession = Depends(get_db),
+                              caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _civil.create(db, caller.tenant_id, caller, "chamber", body)
+
+
+@router.patch("/fttx-designer/catalogue/chambers/{item_id}")
+async def update_chamber_type(item_id: uuid.UUID, body: _civil.ChamberTypePatch, db: AsyncSession = Depends(get_db),
+                              caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _civil.update(db, caller.tenant_id, caller, "chamber", item_id, body)
+
+
+@router.delete("/fttx-designer/catalogue/chambers/{item_id}")
+async def deactivate_chamber_type(item_id: uuid.UUID, db: AsyncSession = Depends(get_db),
+                                  caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _civil.deactivate(db, caller.tenant_id, caller, "chamber", item_id)
+
+
+@router.post("/fttx-designer/catalogue/ducts", status_code=status.HTTP_201_CREATED)
+async def create_duct_type(body: _civil.DuctTypeIn, db: AsyncSession = Depends(get_db),
+                           caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _civil.create(db, caller.tenant_id, caller, "duct", body)
+
+
+@router.patch("/fttx-designer/catalogue/ducts/{item_id}")
+async def update_duct_type(item_id: uuid.UUID, body: _civil.DuctTypePatch, db: AsyncSession = Depends(get_db),
+                           caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _civil.update(db, caller.tenant_id, caller, "duct", item_id, body)
+
+
+@router.delete("/fttx-designer/catalogue/ducts/{item_id}")
+async def deactivate_duct_type(item_id: uuid.UUID, db: AsyncSession = Depends(get_db),
+                               caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _civil.deactivate(db, caller.tenant_id, caller, "duct", item_id)
+
+
+# ── Phase 7: optical equipment specs and final approval (optical_store.py, approval.py) ────────────
+
+from app.modules.fttx_designer import approval as _approval  # noqa: E402
+from app.modules.fttx_designer import optical_store as _optical  # noqa: E402
+
+
+@router.get("/fttx-designer/optical-specs")
+async def get_optical_specs(db: AsyncSession = Depends(get_db),
+                            caller: User = Depends(check_permission("fttx_designer.view"))) -> Dict[str, Any]:
+    """The tenant's optical equipment specs; ``mode`` is what a run traced now would be: final or preliminary."""
+    return await _optical.list_specs(db, caller.tenant_id)
+
+
+@router.post("/fttx-designer/optical-specs", status_code=status.HTTP_201_CREATED)
+async def save_optical_spec(body: _optical.OpticalSpecIn, db: AsyncSession = Depends(get_db),
+                            caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _optical.save_spec(db, caller.tenant_id, caller, body)
+
+
+@router.delete("/fttx-designer/optical-specs/active")
+async def retire_optical_spec(db: AsyncSession = Depends(get_db),
+                              caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _optical.retire_active(db, caller.tenant_id, caller)
+
+
+@router.get("/fttx-designer/runs/{run_id}/reports/{kind}")
+async def get_run_report(run_id: uuid.UUID, kind: str, request: Request, db: AsyncSession = Depends(get_db),
+                         caller: User = Depends(check_permission("fttx_designer.view")),
+                         lease=Depends(export_guard)):
+    """Phase 8 reports of a completed run (underground_reports.REPORT_KINDS), from its stored results.
+    ``?format=json`` (default) or ``csv``. Tenant-scoped, permission-gated, rate- and concurrency-capped by
+    export_guard, capped at EXPORT_MAX_ROWS rows, formula-safe CSV, a sanitised file name, and an audit row per
+    export (P8-S01..S05)."""
+    from app.core.config import settings
+    from app.core.export_security import csv_bytes, leased_response, record_export_event, reject_unknown_query_params
+    from app.modules.fttx_designer import underground_reports as reports
+    from app.modules.fttx_designer.models import FttxDesignRunOutput
+    reject_unknown_query_params(request, {"format"})
+    fmt = request.query_params.get("format", "json")
+    if kind not in reports.REPORT_KINDS or fmt not in ("json", "csv"):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown report or format")
+    run = await _get_run_or_404(db, run_id, caller.tenant_id)
+    if run.status != "completed":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Run has not completed")
+    output = (await db.execute(select(FttxDesignRunOutput).where(FttxDesignRunOutput.run_id == run.id))
+              ).scalar_one_or_none()
+    if output is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The run has no stored results")
+    try:
+        headers, rows = reports.build_report(kind, output.output_layers, output.optical_loss_summary)
+    except reports.ReportUnavailable as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    if len(rows) > settings.EXPORT_MAX_ROWS:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                            f"The report has {len(rows)} rows (limit {settings.EXPORT_MAX_ROWS})")
+    resource = f"fttx_run_report:{kind}"
+    if fmt == "json":
+        await record_export_event(request, resource, "success", 200, len(rows), headers)
+        return {"run_id": str(run.id), "report": kind, "headers": headers, "rows": rows}
+    stem = _safe_filename_stem(output.project_identity, run)
+    filename = f"{stem}_{kind}.csv"
+    return leased_response(iter([csv_bytes(rows, headers)]), lease, request=request, audit_resource=resource,
+                           audit_columns=headers, audit_rows=len(rows), media_type="text/csv; charset=utf-8",
+                           headers={"Content-Disposition": f'attachment; filename="{filename}"',
+                                    "X-Content-Type-Options": "nosniff",
+                                    "Cache-Control": "no-store, no-cache, must-revalidate, private"})
+
+
+@router.get("/fttx-designer/runs/{run_id}/validation")
+async def get_run_validation(run_id: uuid.UUID, db: AsyncSession = Depends(get_db),
+                             caller: User = Depends(check_permission("fttx_designer.view"))) -> Dict[str, Any]:
+    """The final-validation summary an approver decides on, its hash and the run's approval_version."""
+    from app.modules.fttx_designer.models import FttxDesignRunOutput
+    run = await _get_run_or_404(db, run_id, caller.tenant_id)
+    output = (await db.execute(select(FttxDesignRunOutput).where(FttxDesignRunOutput.run_id == run.id))
+              ).scalar_one_or_none()
+    if output is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The run has no stored results")
+    summary = _approval.validation_summary(run, output)
+    return {"summary": summary, "summary_hash": _approval.summary_hash(summary),
+            "approval_status": run.approval_status, "approval_version": run.approval_version,
+            "approvable": summary["optical_mode"] == "final" and not summary["criticals"]}
+
+
+@router.post("/fttx-designer/runs/{run_id}/approve")
+async def approve_run(run_id: uuid.UUID, body: _approval.DecisionIn, db: AsyncSession = Depends(get_db),
+                      caller: User = Depends(check_permission("fttx_designer.approve"))) -> Dict[str, Any]:
+    run = await _get_run_or_404(db, run_id, caller.tenant_id)
+    return await _approval.decide(db, run, caller, "approve", body)
+
+
+@router.post("/fttx-designer/runs/{run_id}/reject")
+async def reject_run(run_id: uuid.UUID, body: _approval.DecisionIn, db: AsyncSession = Depends(get_db),
+                     caller: User = Depends(check_permission("fttx_designer.approve"))) -> Dict[str, Any]:
+    run = await _get_run_or_404(db, run_id, caller.tenant_id)
+    return await _approval.decide(db, run, caller, "reject", body)
+
+
+# Phase 6: which product each civil-works cost item is bought as (its rate is the product's standard_cost)
+@router.post("/fttx-designer/catalogue/cost-items", status_code=status.HTTP_201_CREATED)
+async def create_cost_item(body: _civil.CostItemIn, db: AsyncSession = Depends(get_db),
+                           caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _civil.create(db, caller.tenant_id, caller, "cost", body)
+
+
+@router.patch("/fttx-designer/catalogue/cost-items/{item_id}")
+async def update_cost_item(item_id: uuid.UUID, body: _civil.CostItemPatch, db: AsyncSession = Depends(get_db),
+                           caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _civil.update(db, caller.tenant_id, caller, "cost", item_id, body)
+
+
+@router.delete("/fttx-designer/catalogue/cost-items/{item_id}")
+async def deactivate_cost_item(item_id: uuid.UUID, db: AsyncSession = Depends(get_db),
+                               caller: User = Depends(_MANAGE_CATALOGUE)) -> Dict[str, Any]:
+    return await _civil.deactivate(db, caller.tenant_id, caller, "cost", item_id)
 
 
 @router.get("/fttx-designer/runs", response_model=List[RunOut])
@@ -363,7 +617,12 @@ async def update_run_config(
 
     if "name" in body.model_fields_set:
         run.name = body.name
+    deployment_changed = _deployment(body.config) != _deployment(run.config)
     run.config = body.config
+    # S2: the required uploads depend on the deployment type, so readiness is recomputed with the config.
+    if deployment_changed:
+        run.status = _status_for_uploads(run.status, set(await _uploaded_layer_keys(db, run_id)),
+                                         _required_layer_keys(body.config))
     await db.commit()
     await db.refresh(run)
     return RunOut.from_orm_obj(run)
@@ -400,6 +659,13 @@ async def upload_layer(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="geojson must be a GeoJSON FeatureCollection",
         )
+    # U48: ownership and status first, so a body is only ever reprojected for the caller's own editable run
+    run = await _get_run_or_404(db, run_id, caller.tenant_id)
+    if run.status not in ("draft", "layers_pending", "ready"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot upload layers for a run in status '{run.status}'",
+        )
     # Store every layer in WGS84 longitude/latitude: a file that declares its
     # own CRS (QGIS exports often do, e.g. UTM) is reprojected now, and one
     # whose coordinates cannot be longitude/latitude is refused instead of
@@ -408,13 +674,6 @@ async def upload_layer(
         geojson = await run_in_threadpool(to_wgs84, body.geojson, layer_key.capitalize())
     except GeoJsonLayerError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-
-    run = await _get_run_or_404(db, run_id, caller.tenant_id)
-    if run.status not in ("draft", "layers_pending", "ready"):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Cannot upload layers for a run in status '{run.status}'",
-        )
 
     existing = (await db.execute(
         select(FttxDesignRunLayer).where(
@@ -444,11 +703,92 @@ async def upload_layer(
         db.add(layer)
 
     uploaded_keys = set(await _uploaded_layer_keys(db, run_id)) | {layer_key}
-    run.status = "ready" if _REQUIRED_LAYER_KEYS.issubset(uploaded_keys) else "layers_pending"
+    run.status = _status_for_uploads(run.status, uploaded_keys, _required_layer_keys(run.config))
 
     await db.commit()
     await db.refresh(layer)
     return LayerOut.from_orm_obj(layer)
+
+
+class SurveyIssueOut(BaseModel):
+    code: str
+    severity: str
+    message: str
+    placemark: Optional[str] = None
+
+
+class SurveyUploadOut(BaseModel):
+    layer: LayerOut
+    chambers: int
+    segments: int
+    issues: List[SurveyIssueOut]
+
+
+def _safe_filename(name: Optional[str]) -> Optional[str]:
+    """Just the file's own name: no directories, no control characters, at most 200 characters."""
+    if not name:
+        return None
+    base = name.replace("\\", "/").rsplit("/", 1)[-1]
+    cleaned = "".join(ch for ch in base if ch.isprintable())
+    return cleaned[:200] or None
+
+
+@router.post("/fttx-designer/runs/{run_id}/survey", status_code=status.HTTP_201_CREATED,
+             response_model=SurveyUploadOut)
+async def upload_survey(
+    run_id: uuid.UUID,
+    file: UploadFile = File(..., description="Google Earth survey (.kml or .kmz)"),
+    db: AsyncSession = Depends(get_db),
+    caller: User = Depends(check_permission("fttx_designer.edit")),
+) -> SurveyUploadOut:
+    """Upload (or replace) an underground run's Google Earth survey (plan §5, Phase 1).
+
+    The file is size-capped before it is read, then parsed by ``read_survey``
+    (no DTDs or entities, in-memory KMZ with archive limits, external
+    references never fetched). Only the parsed placemarks are stored, as the
+    run's ``survey`` layer. The response previews what the survey gives: its
+    chambers, candidate links and validation issues.
+    """
+    run = await _get_run_or_404(db, run_id, caller.tenant_id)
+    if run.status not in ("draft", "layers_pending", "ready"):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail=f"Cannot upload a survey for a run in status '{run.status}'")
+    if _deployment(run.config) != "underground":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="A survey file is for underground runs: set the deployment type to Underground first.")
+    data = await read_upload_capped(file, _SURVEY_MAX_BYTES)
+    filename = _safe_filename(file.filename)
+    try:
+        read = await run_in_threadpool(read_survey, data, filename or "")
+    except SurveyFileError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    try:
+        default_ways = config_from_dict(run.config).ug_duct_ways
+    except InvalidFttxConfigError:
+        default_ways = 4
+    model = build_survey_model(read, default_ways=default_ways)
+    geojson = survey_to_geojson(read)
+
+    existing = (await db.execute(
+        select(FttxDesignRunLayer).where(FttxDesignRunLayer.run_id == run_id, FttxDesignRunLayer.layer_key == "survey")
+    )).scalar_one_or_none()
+    if existing is not None:
+        existing.original_filename, existing.feature_count = filename, len(geojson["features"])
+        existing.geojson, existing.uploaded_by = geojson, caller.id
+        existing.uploaded_at = datetime.datetime.now(datetime.timezone.utc)
+        layer = existing
+    else:
+        layer = FttxDesignRunLayer(run_id=run_id, tenant_id=caller.tenant_id, layer_key="survey",
+                                   original_filename=filename, feature_count=len(geojson["features"]),
+                                   geojson=geojson, uploaded_by=caller.id)
+        db.add(layer)
+    uploaded_keys = set(await _uploaded_layer_keys(db, run_id)) | {"survey"}
+    run.status = _status_for_uploads(run.status, uploaded_keys, _required_layer_keys(run.config))
+    await db.commit()
+    await db.refresh(layer)
+    return SurveyUploadOut(
+        layer=LayerOut.from_orm_obj(layer), chambers=len(model.chambers), segments=len(model.segments),
+        issues=[SurveyIssueOut(**vars(i)) for i in model.issues])
 
 
 @router.get("/fttx-designer/runs/{run_id}/layers", response_model=List[LayerOut])
@@ -476,7 +816,7 @@ async def get_layer_geojson(
     Kept separate from the layer-list response so large uploads are only
     fetched when someone opens that layer's attribute table or map overlay.
     """
-    if layer_key not in _VALID_LAYER_KEYS:
+    if layer_key not in _READABLE_LAYER_KEYS:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Layer not found")
     await _get_run_or_404(db, run_id, caller.tenant_id)
     layer = (await db.execute(
@@ -504,16 +844,23 @@ async def execute_run(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
                 f"Run is not ready to execute (status='{run.status}'). "
-                f"Required layers: {sorted(_REQUIRED_LAYER_KEYS)}"
+                f"Required layers: {sorted(_required_layer_keys(run.config))}"
             ),
         )
+    _refuse_unavailable_deployment(run.config)
     homepass = await _homepass_layer(db, run_id)
-    problem = homepass_field_problem(
-        homepass.geojson if homepass is not None else None,
-        (run.config or {}).get("homepass_field_name"),
-    )
+    field = (run.config or {}).get("homepass_field_name")
+    problem = homepass_field_problem(homepass.geojson if homepass is not None else None, field)
     if problem:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=problem)
+    # P0-S01: the same cap design auto design applies, so a run can't hold a design worker for hours.
+    homepasses = run_homepass_total(homepass.geojson if homepass is not None else None, field)
+    if homepasses > settings.FTTX_MAX_RUN_HOMEPASSES:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(f"This run has {homepasses:,} homepasses; one run handles up to "
+                    f"{settings.FTTX_MAX_RUN_HOMEPASSES:,}. Split the area into smaller runs."),
+        )
 
     run.status = "queued"
     task_id = str(uuid.uuid4())
@@ -548,7 +895,8 @@ async def rerun_failed_run(
     source_layers = (await db.execute(
         select(FttxDesignRunLayer).where(FttxDesignRunLayer.run_id == source.id)
     )).scalars().all()
-    if not _REQUIRED_LAYER_KEYS.issubset({layer.layer_key for layer in source_layers}):
+    _refuse_unavailable_deployment(source.config)
+    if not _required_layer_keys(source.config).issubset({layer.layer_key for layer in source_layers}):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="The failed run is missing required input layers")
 
     rerun_config = copy.deepcopy(source.config or {})
@@ -816,11 +1164,14 @@ async def delete_run(
     db: AsyncSession = Depends(get_db),
     caller: User = Depends(check_permission("fttx_designer.edit")),
 ) -> None:
-    run = await _get_run_or_404(db, run_id, caller.tenant_id)
+    run = await _approval.lock_run(db, run_id, caller.tenant_id)
     if run.status in ("queued", "running", "cancelling"):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Cannot delete a run while it is queued, running, or cancelling — wait for it to stop first",
         )
+    if getattr(run, "approval_status", "none") == "approved":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="An approved run can't be deleted (Phase 7: approved runs are immutable)")
     await db.delete(run)
     await db.commit()

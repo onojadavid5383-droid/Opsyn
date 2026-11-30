@@ -192,7 +192,7 @@ Each phase lists:
 
 | ID | Given / When / Then |
 |---|---|
-| P0-E01 | **Given** F17 (aerial golden inputs) **when** the run is executed twice through the API **then** both `results` payloads hash-identical, and the hash is saved as the L4 baseline `backend/tests/fixtures/underground/aerial_golden.sha256` (with BOQ rows, optical summary and layer feature counts stored readably beside it). |
+| P0-E01 | **Given** F17 (aerial golden inputs) **when** the run is executed twice through the API **then** both `results` payloads hash-identical, and the hash is saved as the L4 baseline. **Built:** `backend/tests/unit/test_aerial_golden_baseline.py`, with references in `backend/tests/fixtures/fttx_baseline/aerial_<variant>.json`. Each reference holds the hash plus layer counts, BOQ rows and the optical summary. The input is the dense-grid fixture, not F17, which needs a saved export that isn't in the repo. |
 | P0-E02 | **Given** a run with `deployment_type=underground` **when** executed **then** it fails with the existing "not yet ported" message, status `failed`, and writes no output row. This becomes the "underground isolated" baseline that later phases replace deliberately. |
 | P0-E03 | **Given** the existing `place_ug_structures` and `route_duct_segments` **when** called on F01 roads **then** record the current behaviour (counts, IDs `HH-0001…`, spacing), so later phases can show what they changed and why (plan §26 "existing logic preserved"). |
 | P0-E04 | **Given** F18 aerial-equivalent inputs **when** executed **then** record wall time, peak RSS and stage timings (`perf_logger`). These set the performance and SEC-RES budgets. |

@@ -38,3 +38,44 @@ describe('malformed saved optical objects', () => {
     expect(malformedOpticalSettings(settingsFromConfig({}))).toEqual([]);
   });
 });
+
+describe('underground settings (underground plan Phase 9)', () => {
+  it('a cleared number field falls back to the saved or default value, never 0', () => {
+    const settings = settingsFromConfig({ ug_spacing_m: 60 });
+    settings.ug_spacing_m = '';
+    settings.ug_max_section_m = '   ';
+    const config = settingsToConfig(settings, { ug_spacing_m: 60 });
+    expect(config.ug_spacing_m).toBe(60);
+    expect(config.ug_max_section_m).toBe(150);
+  });
+
+  it('whole-number settings are sent as integers', () => {
+    const settings = settingsFromConfig({});
+    settings.ug_duct_ways = '4.6';
+    settings.ug_spare_capacity_pct = '25';
+    const config = settingsToConfig(settings);
+    expect(config.ug_duct_ways).toBe(5);
+    expect(Number.isInteger(config.ug_spare_capacity_pct)).toBe(true);
+  });
+
+  it('the new underground settings round-trip with their engine types', () => {
+    const saved = { ug_design_mode: 'expansion', ug_optimisation_profile: 'minimum_cost', ug_crossing_method: 'open_cut',
+                    ug_allow_motorway_crossing: true, ug_max_section_m: 120, ug_cost_alert_per_homepass: 450.5 };
+    const config = settingsToConfig(settingsFromConfig(saved));
+    expect(config).toMatchObject(saved);
+    expect(settingsToConfig(settingsFromConfig({})).ug_allow_motorway_crossing).toBe(false);
+    expect(settingsToConfig(settingsFromConfig({})).ug_design_mode).toBe('');
+  });
+
+  it('input limits match the server bounds (config_io)', async () => {
+    const { NUMBER_LIMITS } = await import('./fttxSettings');
+    expect(NUMBER_LIMITS.ug_duct_ways).toEqual({ min: 1, max: 48, step: 1 });
+    expect(NUMBER_LIMITS.ug_spare_capacity_pct).toEqual({ min: 0, max: 90, step: 1 });
+    expect(NUMBER_LIMITS.ug_spacing_m.min).toBe(10);
+    expect(NUMBER_LIMITS.optical_engineering_margin_db.max).toBe(10);
+    for (const [key, limit] of Object.entries(NUMBER_LIMITS)) {
+      const value = Number(DEFAULT_FTTX_SETTINGS[key]);
+      expect(value >= limit.min && value <= limit.max, key).toBe(true);
+    }
+  });
+});

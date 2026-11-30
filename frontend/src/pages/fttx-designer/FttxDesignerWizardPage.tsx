@@ -23,10 +23,12 @@ import {
   fttxDesignerApi,
   readGeoJsonFile,
   downloadDedReport,
-  FTTX_REQUIRED_LAYER_KEYS,
-  FTTX_OPTIONAL_LAYER_KEYS,
+  FTTX_FALLBACK_CAPABILITIES,
   FTTX_TERMINAL_STATUSES,
+  layerKeysInOrder,
+  requiredLayerKeys,
   type FttxLayerKey,
+  type FttxSurveyUpload,
   type FttxDesignRun,
   type FttxDesignRunLayer,
 } from '../../api/fttx-designer.api';
@@ -34,8 +36,9 @@ import { ArrowLeft, Check, CircleAlert, CircleCheck, FileDown, FileText, MapPinn
 import { useUIStore } from '../../store/ui.store';
 import { Button, Spinner, Input, Select, Badge } from '../../components/ui';
 import { FttxConfigFields } from '../../components/fttx/FttxConfigFields';
-import { malformedOpticalSettings, settingsFromConfig, settingsToConfig } from '../../components/fttx/fttxSettings';
+import { DEPLOYMENT_OPTIONS, malformedOpticalSettings, settingsFromConfig, settingsToConfig } from '../../components/fttx/fttxSettings';
 import { OpticalSettingsRecovery } from '../../components/fttx/OpticalSettingsRecovery';
+import { RunAssurancePanel } from '../../components/fttx/RunAssurancePanel';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import type { ApiError } from '../../api/client';
 import s from './FttxDesignerWizardPage.module.css';
@@ -57,13 +60,15 @@ const LAYER_LABELS: Record<FttxLayerKey, string> = {
   pole:     'Poles',
   building: 'Buildings',
   pickup:   'Pickup Points',
+  survey:   'Survey',
 };
 const LAYER_HINTS: Record<FttxLayerKey, string> = {
   road:     'Line layer — the road network the design routes cable along.',
   homepass: 'Point layer — customer count in a numeric field (e.g. "Name").',
-  pole:     'Point layer — aerial attachment structures.',
+  pole:     'Point layer — aerial attachment structures. Not used by underground runs.',
   building: 'Optional — used for route/crossing avoidance.',
   pickup:   'Optional — feeder pickup point locations; auto-generated if omitted.',
+  survey:   'Optional — Google Earth survey (.kml/.kmz) of existing handholes and manholes.',
 };
 
 
@@ -131,6 +136,16 @@ function StepConfig({ run, onSaved }: { run: FttxDesignRun; onSaved: () => void 
   const [name, setName] = useState(run.name ?? '');
   // The settings form is shared with the map's Auto design drawer (components/fttx)
   const [settings, setSettings] = useState(() => settingsFromConfig(run.config));
+  // Which deployment types this server runs (underground ships behind a server flag). Until it answers,
+  // only aerial is offered; the API refuses the others regardless.
+  const capabilities = useQuery({
+    queryKey: ['fttx-capabilities'], queryFn: () => fttxDesignerApi.getCapabilities(), staleTime: 5 * 60_000,
+  }).data ?? FTTX_FALLBACK_CAPABILITIES;
+  const unavailableDeployments = DEPLOYMENT_OPTIONS.map(o => o.value)
+    .filter(value => !capabilities.available_deployments.includes(value));
+  const deploymentNote = capabilities.available_deployments.includes('underground')
+    ? 'Aerial and underground runs are available. Drainage and hybrid are shown for planning but cannot run here yet.'
+    : 'The web design engine currently supports aerial runs. Other modes are shown for planning but cannot run here yet.';
 
   const saveMutation = useMutation({
     mutationFn: () => fttxDesignerApi.updateRunConfig(run.id, {
@@ -145,8 +160,8 @@ function StepConfig({ run, onSaved }: { run: FttxDesignRun; onSaved: () => void 
     <div className={s.configForm}>
       <div className={s.runIdentity}><Input label="Run name" value={name} onChange={setName} placeholder="e.g. Kokona Estate — Phase 1" /></div>
       <FttxConfigFields value={settings} onChange={setSettings}
-        unavailableDeployments={['underground','drainage','hybrid']}
-        deploymentNote="The web design engine currently supports aerial runs. Other modes are shown for planning but cannot run here yet." />
+        unavailableDeployments={unavailableDeployments}
+        deploymentNote={deploymentNote} />
       <OpticalSettingsRecovery value={settings} onChange={setSettings} />
       <div className={s.configActions}>
         <Button variant="primary" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || malformedOpticalSettings(settings).length > 0}>
@@ -196,10 +211,10 @@ function LayerUploadCard({
     e.target.value = '';
   };
 
-  const isRequired = FTTX_REQUIRED_LAYER_KEYS.includes(layerKey);
+  const isRequired = requiredLayerKeys(run.config).includes(layerKey);
   const inputId = `fttx-layer-upload-${layerKey}`;
 
-  const Icon = { road: Route, homepass: House, pole: UtilityPole, building: Building2, pickup: MapPin }[layerKey];
+  const Icon = { road: Route, homepass: House, pole: UtilityPole, building: Building2, pickup: MapPin, survey: MapPinned }[layerKey];
   const error = uploadMutation.error as ApiError | Error | null;
   return (
     <div className={s.uploadRow} data-uploaded={Boolean(uploaded)} aria-busy={uploadMutation.isPending}>
@@ -338,6 +353,54 @@ function HomepassFieldSelector({ run, homepassLayer }: { run: FttxDesignRun; hom
   );
 }
 
+// Underground runs only: the existing-infrastructure survey. The server parses and checks the file;
+// the card shows what it gave (chambers, links) and every issue, as plain text.
+function SurveyUploadCard({
+  run, uploaded, onUploaded,
+}: {
+  run: FttxDesignRun;
+  uploaded?: FttxDesignRunLayer;
+  onUploaded: () => Promise<unknown>;
+}) {
+  const toast = useToast();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [result, setResult] = useState<FttxSurveyUpload | null>(null);
+  const upload = useMutation({
+    mutationKey: ['fttx-layer-edit', run.id],
+    mutationFn: (file: File) => fttxDesignerApi.uploadSurvey(run.id, file),
+    onSuccess: (out) => {
+      setResult(out);
+      toast.success('Survey uploaded', `${out.chambers} chamber(s), ${out.segments} link(s)`);
+      return onUploaded();
+    },
+    onError: (e: ApiError | Error) => toast.error('Could not upload the survey', (e as ApiError)?.detail ?? e.message),
+  });
+  const error = upload.error as ApiError | Error | null;
+  const issues = result?.issues.filter(i => i.severity !== 'info') ?? [];
+  return (
+    <div className={s.uploadRow} data-uploaded={Boolean(uploaded)} aria-busy={upload.isPending}>
+      <span className={s.uploadIcon}><MapPinned size={19} strokeWidth={1.6} aria-hidden="true" /></span>
+      <div className={s.uploadDetails}>
+        <div className={s.uploadTitle}><strong>Existing infrastructure survey</strong><span className={s.uploadRequirement}>Optional</span></div>
+        <p className={s.uploadHint}>{LAYER_HINTS.survey}</p>
+        {uploaded && <div className={s.uploadFile} aria-live="polite"><CircleCheck size={13} aria-hidden="true" />
+          <span>{uploaded.original_filename ?? 'survey'}</span>
+          {uploaded.feature_count != null && <small>{uploaded.feature_count.toLocaleString()} placemarks</small>}</div>}
+        {result && <p className={s.uploadHint} aria-live="polite">{result.chambers} chamber(s) and {result.segments} link(s) read.</p>}
+        {issues.length > 0 && <ul aria-label="Survey issues">
+          {issues.map((issue, index) => <li key={index}><Badge variant={issue.severity === 'critical' ? 'danger' : 'warning'}>{issue.severity}</Badge> {issue.message}</li>)}
+        </ul>}
+        {error && <p className={s.uploadError} role="alert">{(error as ApiError).detail ?? error.message}</p>}
+      </div>
+      <input ref={fileRef} id={`fttx-survey-upload-${run.id}`} type="file" accept=".kml,.kmz" hidden aria-label="Upload Survey"
+        onChange={e => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.target.value = ''; }} />
+      <Button variant="secondary" onClick={() => fileRef.current?.click()} disabled={upload.isPending}>
+        {upload.isPending ? <><Spinner size="xs" /> Uploading…</> : <><Upload size={14} aria-hidden="true" /> {uploaded ? 'Replace' : 'Upload'}</>}
+      </Button>
+    </div>
+  );
+}
+
 function StepLayers({
   run, layers, onContinue,
 }: {
@@ -356,7 +419,8 @@ function StepLayers({
   const refresh = () => queryClient.invalidateQueries({ queryKey: runKey(run.id) });
 
   const pendingLayerEdits = useIsMutating({ mutationKey: ['fttx-layer-edit', run.id] });
-  const allRequiredUploaded = FTTX_REQUIRED_LAYER_KEYS.every(k => byKey.has(k));
+  const required = requiredLayerKeys(run.config);
+  const allRequiredUploaded = required.every(k => byKey.has(k));
   const homepassLayer = byKey.get('homepass');
   const homepassField = homepassFieldState(run, homepassLayer);
   const [continueError, setContinueError] = useState<string | null>(null);
@@ -371,7 +435,7 @@ function StepLayers({
         queryClient.fetchQuery({ queryKey: [...runKey(run.id), 'layers'], queryFn: () => fttxDesignerApi.listLayers(run.id), staleTime: 0 }),
       ]);
       const keys = new Set(freshLayers.map(l => l.layer_key));
-      const missing = FTTX_REQUIRED_LAYER_KEYS.filter(k => !keys.has(k));
+      const missing = requiredLayerKeys(freshRun.config).filter(k => !keys.has(k));
       if (missing.length) throw new Error(`Upload ${missing.map(k => LAYER_LABELS[k]).join(', ')} first.`);
       const check = homepassFieldState(freshRun, freshLayers.find(l => l.layer_key === 'homepass'));
       if (!check.valid) throw new Error(check.problem ?? 'Choose the field holding the customer count.');
@@ -382,18 +446,19 @@ function StepLayers({
   });
   const canContinue = allRequiredUploaded && pendingLayerEdits === 0 && homepassField.valid && !continueMutation.isPending;
 
-  const requiredCount = FTTX_REQUIRED_LAYER_KEYS.filter(key => byKey.has(key)).length;
+  const requiredCount = required.filter(key => byKey.has(key)).length;
   return (
     <div className={s.uploadSection}>
-      <div className={s.uploadHeading}><h2>Input layers</h2><span aria-live="polite">{requiredCount} of {FTTX_REQUIRED_LAYER_KEYS.length} required uploaded</span></div>
+      <div className={s.uploadHeading}><h2>Input layers</h2><span aria-live="polite">{requiredCount} of {required.length} required uploaded</span></div>
       <div className={s.uploadList}>
-        {[...FTTX_REQUIRED_LAYER_KEYS, ...FTTX_OPTIONAL_LAYER_KEYS].map(key => (
+        {layerKeysInOrder(run.config).map(key => (
           <div key={key} className={s.uploadItem}>
             <LayerUploadCard run={run} layerKey={key} uploaded={byKey.get(key)} onUploaded={refresh} />
             {key === 'homepass' && homepassLayer && <div className={s.homepassSelector}><HomepassFieldSelector run={run} homepassLayer={homepassLayer} /></div>}
           </div>
         ))}
       </div>
+      {run.config?.deployment_type === 'underground' && <SurveyUploadCard run={run} uploaded={byKey.get('survey')} onUploaded={refresh} />}
       {continueError && <p className={s.uploadError} role="alert">{continueError}</p>}
       <div className={s.uploadFooter}><span>GeoJSON files (.geojson or .json)</span><Button variant="primary" onClick={() => continueMutation.mutate()} disabled={!canContinue}>
         {continueMutation.isPending ? <><Spinner size="xs" /> Checking…</> : 'Save and Continue'}
@@ -671,6 +736,12 @@ function StepResults({ run, navigate }: { run: FttxDesignRun; navigate: (path: s
         <FileText size={16} />
         {resultsQuery.isLoading ? 'Loading bill of quantities…' : resultsQuery.isError ? 'Bill of quantities could not be loaded.' : `${boqCount ?? 0} bill of quantities line items generated.`}
       </div>
+
+      <RunAssurancePanel
+        run={run}
+        opticalVerdict={(resultsQuery.data?.optical_loss_summary as Record<string, unknown> | null | undefined)?.validation as Record<string, unknown> | undefined}
+        onError={(title, detail) => toast.error(title, detail)}
+      />
 
       <div className={s.resultActions}>
         <div className={s.primaryAction}>

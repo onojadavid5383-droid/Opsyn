@@ -552,6 +552,87 @@ def re_absorb_along_street(
     return False
 
 
+def _partition_reach(chunks, dist_calc) -> float:
+    """The largest distance from any chunk's centre to one of its FATs: how far an FDT placed in the middle of
+    the chunk must reach. The measure the corridor-aware pool split compares candidates by."""
+    from ..geometry_compat import QgsPointXY
+    worst = 0.0
+    for chunk in chunks:
+        if not chunk:
+            continue
+        pts = [f.snapped_geometry or f.geometry for f in chunk]
+        c = QgsPointXY(sum(p.x() for p in pts) / len(pts), sum(p.y() for p in pts) / len(pts))
+        worst = max(worst, max(dist_calc.distance_points(c, p) for p in pts))
+    return worst
+
+
+def compact_partition(fats: List['FAT'], sizes: List[int], distance) -> List[List['FAT']]:
+    """Split ``fats`` into chunks of the given sizes, each as geographically compact as this cheap search finds
+    (corridor-aware FDT partition, after Phase 9).
+
+    A chunk starts from a seed and takes the remaining FATs nearest to the chunk's members, one at a time
+    (single-linkage growth), so it never jumps across the pool the way a ring around one point does. Seeds are
+    the FATs farthest from the pool's centre (an outlying FAT has the fewest good partners, so it is placed
+    first); both size orders are tried. The partition kept is the one whose widest chunk (largest member
+    distance) is smallest, ties to the first tried. Deterministic. Chunk i has size sizes[i]."""
+    def pt(fat):
+        return fat.snapped_geometry or fat.geometry
+
+    if not fats or len(sizes) <= 1:
+        return [list(fats)] if sizes else []
+    cx = sum(pt(f).x() for f in fats) / len(fats)
+    cy = sum(pt(f).y() for f in fats) / len(fats)
+    from ..geometry_compat import QgsPointXY
+    centre = QgsPointXY(cx, cy)
+    outliers = sorted(range(len(fats)), key=lambda i: (-distance(pt(fats[i]), centre), i))[:3]
+
+    n = len(fats)
+    D = [[0.0] * n for _ in range(n)]                     # one distance matrix: the search below is O(n^2)
+    for i in range(n):
+        for j in range(i + 1, n):
+            D[i][j] = D[j][i] = distance(pt(fats[i]), pt(fats[j]))
+
+    def width(members):
+        return max((D[a][b] for x, a in enumerate(members) for b in members[x + 1:]), default=0.0)
+
+    def build(order, first_seed):
+        left = set(range(n))
+        placed: List[int] = []
+        out: Dict[int, List[int]] = {}
+        for step, k in enumerate(order):
+            if step == len(order) - 1:
+                out[k] = sorted(left)
+                break
+            if step == 0:
+                seed = first_seed
+            else:                                          # the FAT farthest from everything already placed
+                seed = max(sorted(left), key=lambda i: min(D[i][m] for m in placed))
+            members = [seed]
+            left.discard(seed)
+            near = {i: D[i][seed] for i in left}           # each left FAT's distance to the chunk so far
+            while len(members) < sizes[k] and near:
+                nxt = min(sorted(near), key=lambda i: near[i])
+                members.append(nxt)
+                left.discard(nxt)
+                del near[nxt]
+                for i in near:
+                    if D[i][nxt] < near[i]:
+                        near[i] = D[i][nxt]
+            placed.extend(members)
+            out[k] = members
+        return [out[k] for k in range(len(sizes))]
+
+    best, best_width = None, None
+    for order in (sorted(range(len(sizes)), key=lambda k: (sizes[k], k)),
+                  sorted(range(len(sizes)), key=lambda k: (-sizes[k], k))):
+        for seed in outliers:
+            chunks = build(order, seed)
+            w = max(width(c) for c in chunks)
+            if best_width is None or w < best_width - 1e-6:
+                best, best_width = chunks, w
+    return [[fats[i] for i in chunk] for chunk in best]
+
+
 def _rebalance_fdts_for_capacity(
     fdts: List['FDT'],
     dist_calc: Optional['DistanceCalculator'],
@@ -868,11 +949,25 @@ def _rebalance_fdts_for_capacity(
         """
         pool_fats: List['FAT'] = [fat for f in pool_fdts for fat in f.fats]
         pool_fats.sort(key=lambda fat: _fat_dist_to(fat, victim))
-        idx = 0
         target_fdts = pool_fdts[:len(sizes)]
-        for i, size in enumerate(sizes):
-            chunk = pool_fats[idx: idx + size]
+        # Underground single PON (FATs carry a corridor): compact clusters instead of rings around the victim,
+        # when they reach less. Rings put FATs from opposite sides of the pool into one FDT (the dense grid's
+        # 425 m hop: 1 long hop -> 0, crossings 18 -> 13). Dual PON is left as it was: measured on the same grid
+        # the compact split made its wing chains worse (2 long hops -> 3), and the 14-16 range is less sensitive.
+        # Aerial FATs carry no corridor and keep the radial slicing exactly as before.
+        chunks, idx = [], 0
+        for size in sizes:
+            chunks.append(pool_fats[idx: idx + size])
             idx += size
+        if (dist_calc is not None and profile.pon_count == 1
+                and any(getattr(fat, "service_unit", None) is not None for fat in pool_fats)):
+            compact = compact_partition(pool_fats, sizes, dist_calc.distance_points)
+            r_ring, r_compact = _partition_reach(chunks, dist_calc), _partition_reach(compact, dist_calc)
+            if r_compact < r_ring - 5.0:
+                chunks = compact
+            logger.log(f"[FDT-REBALANCE] pool split (corridor-aware): reach ring {r_ring:.0f} m, compact "
+                       f"{r_compact:.0f} m -> {'compact' if chunks is compact else 'ring'}")
+        for i, chunk in enumerate(chunks):
             target = target_fdts[i]
             target.fats = chunk
             for fat in chunk:
@@ -883,6 +978,13 @@ def _rebalance_fdts_for_capacity(
         for extra in pool_fdts[len(sizes):]:
             extra.fats = []
             logger.log(f"[FDT-REBALANCE] {extra.name} fully dissolved into pool re-derivation (spec §8)")
+
+    def pool_state(pool_fdts: List['FDT']) -> tuple:
+        return tuple(
+            (f.name, _anchor(f).x(), _anchor(f).y(), f.primary_road_id,
+             tuple(fat.name for fat in f.fats))
+            for f in pool_fdts
+        )
 
     blocked_fdt_victims: Set[str] = set()
     for _iteration in range(max_iterations):
@@ -951,7 +1053,14 @@ def _rebalance_fdts_for_capacity(
         # unavoidable shortfall isolated into exactly one group) instead
         # of looping forever — matching its documented contract and
         # guaranteeing Phase 3 sees at most one exception candidate here.
+        before = None
+        if not exact and any(getattr(fat, "service_unit", None) is not None for f in pool_fdts for fat in f.fats):
+            before = pool_state(pool_fdts)
         _materialize_pool(pool_fdts, sizes, victim)
+        if before is not None and before == pool_state(pool_fdts):
+            blocked_fdt_victims.add(victim.name)
+            logger.log(f"[FDT-REBALANCE] {victim.name}: fallback left the pool unchanged.")
+            continue
         logger.log(
             f"[FDT-REBALANCE] pool-rebalance: {[f.name for f in pool_fdts]} "
             f"({sum(len(f.fats) for f in pool_fdts)} FATs) -> {len(sizes)} FDT(s), "

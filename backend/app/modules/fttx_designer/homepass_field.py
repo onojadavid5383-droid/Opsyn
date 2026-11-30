@@ -73,3 +73,20 @@ def homepass_field_problem(geojson: Optional[Dict[str, Any]], field: Optional[st
             f'({stats["invalid"]} non-numeric, {stats["missing"]} empty). Choose a numeric field.'
         )
     return None
+
+
+def run_homepass_total(geojson: Optional[Dict[str, Any]], field: Optional[str]) -> int:
+    """The premises a run would design for, counted as design auto design counts them
+    (``design.auto_design.run_homepasses``): each feature's customer count, or 1 when
+    it has none or it can't be read. Used against ``FTTX_MAX_RUN_HOMEPASSES``."""
+    name = (field or DEFAULT_HOMEPASS_FIELD).strip()
+    total = 0
+    for feat in (geojson or {}).get("features") or []:
+        props = feat.get("properties") if isinstance(feat, dict) else None
+        value = props.get(name) if isinstance(props, dict) else None
+        try:
+            number = float(value) if value not in (None, "") and not isinstance(value, bool) else 1.0
+            total += max(int(number), 1) if math.isfinite(number) else 1
+        except (TypeError, ValueError):
+            total += 1
+    return total

@@ -144,12 +144,17 @@ def _get_strategy(config: FTTXConfig) -> DeploymentStrategy:
     """Factory: return the correct strategy for the configured deployment type."""
     if config.deployment_type == DeploymentType.AERIAL:
         return AerialStrategy(config.cascade_architecture)
-    if config.deployment_type in (DeploymentType.UNDERGROUND, DeploymentType.DRAINAGE, DeploymentType.HYBRID):
+    if config.deployment_type == DeploymentType.UNDERGROUND:
+        # Whether a tenant may run it is decided outside the engine (FTTX_UNDERGROUND_ENABLED,
+        # checked by the API and the worker); the engine itself always knows the strategy.
+        from .strategies.underground import UndergroundStrategy
+        return UndergroundStrategy(config)
+    if config.deployment_type in (DeploymentType.DRAINAGE, DeploymentType.HYBRID):
         raise NotImplementedError(
             f"DeploymentStrategy for '{config.deployment_type.value}' is not yet ported to the "
             f"web engine — only its pure-algorithm helpers exist so far (see "
             f"strategies/{config.deployment_type.value}.py's module docstring). "
-            f"Available now: aerial."
+            f"Available now: aerial, underground."
         )
     raise NotImplementedError(
         f"DeploymentStrategy for '{config.deployment_type.value}' is not registered. "
@@ -279,8 +284,18 @@ class PipelineResult:
 def run_fttx_design(config: Optional[FTTXConfig] = None,
                     layers: Optional[Dict[str, QgsVectorLayer]] = None,
                     progress_callback: Optional[Callable[[int, str], None]] = None,
-                    cancel_check: Optional[Callable[[], bool]] = None) -> PipelineResult:
+                    cancel_check: Optional[Callable[[], bool]] = None,
+                    underground_catalogue: Optional[Any] = None,
+                    underground_rates: Optional[Any] = None,
+                    optical_specs: Optional[Any] = None) -> PipelineResult:
     """Main execution function.
+
+    ``underground_catalogue``: the tenant's chamber/duct types (``engine.civil.CivilCatalogue``), loaded by
+    the worker for underground runs. Absent, the planning defaults apply. Aerial runs ignore it.
+    ``underground_rates``: the tenant's construction rates (``engine.civil.costing.RateCard``), loaded by the
+    worker. Absent, the underground cost lines are quantities without prices. Aerial runs ignore it.
+    ``optical_specs``: the tenant's confirmed optical equipment figures (``engine.optical_specs.OpticalSpecs``),
+    loaded server-side; they replace the config's optical defaults. Absent, optical results are preliminary.
 
     ``layers`` is required (unlike the source's GUI-only auto-discovery
     default) and must already be CRS-consistent, projected, and field-
@@ -350,6 +365,16 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
         logger.log("=" * 60)
 
         strategy = _get_strategy(config)
+        if hasattr(strategy, '_catalogue') and underground_catalogue is not None:
+            strategy._catalogue = underground_catalogue
+        if hasattr(strategy, '_rates') and underground_rates is not None:
+            strategy._rates = underground_rates
+        if optical_specs is not None:
+            from .optical_specs import apply_specs
+            config = apply_specs(config, optical_specs)
+        if hasattr(strategy, '_optical_confirmed'):
+            strategy._optical_confirmed = optical_specs is not None
+            strategy._config = config
         logger.log(f"Deployment strategy: {config.deployment_type.value.upper()}")
 
         # Phase 8: Open occupancy ledger (UG/Drainage/Hybrid only)
@@ -369,6 +394,10 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
             )
 
         _update_progress(5, "Layer Validation")
+
+        # Poles exist only for aerial work: an underground run ignores an uploaded pole
+        # layer (closures don't snap to it, the BOQ doesn't count it).
+        _pole_layer = None if config.deployment_type == DeploymentType.UNDERGROUND else layers.get('pole')
 
         # Initialize utilities
         crs = layers['road'].crs()
@@ -410,25 +439,44 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
                 homepasses, roads, config.coverage_pct, logger
             )
 
+        # Underground: each customer's service unit is the corridor its drop reaches without crossing a
+        # road (plan §8.2). Aerial has no service_unit_for, so unit_of stays None: per-road, as before.
+        _unit_of = None
+        if hasattr(strategy, 'service_unit_for'):
+            _unit_of = strategy.service_unit_for(layers, roads, dist_calc, config, logger)
+
         # Generate FATs
         _update_progress(40, "FAT Generation")
-        fats = generate_fats(
-            roads,
-            layers['road'],
-            index_mgr,
-            layers.get('building'),
-            dist_calc,
-            logger,
-            topo=topo,
-        )
+        def _allocate_fats(unit_of):
+            allocated = generate_fats(
+                roads, layers['road'], index_mgr, layers.get('building'),
+                dist_calc, logger, topo=topo, unit_of=unit_of,
+            )
+            _update_progress(45, "FAT Capacity Balancing")
+            return _rebalance_fats_for_capacity(
+                allocated, roads, layers['road'], index_mgr, layers.get('building'),
+                dist_calc, logger, topo=topo, unit_of=unit_of,
+            )
 
-        # Global FAT capacity balancing — dedicated stage, runs AFTER FAT
-        # generation/tail-borrow and BEFORE FAT cascading.
-        _update_progress(45, "FAT Capacity Balancing")
-        fats = _rebalance_fats_for_capacity(
-            fats, roads, layers['road'], index_mgr, layers.get('building'),
-            dist_calc, logger, topo=topo,
-        )
+        fats = _allocate_fats(_unit_of)
+        if hasattr(strategy, 'refine_service_units'):
+            refined = strategy.refine_service_units(fats, roads)
+            if refined is not None:
+                logger.log("Reallocating underground FATs on corridors with excessive drop reach")
+                _unit_of = refined
+                fats = _allocate_fats(_unit_of)
+        if _unit_of is not None:
+            # Corridor-aware grouping: each FAT knows its customers' corridor (wing ordering, wing_chain)
+            _hp_by_fid = {hp.fid: hp for road in roads.values() for hp in road.homepasses}
+            for _fat in fats:
+                _votes: Dict[Any, int] = {}
+                for _fid, _count in _fat.customer_allocations.items():
+                    _hp = _hp_by_fid.get(_fid)
+                    if _hp is not None:
+                        _u = _unit_of(_hp)
+                        _votes[_u] = _votes.get(_u, 0) + _count
+                if _votes:
+                    _fat.service_unit = max(sorted(_votes), key=lambda _k: _votes[_k])
 
         # ── Stand up the routing graph BEFORE anything measures ─────────────
         _update_progress(48, "Routing Graph")
@@ -754,6 +802,8 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
 
         # Load structures via strategy
         _update_progress(85, "Structure Snapping")
+        if hasattr(strategy, '_topo'):
+            strategy._topo = topo
         structures = strategy.load_structures(layers, roads, dist_calc, config, logger)
 
         # Phase 9: Aerial pole proposing.
@@ -775,6 +825,12 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
                 config, 'max_device_road_anchor_distance', 25.0,
             ),
         )
+
+        # Underground: FDTs and FATs move off the road centreline into chambers on a corridor (plan §9.2),
+        # before the endpoints are reconciled, re-ordered and routed below.
+        if hasattr(strategy, 'host_devices'):
+            strategy.host_devices(fdts, fats, homepasses, dist_calc, logger)
+            structures = strategy._structures
 
         if (config.deployment_type == DeploymentType.AERIAL
                 and config.b2b_routing_mode == B2BRoutingMode.POLE_TO_POLE):
@@ -1056,7 +1112,7 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
                 _road_index,
                 layers.get('building'),
                 logger,
-                pole_layer=layers['pole'],
+                pole_layer=_pole_layer,
                 profile=profile,
             )
 
@@ -1081,15 +1137,9 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
         # Route FAT to homepass cables
         b2c_cables = route_fat_to_homepasses(fats, homepasses, dist_calc, logger)
         validate_drop_cable_constraints(b2c_cables, logger)
-
-        # Optical power budget trace (additive).
-        optical_result: Optional[OpticalDesignResult] = None
-        if config.optical_enabled:
-            _update_progress(97, "Optical Power Trace")
-            optical_result = build_optical_paths(
-                fdts, fats, b2b_cables, b2c_cables, homepasses, config, _arch,
-                logger, profile=profile, dist_calc=dist_calc,
-            )
+        if hasattr(strategy, 'route_drops'):
+            # Underground: drops follow the corridor; none crosses a road, every customer is served or listed
+            strategy.route_drops(fdts, homepasses, b2c_cables, logger)
 
         # Create output layers (headless — see module docstring).
         output_layers = _build_output_layers(crs)
@@ -1099,14 +1149,49 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
             output_layers['noding_defects'] = _noding_repair_layer
             logger.log("Added noding_defects layer to outputs for QGIS inspection")
 
+        if hasattr(strategy, '_optical_trace') and config.optical_enabled:
+            # Underground: each duct-network alternative is traced optically as it is evaluated (P7-E05)
+            def _trial_trace():
+                from .strategies.underground import _QuietLogger
+                return build_optical_paths(fdts, fats, b2b_cables, b2c_cables, homepasses, config, _arch,
+                                           _QuietLogger(), profile=profile, dist_calc=dist_calc)
+            strategy._optical_trace = _trial_trace
+        if hasattr(strategy, 'record_cables'):
+            # Underground: the network cables that need ducts (plan §10, §11)
+            strategy.record_cables(b2b_cables, closure_cables, closures)
+        if hasattr(strategy, 'record_devices'):
+            # Underground: which chamber hosts which FDT/FAT/closure, for capacity validation (plan §9.4)
+            strategy.record_devices(fdts, fats, closures)
         extra_layers = strategy.create_extra_output_layers(crs, None, config)
         output_layers.update(extra_layers)
         if extra_layers:
             logger.log(f"Strategy added {len(extra_layers)} extra output layers: {list(extra_layers.keys())}")
 
+        # Optical power budget trace (additive). After the strategy layers: underground redraws its network
+        # cables along their ducts there, and the trace must measure the cables as built (U53). Aerial cables
+        # are unchanged by that step, so its trace is the same as before.
+        optical_result: Optional[OpticalDesignResult] = None
+        if config.optical_enabled:
+            _update_progress(97, "Optical Power Trace")
+            optical_result = build_optical_paths(
+                fdts, fats, b2b_cables, b2c_cables, homepasses, config, _arch,
+                logger, profile=profile, dist_calc=dist_calc,
+            )
+        # Phase 7 (§13.3-13.5): the hierarchy and core plan the trace relies on, and the verdict, for every
+        # deployment (P7-E04 / P7-E06)
+        from .optical_validation import build_optical_validation, check_optical_structure
+        _optical_structure = check_optical_structure(fdts, closures, closure_cables, profile)
+        _optical_verdict = build_optical_validation(
+            optical_result, optical_specs is not None, _optical_structure,
+            getattr(optical_specs, "source", None))
+        if hasattr(strategy, 'record_optical'):
+            # Underground: optical findings and the preliminary/final-ready verdict (plan §13.5, P7-E02/E03)
+            output_layers.update(strategy.record_optical(optical_result, crs, structure=_optical_structure))
+
         optical_loss_summary: Optional[Dict[str, Any]] = None
         if optical_result is not None:
             optical_loss_summary = build_optical_loss_summary(optical_result, config)
+            optical_loss_summary["validation"] = _optical_verdict
         project_identity = {
             "project_name": config.project_name,
             "project_abbreviation": config.project_abbreviation,
@@ -1119,7 +1204,7 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
             output_layers,
             layers['road'],
             layers['homepass'],
-            layers['pole'],
+            _pole_layer,
             homepasses,
             fdts,
             fats,
@@ -1146,6 +1231,11 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
                 dist_calc,
                 profile=profile,
             )
+
+        # Deployment-specific BOQ rows (underground civil quantities). Aerial has no
+        # extend_boq: its accessories follow below, exactly as before.
+        if hasattr(strategy, 'extend_boq'):
+            strategy.extend_boq(output_layers, config, logger)
 
         # Phase 4: Aerial accessories BOQ
         if config.deployment_type in (DeploymentType.AERIAL, DeploymentType.HYBRID) \

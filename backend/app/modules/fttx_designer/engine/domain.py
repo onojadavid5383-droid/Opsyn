@@ -12,6 +12,8 @@ rewrite" strategy, §4.1).
 
 from __future__ import annotations
 
+import math
+
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
@@ -115,6 +117,13 @@ class FAT:
     # participate normally in FDT membership, wings, and cascading. Set
     # exactly once, at construction, in insert_intermediate_fats().
     is_relay: bool = False
+    # Underground only (plan §8.3): set by _rebalance_fats_for_capacity when this FAT stays below
+    # MIN_FAT_CAPACITY because its service unit (corridor) can't reach it without a road crossing.
+    # Non-empty = a controlled, reported under-utilisation; aerial never sets it.
+    underutilised_reason: str = ""
+    # Underground only (corridor-aware grouping): the corridor this FAT's customers are on. Wing ordering
+    # prefers chains that stay on one corridor before crossing a road. None (aerial) changes nothing.
+    service_unit: Optional[int] = None
     # Human-readable identity of the physical structure (pole/handhole/...)
     # this FAT is mounted on — stamped by snap_to_structures from
     # SupportStructure.name. "" when unsnapped (see snap_to_structures'
@@ -270,12 +279,20 @@ class DuctRoute:
     duct_type: str = "HDPE"
     duct_diameter: int = 50
     duct_ways: int = 4
-    installation_method: str = "direct_buried"
-    spare_pct: int = 20
+    installation_method: str = "duct"
+    spare_pct: int = 25
     occupied: int = 0
     status: str = "proposed"
     route_id: str = ""
+    # Survey-derived ducts (plan §7, §10.1; Phase 1). Proposed ducts keep these defaults.
+    blocked: int = 0
+    connectivity: str = "proposed"       # "confirmed" | "inferred" | "proposed" (§7.2)
+    capacity_status: str = "proposed"    # "surveyed" | "assumed" | "unknown" | "invalid" | "proposed"
+    geometry_confidence: str = "routed"  # "straight_line" for survey links until corridors (Phase 2)
+    crossing: bool = False
+    cables: List[str] = field(default_factory=list)   # network cables this design runs in it (Phase 5)
+    type_code: str = ""                               # the catalogue duct type sized for it (Phase 5/6)
 
     def spare_ways(self) -> int:
-        """Ways available for new cables (floor of spare_pct %)."""
-        return max(0, int(self.duct_ways * self.spare_pct / 100))
+        """Ways held in reserve: CEILING(duct_ways x spare_pct %), plan §10.3 (was the floor)."""
+        return max(0, math.ceil(self.duct_ways * self.spare_pct / 100 - 1e-9))

@@ -18,7 +18,8 @@ export type FttxRunStatusValue =
   | 'draft' | 'layers_pending' | 'ready' | 'queued'
   | 'running' | 'cancelling' | 'completed' | 'failed' | 'cancelled';
 
-export type FttxLayerKey = 'road' | 'homepass' | 'pole' | 'building' | 'pickup';
+/** 'survey' is written only by uploadSurvey (a parsed .kml/.kmz), never by uploadLayer. */
+export type FttxLayerKey = 'road' | 'homepass' | 'pole' | 'building' | 'pickup' | 'survey';
 
 /** Minimal local GeoJSON typing — this project has no @types/geojson
  * dependency, so this is deliberately narrow (only what the wizard
@@ -54,7 +55,45 @@ export interface FttxDesignRun {
   design_name?: string | null;
   project_id?: string | null;
   project_name?: string | null;
+  /** Underground plan Phase 7: final approval (set only by the approve / reject endpoints) */
+  approval_status?: 'none' | 'approved' | 'rejected';
+  approved_by?: string | null;
+  approved_at?: string | null;
+  approval_note?: string | null;
+  approval_version?: number;
 }
+
+/** GET /fttx-designer/runs/{id}/validation: what an approver decides on. */
+export interface FttxRunValidation {
+  summary: { optical_mode: 'final' | 'preliminary'; criticals: string[]; optical: Record<string, number> };
+  summary_hash: string;
+  approval_status: 'none' | 'approved' | 'rejected';
+  approval_version: number;
+  approvable: boolean;
+}
+
+export interface FttxCivilCatalogue {
+  chambers: Array<Record<string, unknown> & { id: string; code: string; is_active: boolean }>;
+  ducts: Array<Record<string, unknown> & { id: string; code: string; is_active: boolean }>;
+  cost_items: Array<{ id: string; item_code: string; product_id: string; is_active: boolean; product_code: string;
+                      product_name: string; unit: string; standard_cost: string | null }>;
+  source: 'tenant' | 'default';
+  currency: string;
+}
+export interface FttxOpticalSpecs {
+  specs: Array<Record<string, unknown> & { id: string; code: string; is_active: boolean }>;
+  active: (Record<string, unknown> & { code: string; name: string }) | null;
+  mode: 'final' | 'preliminary';
+}
+export const FTTX_COST_ITEMS: [string, string][] = [
+  ['TRENCH_DUCT', 'Trench and duct laying (pulled cable), per m'], ['TRENCH_BLOWN', 'Trench and duct laying (blown), per m'],
+  ['TRENCH_DIRECT_BURIED', 'Direct burial trench, per m'], ['CROSSING_HDD', 'Road crossing by HDD, per m'],
+  ['CROSSING_OPEN_CUT', 'Road crossing by open cut, per m'], ['CHAMBER_INSTALL', 'Chamber installation, each'],
+  ['REUSE_CHAMBER', 'Existing chamber preparation, each'], ['REUSE_DUCT', 'Existing duct rodding and proving, per m'],
+];
+
+export type FttxReportKind = 'validation' | 'coverage' | 'survey_verification' | 'costs' | 'alternatives' | 'boq';
+export interface FttxReport { run_id: string; report: FttxReportKind; headers: string[]; rows: unknown[][] }
 
 export interface FttxRunStatus {
   id: string;
@@ -91,11 +130,46 @@ export interface FttxDesignRunResults {
   created_at: string;
 }
 
-/** A run is executable once every layer in this set has been uploaded —
+/** An aerial run is executable once every layer in this set has been uploaded —
  * mirrors _REQUIRED_LAYER_KEYS in router.py. */
 export const FTTX_REQUIRED_LAYER_KEYS: FttxLayerKey[] = ['road', 'homepass', 'pole'];
 export const FTTX_OPTIONAL_LAYER_KEYS: FttxLayerKey[] = ['building', 'pickup'];
 export const FTTX_ALL_LAYER_KEYS: FttxLayerKey[] = [...FTTX_REQUIRED_LAYER_KEYS, ...FTTX_OPTIONAL_LAYER_KEYS];
+
+/** The uploads a run needs, by its deployment type — mirrors _required_layer_keys in router.py
+ * (poles are aerial support structures; an underground run doesn't need them). */
+export function requiredLayerKeys(config: Record<string, unknown> | null | undefined): FttxLayerKey[] {
+  return config?.deployment_type === 'underground' ? ['road', 'homepass'] : FTTX_REQUIRED_LAYER_KEYS;
+}
+
+/** Every layer key in display order: this run's required uploads first, then the optional ones. */
+export function layerKeysInOrder(config: Record<string, unknown> | null | undefined): FttxLayerKey[] {
+  const required = requiredLayerKeys(config);
+  return [...required, ...FTTX_ALL_LAYER_KEYS.filter(k => !required.includes(k))];
+}
+
+/** POST /fttx-designer/runs/{id}/survey: what the uploaded survey gives (plan Phase 1). */
+export interface FttxSurveyIssue { code: string; severity: 'critical' | 'warning' | 'info'; message: string; placemark: string | null }
+export interface FttxSurveyUpload {
+  layer: FttxDesignRunLayer;
+  chambers: number;
+  segments: number;
+  issues: FttxSurveyIssue[];
+}
+
+/** GET /fttx-designer/capabilities: what this server can run. */
+export interface FttxCapabilities {
+  available_deployments: string[];
+  required_layers: Record<string, FttxLayerKey[]>;
+  max_run_homepasses: number;
+}
+
+/** Until the server has said otherwise, offer only what every server runs. */
+export const FTTX_FALLBACK_CAPABILITIES: FttxCapabilities = {
+  available_deployments: ['aerial'],
+  required_layers: { aerial: FTTX_REQUIRED_LAYER_KEYS },
+  max_run_homepasses: 15000,
+};
 
 export const FTTX_TERMINAL_STATUSES: FttxRunStatusValue[] = ['completed', 'failed', 'cancelled'];
 
@@ -158,6 +232,18 @@ export function downloadDedReport(report: FttxDedReport): void {
 // ── API ────────────────────────────────────────────────────────
 
 export const fttxDesignerApi = {
+  getCapabilities: () =>
+    apiClient.get<FttxCapabilities>('/fttx-designer/capabilities').then(r => r.data),
+
+  /** Multipart: the server checks and parses the file; only its placemarks are stored. */
+  uploadSurvey: (runId: string, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return apiClient.post<FttxSurveyUpload>(`/fttx-designer/runs/${runId}/survey`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120_000,
+    }).then(r => r.data);
+  },
+
   listRuns: () =>
     apiClient.get<FttxDesignRun[]>('/fttx-designer/runs').then(r => r.data),
 
@@ -211,6 +297,37 @@ export const fttxDesignerApi = {
 
   deleteRun: (runId: string) =>
     apiClient.delete(`/fttx-designer/runs/${runId}`).then(r => r.data),
+
+  getValidation: (runId: string) =>
+    apiClient.get<FttxRunValidation>(`/fttx-designer/runs/${runId}/validation`).then(r => r.data),
+
+  /** The server decides final validation; the body is only the version reviewed and a note. */
+  decideRun: (runId: string, action: 'approve' | 'reject', approvalVersion: number, note: string) =>
+    apiClient.post(`/fttx-designer/runs/${runId}/${action}`, { approval_version: approvalVersion, note: note || null })
+      .then(r => r.data),
+
+  getReport: (runId: string, kind: FttxReportKind) =>
+    apiClient.get<FttxReport>(`/fttx-designer/runs/${runId}/reports/${kind}`, { params: { format: 'json' } }).then(r => r.data),
+
+  downloadReportCsv: (runId: string, kind: FttxReportKind) =>
+    apiClient.get<Blob>(`/fttx-designer/runs/${runId}/reports/${kind}`, { params: { format: 'csv' }, responseType: 'blob' })
+      .then(r => r.data),
+
+  // ── Underground catalogue (plan Phases 3, 6, 7): chamber / duct types, cost items, optical specs ──
+  getCivilCatalogue: () =>
+    apiClient.get<FttxCivilCatalogue>('/fttx-designer/catalogue').then(r => r.data),
+  createCatalogueItem: (kind: 'chambers' | 'ducts' | 'cost-items', body: Record<string, unknown>) =>
+    apiClient.post(`/fttx-designer/catalogue/${kind}`, body).then(r => r.data),
+  updateCatalogueItem: (kind: 'chambers' | 'ducts' | 'cost-items', id: string, body: Record<string, unknown>) =>
+    apiClient.patch(`/fttx-designer/catalogue/${kind}/${id}`, body).then(r => r.data),
+  deactivateCatalogueItem: (kind: 'chambers' | 'ducts' | 'cost-items', id: string) =>
+    apiClient.delete(`/fttx-designer/catalogue/${kind}/${id}`).then(r => r.data),
+  getOpticalSpecs: () =>
+    apiClient.get<FttxOpticalSpecs>('/fttx-designer/optical-specs').then(r => r.data),
+  saveOpticalSpec: (body: Record<string, unknown>) =>
+    apiClient.post('/fttx-designer/optical-specs', body).then(r => r.data),
+  retireOpticalSpec: () =>
+    apiClient.delete('/fttx-designer/optical-specs/active').then(r => r.data),
 
   generateDedReport: (runId: string) =>
     // Longer timeout than the client default (30s) — map rendering

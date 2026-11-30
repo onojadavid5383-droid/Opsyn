@@ -27,6 +27,7 @@ export interface InputProps {
   maxLength?:   number;
   min?:         number | string;
   max?:         number | string;
+  step?:        number | string;
   prefix?:      React.ReactNode;
   suffix?:      React.ReactNode;
   /** Unit shown inside the field, e.g. "dBm", "km", "%" */
@@ -63,7 +64,7 @@ function FieldMessage({ id, error, hint }: { id: string; error?: string; hint?: 
 
 export function Input({
   label, ariaLabel, id, value, onChange, type = 'text', placeholder, error, hint,
-  required, disabled, readOnly, autoFocus, maxLength, min, max,
+  required, disabled, readOnly, autoFocus, maxLength, min, max, step,
   prefix, suffix, unit, autoComplete, inputMode, style, inputStyle,
 }: InputProps) {
   const { fieldId, messageId } = useFieldIds(id, label);
@@ -89,6 +90,7 @@ export function Input({
           maxLength={maxLength}
           min={min}
           max={max}
+          step={step}
           required={required}
           autoComplete={autoComplete}
           inputMode={inputMode}

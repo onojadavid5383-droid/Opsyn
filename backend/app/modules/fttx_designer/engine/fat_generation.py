@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from . import runtime_config as rc
 from .config import (
@@ -154,8 +154,14 @@ def generate_fats(roads: Dict[int, RoadSegment],
                   building_layer: Optional[QgsVectorLayer],
                   dist_calc: DistanceCalculator,
                   logger: PerformanceLogger,
-                  topo: Optional['RoadTopologyEngine'] = None) -> List[FAT]:
+                  topo: Optional['RoadTopologyEngine'] = None,
+                  unit_of: Optional[Callable[[Homepass], Any]] = None) -> List[FAT]:
     """Generate FATs for each road segment using demand-driven allocation with advanced spatial constraints.
+
+    ``unit_of`` (underground only; aerial passes nothing) names the service unit of a homepass, the
+    routing corridor its drop reaches without crossing a road. A road's homepasses are then grouped per
+    unit before the gap split, so no FAT mixes units, and tail-borrow only merges clusters of one unit.
+    ``None`` (or any constant) is exactly the per-road behaviour.
 
     When ``topo`` is provided, a tail-borrow pass (Pass 2 below) runs between
     cluster-building and FAT materialisation: a sparse road-end cluster can
@@ -224,9 +230,15 @@ def generate_fats(roads: Dict[int, RoadSegment],
         # every gap-driven FAT boundary into a deliberate, logged decision
         # instead of an accident of arithmetic.
         segments: List[List[Homepass]] = []
-        if homepasses:
-            current_segment = [homepasses[0]]
-            for prev_hp, hp in zip(homepasses, homepasses[1:]):
+        unit_groups: List[List[Homepass]] = [homepasses] if homepasses else []
+        if unit_of is not None and homepasses:
+            by_unit: Dict[Any, List[Homepass]] = {}
+            for hp in homepasses:
+                by_unit.setdefault(unit_of(hp), []).append(hp)
+            unit_groups = list(by_unit.values())         # first-seen order along the road; each stays sorted
+        for unit_homepasses in unit_groups:
+            current_segment = [unit_homepasses[0]]
+            for prev_hp, hp in zip(unit_homepasses, unit_homepasses[1:]):
                 gap = (
                     road_geom.lineLocatePoint(QgsGeometry.fromPointXY(hp.geometry))
                     - road_geom.lineLocatePoint(QgsGeometry.fromPointXY(prev_hp.geometry))
@@ -422,6 +434,8 @@ def generate_fats(roads: Dict[int, RoadSegment],
 
                     nb_clusters = road_clusters[nb_id]
                     nb_boundary_cluster = nb_clusters[nb_boundary_idx]
+                    if unit_of is not None and unit_of(nb_boundary_cluster[0]) != unit_of(boundary_cluster[0]):
+                        continue  # another service unit: the borrowed drops would cross a road
                     nb_load = _cluster_customers(nb_boundary_cluster)
                     if nb_load + boundary_load > MAX_FAT_CAPACITY:
                         continue  # doesn't fully fit — no partial borrow
@@ -789,8 +803,13 @@ def _rebalance_fats_for_capacity(
     logger: 'PerformanceLogger',
     topo: Optional['RoadTopologyEngine'] = None,
     max_iterations: int = MAX_FAT_REBALANCE_ITERATIONS,
+    unit_of: Optional[Callable[['Homepass'], Any]] = None,
 ) -> List['FAT']:
     """Global, convergent FAT customer-capacity rebalancer.
+
+    ``unit_of`` (underground only, see generate_fats): pools only join FATs of the same service unit, and
+    a FAT still below minimum afterwards is a controlled under-utilisation with a recorded reason
+    (plan §8.3) instead of the single global final-FAT exception. ``None`` is the aerial behaviour.
 
     generate_fats() only resolves ONE unavoidable underfilled tail per
     design, via its own per-road balanced allocation plus a cross-road
@@ -894,6 +913,14 @@ def _rebalance_fats_for_capacity(
                 fat_id=fat.name, borrowed_from_road=src.borrowed_from_road,
             ))
         return out
+
+    def _fat_unit(fat: 'FAT') -> Any:
+        """The service unit of a FAT's customers (one unit per FAT by construction when unit_of is set)."""
+        for fid in fat.customer_allocations:
+            src = fid_to_homepass.get(fid)
+            if src is not None:
+                return unit_of(src)
+        return None
 
     def _majority_road_id(homepasses: List['Homepass']) -> Optional[int]:
         counts: Dict[int, int] = {}
@@ -1171,7 +1198,8 @@ def _rebalance_fats_for_capacity(
         # spec §10: same-road candidates rank ahead of every other road,
         # network-distance-ranked within each tier — never raw Euclidean.
         candidates = sorted(
-            (f for f in fats if f.name != victim.name),
+            (f for f in fats if f.name != victim.name
+             and (unit_of is None or _fat_unit(f) == _fat_unit(victim))),
             key=lambda f: (0 if f.road_id == victim.road_id else 1, _net_dist(victim, f)),
         )
 
@@ -1345,6 +1373,22 @@ def _rebalance_fats_for_capacity(
 
     # ── Single explicit global final FAT exception (spec §17/§18) ──────────
     still_low = [f for f in fats if 0 < f.total_customers < MIN_FAT_CAPACITY]
+    if unit_of is not None and still_low:
+        # Plan §8.3: a crossing is never made to reach the minimum. Each FAT left below it serves a unit
+        # whose own customers can't be pooled into valid FATs, so it is kept, with its reason.
+        unit_totals: Dict[Any, int] = defaultdict(int)
+        for f in fats:
+            unit_totals[_fat_unit(f)] += f.total_customers
+        for f in still_low:
+            unit = _fat_unit(f)
+            _sizes, splittable = _balanced_partition_sizes(unit_totals[unit], MIN_FAT_CAPACITY, MAX_FAT_CAPACITY)
+            why = ("pooling within it was blocked by drop reach" if splittable else
+                   f"{unit_totals[unit]} can't be split into FATs of {MIN_FAT_CAPACITY}-{MAX_FAT_CAPACITY}")
+            f.underutilised_reason = (
+                f"corridor {unit} has {unit_totals[unit]} customer(s) and {why}; reaching {MIN_FAT_CAPACITY} "
+                f"would need a drop across a road, so this FAT keeps {f.total_customers}")
+            logger.log(f"[FAT-REBALANCE] {f.name}: {f.underutilised_reason}")
+        still_low = []
     if len(still_low) == 1:
         still_low[0].is_global_final_fat_exception = True
         logger.log(

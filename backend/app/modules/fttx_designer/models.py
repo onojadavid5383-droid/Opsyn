@@ -44,6 +44,13 @@ class FttxDesignRun(Base):
     updated_at:       Mapped[datetime.datetime]   = mapped_column(TIMESTAMP(timezone=True), default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
     started_at:       Mapped[datetime.datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     completed_at:     Mapped[datetime.datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    # Phase 7 (migration 0147): final approval. Set only by approval.decide, never by a run/config body.
+    approval_status:  Mapped[str]                 = mapped_column(String(10), nullable=False, default="none")
+    approved_by:      Mapped[uuid.UUID | None]    = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    approved_at:      Mapped[datetime.datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    approval_note:    Mapped[str | None]          = mapped_column(Text)
+    approval_hash:    Mapped[str | None]          = mapped_column(String(64))
+    approval_version: Mapped[int]                 = mapped_column(Integer, nullable=False, default=1)
 
     layers: Mapped[list["FttxDesignRunLayer"]] = relationship(
         "FttxDesignRunLayer", back_populates="run", lazy="select", cascade="all, delete-orphan",
