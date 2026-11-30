@@ -68,13 +68,36 @@ export default function FttxCataloguePage() {
 
   const [spec, setSpec] = useState(SPEC_DEFAULTS);
   const [chamber, setChamber] = useState(CHAMBER_DEFAULTS);
+  const [editingChamberId, setEditingChamberId] = useState<string | null>(null);
+  const resetChamber = () => {
+    setEditingChamberId(null);
+    setChamber(CHAMBER_DEFAULTS);
+  };
+  const editChamber = (row: Record<string, unknown> & { id: string }) => {
+    setError(null);
+    setEditingChamberId(row.id);
+    setChamber(Object.fromEntries(Object.keys(CHAMBER_DEFAULTS).map(key => [key, String(row[key] ?? '')])));
+  };
   const [duct, setDuct] = useState(DUCT_DEFAULTS);
   const refresh = () => { setError(null); qc.invalidateQueries({ queryKey: ['fttx-designer'] }); };
   const fail = (e: ApiError) => setError(typeof e?.detail === 'string' ? e.detail : 'The change was refused.');
 
   const saveSpec = useMutation({ mutationFn: () => fttxDesignerApi.saveOpticalSpec(toBody(spec)), onSuccess: () => { setSpec(SPEC_DEFAULTS); refresh(); }, onError: fail });
   const retireSpec = useMutation({ mutationFn: fttxDesignerApi.retireOpticalSpec, onSuccess: refresh, onError: fail });
-  const addChamber = useMutation({ mutationFn: () => fttxDesignerApi.createCatalogueItem('chambers', toBody(chamber)), onSuccess: () => { setChamber(CHAMBER_DEFAULTS); refresh(); }, onError: fail });
+  const saveChamber = useMutation({
+    mutationFn: () => {
+      const body = toBody(chamber);
+      if (!editingChamberId) return fttxDesignerApi.createCatalogueItem('chambers', body);
+      delete body.code;
+      delete body.kind;
+      delete body.size_class;
+      return fttxDesignerApi.updateCatalogueItem('chambers', editingChamberId, {
+        ...body, product_id: chamber.product_id || null,
+      });
+    },
+    onSuccess: () => { resetChamber(); refresh(); },
+    onError: fail,
+  });
   const addDuct = useMutation({ mutationFn: () => fttxDesignerApi.createCatalogueItem('ducts', toBody(duct)), onSuccess: () => { setDuct(DUCT_DEFAULTS); refresh(); }, onError: fail });
   const deactivate = useMutation({ mutationFn: ({ kind, id }: { kind: 'chambers' | 'ducts' | 'cost-items'; id: string }) =>
     fttxDesignerApi.deactivateCatalogueItem(kind, id), onSuccess: refresh, onError: fail });
@@ -132,15 +155,24 @@ export default function FttxCataloguePage() {
     </Section>
 
     <Section title="Chamber types" note={civil.data?.source === 'default' ? 'No tenant types yet: runs use the planning defaults.' : undefined}>
-      <div style={{ overflowX: 'auto' }}><table aria-label="Chamber types"><thead><tr><th>Code</th><th>Kind</th><th>Size</th><th>Slots</th><th>Reserve %</th><th>Status</th><th /></tr></thead>
+      <div style={{ overflowX: 'auto' }}><table aria-label="Chamber types"><thead><tr><th>Code</th><th>Kind</th><th>Size</th><th>Internal L x W x D (mm)</th><th>Slots</th><th>Reserve %</th><th>Status</th><th /></tr></thead>
         <tbody>{(civil.data?.chambers ?? []).map(c => <tr key={c.id}><td>{c.code}</td><td>{String(c.kind)}</td><td>{String(c.size_class)}</td>
+          <td>{[c.internal_length_mm, c.internal_width_mm, c.internal_depth_mm].join(' x ')}</td>
           <td>{String(c.device_slots)}</td><td>{String(c.reserve_pct)}</td><td>{c.is_active ? 'active' : 'inactive'}</td>
-          <td>{canManage && c.is_active && <Button size="sm" variant="ghost" onClick={() => deactivate.mutate({ kind: 'chambers', id: c.id })}>Deactivate</Button>}</td></tr>)}
+          <td>{canManage && c.is_active && <>
+            <Button size="sm" variant="ghost" disabled={saveChamber.isPending || deactivate.isPending}
+              onClick={() => editChamber(c)}>Edit {c.code}</Button>
+            <Button size="sm" variant="ghost" disabled={saveChamber.isPending || deactivate.isPending || editingChamberId === c.id}
+              onClick={() => deactivate.mutate({ kind: 'chambers', id: c.id })}>Deactivate</Button>
+          </>}</td></tr>)}
         </tbody></table></div>
       {canManage && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
-        {field(chamber, setChamber, 'code', 'Code')}{field(chamber, setChamber, 'name', 'Name')}
-        <Select label="Kind" value={chamber.kind} onChange={v => setChamber({ ...chamber, kind: v })} options={[{ label: 'Handhole', value: 'handhole' }, { label: 'Manhole', value: 'manhole' }]} />
-        <Select label="Size class" value={chamber.size_class} onChange={v => setChamber({ ...chamber, size_class: v })} options={['SMALL', 'MEDIUM', 'LARGE'].map(v => ({ label: v, value: v }))} />
+        {editingChamberId ? <h3>Editing {chamber.code}</h3> : <>
+          {field(chamber, setChamber, 'code', 'Code')}
+          <Select label="Kind" value={chamber.kind} onChange={v => setChamber({ ...chamber, kind: v })} options={[{ label: 'Handhole', value: 'handhole' }, { label: 'Manhole', value: 'manhole' }]} />
+          <Select label="Size class" value={chamber.size_class} onChange={v => setChamber({ ...chamber, size_class: v })} options={['SMALL', 'MEDIUM', 'LARGE'].map(v => ({ label: v, value: v }))} />
+        </>}
+        {field(chamber, setChamber, 'name', 'Name')}
         {field(chamber, setChamber, 'internal_length_mm', 'Length (mm)', { min: 200, max: 10000, step: 1 })}
         {field(chamber, setChamber, 'internal_width_mm', 'Width (mm)', { min: 200, max: 10000, step: 1 })}
         {field(chamber, setChamber, 'internal_depth_mm', 'Depth (mm)', { min: 200, max: 10000, step: 1 })}
@@ -148,7 +180,12 @@ export default function FttxCataloguePage() {
         {field(chamber, setChamber, 'duct_entries', 'Duct entries', { min: 1, max: 64, step: 1 })}
         {field(chamber, setChamber, 'reserve_pct', 'Reserve (%)', { min: 0, max: 90, step: 1 })}
         <Select label="Product" value={chamber.product_id} onChange={v => setChamber({ ...chamber, product_id: v })} options={productOptions} />
-        <Button variant="primary" onClick={() => addChamber.mutate()} disabled={addChamber.isPending || !chamber.code || !chamber.name}>Add chamber type</Button>
+        <Button variant="primary" onClick={() => saveChamber.mutate()}
+          disabled={saveChamber.isPending || !chamber.code.trim() || !chamber.name.trim()}>
+          {editingChamberId ? 'Save chamber changes' : 'Add chamber type'}
+        </Button>
+        {editingChamberId && <Button variant="secondary" disabled={saveChamber.isPending}
+          onClick={() => { resetChamber(); setError(null); }}>Cancel chamber edit</Button>}
       </div>}
     </Section>
 

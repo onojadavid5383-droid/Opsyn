@@ -26,7 +26,9 @@ const api = vi.mocked(fttxDesignerApi);
 const cat = vi.mocked(catalogueApi);
 
 const CATALOGUE = {
-  chambers: [{ id: 'c1', code: 'HH-M', kind: 'handhole', size_class: 'MEDIUM', device_slots: 4, reserve_pct: 25, is_active: true },
+  chambers: [{ id: 'c1', code: 'HH-M', name: 'Medium handhole', kind: 'handhole', size_class: 'MEDIUM',
+               internal_length_mm: 900, internal_width_mm: 800, internal_depth_mm: 700,
+               device_slots: 4, duct_entries: 6, reserve_pct: 25, is_active: true },
              { id: 'c2', code: 'HH-OLD', kind: 'handhole', size_class: 'SMALL', device_slots: 2, reserve_pct: 25, is_active: false }],
   ducts: [], cost_items: [], source: 'tenant' as const, currency: 'NGN',
 };
@@ -49,7 +51,7 @@ it('viewers see the catalogue without editing controls', async () => {
   await screen.findByText('HH-M');
   expect(screen.getByText(/View only/)).toBeInTheDocument();
   expect(screen.getByText(/optical results are preliminary/)).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /Add chamber type|Save as the active spec|Deactivate/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Add chamber type|Save as the active spec|Deactivate|Edit HH-M/ })).toBeNull();
 });
 
 it('a cost item is mapped to a product, never given a rate', async () => {
@@ -84,4 +86,27 @@ it('only active types can be deactivated', async () => {
   expect(buttons).toHaveLength(1);
   await userEvent.click(buttons[0]);
   await waitFor(() => expect(api.deactivateCatalogueItem).toHaveBeenCalledWith('chambers', 'c1'));
+});
+
+it('updates an existing chamber with its editable fields and reloads the catalogue', async () => {
+  cat.access.mockResolvedValue({ can_manage: true, can_delete: true });
+  api.updateCatalogueItem.mockImplementation(async () => {
+    api.getCivilCatalogue.mockResolvedValue({
+      ...CATALOGUE,
+      chambers: [{ ...CATALOGUE.chambers[0], internal_length_mm: 1200 }, CATALOGUE.chambers[1]],
+    });
+    return {};
+  });
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit HH-M' }));
+  const length = screen.getByLabelText('Length (mm)');
+  expect(length).toHaveValue(900);
+  await userEvent.clear(length);
+  await userEvent.type(length, '1200');
+  await userEvent.click(screen.getByRole('button', { name: 'Save chamber changes' }));
+  expect(await screen.findByText('1200 x 800 x 700')).toBeInTheDocument();
+  expect(api.updateCatalogueItem).toHaveBeenCalledWith('chambers', 'c1', {
+    name: 'Medium handhole', internal_length_mm: 1200, internal_width_mm: 800, internal_depth_mm: 700,
+    device_slots: 4, duct_entries: 6, reserve_pct: 25, product_id: null,
+  });
 });

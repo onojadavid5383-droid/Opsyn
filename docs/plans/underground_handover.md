@@ -1361,3 +1361,11 @@ reduced scoring calls in isolated comparisons, but increased measured PON
 placement time to 4.65 s on this grid. The cache was removed. Both runs
 completed and the 13 targeted underground and aerial regression checks passed
 with the experimental code. The 15,000-homepass acceptance run remains open.
+
+### Phase 9 chamber catalogue editor (2026-11-30)
+
+Managers can edit dimensions and other patchable fields on active chamber
+types. The form loads the stored values, submits the existing tenant-scoped
+PATCH, and reloads the catalogue. Product unit rates use the product catalogue
+editor and completed runs keep the stored pricing snapshot. The component
+suite exercises editing, the PATCH body, and the refreshed dimensions.
