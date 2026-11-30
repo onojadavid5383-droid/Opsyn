@@ -232,3 +232,17 @@ def test_minimax_position_goes_round_a_closed_corridor():
 
 def test_minimax_position_without_customers_keeps_the_device_where_it_is():
     assert U._minimax_position(LineString([(0, 0), (10, 0)]), 4.0, []) == 4.0
+
+
+def test_host_position_keeps_drops_local_across_winding_corridor_legs():
+    from shapely.geometry import Point
+
+    corridor = LineString([(0, 0), (0, 400), (20, 400), (20, 0)])
+    customers = [Point(0, 5), Point(20, 5)]
+    current = Point(0, 5)
+    old_position = corridor.interpolate(U._minimax_position(corridor, corridor.project(current), customers))
+    assert max(p.distance(old_position) for p in customers) > 151
+
+    position = U._host_position(corridor, current, customers, 151)
+    assert corridor.distance(position) == 0
+    assert max(p.distance(position) for p in customers) == pytest.approx(20)

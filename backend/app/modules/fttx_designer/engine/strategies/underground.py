@@ -830,11 +830,62 @@ class UndergroundStrategy:
         logger.log(f"UndergroundStrategy: customers grouped into {len(units)} corridor service unit(s)")
         return unit_of
 
+    def refine_service_units(self, fats, roads):
+        """Restrict pooling only where the initial FAT groups have no short corridor drops."""
+        from shapely.geometry import Point
+        from .. import runtime_config as rc
+        from ..roads.corridors import path_along
+
+        unit_of = self._unit_of
+        if unit_of is None:
+            return None
+        limit = rc.MAX_BOX_TO_CUSTOMER_DISTANCE + rc.DROP_LENGTH_TOLERANCE
+        by_id = {c.corridor_id: c for c in self._corridors.corridors}
+        homepasses = {hp.fid: hp for road in roads.values() for hp in road.homepasses}
+        split = set()
+        for fat in fats:
+            assigned = [homepasses[fid] for fid in fat.customer_allocations if fid in homepasses]
+            if not assigned:
+                continue
+            unit = unit_of(assigned[0])
+            corridor = by_id[unit]
+            if unit in split or corridor.geometry.length <= limit:
+                continue
+            line = corridor.geometry
+            customers = [Point(hp.geometry.x(), hp.geometry.y()) for hp in assigned]
+            here = Point(fat.geometry.x(), fat.geometry.y())
+            host = line.interpolate(_minimax_position(line, line.project(here), customers))
+            if any(path_along(corridor, host, customer).length + customer.distance(line) > limit
+                   for customer in customers):
+                split.add(unit)
+        if not split:
+            return None
+
+        # Leave room for frontage legs within each local section.
+        pitch = rc.MAX_BOX_TO_CUSTOMER_DISTANCE * 0.8
+        sections: Dict[tuple, int] = {}
+        first_section = max(by_id) + 1
+
+        def section_of(hp) -> int:
+            unit = unit_of(hp)
+            if unit not in split:
+                return unit
+            chainage = by_id[unit].geometry.project(Point(hp.geometry.x(), hp.geometry.y()))
+            key = unit, int(chainage / pitch)
+            if key not in sections:
+                sections[key] = first_section + len(sections)
+            return sections[key]
+
+        return section_of
+
     def host_devices(self, fdts, fats, homepasses, dist_calc, logger) -> None:
         """Move each FDT and FAT off the road into a chamber on a corridor (plan §9.2: reuse an existing
         chamber with room, share one this run proposed, else propose a new one). A FAT goes on its
         customers' corridor, an FDT on the corridor nearest to it. Hosting is recorded explicitly."""
         from shapely.geometry import Point
+        from .. import runtime_config as rc
+
+        drop_limit = rc.MAX_BOX_TO_CUSTOMER_DISTANCE + rc.DROP_LENGTH_TOLERANCE
         network = self._corridors
         if network is None or not network.corridors:
             return
@@ -865,12 +916,16 @@ class UndergroundStrategy:
             if corridor is None:
                 corridor = network.nearest(here)[0]
             line = corridor.geometry
-            customers = ([hp_by_fid[fid].geometry for fid in device.customer_allocations if fid in hp_by_fid]
-                         if kind == "FAT" else [])
-            spot = line.interpolate(_minimax_position(line, line.project(here),
-                                                      [Point(p.x(), p.y()) for p in customers]))
+            customers = ([Point(hp_by_fid[fid].geometry.x(), hp_by_fid[fid].geometry.y())
+                          for fid in device.customer_allocations if fid in hp_by_fid] if kind == "FAT" else [])
+            spot = _host_position(line, here, customers, drop_limit)
             target = QgsPointXY(spot.x, spot.y)
-            chamber, reused = self._host_chamber(corridor.corridor_id, target, tally, dist_calc, strict)
+
+            def within_reach(position):
+                return all(customer.distance(Point(position.x(), position.y())) <= drop_limit
+                           for customer in customers)
+
+            chamber, reused = self._host_chamber(corridor.corridor_id, target, tally, dist_calc, strict, within_reach)
             if chamber is not None:
                 target = chamber.geometry
                 tally[_code(chamber)] = tally.get(_code(chamber), 0) + 1
@@ -887,7 +942,7 @@ class UndergroundStrategy:
                    f"{sum(1 for h in self._hosting if h[4])} in existing chambers, "
                    f"{sum(1 for h in self._hosting if h[2] is None)} unhosted")
 
-    def _host_chamber(self, corridor_id, target, tally, dist_calc, strict):
+    def _host_chamber(self, corridor_id, target, tally, dist_calc, strict, within_reach=lambda _: True):
         """(chamber, reused) for a device at ``target`` on a corridor, in plan §9.2 order."""
         def room(s) -> bool:
             info = self._chamber_info.get(_code(s), {})
@@ -900,7 +955,7 @@ class UndergroundStrategy:
                        if self._chamber_corridor.get(_code(s)) == corridor_id), key=lambda t: (t[0], t[1]))
         for status in ("existing", "proposed"):
             for gap, _c, s in near:
-                if gap <= HOST_REUSE_M and s.status == status and room(s):
+                if gap <= HOST_REUSE_M and s.status == status and room(s) and within_reach(s.geometry):
                     return s, status == "existing"
         if strict:
             return None, False
@@ -945,19 +1000,26 @@ class UndergroundStrategy:
                 cable.geometry = QgsGeometry.fromPolylineXY([QgsPointXY(x, y) for x, y in coords])
                 cable.length = shape.length
             measured = shape
-            if (surface is not None and not surface.is_empty and len(shape.coords) > 2
-                    and surface.contains(end)):
-                # The homepass point itself lies on the road surface (its position, or the road's width, is
-                # wrong): the last leg in can't avoid the road polygon, so it isn't counted as a crossing.
-                # The drop up to the customer's frontage on the corridor still is.
-                measured = LineString(shape.coords[:-1])
-                if cable.end_device not in on_surface:
+            if surface is not None and surface.contains(end):
+                if len(shape.coords) > 2:
+                    measured = LineString(shape.coords[:-1])
+                elif not surface.covers(start):
+                    # With coincident frontage and chamber, deduplication leaves
+                    # just one leg. Exempt only a continuous entry ending at the homepass.
+                    overlap = shape.intersection(surface)
+                    if overlap.geom_type == "LineString" and overlap.distance(end) <= 1e-6:
+                        frontage = min(overlap.coords, key=lambda xy: start.distance(Point(xy)))
+                        cable.geometry = QgsGeometry.fromPolylineXY(
+                            [QgsPointXY(*xy) for xy in [shape.coords[0], frontage, shape.coords[-1]]]
+                        )
+                        measured = LineString([shape.coords[0], frontage])
+                if measured is not shape and cable.end_device not in on_surface:
                     on_surface.add(cable.end_device)
                     self._run_issues.append(("warning", "HOMEPASS_ON_ROAD_SURFACE",
                                              f"{cable.end_device} lies inside the road surface: its position "
                                              f"or the road's width needs checking. Its drop is measured to "
                                              f"its frontage.", QgsPointXY(end.x, end.y)))
-            crossed = measured.intersection(surface).length if surface is not None and not surface.is_empty else 0.0
+            crossed = measured.intersection(surface).length if surface is not None else 0.0
             crosses = crossed > DROP_CROSSING_TOLERANCE_M
             crossings += crosses
             self._drop_checks.append({"geometry": cable.geometry, "FAT": cable.start_device,
@@ -1896,6 +1958,23 @@ def _sections(edges, load, stops) -> List[tuple]:
 
 def _code(s: SupportStructure) -> str:
     return getattr(s, "hh_id", "") or getattr(s, "mh_id", "") or f"S-{s.id + 1:04d}"
+
+
+def _host_position(line, current, customers, limit):
+    """Keep chamber placement local where a winding corridor makes chainage misleading."""
+    chainage = line.project(current)
+    preferred = line.interpolate(_minimax_position(line, chainage, customers))
+
+    def longest_drop(point):
+        return max((customer.distance(point) for customer in customers), default=0.0)
+
+    if longest_drop(preferred) <= limit:
+        return preferred
+
+    # Customers on nearby legs of a long loop can be far apart in chainage.
+    # In that case compare their local frontage projections and the original FAT anchor.
+    projections = [line.interpolate(line.project(point)) for point in [current, *customers]]
+    return min([preferred, *projections], key=lambda point: (longest_drop(point), point.distance(current)))
 
 
 def _minimax_position(line, current: float, customers) -> float:

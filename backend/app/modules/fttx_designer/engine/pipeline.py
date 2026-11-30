@@ -447,24 +447,24 @@ def run_fttx_design(config: Optional[FTTXConfig] = None,
 
         # Generate FATs
         _update_progress(40, "FAT Generation")
-        fats = generate_fats(
-            roads,
-            layers['road'],
-            index_mgr,
-            layers.get('building'),
-            dist_calc,
-            logger,
-            topo=topo,
-            unit_of=_unit_of,
-        )
+        def _allocate_fats(unit_of):
+            allocated = generate_fats(
+                roads, layers['road'], index_mgr, layers.get('building'),
+                dist_calc, logger, topo=topo, unit_of=unit_of,
+            )
+            _update_progress(45, "FAT Capacity Balancing")
+            return _rebalance_fats_for_capacity(
+                allocated, roads, layers['road'], index_mgr, layers.get('building'),
+                dist_calc, logger, topo=topo, unit_of=unit_of,
+            )
 
-        # Global FAT capacity balancing — dedicated stage, runs AFTER FAT
-        # generation/tail-borrow and BEFORE FAT cascading.
-        _update_progress(45, "FAT Capacity Balancing")
-        fats = _rebalance_fats_for_capacity(
-            fats, roads, layers['road'], index_mgr, layers.get('building'),
-            dist_calc, logger, topo=topo, unit_of=_unit_of,
-        )
+        fats = _allocate_fats(_unit_of)
+        if hasattr(strategy, 'refine_service_units'):
+            refined = strategy.refine_service_units(fats, roads)
+            if refined is not None:
+                logger.log("Reallocating underground FATs on corridors with excessive drop reach")
+                _unit_of = refined
+                fats = _allocate_fats(_unit_of)
         if _unit_of is not None:
             # Corridor-aware grouping: each FAT knows its customers' corridor (wing ordering, wing_chain)
             _hp_by_fid = {hp.fid: hp for road in roads.values() for hp in road.homepasses}
