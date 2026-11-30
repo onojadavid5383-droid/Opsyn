@@ -1351,3 +1351,13 @@ clean.
   characters that cannot be stored or safely emitted by the report pipeline.
 - P9-E01 map: the preview renders surveyed and proposed chambers, highlights
   crossing duct sections, and shows drops by default for underground runs.
+
+### U54 relay profiling (2026-11-30)
+
+The 6 x 6 synthetic underground grid (468 customers) completed in 30.0 s
+with the committed repair code. Cluster relay took 4.36 s across 10 calls,
+including 4.31 s in 1,440 PON placement calls. A cache of ordered wing scores
+reduced scoring calls in isolated comparisons, but increased measured PON
+placement time to 4.65 s on this grid. The cache was removed. Both runs
+completed and the 13 targeted underground and aerial regression checks passed
+with the experimental code. The 15,000-homepass acceptance run remains open.
