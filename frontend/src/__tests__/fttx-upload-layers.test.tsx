@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { orgApi } from '../api';
 import type { FttxDesignRun, FttxDesignRunLayer } from '../api/fttx-designer.api';
 
 vi.mock('../api/fttx-designer.api', async (importOriginal) => {
@@ -88,7 +89,12 @@ async function choose(option: string) {
   await userEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: option }));
 }
 
-beforeEach(() => { vi.clearAllMocks(); gates = []; holdSaves = false; });
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(orgApi, 'getRegions').mockResolvedValue([]);
+  gates = [];
+  holdSaves = false;
+});
 
 describe('Upload Layers', () => {
   it('stays on Upload Layers for a ready run until Save and Continue is clicked', async () => {
@@ -127,6 +133,11 @@ describe('Upload Layers', () => {
     expect(within(row).getByText('households')).toBeInTheDocument();
     expect(screen.getByText('KOK-01')).toBeInTheDocument();
     expect(screen.getByText('Nasarawa')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Architecture' })).toBeInTheDocument();
+    expect(screen.getByText('PCC (box-to-box cascading)')).toBeInTheDocument();
+    expect(screen.getByText(/64 customers\/FDT/)).toBeInTheDocument();
+    expect(screen.getByText('Road network')).toBeInTheDocument();
+    expect(screen.queryByText('Optical Trace')).not.toBeInTheDocument();
   });
 
   it('cannot continue while the field save is pending, and the newest of rapid choices wins', async () => {
@@ -213,7 +224,7 @@ describe('Upload Layers', () => {
     await userEvent.click(save);
     await waitFor(() => expect(server.run.config.optical_splitter_library).toMatchObject({ '1x9': { outputs: 9 } }));
     expect(server.run.config).toMatchObject({ ...METADATA, homepass_field_name: 'units' });
-    expect(server.run.name).toBe('Phase 1');
+    expect(server.run.name).toBe(METADATA.project_name);
   });
 
   it('the final required upload makes the run ready but leaves the user on Upload Layers', async () => {

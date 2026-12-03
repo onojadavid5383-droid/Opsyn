@@ -1,4 +1,11 @@
+import type { FttxDesignRun } from '../../api/fttx-designer.api';
 import type { SelectOption } from '../ui/Select';
+
+export function projectRunName(run: FttxDesignRun): string {
+  const configuredName = run.config.project_name;
+  return (typeof configuredName === 'string' && configuredName.trim())
+    || run.project_name?.trim() || run.name?.trim() || '';
+}
 
 /** All runtime knobs accepted by the web FTTx engine. Values stay strings in
  * the form and are normalized to their engine types by settingsToConfig. */
@@ -38,6 +45,10 @@ export const CASCADE_OPTIONS: SelectOption[] = [
 ];
 export const PON_OPTIONS: SelectOption[] = [
   { label:'1 PON — 64 customers/FDT', value:'single_pon' }, { label:'2 PON — 128 customers/FDT', value:'dual_pon' },
+];
+
+export const BOX_ROUTING_OPTIONS: SelectOption[] = [
+  { label: 'Road network', value: 'road' }, { label: 'Pole to pole', value: 'pole_to_pole' },
 ];
 
 const BOOL_KEYS = new Set(['enable_closure_generation','fast_mode','allow_proposed_poles','allow_documented_b2b_exceptions','occupancy_enabled','optical_enabled','optical_trace_table_enabled','ug_allow_motorway_crossing']);

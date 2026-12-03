@@ -1,0 +1,5 @@
+Roads: OpenStreetMap contributors, https://www.openstreetmap.org/copyright
+Clip bbox: 3.2728,6.5941,3.2760,6.5971
+Homepasses and chamber survey points are synthetic and interpolated on the road centrelines.
+Kept the connected street network containing the road nearest the pin.
+Final test uses the connected portions of OSM ways 220671966 and 459460572 nearest the pin.

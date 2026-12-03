@@ -21,10 +21,11 @@ interface Props {
   panelShown:   boolean;
   onShowPanel:  () => void;
   showCapacity: boolean;
-  onToggleCapacity: () => void;
+  onToggleCapacity?: () => void;
+  onFitProjects?: () => void;
 }
 
-export function ToolRail({ bounds, workspace, onLocateError, panelShown, onShowPanel, showCapacity, onToggleCapacity }: Props) {
+export function ToolRail({ bounds, workspace, onLocateError, panelShown, onShowPanel, showCapacity, onToggleCapacity, onFitProjects }: Props) {
   const { map } = useMapInstance();
   const { basemap, setBasemap } = useNetworkMapStore();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -83,9 +84,10 @@ export function ToolRail({ bounds, workspace, onLocateError, panelShown, onShowP
       </div>
       <span className={s.railRule} aria-hidden />
       <div className={s.railGroup}>
-        {btn('Fit the whole network', () => fitNetwork(map, bounds), <ScanSearch size={20} aria-hidden />, { disabled: !bounds?.bbox })}
+        {btn(onFitProjects ? 'Fit all projects' : 'Fit the whole network', onFitProjects ?? (() => fitNetwork(map, bounds)),
+          <ScanSearch size={20} aria-hidden />, { disabled: !bounds?.bbox })}
         {btn('Go to my location', locate, <LocateFixed size={20} aria-hidden />)}
-        {btn(showCapacity ? 'Hide capacity rings' : 'Show capacity rings', onToggleCapacity, <Gauge size={20} aria-hidden />, { 'aria-pressed': showCapacity })}
+        {onToggleCapacity && btn(showCapacity ? 'Hide capacity rings' : 'Show capacity rings', onToggleCapacity, <Gauge size={20} aria-hidden />, { 'aria-pressed': showCapacity })}
       </div>
       <span className={s.railRule} aria-hidden />
       <div className={s.railGroup} style={{ position: 'relative' }}>

@@ -9,7 +9,7 @@
 
 import { useId } from 'react';
 import type { NetFieldSpec } from '@shared';
-import { formatField, formatRaw, humaniseKey, humaniseOption, isHiddenKey } from './attributeFormat';
+import { formatField, formatRaw, humaniseKey, isHiddenKey } from './attributeFormat';
 import s from './NetworkMap.module.css';
 
 export function FactRow({ label, children }: { label: string; children: React.ReactNode }) {
@@ -55,7 +55,7 @@ export function FieldInput({ spec, value, onChange }: { spec: NetFieldSpec; valu
         <select id={id} value={value} onChange={e => onChange(e.target.value)}>
           <option value="">Not recorded</option>
           {(spec.kind === 'bool' ? ['true', 'false'] : spec.options).map(o => (
-            <option key={o} value={o}>{spec.kind === 'bool' ? (o === 'true' ? 'Yes' : 'No') : humaniseOption(o)}</option>
+            <option key={o} value={o}>{formatField(spec, spec.kind === 'bool' ? o === 'true' : o)}</option>
           ))}
         </select>
       ) : (

@@ -8,7 +8,7 @@ import { useMapInstance } from './mapContext';
 import { designError, geometryBounds } from './design/designFormat';
 import s from './NetworkMap.module.css';
 import { addFttxMarkerImages, FTTX_ICON_COLORS, fttxIconName } from './markerImages';
-import { LABEL_FONT } from './symbology';
+import { LABEL_FONT, previewIconSizeExpr } from './symbology';
 import { aggregateCustomers, deviceId, fatLocalCustomers, reach } from './fttxCustomerCounts';
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -31,6 +31,10 @@ export function fttxSpatialLayerOrder(results: FttxDesignRunResults) {
   const keys = Object.keys(results.output_layers).filter(key => META[key]);
   return [...keys.filter(key => META[key].geometry === 'point'),
     ...keys.filter(key => META[key].geometry === 'line')];
+}
+
+export function fttxPreviewLayerInfo(key: string) {
+  return META[key];
 }
 
 type Visibility = Record<string, boolean>;
@@ -173,7 +177,7 @@ function previewLayers(key: string, source: string, labelField?: string): LayerS
     },
   }] : [{
     id: `${source}-point`, type: 'symbol', source,
-    layout: { 'icon-image': fttxIconName(key as keyof typeof FTTX_ICON_COLORS), 'icon-size': ['interpolate',['linear'],['zoom'],8,size*0.58,13,size*0.82,16,size,19,size*1.12,21,size*1.2], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-anchor':'center' },
+    layout: { 'icon-image': fttxIconName(key as keyof typeof FTTX_ICON_COLORS), 'icon-size': previewIconSizeExpr(size), 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-anchor':'center' },
   }];
   if (labelField) layers.push({
     id:`${source}-label`, type:'symbol', source,

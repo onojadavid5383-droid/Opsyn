@@ -21,12 +21,38 @@ export interface DesignPatch {
 
 export type RouteEnd = { asset_id: string } | { lng: number; lat: number };
 
+export interface MapProjectDesign {
+  design_id: string;
+  design_name: string;
+  project_id: string;
+  name: string;
+  abbreviation: string | null;
+  ticket_number: string | null;
+  description: string | null;
+  regions: string[];
+  boundary: GeoJSON.MultiPolygon | null;
+  bbox: [number, number, number, number] | null;
+}
+
 export const designApi = {
+  mapProjects: (deployment: boolean) =>
+    apiClient.get<APIResponse<MapProjectDesign[]>>('/design-map/projects', { params: { deployment } }).then(r => r.data.data),
+
+  mapProjectFeatures: (id: string, deployment: boolean) =>
+    apiClient.get<APIResponse<GeoJSON.FeatureCollection>>(`/design-map/projects/${id}/features`, {
+      params: { deployment },
+    }).then(r => r.data.data),
+
   list: (projectId: string) =>
     apiClient.get<APIResponse<Design[]>>(`/projects/${projectId}/designs`).then(r => r.data.data),
 
   create: (projectId: string, body: { name: string; description?: string; method?: DesignMethod; engine_config?: Record<string, unknown> }) =>
     apiClient.post<APIResponse<Design>>(`/projects/${projectId}/designs`, body).then(r => r.data.data),
+
+  attachRun: (projectId: string, runId: string, name: string) =>
+    apiClient.post<APIResponse<Design>>(`/projects/${projectId}/designs/from-run`, { name, method: 'auto' }, {
+      params: { run_id: runId },
+    }).then(r => r.data.data),
 
   get: (id: string) =>
     apiClient.get<APIResponse<Design>>(`/designs/${id}`).then(r => r.data.data),

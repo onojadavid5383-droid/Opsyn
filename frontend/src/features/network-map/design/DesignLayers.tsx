@@ -27,7 +27,7 @@ import { toolColor } from '../toolColors';
 import { CABLE_CATEGORIES } from '../symbology';
 import { DUCT_COLOR, type Picked } from '../NetworkLayers';
 import {
-  LABEL_FONT, SELECT_COLOR, FAULT_COLOR, assetIconExpr, assetIconSizeExpr, assetSortExpr, cableCasingWidthExpr, cableWidthExpr,
+  LABEL_FONT, SELECT_COLOR, FAULT_COLOR, assetIconExpr, designIconSizeExpr, assetSortExpr, cableCasingWidthExpr, cableWidthExpr,
 } from '../symbology';
 import { INPUT_LAYERS, INPUT_META, SEVERITY_COLOR, geometryBounds, isPointBox } from './designFormat';
 import { useDesignFeatures, useDesignInputFeatures } from './designQueries';
@@ -154,11 +154,36 @@ const WS_ASSET_LABELS = 'design-ws-asset-labels';
 const WS_CABLE_LABELS = 'design-ws-cable-labels';
 const WS_LAYERS = [WS_DUCT_LAYER, 'design-ws-casing', WS_CABLE_LAYER, WS_ASSET_LAYER, WS_CABLE_LABELS, WS_ASSET_LABELS];
 
+export function pickDesignFeature(f: GeoJSON.Feature, click: [number, number]): Picked {
+  const p = f.properties as Record<string, string | number | null>;
+  if (p.kind === 'duct') {
+    return { kind: 'duct', source: 'design', id: String(p.id), asset_code: String(p.asset_code), lifecycle_status: p.lifecycle_status as never,
+      size_mm: p.size_mm == null ? null : Number(p.size_mm), subduct_count: Number(p.subduct_count ?? 1), cables: 0,
+      length_m: p.length_m == null ? null : Number(p.length_m), lngLat: click };
+  }
+  return p.kind === 'asset'
+    ? { kind: 'asset', source: 'design', id: String(p.id), asset_code: String(p.asset_code), asset_type: p.asset_type as never,
+        name: String(p.name ?? ''), lifecycle_status: p.lifecycle_status as never,
+        lngLat: f.geometry.type === 'Point' ? (f.geometry.coordinates as [number, number]) : click }
+    : { kind: 'cable', source: 'design', id: String(p.id), asset_code: String(p.asset_code), cable_category: p.cable_category as never,
+        name: String(p.name ?? ''),
+        endpoints: {
+          start: { assetId: p.source_asset_id ? String(p.source_asset_id) : null, code: p.source_code ? String(p.source_code) : null,
+            lngLat: p.start_lng != null && p.start_lat != null ? [Number(p.start_lng), Number(p.start_lat)] : undefined },
+          end: { assetId: p.dest_asset_id ? String(p.dest_asset_id) : null, code: p.dest_code ? String(p.dest_code) : null,
+            lngLat: p.end_lng != null && p.end_lat != null ? [Number(p.end_lng), Number(p.end_lat)] : undefined },
+        },
+        lifecycle_status: p.lifecycle_status as never,
+        fiber_count: p.fiber_count == null ? null : Number(p.fiber_count),
+        length_m: p.length_m == null ? null : Number(p.length_m),
+        route_method: String(p.route_method ?? ''), lngLat: click };
+}
+
 /** How the panel's "Design layers" list wants the working set drawn */
 export interface OutputLook { hidden: string[]; order: string[]; labels: Record<string, string> }
 
-function WorkingSet({ designId, onPick, features, look }: {
-  designId: string; onPick: (p: Picked | null) => void; features?: GeoJSON.FeatureCollection; look: OutputLook;
+export function WorkingSet({ designId = null, onPick, features, look }: {
+  designId?: string | null; onPick: (p: Picked | null) => void; features?: GeoJSON.FeatureCollection; look: OutputLook;
 }) {
   const { map } = useMapInstance();
   const ws = useDesignFeatures(designId);
@@ -170,7 +195,7 @@ function WorkingSet({ designId, onPick, features, look }: {
     addMarkerImages(map).then(() => {
       if (cancelled || map.getSource('design-ws')) return;
       map.addSource('design-ws', { type: 'geojson', data: EMPTY });
-      const before = map.getLayer('design-issue-line') ? 'design-issue-line' : undefined;
+      const before = ['design-deploy-cable', 'design-issue-line'].find(id => map.getLayer(id));
       // the design's ducts under its cables: earth brown, dashed (as on the live map)
       map.addLayer({ id: WS_DUCT_LAYER, type: 'line', source: 'design-ws', filter: ['==', ['get', 'kind'], 'duct'],
         layout: { 'line-join': 'round' }, paint: { 'line-color': DUCT_COLOR, 'line-width': 3, 'line-dasharray': [2, 1.2] } }, before);
@@ -183,7 +208,7 @@ function WorkingSet({ designId, onPick, features, look }: {
           ['match', ['get', 'cable_category'], ...CABLE_CATEGORIES.flatMap(category => [category, toolColor(category)]), '#5B6B7E']] as unknown as ExpressionSpecification, 'line-width': cableWidthExpr } }, before);
       map.addLayer({ id: WS_ASSET_LAYER, type: 'symbol', source: 'design-ws', filter: kindFilter('asset', []),
         layout: {
-          'icon-image': ['coalesce', ['get', 'equipment_icon'], assetIconExpr], 'icon-size': assetIconSizeExpr, 'icon-allow-overlap': true,
+          'icon-image': ['coalesce', ['get', 'equipment_icon'], assetIconExpr], 'icon-size': designIconSizeExpr, 'icon-allow-overlap': true,
           'icon-ignore-placement': true, 'symbol-sort-key': assetSortExpr,
         } }, before);
       // Labels chosen per layer in the panel (empty until one is): devices beside the plate, cables along the line
@@ -235,30 +260,7 @@ function WorkingSet({ designId, onPick, features, look }: {
         ?? features[0];
       if (!f) { onPick(null); return; }
       if (e.type === 'contextmenu') e.preventDefault();
-      const p = f.properties as Record<string, string | number | null>;
-      const click: [number, number] = [e.lngLat.lng, e.lngLat.lat];
-      if (p.kind === 'duct') {
-        onPick({ kind: 'duct', source: 'design', id: String(p.id), asset_code: String(p.asset_code), lifecycle_status: p.lifecycle_status as never,
-          size_mm: p.size_mm == null ? null : Number(p.size_mm), subduct_count: Number(p.subduct_count ?? 1), cables: 0,
-          length_m: p.length_m == null ? null : Number(p.length_m), lngLat: click });
-        return;
-      }
-      onPick(p.kind === 'asset'
-        ? { kind: 'asset', source: 'design', id: String(p.id), asset_code: String(p.asset_code), asset_type: p.asset_type as never,
-            name: String(p.name ?? ''), lifecycle_status: p.lifecycle_status as never,
-            lngLat: f.geometry.type === 'Point' ? (f.geometry.coordinates as [number, number]) : click }
-        : { kind: 'cable', source: 'design', id: String(p.id), asset_code: String(p.asset_code), cable_category: p.cable_category as never,
-            name: String(p.name ?? ''),
-            endpoints: {
-              start: { assetId: p.source_asset_id ? String(p.source_asset_id) : null, code: p.source_code ? String(p.source_code) : null,
-                lngLat: p.start_lng != null && p.start_lat != null ? [Number(p.start_lng), Number(p.start_lat)] : undefined },
-              end: { assetId: p.dest_asset_id ? String(p.dest_asset_id) : null, code: p.dest_code ? String(p.dest_code) : null,
-                lngLat: p.end_lng != null && p.end_lat != null ? [Number(p.end_lng), Number(p.end_lat)] : undefined },
-            },
-            lifecycle_status: p.lifecycle_status as never,
-            fiber_count: p.fiber_count == null ? null : Number(p.fiber_count),
-            length_m: p.length_m == null ? null : Number(p.length_m),
-            route_method: String(p.route_method ?? ''), lngLat: click });
+      onPick(pickDesignFeature(f, [e.lngLat.lng, e.lngLat.lat]));
     };
     const onMove = (e: MapMouseEvent) => { map.getCanvas().style.cursor = hit(e).length ? 'pointer' : ''; };
     map.on('click', onClick);

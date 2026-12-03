@@ -75,6 +75,17 @@ class CableRow:
 
 
 @dataclass
+class DuctRow:
+    code: str
+    coordinates: list[list[float]]
+    source: AssetKey | None
+    dest: AssetKey | None
+    size_mm: int | None
+    ways: int
+    attributes: dict[str, Any]
+
+
+@dataclass
 class ReuseRow:
     """An engine pole standing on a LIVE pole: the design reuses that asset (design_asset_refs, 0112), it never copies it."""
     live_asset_code: str
@@ -92,6 +103,9 @@ class Adapted:
     cables: list[CableRow] = field(default_factory=list)
     links: list[tuple[AssetKey, AssetKey]] = field(default_factory=list)     # FEED source → dest
     warnings: list[str] = field(default_factory=list)
+    ducts: list[DuctRow] = field(default_factory=list)
+    supports: list[tuple[AssetKey, AssetKey]] = field(default_factory=list)
+    cable_ducts: dict[str, list[str]] = field(default_factory=dict)
 
     def counts(self) -> dict[str, int]:
         out: dict[str, int] = {}
@@ -99,6 +113,8 @@ class Adapted:
             out[a.asset_type] = out.get(a.asset_type, 0) + 1
         for c in self.cables:
             out[c.cable_category] = out.get(c.cable_category, 0) + 1
+        if self.ducts:
+            out["DUCT"] = len(self.ducts)
         if self.reuses:
             out["REUSE"] = len(self.reuses)              # live assets referenced, not created
         return out
@@ -192,6 +208,7 @@ def adapt_engine_output(
     cascade: str,
     input_poles: list[tuple[float, float, str | None]] = (),
     b2b_route_mode: str = "road",
+    underground: bool = False,
 ) -> Adapted:
     """Engine output layers → rows. ``input_poles``: (lng, lat, live asset
     code or None) of every pole the run was given, to mark existing poles."""
@@ -264,7 +281,7 @@ def adapt_engine_output(
                                                    "pickup_name": _s(p.get("pickup_name")) or None}.items() if v}))
 
     reused: dict[str, str] = {}                      # engine pole code -> live pole code
-    for f in _features(layers, "pole_output"):
+    for f in ([] if underground else _features(layers, "pole_output")):
         p, pt = f.get("properties") or {}, _point(f)
         code = _s(p.get("Name")) or _s(p.get("Tag"))
         if not pt or not code:
@@ -352,4 +369,61 @@ def adapt_engine_output(
               attributes={k: v for k, v in {"pickup": _s(p.get("start_device")), "active_core": _int(p.get("active_core")),
                                             "redundant_core": _int(p.get("redundant_core")),
                                             "cable_type": _s(p.get("cable_type"))}.items() if v})
+    if underground:
+        _adapt_civil(layers, out)
     return out
+
+
+def _adapt_civil(layers: dict[str, Any], out: Adapted) -> None:
+    from shapely.geometry import LineString
+
+    chambers: dict[str, AssetKey] = {}
+    for layer, kind, id_field in (("ug_handholes", "HANDHOLE", "HH_ID"), ("ug_manholes", "MANHOLE", "MH_ID")):
+        for feature in _features(layers, layer):
+            props = feature.get("properties") or {}
+            code, point = _s(props.get(id_field)), _point(feature)
+            if not code or point is None or code in chambers:
+                continue
+            key = chambers[code] = (kind, code)
+            out.assets.append(AssetRow(key=key, lng=point[0], lat=point[1], name=code,
+                                       capacity=_int(props.get("Capacity")), used_capacity=_int(props.get("Hosted")),
+                                       attributes={**props, "existing": props.get("Status") == "existing"}))
+
+    devices = {asset.key: asset for asset in out.assets if asset.asset_type in ("FDT", "FAT", "CLOSURE")}
+    for device in devices.values():
+        device.attributes.pop("mount", None)
+        device.attributes.pop("structure_name", None)
+    for feature in _features(layers, "ug_device_hosting"):
+        props = feature.get("properties") or {}
+        key = (_s(props.get("Device_Type")).upper(), _s(props.get("Device")))
+        chamber = chambers.get(_s(props.get("Chamber")))
+        if key in devices and chamber:
+            devices[key].attributes.update(mount=chamber[0], structure_name=chamber[1])
+            out.supports.append((key, chamber))
+
+    membership: dict[str, list[DuctRow]] = {}
+    duct_codes: set[str] = set()
+    for feature in _features(layers, "ug_duct_routes"):
+        props = feature.get("properties") or {}
+        code, coordinates = _s(props.get("Route_ID")), _line(feature)
+        if not code or not coordinates or code in duct_codes:
+            continue
+        duct_codes.add(code)
+        source, dest = chambers.get(_s(props.get("Start_Node"))), chambers.get(_s(props.get("End_Node")))
+        size, ways = _int(props.get("Duct_Size")), _int(props.get("Number_of_Ways"))
+        duct = DuctRow(code, coordinates, source, dest if dest != source else None,
+                       size if size is not None and 10 <= size <= 2000 else None,
+                       ways if ways is not None and 1 <= ways <= 48 else 1,
+                       {**props, "existing": props.get("Status") == "existing"})
+        out.ducts.append(duct)
+        for name in set(_s(props.get("Cables")).split(",")) - {""}:
+            membership.setdefault(name.strip(), []).append(duct)
+    for cable in out.cables:
+        ducts = membership.get(cable.name)
+        if ducts:
+            route = LineString(cable.coordinates)
+            ordered = sorted(ducts, key=lambda duct: (
+                route.project(LineString(duct.coordinates).interpolate(0.5, normalized=True)), duct.code,
+            ))
+            out.cable_ducts[cable.asset_code] = [duct.code for duct in ordered]
+        cable.route_method = "IMPORTED"

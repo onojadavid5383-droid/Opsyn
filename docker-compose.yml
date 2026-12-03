@@ -228,6 +228,17 @@ services:
       - "5173:5173"
     command: npm run dev -- --host 0.0.0.0
 
+  # Optional public URL for temporary demos. Quick Tunnels create a random
+  # trycloudflare.com hostname; this is not an access-control layer.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles:
+      - cloudflare-tunnel
+    restart: unless-stopped
+    depends_on:
+      - frontend
+    command: tunnel --no-autoupdate --url http://frontend:5173
+
 volumes:
   opsyn_pg_data:
   opsyn_redis_data:

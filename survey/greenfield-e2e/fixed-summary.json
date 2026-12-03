@@ -1,0 +1,57 @@
+{
+  "checks": {
+    "deterministic persisted results": true,
+    "proposed chambers only": true,
+    "proposed ducts only": true,
+    "coverage accounts for all homepasses": true,
+    "all homepasses served": true,
+    "all survey points receive a drop": true,
+    "all homepasses accounted for in FAT hosting": true,
+    "all devices hosted": true,
+    "no drop road crossings": true,
+    "drops within 150 m": true,
+    "project and underground BOQ": true,
+    "optical loss summary": true
+  },
+  "issues": {
+    "HOMEPASS_ON_ROAD_SURFACE": 34,
+    "CONTROLLED_UNDERUTILIZATION": 119,
+    "DUCT_ROUTE_OVER_LIMIT": 20,
+    "CAPACITY_CONSTRAINT": 26,
+    "EXCESSIVE_CUMULATIVE_BEND": 6,
+    "COSTS_NOT_CONFIGURED": 1,
+    "OPTICAL_BUDGET_EXCEEDED": 1,
+    "OPTICAL_VALIDATION_PRELIMINARY": 1
+  },
+  "drops": 2728,
+  "homepasses": 2728,
+  "survey_points": 1279,
+  "coverage": {
+    "Served": 2728,
+    "Reasons": "",
+    "Unserved": 0,
+    "Total_Customers": 2728,
+    "Unserved_Homepasses": ""
+  },
+  "chambers": 535,
+  "ducts": 553,
+  "max_drop_m": 149.072,
+  "optical_validation": [
+    {
+      "Mode": "preliminary",
+      "Failed": 41,
+      "Passed": 649,
+      "Reason": "preliminary: equipment specs not confirmed",
+      "Invalid": 0,
+      "Marginal": 688,
+      "Customers": 1279,
+      "Final_Ready": false,
+      "Specs_Source": "planning defaults",
+      "Worst_Margin_dB": -0.92
+    }
+  ],
+  "digests": [
+    "3ab6c1cd7ecbeeaf9b5788098215b0307641fe02564df09c4b75b3ef9416264b",
+    "3ab6c1cd7ecbeeaf9b5788098215b0307641fe02564df09c4b75b3ef9416264b"
+  ]
+}

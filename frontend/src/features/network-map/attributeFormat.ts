@@ -26,7 +26,9 @@ export function humaniseKey(key: string): string {
 export function formatField(spec: NetFieldSpec, v: unknown): string {
   if (v === null || v === undefined || v === '') return 'Not recorded';
   if (spec.kind === 'bool') return v ? 'Yes' : 'No';
-  if (spec.kind === 'enum') return humaniseOption(String(v));
+  if (spec.kind === 'enum') {
+    return spec.key === 'cabinet_kind' && v === 'STREET' ? 'Outdoor' : humaniseOption(String(v));
+  }
   if (spec.kind === 'number' || spec.kind === 'int') return `${v}${spec.unit ? ` ${spec.unit}` : ''}`;
   return String(v);
 }

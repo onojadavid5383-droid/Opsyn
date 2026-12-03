@@ -75,7 +75,7 @@ for (const capacity of [144, 288, 576]) {
       const dialog = await placeCabinet(page);
       const code = `CAB-E2E-${randomUUID().slice(0, 8)}`;
       await dialog.getByLabel('Asset code').fill(code);
-      await dialog.getByRole('button', { name: `${capacity}F`, exact: true }).click();
+      await dialog.getByRole('combobox', { name: 'Design fibre capacity' }).selectOption(String(capacity));
       await dialog.getByRole('button', { name: connector, exact: true }).click();
       const perTray = connector === 'SC' ? 12 : 24;
       const trays = capacity / perTray;
@@ -187,7 +187,7 @@ test('custom cabinet rejects insufficient trays and saves spare positions after 
   test.setTimeout(90_000);
   const dialog = await placeCabinet(page);
   await dialog.getByLabel('Name', { exact: true }).fill('Custom Playwright cabinet');
-  await dialog.getByRole('button', { name: '144F', exact: true }).click();
+  await dialog.getByRole('combobox', { name: 'Design fibre capacity' }).selectOption('144');
   await dialog.getByLabel('Configuration mode').selectOption('custom');
   await dialog.getByLabel('Adapters per termination tray').fill('10');
   await dialog.getByLabel('Termination tray count').fill('14');
@@ -236,7 +236,7 @@ test('custom cabinet rejects insufficient trays and saves spare positions after 
 test('a survey cabinet can be saved unconfigured without generating infrastructure', async ({ page }) => {
   test.setTimeout(90_000);
   const dialog = await placeCabinet(page);
-  await expect(dialog.getByRole('button', { name: 'Unconfigured' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByRole('combobox', { name: 'Design fibre capacity' })).toHaveValue('');
   await expect(dialog.getByRole('region', { name: 'Configuration summary' })).toHaveCount(0);
   const saved = page.waitForResponse(response => response.request().method() === 'POST' &&
     new URL(response.url()).pathname.endsWith('/network/assets'));

@@ -96,11 +96,32 @@ async def list_designs(project_id: str, db: AsyncSession = Depends(get_db),
     return {"success": True, "data": [d.model_dump() for d in designs]}
 
 
+@router.get("/design-map/projects")
+async def design_map_projects(deployment: bool = False, db: AsyncSession = Depends(get_db),
+                              caller: User = Depends(check_permission("network.view"))):
+    return {"success": True, "data": await service.map_projects(db, caller.tenant_id, deployment)}
+
+
+@router.get("/design-map/projects/{project_id}/features")
+async def design_map_features(project_id: str, deployment: bool = False, db: AsyncSession = Depends(get_db),
+                              caller: User = Depends(check_permission("network.view"))):
+    return {"success": True, "data": await service.map_project_features(db, caller.tenant_id, project_id, deployment)}
+
+
 @router.post("/projects/{project_id}/designs", status_code=status.HTTP_201_CREATED)
 async def create_design(project_id: str, body: DesignCreate, db: AsyncSession = Depends(get_db),
                         caller: User = Depends(audited("design.edit"))):
     design = await service.create_design(db, caller.tenant_id, caller, project_id, body)
     return {"success": True, "data": design.model_dump()}
+
+
+@router.post("/projects/{project_id}/designs/from-run", status_code=status.HTTP_201_CREATED)
+async def attach_design_run(project_id: str, body: DesignCreate, run_id: str, db: AsyncSession = Depends(get_db),
+                            caller: User = Depends(audited("design.edit"))):
+    created = await service.create_design(db, caller.tenant_id, caller, project_id, body)
+    design = await service.load_design(db, caller.tenant_id, str(created.id))
+    await auto_design.import_run(db, caller.tenant_id, caller, design, run_id, replace=False)
+    return {"success": True, "data": (await service.design_out(db, caller.tenant_id, design)).model_dump()}
 
 
 @router.get("/designs/{design_id}")

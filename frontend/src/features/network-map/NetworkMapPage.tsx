@@ -19,12 +19,13 @@ import { Marker } from 'maplibre-gl';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { DesignAssetFields, NetAssetSummary, NetAssetType, NetCableCategory, NetTraceDirection } from '@shared';
 import { networkApi } from '../../api/network.api';
+import { designApi } from '../../api/design.api';
 import { MapCanvas } from './MapCanvas';
 import { MapInstanceProvider, type MapCtx } from './mapContext';
 import { fitNetwork } from './mapMath';
 import { NetworkLayers, type Picked } from './NetworkLayers';
 import { LayerPanel } from './LayerPanel';
-import { MapSearch } from './MapSearch';
+import { MapSearch, type MapSearchItem, type MapSearchScope } from './MapSearch';
 import { FeaturePopup } from './FeaturePopup';
 import { AssetInspector, type AssetRefTarget } from './AssetInspector';
 import { FibreTraceLayer } from './FibreTraceLayer';
@@ -35,7 +36,7 @@ import { TraceLayer } from './TraceLayer';
 import { TracePanel } from './TracePanel';
 import { useNetworkMapStore } from './store';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
-import { useDesign, useDesignAssetChanges, useOperate } from './design/designQueries';
+import { useDesign, useDesignAssetChanges, useDesignFeatures, useOperate, useVersionFeatures } from './design/designQueries';
 import { useDesignMapStore } from './design/designStore';
 import { DesignPanel } from './design/DesignPanel';
 import { DesignTitle } from './design/DesignTitle';
@@ -43,24 +44,55 @@ import { BoqFocus } from './design/BoqFocus';
 import { DesignMapContent, DesignOverlays } from './design/DesignWorkspace';
 import { DesignFeatureActions } from './design/DesignFeatureActions';
 import { EDITING } from './design/editMachine';
-import { designError, isEditable } from './design/designFormat';
+import { designError, geometryBounds, isEditable, isPointBox } from './design/designFormat';
 import { fttxDesignerApi } from '../../api/fttx-designer.api';
-import { fttxSpatialLayerOrder, FttxAttributeTable, FttxRelationshipPanel, FttxRunPreviewLayers, FttxRunPreviewPanel } from './FttxRunPreview';
+import { fttxPreviewLayerInfo, fttxSpatialLayerOrder, FttxAttributeTable, FttxRelationshipPanel, FttxRunPreviewLayers, FttxRunPreviewPanel } from './FttxRunPreview';
 import s from './NetworkMap.module.css';
 import { EquipmentTools } from './EquipmentTools';
 import { LiveMapDraw, type LiveDrawSelection } from './LiveMapDraw';
+import { ProjectMapLayers, groupMapProjects, projectMapBounds, useProjectMapFeatures, type ProjectMapMode } from './ProjectMapLayers';
 
-export default function NetworkMapPage() {
+import { pickDesignFeature } from './design/DesignLayers';
+import { groupOf } from './design/designOutputs';
+import { deviceId } from './fttxCustomerCounts';
+
+type FeatureBox = NonNullable<ReturnType<typeof geometryBounds>>;
+
+function boxCenter(box: FeatureBox): [number, number] {
+  return [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+}
+
+export default function NetworkMapPage({ showAllLayersOnOpen = false }: { showAllLayersOnOpen?: boolean }) {
   const fibrePath = useNetworkMapStore(state => state.fibrePath);
   const navigate = useNavigate();
   const qc = useQueryClient();
   const registry = useLayerRegistry();
   const bounds = useNetworkBounds();
+  const [mode, setMode] = useState<ProjectMapMode>('network');
+  const [overviewRevision, resetOverview] = useState(0);
+  const [projectSelection, setProjectSelection] = useState<{ id: string } | null>(null);
+  const [focusedProject, setFocusedProject] = useState<string | null>(null);
+  const projectMode = mode !== 'network';
+  const projects = useQuery({
+    queryKey: ['design-map', 'projects', mode],
+    queryFn: () => designApi.mapProjects(mode === 'deployment'),
+    enabled: projectMode,
+  });
+  const mapProjects = useMemo(() => projects.data ? groupMapProjects(projects.data) : [], [projects.data]);
+  const projectBounds = useMemo(() => projectMapBounds(mapProjects), [mapProjects]);
   const {
     hidden, basemap, panelOpen, sheetOpen, setPanelOpen, setSheetOpen,
     selectedId, selectedKind, inspectorOpen, select, openInspector, closeInspector,
     trace, startTrace, clearTrace, showCapacity, setShowCapacity,
   } = useNetworkMapStore();
+  useEffect(() => {
+    if (!showAllLayersOnOpen) return;
+    const state = useNetworkMapStore.getState();
+    state.setLayers(state.hidden, true);
+    state.select(null);
+    state.clearTrace();
+    if (state.fibrePath) state.hideFibrePath(state.fibrePath.trace_id);
+  }, [showAllLayersOnOpen]);
   const catalogue = useCatalogue();
   const traceQ = useTrace(trace?.assetId ?? null, trace?.direction ?? 'upstream');
   // Same breakpoint as the stylesheet: below it the panel is a sheet over the map
@@ -137,6 +169,11 @@ export default function NetworkMapPage() {
   }),[fttxResults.data]);
   const designQ = useDesign(designId);
   const design = designQ.data;
+  const designView = useDesignMapStore(st => st.view);
+  const versionNo = designView?.mode === 'version' ? designView.no : designView?.to ?? null;
+  const designWorkingSet = useDesignFeatures(fttxRunId || designView ? null : designId);
+  const versionWorkingSet = useVersionFeatures(fttxRunId ? null : designId, versionNo);
+  const projectWorkingSet = useProjectMapFeatures(projectMode ? focusedProject : null, mode === 'deployment');
   const openDesign = useDesignMapStore(st => st.open);
   const openHistory = useCallback((id: string, code: string) => {
     const st = useDesignMapStore.getState();
@@ -175,21 +212,31 @@ export default function NetworkMapPage() {
 
   // First load: frame the whole live network once it is known
   useEffect(() => {
-    if (!mapCtx || framed.current || !bounds.data || deepLink.current || designId || fttxRunId) return;
+    if (!mapCtx || framed.current || !bounds.data || deepLink.current || designId || fttxRunId || projectMode) return;
     framed.current = true;
     fitNetwork(mapCtx.map, bounds.data, false);
-  }, [mapCtx, bounds.data, designId, fttxRunId]);
+  }, [mapCtx, bounds.data, designId, fttxRunId, projectMode]);
 
   // Design mode: frame the design (boundary, inputs, working set) once per design;
   // an empty design falls back to the live network
+  const fitDesignOverview = useCallback((box: FeatureBox, duration = 600) => {
+    if (!map) return;
+    const bounds: [[number, number], [number, number]] = [[box[0], box[1]], [box[2], box[3]]];
+    const padding = 80;
+    const camera = map.cameraForBounds(bounds, { padding });
+    // The preview reference shows the design at roughly half its previous map footprint.
+    const maxZoom = camera?.zoom == null ? 17 : Math.min(17, camera.zoom - 1.1);
+    map.fitBounds(bounds, { padding, maxZoom, duration });
+  }, [map]);
+
   useEffect(() => {
     if (!mapCtx || !design || designFramed.current === design.id) return;
     const box = design.bbox ?? bounds.data?.bbox ?? null;
     if (!design.bbox && !bounds.data) return;
     designFramed.current = design.id;
     framed.current = true;
-    if (box) mapCtx.map.fitBounds([[box[0], box[1]], [box[2], box[3]]], { padding: 80, maxZoom: 17, duration: 0 });
-  }, [mapCtx, design, bounds.data]);
+    if (box) fitDesignOverview(box, 0);
+  }, [mapCtx, design, bounds.data, fitDesignOverview]);
 
   const onPick = useCallback((p: Picked | null) => {
     setPicked(p);
@@ -197,6 +244,21 @@ export default function NetworkMapPage() {
   }, [select]);
 
   const clearSelection = useCallback(() => { setPicked(null); select(null); }, [select]);
+  const changeMode = (next: ProjectMapMode) => {
+    if (next === mode) return;
+    clearSelection();
+    clearTrace();
+    if (fibrePath) useNetworkMapStore.getState().hideFibrePath(fibrePath.trace_id);
+    setDrawMode(null);
+    setSearchedCoordinate(null);
+    setNotice(null);
+    setTilesFailed(false);
+    setProjectSelection(null);
+    setFocusedProject(null);
+    framed.current = false;
+    setMode(next);
+    if (narrow) setSheetOpen(false);
+  };
   const designSelectionEditable = useDesignMapStore(st =>
     st.mode === 'design' && !st.view && !st.drawing && !st.commentPick && !st.asbuilt && !EDITING(st.edit.tool));
   const canEditPicked = design && isEditable(design.status) && designSelectionEditable && picked?.source === 'design'
@@ -211,7 +273,7 @@ export default function NetworkMapPage() {
     setPicked({
       kind: 'asset', id: a.id, asset_code: a.asset_code, asset_type: a.asset_type,
       name: a.name ?? '', lifecycle_status: a.lifecycle_status, lngLat: [a.lng, a.lat],
-      source: 'live',                    // search only finds the live network
+      source: 'live',
     });
     select(a.id, 'asset');
   }, [mapCtx, select]);
@@ -263,6 +325,68 @@ export default function NetworkMapPage() {
       { padding: { top: 96, left: 96, right: 96, bottom: 96 + bottom }, maxZoom: 18, duration: 600 });
   }, [mapCtx]);
 
+  const focusSearchBox = useCallback((box: FeatureBox) => {
+    if (isPointBox(box)) {
+      map?.flyTo({ center: boxCenter(box), zoom: Math.max(map.getZoom(), 17), duration: 700 });
+    } else {
+      fitBox(box);
+    }
+  }, [map, fitBox]);
+  const workingSet = projectMode ? projectWorkingSet : designView ? versionWorkingSet : designWorkingSet;
+  const designSearchItems = useMemo(() => (workingSet.data?.features ?? []).flatMap((feature, index): MapSearchItem[] => {
+    const p = feature.properties;
+    if (!p || !['asset', 'cable', 'duct'].includes(p.kind)) return [];
+    const group = groupOf(p);
+    if (!group) return [];
+    const code = String(p.asset_code ?? '').trim();
+    const name = String(p.name ?? '').trim();
+    if (!code && !name) return [];
+    const box = geometryBounds(feature.geometry as { coordinates: unknown } | null);
+    if (!box) return [];
+    const picked = pickDesignFeature(feature, boxCenter(box));
+    return [{
+      id: `${picked.kind}:${picked.id}:${index}`, code, name,
+      label: picked.kind === 'asset' ? typeLabel(picked.asset_type)
+        : picked.kind === 'cable' ? cableLabel(picked.cable_category) : 'Duct',
+      icon: picked.kind === 'asset' ? picked.asset_type : undefined,
+      choose: () => {
+        const state = useDesignMapStore.getState();
+        if (designId && state.hiddenOutputs.includes(group)) state.toggleOutput(group);
+        setSearchedCoordinate(null);
+        focusSearchBox(box);
+        onPick(picked);
+      },
+    }];
+  }), [workingSet.data, designId, typeLabel, cableLabel, focusSearchBox, onPick]);
+
+  const previewSearchItems = useMemo(() => Object.entries(fttxResults.data?.output_layers ?? {})
+    .flatMap(([layer, collection]) => {
+      const info = fttxPreviewLayerInfo(layer);
+      if (!info) return [];
+      return collection.features.flatMap((feature, index): MapSearchItem[] => {
+        const p = feature.properties ?? {};
+        const code = String(p.asset_code ?? p.code ?? (deviceId(p) || p.route_id || '')).trim();
+        const name = String(p.name ?? p.Name ?? p.road_name ?? code).trim();
+        if (!code && !name) return [];
+        const box = geometryBounds(feature.geometry as { coordinates: unknown } | null);
+        if (!box) return [];
+        return [{
+          id: `${layer}:${index}`, code, name, label: info.label,
+          choose: () => {
+            setFttxVisible(current => ({ ...current, [layer]: true }));
+            setFttxSelected(info.geometry === 'point' ? { layer, properties: p } : null);
+            setSearchedCoordinate(boxCenter(box));
+            focusSearchBox(box);
+          },
+        }];
+      });
+    }), [fttxResults.data, focusSearchBox]);
+  const searchScope: MapSearchScope | undefined = fttxRunId
+    ? { label: 'run preview', items: previewSearchItems, pending: fttxResults.isPending, error: fttxResults.isError }
+    : designId || projectMode
+      ? { label: projectMode ? 'project' : 'design', items: designSearchItems, pending: workingSet.isPending, error: workingSet.isError }
+      : undefined;
+
   const onTrace = useCallback((assetId: string, direction: NetTraceDirection) => {
     setPicked(null);
     startTrace(assetId, direction);
@@ -301,16 +425,22 @@ export default function NetworkMapPage() {
     return () => window.clearTimeout(t);
   }, [notice]);
 
-  const liveMap = !designId && !fttxRunId;
+  const liveMap = !designId && !fttxRunId && !projectMode;
   const drawing = liveMap && drawMode !== null;
+  const startLiveDraw = liveMap && mapCtx && catalogue.data ? (selection: LiveDrawSelection) => {
+    clearSelection();
+    closeInspector();
+    clearTrace();
+    if (fibrePath) useNetworkMapStore.getState().hideFibrePath(fibrePath.trace_id);
+    setDrawMode(selection);
+    if (narrow) setSheetOpen(false);
+  } : undefined;
   const empty = liveMap && !drawing && registry.data && bounds.data && !bounds.data.bbox;
-  const fitDesign = () => { if (design?.bbox) fitBox(design.bbox); };
+  const fitDesign = () => { if (design?.bbox) fitDesignOverview(design.bbox); };
 
   return (
-    <div ref={setWorkspace} className={s.workspace} data-panel={(designId || fttxRunId) && panelShown ? 'open' : 'closed'}>
-      {!drawing && <EquipmentTools zoom={zoom} onLiveDraw={liveMap && mapCtx && catalogue.data
-        ? selection => { clearSelection(); closeInspector(); setDrawMode(selection); }
-        : undefined} />}
+    <div ref={setWorkspace} className={s.workspace} data-checklist={showAllLayersOnOpen || undefined} data-panel={(designId || fttxRunId || showAllLayersOnOpen) && panelShown ? 'open' : 'closed'}>
+      {!drawing && !projectMode && <EquipmentTools zoom={zoom} onLiveDraw={startLiveDraw} />}
       {fttxRunId ? (
         <FttxRunPreviewPanel
           runId={fttxRunId}
@@ -340,19 +470,33 @@ export default function NetworkMapPage() {
             </div>
           </aside>
         )
-      ) : narrow ? (
+      ) : narrow || showAllLayersOnOpen ? (
         <LayerPanel
           registry={registry.data}
           loading={registry.isLoading}
           error={registry.isError}
           zoom={zoom}
           onHide={hidePanel}
+          checklist={showAllLayersOnOpen}
+          onCreate={startLiveDraw}
+          creating={drawing}
+          mode={mode}
+          onMode={showAllLayersOnOpen ? changeMode : undefined}
+          projects={mapProjects}
+          onProjectSelect={project => {
+            setProjectSelection({ id: project.id });
+            if (narrow) setSheetOpen(false);
+          }}
+          projectStatus={projects.isError ? 'Could not load projects.'
+            : projects.isPending ? 'Loading projects…'
+            : mode === 'design' ? 'No projects with approved designs.' : 'No projects with deployments.'}
+          onRetryProjects={projects.isError ? () => { void projects.refetch(); } : undefined}
         />
       ) : null}
 
       <div className={s.mapCell}>
         <MapCanvas className={s.canvas} basemap={basemap} label="Network map" onMapChange={setMapCtx}>
-          {registry.data && (
+          {!projectMode && registry.data && (
             <NetworkLayers
               registry={registry.data}
               hidden={hidden}
@@ -368,6 +512,10 @@ export default function NetworkMapPage() {
           {trace && <TraceLayer trace={traceQ.data} />}
           {liveMap && fibrePath && <FibreTraceLayer path={fibrePath} />}
           {design && <DesignMapContent design={design} onPick={onPick} />}
+          {projectMode && projects.data && (
+            <ProjectMapLayers key={`${mode}:${overviewRevision}`} rows={projects.data} projects={mapProjects}
+              selection={projectSelection} deployment={mode === 'deployment'} onPick={onPick} onFocus={setFocusedProject} />
+          )}
           {fttxRunId && <FttxRunPreviewLayers runId={fttxRunId} results={fttxResults.data} findingLocation={findingLocation} visible={fttxVisible} order={fttxOrder} labelFields={fttxLabelFields} onSelect={(layer,properties)=>setFttxSelected({layer,properties})} />}
           {/* An open inspector follows the new selection, so it already shows the picked asset: no popup hidden under it (U37) */}
           {picked && !(inspectorOpen && selectedId === picked.id) && (
@@ -375,7 +523,7 @@ export default function NetworkMapPage() {
               picked={picked}
               typeLabel={typeLabel}
               cableLabel={cableLabel}
-              onDetails={designId ? undefined : (id, kind) => { setPicked(null); openInspector(id, kind); }}
+              onDetails={designId || projectMode ? undefined : (id, kind) => { setPicked(null); openInspector(id, kind); }}
               onTrace={liveMap ? onTrace : undefined}
               onHistory={canEditPicked ? undefined : showPickedHistory}
               liveChange={liveChange}
@@ -388,7 +536,9 @@ export default function NetworkMapPage() {
           )}
         </MapCanvas>
 
-        <MapSearch
+        {(!projectMode || focusedProject || fttxRunId) && <MapSearch
+          key={JSON.stringify([mode, fttxRunId, designId, versionNo, focusedProject])}
+          scope={searchScope}
           typeLabel={typeLabel}
           onChoose={flyAndPick}
           onCoordinates={(lat, lng) => {
@@ -397,11 +547,16 @@ export default function NetworkMapPage() {
             setSearchedCoordinate(center);
             map?.flyTo({ center, zoom: Math.max(map.getZoom(), 17), duration: 700 });
           }}
-        />
+        />}
         {liveMap && mapCtx && catalogue.data && drawMode && (
           <LiveMapDraw key={drawMode.type} selection={drawMode} map={mapCtx.map} catalogue={catalogue.data}
             onClose={() => setDrawMode(null)}
-            onSaved={(id, kind) => { setDrawMode(null); openInspector(id, kind); }} />
+            onSaved={(id, kind) => {
+              const state = useNetworkMapStore.getState();
+              if (state.hidden.includes(drawMode.type)) state.setLayers([drawMode.type], true);
+              setDrawMode(null);
+              openInspector(id, kind);
+            }} />
         )}
 
         {fttxRunId && fttxTableKey && (
@@ -416,7 +571,7 @@ export default function NetworkMapPage() {
         )}
         {fttxRunId && <FttxRelationshipPanel selected={fttxSelected} results={fttxResults.data} onClose={()=>setFttxSelected(null)} />}
 
-        {design && <DesignOverlays design={design} onFit={fitBox} />}
+        {design && <DesignOverlays design={design} onFit={fitBox} onFitDesign={fitDesignOverview} />}
         {design && <DesignTitle design={design} />}{/* in the top bar, beside the breadcrumb */}
         {design && designId && params.get('focus') && (
           <BoqFocus designId={designId} ids={(params.get('focus') ?? '').split(',').filter(Boolean)} />   // from the BOQ Manager (2.5)
@@ -472,15 +627,20 @@ export default function NetworkMapPage() {
       {mapCtx ? (
         <MapInstanceProvider value={mapCtx}>
           <ToolRail
-            bounds={bounds.data}
+            bounds={projectMode ? projectBounds : bounds.data}
+            onFitProjects={projectMode ? () => {
+              setProjectSelection(null);
+              setFocusedProject(null);
+              resetOverview(revision => revision + 1);
+            } : undefined}
             workspace={workspace}
             onLocateError={setNotice}
             panelShown={panelShown}
             onShowPanel={showPanel}
-            showCapacity={showCapacity}
-            onToggleCapacity={() => setShowCapacity(!showCapacity)}
+            showCapacity={!projectMode && showCapacity}
+            onToggleCapacity={projectMode ? undefined : () => setShowCapacity(!showCapacity)}
           />
-          <StatusBar tilesFailed={tilesFailed} showCapacity={showCapacity} thresholds={catalogue.data?.utilisation_thresholds} />
+          <StatusBar tilesFailed={tilesFailed} showCapacity={!projectMode && showCapacity} thresholds={catalogue.data?.utilisation_thresholds} />
         </MapInstanceProvider>
       ) : (
         <>

@@ -82,6 +82,12 @@
   --control-lg: 40px;
   --touch-min:  44px;
 
+  /* Form density shared by inputs, textareas, selects, and field grids */
+  --form-control-height: var(--control-md);
+  --form-field-gap: var(--space-2);
+  --form-column-gap: var(--space-3);
+  --form-section-space: var(--space-3);
+
   /* Stacking — every layer named, no magic numbers */
   --z-base:     0;
   --z-sticky:   10;

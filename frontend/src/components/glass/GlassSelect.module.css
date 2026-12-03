@@ -1,7 +1,7 @@
 /* GlassSelect — the field is a solid workbench control; only the open
    listbox is glass (menu tier). */
 
-.field { margin-bottom: var(--space-4); }
+.field { margin-bottom: var(--form-field-gap); }
 .field[data-inline='true'] { margin-bottom: 0; }
 
 .label {
@@ -18,7 +18,7 @@
   align-items: center;
   gap: var(--space-2);
   width: 100%;
-  height: var(--control-lg);
+  height: var(--form-control-height);
   padding: 0 var(--space-3);
   background: var(--surface);
   border: 1px solid var(--border-input);

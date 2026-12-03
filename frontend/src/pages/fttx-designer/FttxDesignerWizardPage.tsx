@@ -32,11 +32,15 @@ import {
   type FttxDesignRun,
   type FttxDesignRunLayer,
 } from '../../api/fttx-designer.api';
-import { ArrowLeft, Check, CircleAlert, CircleCheck, FileDown, FileText, MapPinned, Network, RotateCcw, Square, Route, House, UtilityPole, Building2, MapPin, Upload } from 'lucide-react';
+import { ArrowLeft, Check, CircleAlert, CircleCheck, FileDown, FileText, MapPinned, Network, RotateCcw, Square, Route, House, UtilityPole, Building2, MapPin, Play, Upload } from 'lucide-react';
 import { useUIStore } from '../../store/ui.store';
 import { Button, Spinner, Input, Select, Badge } from '../../components/ui';
 import { FttxConfigFields } from '../../components/fttx/FttxConfigFields';
-import { DEPLOYMENT_OPTIONS, malformedOpticalSettings, settingsFromConfig, settingsToConfig } from '../../components/fttx/fttxSettings';
+import {
+  BOX_ROUTING_OPTIONS, CASCADE_OPTIONS, DEPLOYMENT_OPTIONS, PON_OPTIONS,
+  malformedOpticalSettings, projectRunName, settingsFromConfig, settingsToConfig,
+  type FttxSettings,
+} from '../../components/fttx/fttxSettings';
 import { OpticalSettingsRecovery } from '../../components/fttx/OpticalSettingsRecovery';
 import { RunAssurancePanel } from '../../components/fttx/RunAssurancePanel';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
@@ -62,15 +66,6 @@ const LAYER_LABELS: Record<FttxLayerKey, string> = {
   pickup:   'Pickup Points',
   survey:   'Survey',
 };
-const LAYER_HINTS: Record<FttxLayerKey, string> = {
-  road:     'Line layer — the road network the design routes cable along.',
-  homepass: 'Point layer — customer count in a numeric field (e.g. "Name").',
-  pole:     'Point layer — aerial attachment structures. Not used by underground runs.',
-  building: 'Optional — used for route/crossing avoidance.',
-  pickup:   'Optional — feeder pickup point locations; auto-generated if omitted.',
-  survey:   'Optional — Google Earth survey (.kml/.kmz) of existing handholes and manholes.',
-};
-
 
 function stepForStatus(run: FttxDesignRun | undefined): StepId {
   if (!run) return 1;
@@ -133,9 +128,8 @@ function StepIndicator({ current, canEditSetup, onSelect }: {
 // ── Step 1: Name & Configuration ─────────────────────────────
 function StepConfig({ run, onSaved }: { run: FttxDesignRun; onSaved: () => void }) {
   const toast = useToast();
-  const [name, setName] = useState(run.name ?? '');
   // The settings form is shared with the map's Auto design drawer (components/fttx)
-  const [settings, setSettings] = useState(() => settingsFromConfig(run.config));
+  const [settings, setSettings] = useState<FttxSettings>(() => ({ ...settingsFromConfig(run.config), project_name: projectRunName(run) }));
   // Which deployment types this server runs (underground ships behind a server flag). Until it answers,
   // only aerial is offered; the API refuses the others regardless.
   const capabilities = useQuery({
@@ -143,25 +137,23 @@ function StepConfig({ run, onSaved }: { run: FttxDesignRun; onSaved: () => void 
   }).data ?? FTTX_FALLBACK_CAPABILITIES;
   const unavailableDeployments = DEPLOYMENT_OPTIONS.map(o => o.value)
     .filter(value => !capabilities.available_deployments.includes(value));
-  const deploymentNote = capabilities.available_deployments.includes('underground')
-    ? 'Aerial and underground runs are available. Drainage and hybrid are shown for planning but cannot run here yet.'
-    : 'The web design engine currently supports aerial runs. Other modes are shown for planning but cannot run here yet.';
 
   const saveMutation = useMutation({
-    mutationFn: () => fttxDesignerApi.updateRunConfig(run.id, {
-      name: name.trim() || null,
-      config: settingsToConfig(settings, run.config),
-    }),
+    mutationFn: () => {
+      const projectName = String(settings.project_name ?? '').trim();
+      return fttxDesignerApi.updateRunConfig(run.id, {
+        name: projectName || null,
+        config: settingsToConfig({ ...settings, project_name: projectName }, run.config),
+      });
+    },
     onSuccess: () => { toast.success('Configuration saved'); onSaved(); },
     onError: (e: ApiError) => toast.error('Could not save configuration', e?.detail ?? (e as unknown as Error).message),
   });
 
   return (
     <div className={s.configForm}>
-      <div className={s.runIdentity}><Input label="Run name" value={name} onChange={setName} placeholder="e.g. Kokona Estate — Phase 1" /></div>
       <FttxConfigFields value={settings} onChange={setSettings}
-        unavailableDeployments={unavailableDeployments}
-        deploymentNote={deploymentNote} />
+        unavailableDeployments={unavailableDeployments} />
       <OpticalSettingsRecovery value={settings} onChange={setSettings} />
       <div className={s.configActions}>
         <Button variant="primary" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || malformedOpticalSettings(settings).length > 0}>
@@ -221,7 +213,6 @@ function LayerUploadCard({
       <span className={s.uploadIcon}><Icon size={19} strokeWidth={1.6} aria-hidden="true" /></span>
       <div className={s.uploadDetails}>
         <div className={s.uploadTitle}><strong>{LAYER_LABELS[layerKey]}</strong><span className={s.uploadRequirement}>{isRequired ? 'Required' : 'Optional'}</span></div>
-        <p className={s.uploadHint}>{LAYER_HINTS[layerKey]}</p>
         {(fileName || uploaded?.original_filename) && <div className={s.uploadFile} aria-live="polite">
           {uploaded && !uploadMutation.isPending ? <CircleCheck size={13} aria-hidden="true" /> : <FileText size={13} aria-hidden="true" />}
           <span>{fileName || uploaded?.original_filename}</span>
@@ -253,7 +244,6 @@ function homepassFieldState(run: FttxDesignRun, layer: FttxDesignRunLayer | unde
   const options = stats
     ? Object.keys(stats).filter(k => stats[k].numeric + stats[k].zero > 0).sort()
     : keys;
-  const textOnly = stats ? Object.keys(stats).filter(k => !options.includes(k)) : [];
   let problem: string | null = null;
   if (layer && !options.includes(effective)) {
     if (!(stats ? effective in stats : keys.includes(effective))) {
@@ -269,7 +259,7 @@ function homepassFieldState(run: FttxDesignRun, layer: FttxDesignRunLayer | unde
   const note = !problem && s && unusable > 0
     ? `${unusable} of ${s.numeric + s.zero + unusable} homepass features have no numeric value in "${effective}"; they will count as 0 customers.`
     : null;
-  return { configured, effective, options, textOnly, problem, note, valid: Boolean(layer) && !problem };
+  return { configured, effective, options, problem, note, valid: Boolean(layer) && !problem };
 }
 
 // Field on the homepass layer that holds the customer count. Changes are
@@ -341,13 +331,7 @@ function HomepassFieldSelector({ run, homepassLayer }: { run: FttxDesignRun; hom
       options={options.map(k => ({ label: k, value: k }))}
       placeholder="Select the field holding the customer count…"
       error={pendingValue ? undefined : (saveError ?? field.problem ?? undefined)}
-      hint={
-        pendingValue
-          ? 'Saving…'
-          : field.note ?? `Which numeric property on the uploaded homepass layer holds the customer count${
-              field.textOnly.length ? ` (${field.textOnly.length} text-only field${field.textOnly.length === 1 ? '' : 's'} hidden)` : ''
-            }.`
-      }
+      hint={pendingValue ? 'Saving?' : field.note ?? undefined}
       required
     />
   );
@@ -382,20 +366,20 @@ function SurveyUploadCard({
       <span className={s.uploadIcon}><MapPinned size={19} strokeWidth={1.6} aria-hidden="true" /></span>
       <div className={s.uploadDetails}>
         <div className={s.uploadTitle}><strong>Existing infrastructure survey</strong><span className={s.uploadRequirement}>Optional</span></div>
-        <p className={s.uploadHint}>{LAYER_HINTS.survey}</p>
         {uploaded && <div className={s.uploadFile} aria-live="polite"><CircleCheck size={13} aria-hidden="true" />
           <span>{uploaded.original_filename ?? 'survey'}</span>
           {uploaded.feature_count != null && <small>{uploaded.feature_count.toLocaleString()} placemarks</small>}</div>}
-        {result && <p className={s.uploadHint} aria-live="polite">{result.chambers} chamber(s) and {result.segments} link(s) read.</p>}
-        {issues.length > 0 && <ul aria-label="Survey issues">
+        {result && <p className={s.uploadStatus} aria-live="polite">{result.chambers} chamber(s) and {result.segments} link(s) read.</p>}
+        {issues.length > 0 && <ul className={s.surveyIssues} aria-label="Survey issues">
           {issues.map((issue, index) => <li key={index}><Badge variant={issue.severity === 'critical' ? 'danger' : 'warning'}>{issue.severity}</Badge> {issue.message}</li>)}
         </ul>}
         {error && <p className={s.uploadError} role="alert">{(error as ApiError).detail ?? error.message}</p>}
       </div>
       <input ref={fileRef} id={`fttx-survey-upload-${run.id}`} type="file" accept=".kml,.kmz" hidden aria-label="Upload Survey"
         onChange={e => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.target.value = ''; }} />
-      <Button variant="secondary" onClick={() => fileRef.current?.click()} disabled={upload.isPending}>
-        {upload.isPending ? <><Spinner size="xs" /> Uploading…</> : <><Upload size={14} aria-hidden="true" /> {uploaded ? 'Replace' : 'Upload'}</>}
+      <Button className={s.uploadButton} variant="secondary" size="sm" onClick={() => fileRef.current?.click()} disabled={upload.isPending}
+        aria-label={`${uploaded ? 'Replace' : 'Choose file for'} Existing infrastructure survey`}>
+        {upload.isPending ? <><Spinner size="xs" /> Uploading…</> : <><Upload size={14} aria-hidden="true" /> {uploaded ? 'Replace' : 'Choose file'}</>}
       </Button>
     </div>
   );
@@ -457,10 +441,12 @@ function StepLayers({
             {key === 'homepass' && homepassLayer && <div className={s.homepassSelector}><HomepassFieldSelector run={run} homepassLayer={homepassLayer} /></div>}
           </div>
         ))}
+        {run.config?.deployment_type === 'underground' && <div className={s.uploadItem}>
+          <SurveyUploadCard run={run} uploaded={byKey.get('survey')} onUploaded={refresh} />
+        </div>}
       </div>
-      {run.config?.deployment_type === 'underground' && <SurveyUploadCard run={run} uploaded={byKey.get('survey')} onUploaded={refresh} />}
       {continueError && <p className={s.uploadError} role="alert">{continueError}</p>}
-      <div className={s.uploadFooter}><span>GeoJSON files (.geojson or .json)</span><Button variant="primary" onClick={() => continueMutation.mutate()} disabled={!canContinue}>
+      <div className={s.uploadFooter}><Button variant="primary" onClick={() => continueMutation.mutate()} disabled={!canContinue}>
         {continueMutation.isPending ? <><Spinner size="xs" /> Checking…</> : 'Save and Continue'}
       </Button></div>
     </div>
@@ -483,55 +469,86 @@ function StepReview({
     onError: (e: ApiError) => toast.error('Could not start run', e?.detail),
   });
 
-  const configRows: [string, unknown][] = [
-    ['Project / Design Code', run.config.project_code || 'Not provided'],
-    ['Region', run.config.region || 'Not provided'],
-    ['State', run.config.state || 'Not provided'],
-    ['Country', run.config.country || 'Not provided'],
-    ['Deployment Type', run.config.deployment_type ?? 'aerial'],
-    ['Cascade Architecture', run.config.cascade_architecture ?? 'pcc'],
-    ['PON Architecture', run.config.pon_architecture ?? 'single_pon'],
-    ['Box-to-box routing', run.config.b2b_routing_mode === 'pole_to_pole' ? 'Pole to pole' : 'Road network'],
-    ['Documented cable exceptions', run.config.allow_documented_b2b_exceptions === true ? 'Enabled — requires engineering sign-off' : 'Disabled'],
-    ['Coverage %', run.config.coverage_pct ?? 100],
-    ['Homepass Field', run.config.homepass_field_name ?? 'Name (default)'],
-    ['Optical Trace', run.config.optical_enabled === false ? 'Disabled' : 'Enabled'],
+  const config = settingsFromConfig(run.config);
+  const isLegacy = config.cascade_architecture === 'legacy';
+  const optionLabel = (options: { label: string; value: string }[], value: string | boolean) =>
+    options.find(option => option.value === value)?.label ?? String(value);
+  const sections: { title: string; fields: [string, string][] }[] = [
+    {
+      title: 'Project identity',
+      fields: [
+        ['Project / Design Code', String(config.project_code || '')],
+        ['Project Abbreviation', String(config.project_abbreviation || '')],
+        ['Region', String(config.region || '')],
+        ['State', String(config.state || '')],
+        ['Country', String(config.country || '')],
+      ],
+    },
+    {
+      title: 'Mode of deployment',
+      fields: [
+        ['Deployment mode', optionLabel(DEPLOYMENT_OPTIONS, config.deployment_type)],
+        ['Aerial box-to-box path', config.deployment_type === 'aerial' && !isLegacy
+          ? optionLabel(BOX_ROUTING_OPTIONS, config.b2b_routing_mode) : ''],
+      ],
+    },
+    {
+      title: 'Architecture',
+      fields: [
+        ['Cascade Architecture', optionLabel(CASCADE_OPTIONS, config.cascade_architecture)],
+        ['PON Architecture', isLegacy ? '' : optionLabel(PON_OPTIONS, config.pon_architecture)],
+        ['Coverage', `${config.coverage_pct}%`],
+      ],
+    },
+    {
+      title: 'Optical',
+      fields: [
+        ['Optical analysis', config.optical_enabled ? 'Enabled' : 'Disabled'],
+        ['Optical budget class', config.optical_enabled ? String(config.optical_budget_class) : ''],
+      ],
+    },
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div>
-        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--chalk2)', marginBottom: 8 }}>Configuration</div>
-        {run.config.allow_documented_b2b_exceptions === true && <div style={{ marginBottom: 8, padding: '10px 12px', border: '1px solid var(--status-warning-fg)', borderRadius: 8, color: 'var(--text-primary)', fontSize: 12 }}>
-          Over-limit box-to-box cables will be included as documented engineering exceptions and need sign-off.
-        </div>}
-        <div style={{ background: 'var(--surface2)', borderRadius: 8, padding: '4px 16px' }}>
-          {configRows.map(([label, value]) => (
-            <div key={label} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-              <span style={{ fontSize: 12, color: 'var(--chalk3)' }}>{label}</span>
-              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--chalk1)' }}>{String(value)}</span>
-            </div>
-          ))}
-        </div>
+    <div className={s.review}>
+      <div className={s.reviewGrid}>
+        {sections.map(({ title, fields }) => {
+          const visibleFields = fields.filter(([, value]) => value.trim());
+          if (!visibleFields.length) return null;
+          return (
+            <section key={title} className={s.reviewCard}>
+              <h2>{title}</h2>
+              <dl className={s.reviewFields}>
+                {visibleFields.map(([label, value]) => (
+                  <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+                ))}
+              </dl>
+            </section>
+          );
+        })}
+        <section className={`${s.reviewCard} ${s.reviewLayers}`}>
+          <h2>Input layers</h2>
+          <dl className={s.reviewFields}>
+            <div><dt>Homepass Field</dt><dd>{String(run.config.homepass_field_name || `${ENGINE_HOMEPASS_FIELD} (default)`)}</dd></div>
+          </dl>
+          <ul className={s.reviewLayerList}>
+            {layers.map(layer => (
+              <li key={layer.id}><Badge>{LAYER_LABELS[layer.layer_key]} <strong>{(layer.feature_count ?? 0).toLocaleString()}</strong></Badge></li>
+            ))}
+          </ul>
+        </section>
       </div>
 
-      <div>
-        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--chalk2)', marginBottom: 8 }}>Layers</div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {layers.map(l => (
-            <span key={l.id} style={{
-              padding: '4px 10px', borderRadius: 6, background: 'var(--surface2)',
-              border: '1px solid var(--border)', fontSize: 12, color: 'var(--chalk2)',
-            }}>
-              {LAYER_LABELS[l.layer_key]}: {l.feature_count ?? 0}
-            </span>
-          ))}
+      {config.allow_documented_b2b_exceptions && (
+        <div className={s.reviewWarning}>
+          <CircleAlert size={16} aria-hidden="true" />
+          <span>Over-limit box-to-box cables will be included and require engineering sign-off.</span>
         </div>
-      </div>
+      )}
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <Button onClick={() => executeMutation.mutate()} disabled={executeMutation.isPending}>
-          {executeMutation.isPending ? <><Spinner size="xs" /> Starting…</> : '▶ Run Design'}
+      <div className={s.configActions}>
+        <Button variant="primary" onClick={() => executeMutation.mutate()} disabled={executeMutation.isPending}>
+          {executeMutation.isPending ? <><Spinner size="xs" /> Starting?</> : <><Play size={14} aria-hidden="true" /> Run Design</>}
         </Button>
       </div>
     </div>
@@ -809,7 +826,7 @@ function FttxDesignerWizardContent() {
         <header className={s.header}>
           <Button variant="ghost" size="sm" className={s.backButton} aria-label="Back to design runs" onClick={() => navigate('/fttx-designer')}><ArrowLeft size={20} /></Button>
           <div className={s.headerTitle}>
-            <h1>{String(run.config.project_name || run.name || `Design Run ${run.id.slice(0, 8)}`)}</h1>
+            <h1>{projectRunName(run) || `Design Run ${run.id.slice(0, 8)}`}</h1>
             {/* C.5: the project and design this run belongs to */}
             <p role="note" style={{ margin: '4px 0 0', fontSize: 12 }}>
               {run.project_id

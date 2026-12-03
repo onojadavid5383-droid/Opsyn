@@ -5,6 +5,7 @@ import { Cable, CircleCheck, Clock3, Layers3, Plus, Route, Trash2 } from 'lucide
 import { fttxDesignerApi, type FttxDesignRun, type FttxRunStatusValue } from '../../api/fttx-designer.api';
 import { useUIStore } from '../../store/ui.store';
 import { Badge, Button, DataTable, EmptyState, type BadgeVariant, type Column } from '../../components/ui';
+import { projectRunName } from '../../components/fttx/fttxSettings';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import type { ApiError } from '../../api/client';
 import s from './FttxDesignerListPage.module.css';
@@ -17,19 +18,18 @@ function AttachRun({ run, onDone, onCancel }: { run: FttxDesignRun; onDone: (pro
   const projects = useQuery({ queryKey: ['projects', 'engineering'], queryFn: () => projectsApi.list({ category: 'engineering' }) });
   const list = (Array.isArray(projects.data) ? projects.data : projects.data?.items ?? []) as { id: string; name: string }[];
   const [projectId, setProjectId] = useState('');
-  const [name, setName] = useState(run.name || `Design from run ${run.id.slice(0, 8)}`);
+  const [name, setName] = useState(projectRunName(run) || `Design from run ${run.id.slice(0, 8)}`);
   const attach = useMutation({
     mutationFn: async () => {
-      const design = await designApi.create(projectId, { name: name.trim(), method: 'auto' });
-      await designApi.importRun(design.id, run.id, false);
+      await designApi.attachRun(projectId, run.id, name.trim());
       return projectId;
     },
     onSuccess: onDone,
   });
   return (
-    <form aria-label={`Attach ${run.name || 'run'} to a project`} className={s.attachForm}
+    <form aria-label={`Attach ${projectRunName(run) || 'run'} to a project`} className={s.attachForm}
       onSubmit={e => { e.preventDefault(); if (projectId && name.trim()) attach.mutate(); }}>
-      <strong>Attach “{run.name || run.id.slice(0, 8)}” to an engineering project</strong>
+      <strong>Attach “{projectRunName(run) || run.id.slice(0, 8)}” to an engineering project</strong>
       <p className={s.muted}>A new design is created in the project from this run's result; the run then belongs to it.</p>
       <label>Project
         <select value={projectId} onChange={e => setProjectId(e.target.value)} required>
@@ -156,7 +156,7 @@ function FttxDesignerListContent() {
         : 'This run is currently queued or running.');
       return;
     }
-    if (!window.confirm(`Delete design run "${run.name || run.id.slice(0, 8)}"? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete design run "${projectRunName(run) || run.id.slice(0, 8)}"? This cannot be undone.`)) return;
     deleteMutation.mutate(run.id);
   };
 
@@ -165,7 +165,7 @@ function FttxDesignerListContent() {
       <div className={s.runCell}>
         <span className={s.runGlyph} aria-hidden="true"><Route size={17} /></span>
         <span className={s.runCopy}>
-          <span className={s.runName}>{run.name || `Untitled run — ${run.id.slice(0, 8)}`}</span>
+          <span className={s.runName}>{projectRunName(run) || `Untitled run — ${run.id.slice(0, 8)}`}</span>
           <span className={s.runMeta}>{run.uploaded_layer_keys.length} {run.uploaded_layer_keys.length === 1 ? 'layer' : 'layers'} uploaded</span>
         </span>
       </div>
@@ -187,14 +187,14 @@ function FttxDesignerListContent() {
         {run.project_name} › {run.design_name}
       </Link>
     ) : run.status === 'completed' ? (
-      <Button variant="secondary" size="xs" aria-label={`Attach ${run.name || 'run'} to a project`}
+      <Button variant="secondary" size="xs" aria-label={`Attach ${projectRunName(run) || 'run'} to a project`}
         onClick={event => { event.stopPropagation(); setAttaching(run); }}>Attach to a project…</Button>
     ) : <span className={s.muted}>Not in a project</span> },
     { key: 'created_at', header: 'Created', width: 190, render: (_value, run) => (
       <time className={s.created} dateTime={run.created_at}>{new Date(run.created_at).toLocaleString()}</time>
     ) },
     { key: 'actions', header: '', width: 64, align: 'right', render: (_value, run) => (
-      <Button variant="ghost" size="xs" aria-label={`Delete ${run.name || 'design run'}`} title="Delete run"
+      <Button variant="ghost" size="xs" aria-label={`Delete ${projectRunName(run) || 'design run'}`} title="Delete run"
         className={s.deleteButton} onClick={event => handleDelete(run, event)} disabled={deleteMutation.isPending}>
         <Trash2 size={15} aria-hidden="true" />
       </Button>

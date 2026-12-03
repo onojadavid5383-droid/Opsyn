@@ -18,12 +18,32 @@ import FormRenderer from '../../components/form-builder/FormRenderer';
 import { useUrlTab } from '../../hooks/useUrlTab';
 import { NetworkRegister } from '../../features/network-map/NetworkRegister';
 import { GlassModal } from '../../components/glass';
-import { Archive, Map as MapIcon, Search, Upload } from 'lucide-react';
+import { Archive, ArrowLeft, Map as MapIcon, Search, Upload } from 'lucide-react';
 import { Page, PageHeader, PageStats } from '../../components/layout/Page';
 import { Tabs } from '../../components/ui/Tabs';
 import s from './Infrastructure.module.css';
 
 const InfraMapView = lazy(() => import('./InfraMapView'));
+const NetworkMapPage = lazy(() => import('../../features/network-map/NetworkMapPage'));
+
+function InfrastructureMap({ onBack }: { onBack: () => void }) {
+  const [operations, setOperations] = useState(false);
+  return (
+    <div className={s.mapWorkspace} role="region" aria-label="Infrastructure map workspace">
+      <Suspense fallback={<div className={s.mapLoading} role="status">Loading map…</div>}>
+        {operations ? <InfraMapView /> : <NetworkMapPage showAllLayersOnOpen />}
+      </Suspense>
+      <div className={s.mapActions}>
+        <Button variant="secondary" size="xs" onClick={onBack}>
+          <ArrowLeft size={14} aria-hidden="true" /> Asset registry
+        </Button>
+        <Button variant="secondary" size="xs" onClick={() => setOperations(current => !current)}>
+          {operations ? 'Show live network' : 'Show incidents and utilisation'}
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 const toArr = (d: any): any[] => Array.isArray(d) ? d : (d?.items ?? []);
 
@@ -427,17 +447,19 @@ export default function InfrastructurePage() {
   // 6.2 (DC-3): the legacy sites / nodes / routes registers are retired and read-only; the live network replaces them
   const retiredTab = tab === 'sites' || tab === 'nodes' || tab === 'routes';
 
+  if (tab === 'map') return <InfrastructureMap onBack={() => setTab('network')} />;
+
   return (
-    <Page width={tab === 'map' ? 'full' : 'default'}>
+    <Page>
       <PageHeader
-        title={tab === 'map' ? 'Network map' : 'Infrastructure'}
-        lede={tab === 'map' ? 'Every mapped asset, fiber route and open incident' : 'FTTx asset registry — sites, nodes, fiber routes and field assets'}
+        title="Infrastructure"
+        lede="FTTx asset registry — sites, nodes, fiber routes and field assets"
         secondary={[
           { id: 'upload', label: 'Bulk upload', icon: <Upload size={16} aria-hidden="true" />, onSelect: () => navigate('/infrastructure/upload') },
         ]}
       />
 
-      {tab !== 'map' && tab !== 'network' && (
+      {tab !== 'network' && (
         <PageStats items={[
           { label: 'active sites', value: summ?.active_sites ?? '–' },
           { label: 'active nodes', value: summ?.active_nodes ?? '–' },
@@ -465,7 +487,7 @@ export default function InfrastructurePage() {
             { value: 'map', label: 'Map', icon: <MapIcon size={14} /> },
           ]}
         />
-        {tab !== 'map' && tab !== 'network' && (
+        {tab !== 'network' && (
           <div className={s.search}>
             <Input
               id="infra-search"
@@ -573,17 +595,6 @@ export default function InfrastructurePage() {
           />
         )}
 
-        {/* Map */}
-        {tab === 'map' && (
-          // The workspace sizes itself to the viewport (InfraMap.module.css)
-          <Suspense fallback={
-            <div role="status" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 460, color: 'var(--text-secondary)', fontSize: 'var(--text-sm)' }}>
-              Loading map…
-            </div>
-          }>
-            <InfraMapView />
-          </Suspense>
-        )}
       </div>
 
       {/* Infrastructure Forms Modal — triggered by row click on Sites/Nodes */}

@@ -1,0 +1,7 @@
+services:
+  tests:
+    image: opsyn-ug-impl-ci-tests:latest
+    volumes:
+      - ./backend:/app:ro
+      - C:/Users/David/Desktop/Devop/new/OpSyn-V1.1-main/survey/greenfield-e2e/..:/greenfield-input:ro
+      - C:/Users/David/Desktop/Devop/new/OpSyn-V1.1-main/survey/greenfield-e2e:/greenfield-evidence

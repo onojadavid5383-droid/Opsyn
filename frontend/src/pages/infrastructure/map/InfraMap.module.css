@@ -6,17 +6,11 @@
 
 .workspace {
   position: relative;
-  /* Fits below the shell, page header and tabs, so the page never scrolls under the map */
-  height: calc(100dvh - 276px);
-  min-height: 460px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  flex: 1 1 0;
+  min-height: 0;
   overflow: hidden;
   background: var(--canvas);
   color: var(--text-primary);
-}
-@media (max-width: 767px) {
-  .workspace { height: calc(100dvh - 330px); min-height: 380px; border-radius: 0; border-left: 0; border-right: 0; }
 }
 
 .map { position: absolute; inset: 0; z-index: 0; }   /* own stacking context: Leaflet panes stay under the overlays */

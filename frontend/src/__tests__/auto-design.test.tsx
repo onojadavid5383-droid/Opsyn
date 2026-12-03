@@ -73,8 +73,15 @@ describe('FTTx settings (shared by the wizard and the drawer)', () => {
     render(<FttxConfigFields value={settingsFromConfig({})} onChange={onChange} showProject={false} />);
     expect(screen.queryByLabelText('Project Name')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Parameters/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText('Maximum box-to-box distance (m)')).not.toBeVisible();
+    expect(screen.queryByLabelText(/Growth reserve/)).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Coverage (%)'), '5');
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ coverage_pct: '1005' }));
+    await userEvent.click(screen.getByLabelText('Aerial box-to-box path', { selector: 'button' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Pole to pole' }));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ b2b_routing_mode: 'pole_to_pole' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Advanced settings/ }));
+    expect(screen.getByLabelText('Maximum box-to-box distance (m)')).toBeVisible();
   });
 });
 

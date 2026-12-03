@@ -107,6 +107,61 @@ async def list_designs(db: AsyncSession, tid: uuid.UUID, project_id: str) -> lis
     return [await design_out(db, tid, await db.get(Design, i)) for i in ids]
 
 
+MAP_DESIGN_STAGE = """CASE WHEN :deployment THEN d.status = 'DEPLOYED' OR EXISTS (
+    SELECT 1 FROM deployments dep WHERE dep.design_id = d.id AND dep.tenant_id = :tid
+) ELSE d.status = 'APPROVED' END"""
+
+
+async def map_projects(db: AsyncSession, tid: uuid.UUID, deployment: bool) -> list[dict[str, Any]]:
+    rows = (await db.execute(text(f"""
+        SELECT d.id::text AS design_id, d.name AS design_name, p.id::text AS project_id, p.name,
+               p.abbreviation, p.ticket_number, p.description, locations.regions,
+               ST_AsGeoJSON(d.boundary, 7) AS boundary,
+               CASE WHEN ext.box IS NOT NULL THEN
+                   ARRAY[ST_XMin(ext.box), ST_YMin(ext.box), ST_XMax(ext.box), ST_YMax(ext.box)]
+               END AS bbox
+        FROM designs d
+        JOIN projects p ON p.id = d.project_id AND p.tenant_id = d.tenant_id
+        CROSS JOIN LATERAL (
+            SELECT ST_Extent(g) AS box FROM (
+                SELECT d.boundary AS g
+                UNION ALL SELECT geom FROM design_inputs WHERE design_id = d.id AND tenant_id = :tid
+                UNION ALL SELECT geom FROM net_assets WHERE tenant_id = :tid AND deleted_at IS NULL
+                    AND (design_id = d.id OR (:deployment AND origin_design_id = d.id AND design_id IS NULL))
+                UNION ALL SELECT a.geom FROM design_asset_refs r
+                    JOIN net_assets a ON a.id = r.asset_id AND a.tenant_id = r.tenant_id
+                    WHERE r.design_id = d.id AND r.tenant_id = :tid AND r.change_kind = 'REUSE'
+                      AND a.deleted_at IS NULL
+                UNION ALL SELECT geom FROM net_cables WHERE tenant_id = :tid AND deleted_at IS NULL
+                    AND (design_id = d.id OR (:deployment AND origin_design_id = d.id AND design_id IS NULL))
+                UNION ALL SELECT geom FROM net_ducts WHERE tenant_id = :tid AND deleted_at IS NULL
+                    AND (design_id = d.id OR (:deployment AND origin_design_id = d.id AND design_id IS NULL))
+            ) geometry
+        ) ext
+        CROSS JOIN LATERAL (
+            SELECT coalesce(array_agg(DISTINCT btrim(a.value) ORDER BY btrim(a.value)), ARRAY[]::text[]) AS regions
+            FROM design_inputs i
+            CROSS JOIN LATERAL jsonb_each_text(i.properties) AS a(key, value)
+            WHERE i.design_id = d.id AND i.tenant_id = :tid
+              AND lower(a.key) IN ('region', 'region_name', 'state', 'state_name', 'lga', 'lga_name', 'district', 'municipality')
+              AND btrim(a.value) <> ''
+        ) locations
+        WHERE d.tenant_id = :tid AND d.deleted_at IS NULL
+          AND {MAP_DESIGN_STAGE}
+        ORDER BY p.name, p.id, d.id
+    """), {"tid": tid, "deployment": deployment})).mappings().all()
+    return [{**row, "boundary": json.loads(row["boundary"]) if row["boundary"] else None} for row in rows]
+
+
+async def map_project_features(db: AsyncSession, tid: uuid.UUID, project_id: str, deployment: bool) -> dict[str, Any]:
+    project = await _project(db, tid, project_id)
+    ids = (await db.execute(text(f"""
+        SELECT d.id FROM designs d
+        WHERE d.project_id = :project AND d.tenant_id = :tid AND d.deleted_at IS NULL AND {MAP_DESIGN_STAGE}
+    """), {"project": project.id, "tid": tid, "deployment": deployment})).scalars().all()
+    return await _working_set_features(db, tid, list(ids), deployment=deployment, include_reused=True)
+
+
 def _validate_engine_config(cfg: dict[str, Any]) -> None:
     from app.modules.fttx_designer.config_io import InvalidFttxConfigError, config_from_dict
     try:
@@ -312,13 +367,28 @@ async def working_set_features(db: AsyncSession, tid: uuid.UUID, design: Design,
                                duct_ids: list[uuid.UUID] | None = None) -> dict[str, Any]:
     """The design's assets and cables as GeoJSON with the same properties the tiles carry.
     With ids, only those rows (the features an edit changed, Phase 7)."""
+    return await _working_set_features(db, tid, [design.id], asset_ids, cable_ids, duct_ids)
+
+
+async def _working_set_features(db: AsyncSession, tid: uuid.UUID, design_ids: list[uuid.UUID],
+                                asset_ids: list[uuid.UUID] | None = None,
+                                cable_ids: list[uuid.UUID] | None = None,
+                                duct_ids: list[uuid.UUID] | None = None,
+                                *, deployment: bool = False, include_reused: bool = False) -> dict[str, Any]:
+    if not design_ids:
+        return {"type": "FeatureCollection", "features": []}
     only = asset_ids is not None or cable_ids is not None or duct_ids is not None
-    p = {"d": design.id, "tid": tid, "aids": list(asset_ids or []), "cids": list(cable_ids or []),
-         "uids": list(duct_ids or [])}
+    p = {"designs": design_ids, "tid": tid, "aids": list(asset_ids or []), "cids": list(cable_ids or []),
+         "uids": list(duct_ids or []), "deployment": deployment, "include_reused": include_reused}
     assets = (await db.execute(text("""
         SELECT id, asset_code, asset_type, coalesce(name, '') AS name, lifecycle_status, creation_method,
                capacity, used_capacity, attributes, ST_AsGeoJSON(geom, 7) AS g
-        FROM net_assets WHERE design_id = :d AND tenant_id = :tid AND deleted_at IS NULL
+        FROM net_assets a WHERE tenant_id = :tid AND deleted_at IS NULL
+          AND (design_id = ANY(:designs) OR (:deployment AND design_id IS NULL AND origin_design_id = ANY(:designs))
+               OR (:include_reused AND EXISTS (
+                  SELECT 1 FROM design_asset_refs r WHERE r.tenant_id = :tid AND r.design_id = ANY(:designs)
+                    AND r.asset_id = a.id AND r.change_kind = 'REUSE'
+               )))
     """ + ("AND id = ANY(:aids)" if only else "")), p)).all()
     # Older pole routes included a short approach from each device to its
     # mounting pole. Trim those verified vertices in the map geometry.
@@ -360,7 +430,8 @@ async def working_set_features(db: AsyncSession, tid: uuid.UUID, design: Design,
                         THEN ST_RemovePoint(c.geom, ST_NPoints(c.geom) - 2)
                         ELSE c.geom END AS geom
         ) trimmed
-        WHERE c.design_id = :d AND c.tenant_id = :tid AND c.deleted_at IS NULL
+        WHERE c.tenant_id = :tid AND c.deleted_at IS NULL
+          AND (c.design_id = ANY(:designs) OR (:deployment AND c.design_id IS NULL AND c.origin_design_id = ANY(:designs)))
     """ + ("AND c.id = ANY(:cids)" if only else "")), p)).all()
     feats = [{"type": "Feature", "geometry": json.loads(a.g), "properties": {
         "kind": "asset", "id": str(a.id), "asset_code": a.asset_code, "asset_type": a.asset_type, "name": a.name,
@@ -377,7 +448,8 @@ async def working_set_features(db: AsyncSession, tid: uuid.UUID, design: Design,
     from app.modules.design.versions import duct_properties
     ducts = (await db.execute(text("""
         SELECT to_jsonb(t) - 'geom' - 'design_geom' - 'asbuilt_geom' AS row, ST_AsGeoJSON(geom, 7) AS g
-        FROM net_ducts t WHERE design_id = :d AND tenant_id = :tid AND deleted_at IS NULL
+        FROM net_ducts t WHERE tenant_id = :tid AND deleted_at IS NULL
+          AND (design_id = ANY(:designs) OR (:deployment AND design_id IS NULL AND origin_design_id = ANY(:designs)))
     """ + ("AND id = ANY(:uids)" if only else "")), p)).all()
     feats += [{"type": "Feature", "geometry": json.loads(d.g), "properties": duct_properties(d.row)} for d in ducts]
     return {"type": "FeatureCollection", "features": feats}

@@ -66,7 +66,7 @@ describe('live map drawing', () => {
     let click: (event: { lngLat: { wrap: () => { lng: number; lat: number } } }) => void;
     const canvas = document.createElement('canvas');
     const map = {
-      getCanvas: () => canvas, getStyle: () => ({}), getSource: () => ({ setData: vi.fn() }),
+      getCanvas: () => canvas, getContainer: () => canvas, getStyle: () => ({}), getSource: () => ({ setData: vi.fn() }),
       addSource: vi.fn(), addLayer: vi.fn(), removeSource: vi.fn(), removeLayer: vi.fn(),
       on: (_event: string, listener: typeof click) => { click = listener; }, off: vi.fn(),
       easeTo: vi.fn(), getZoom: () => 10,
@@ -286,6 +286,28 @@ const OLT: NetAssetSummary = {
 };
 
 describe('MapSearch', () => {
+  it.each(['design', 'project', 'run preview'])('searches only the open %s', async label => {
+    api.search.mockClear();
+    const choose = vi.fn();
+    const liveChoose = vi.fn();
+    const user = userEvent.setup();
+    wrap(<MapSearch typeLabel={t => t} onChoose={liveChoose} onCoordinates={vi.fn()}
+      scope={{ label, pending: false, error: false, items: [
+        { id: 'fdt1', code: 'FDT-OML-20', name: 'Distribution point', label: 'FDT', choose },
+      ] }} />);
+    await user.click(screen.getByRole('button', { name: 'Open asset search' }));
+    const input = screen.getByRole('combobox', { name: `Find an item in this ${label}` });
+    await user.type(input, 'FDT-0022');
+    expect(await screen.findByText(/No item in this/)).toBeInTheDocument();
+    await user.clear(input);
+    await user.type(input, 'FDT');
+    await screen.findByRole('option', { name: /FDT-OML-20/ });
+    await user.keyboard('{Enter}');
+    expect(choose).toHaveBeenCalledOnce();
+    expect(api.search).not.toHaveBeenCalled();
+    expect(liveChoose).not.toHaveBeenCalled();
+  });
+
   it('searches by the chosen field and flies to the chosen result', async () => {
     api.search.mockResolvedValue([OLT]);
     const onChoose = vi.fn();
@@ -716,6 +738,7 @@ describe('attribute format', () => {
     expect(humaniseOption('FLAT_DROP')).toBe('Flat drop');
     expect(formatField(pole[0], 9)).toBe('9 m');
     expect(formatField(pole[2], false)).toBe('No');
+    expect(formatField({ ...pole[1], key: 'cabinet_kind', kind: 'enum' }, 'STREET')).toBe('Outdoor');
   });
 
   it('merges a draft: blank removes, untouched keeps the stored value, unknown keys survive', () => {

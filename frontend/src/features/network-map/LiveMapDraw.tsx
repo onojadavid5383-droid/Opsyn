@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Cable, MapPin, X } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
@@ -125,12 +125,28 @@ export function LiveMapDraw({ map, catalogue, selection, onClose, onSaved }: {
     (map.getSource(sourceId) as GeoJSONSource).setData({ type: 'FeatureCollection', features });
   }, [map, points]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = dialog.current;
-    if (!showAttributes || !element || element.open) return;
-    if (typeof element.showModal === 'function') element.showModal();
-    else element.setAttribute('open', '');
-  }, [showAttributes]);
+    if (!showAttributes || !element) return;
+    const container = map.getContainer();
+    const fitDialog = () => {
+      const rect = container.getBoundingClientRect();
+      element.style.setProperty('--creation-top', `${Math.max(0, rect.top)}px`);
+      element.style.setProperty('--creation-bottom', `${Math.max(0, window.innerHeight - rect.bottom)}px`);
+    };
+    fitDialog();
+    if (!element.open) {
+      if (typeof element.showModal === 'function') element.showModal();
+      else element.setAttribute('open', '');
+    }
+    const observer = new ResizeObserver(fitDialog);
+    observer.observe(container);
+    window.addEventListener('resize', fitDialog);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', fitDialog);
+    };
+  }, [map, showAttributes]);
 
   if (!showAttributes) return (
     <div className={`${mapStyles.drawPanel} ${mapStyles.placementPrompt}`} aria-label="Place map feature">

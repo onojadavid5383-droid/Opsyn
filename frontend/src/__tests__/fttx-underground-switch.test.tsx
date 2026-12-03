@@ -1,6 +1,6 @@
 // ============================================================
 // FTTx designer wizard — Aerial/Underground switch (underground plan Phase 0.5, INT-08 in jsdom):
-//   - the deployment note follows GET /fttx-designer/capabilities, and falls back to aerial only when the
+//   - the deployment choices follow GET /fttx-designer/capabilities, and fall back to aerial only when the
 //     server can't be asked
 //   - an underground run needs roads and homepasses only; poles become optional
 //   - an aerial run still needs poles
@@ -8,10 +8,11 @@
 // ============================================================
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { FttxCapabilities, FttxDesignRun, FttxDesignRunLayer } from '../api/fttx-designer.api';
+import { orgApi } from '../api';
 
 vi.mock('../api/fttx-designer.api', async (importOriginal) => {
   const real = await importOriginal<typeof import('../api/fttx-designer.api')>();
@@ -54,7 +55,12 @@ function renderWizard() {
 const UNDERGROUND_ON: FttxCapabilities = { available_deployments: ['aerial', 'underground'], max_run_homepasses: 15000,
   required_layers: { aerial: ['homepass', 'pole', 'road'], underground: ['homepass', 'road'] } };
 
-beforeEach(() => { vi.clearAllMocks(); });
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(orgApi, 'getRegions').mockResolvedValue([
+    { id: 'r1', name: 'Lagos Operations', code: 'LOS' },
+  ]);
+});
 
 describe('required layers by deployment type', () => {
   it('drops poles for underground only', () => {
@@ -66,12 +72,70 @@ describe('required layers by deployment type', () => {
 });
 
 describe('Configuration step', () => {
-  it('says underground is available when the server offers it', async () => {
+  it('selects system regions and country-specific subdivisions while keeping saved location names readable', async () => {
+    api.getRun.mockResolvedValue(run('draft', { project_code: 'PRJ-2026-0001', country: 'US', state: 'US-CA', region: 'Old Region' }));
+    api.listLayers.mockResolvedValue([]);
+    api.getCapabilities.mockResolvedValue(UNDERGROUND_ON);
+    api.updateRunConfig.mockResolvedValue(run('layers_pending', {}));
+    renderWizard();
+    await userEvent.click(await screen.findByRole('button', { name: 'Go to Configuration' }));
+
+    const picker = (label: string) => screen.getByLabelText(label, { selector: 'button' });
+    const choose = async (label: string, option: string) => {
+      await userEvent.click(picker(label));
+      await userEvent.click(await screen.findByRole('option', { name: option }));
+    };
+    expect(await screen.findByText('California')).toBeVisible();
+    expect(screen.queryByLabelText('Project / Design Code')).not.toBeInTheDocument();
+    expect(picker('Region')).toHaveTextContent('Old Region');
+    await choose('Country', 'Nigeria');
+    expect(picker('State')).toHaveTextContent('Select a state or province');
+    await choose('State', 'Lagos');
+    await choose('Region', 'Lagos Operations');
+    await userEvent.click(screen.getByRole('button', { name: 'Save & Continue' }));
+    await waitFor(() => expect(api.updateRunConfig).toHaveBeenCalledWith('run1', {
+      name: 'Switch',
+      config: expect.objectContaining({ project_code: 'PRJ-2026-0001', country: 'Nigeria', state: 'Lagos', region: 'Lagos Operations' }),
+    }));
+  });
+
+  it('shows network settings for the selected deployment and saves the choice', async () => {
     api.getRun.mockResolvedValue(run('draft', {}));
     api.listLayers.mockResolvedValue([]);
     api.getCapabilities.mockResolvedValue(UNDERGROUND_ON);
+    api.updateRunConfig.mockResolvedValue(run('layers_pending', { deployment_type: 'underground' }));
     renderWizard();
-    expect(await screen.findByText(/Aerial and underground runs are available/)).toBeInTheDocument();
+    const projectName = await screen.findByLabelText('Project Name');
+
+    const sections = screen.getAllByRole('button').map(button => button.textContent)
+      .filter(title => ['Project identity', 'Mode of deployment', 'Architecture', 'Optical'].includes(title ?? ''));
+    expect(sections).toEqual(['Project identity', 'Mode of deployment', 'Architecture', 'Optical']);
+    expect(screen.queryByLabelText('Run name')).not.toBeInTheDocument();
+    expect(projectName).toHaveValue('Switch');
+    await userEvent.clear(projectName);
+    await userEvent.type(projectName, 'Kokona Phase 1');
+    expect(screen.getByRole('button', { name: 'Aerial network' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByRole('button', { name: 'Underground network' })).not.toBeInTheDocument();
+
+    const selectMode = async (mode: string) => {
+      await userEvent.click(screen.getByLabelText('Deployment mode', { selector: 'button' }));
+      const option = await screen.findByRole('option', { name: mode });
+      await waitFor(() => expect(option).not.toHaveAttribute('aria-disabled', 'true'));
+      await userEvent.click(option);
+    };
+    await userEvent.click(screen.getByRole('button', { name: 'Aerial network' }));
+    await selectMode('Underground');
+    expect(screen.getByRole('button', { name: 'Underground network' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByRole('button', { name: 'Aerial network' })).not.toBeInTheDocument();
+    await selectMode('Aerial');
+    expect(screen.getByRole('button', { name: 'Aerial network' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByRole('button', { name: 'Underground network' })).not.toBeInTheDocument();
+    await selectMode('Underground');
+    await userEvent.click(screen.getByRole('button', { name: 'Save & Continue' }));
+    await waitFor(() => expect(api.updateRunConfig).toHaveBeenCalledWith('run1', {
+      name: 'Kokona Phase 1',
+      config: expect.objectContaining({ project_name: 'Kokona Phase 1', deployment_type: 'underground' }),
+    }));
   });
 
   it('offers aerial only when the server can not be asked', async () => {
@@ -79,8 +143,9 @@ describe('Configuration step', () => {
     api.listLayers.mockResolvedValue([]);
     api.getCapabilities.mockRejectedValue({ detail: 'offline' });
     renderWizard();
-    expect(await screen.findByText(/currently supports aerial runs/)).toBeInTheDocument();
-    expect(screen.queryByText(/Aerial and underground runs are available/)).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByLabelText('Deployment mode', { selector: 'button' }));
+    expect(await screen.findByRole('option', { name: 'Underground' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('option', { name: 'Aerial' })).not.toHaveAttribute('aria-disabled', 'true');
   });
 });
 
@@ -93,6 +158,10 @@ describe('Upload Layers', () => {
     const poles = screen.getByText('Poles').closest('div')!;
     expect(poles).toHaveTextContent('Optional');
     expect(screen.getByRole('button', { name: /Save and Continue/ })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: /Save and Continue/ }));
+    expect(await screen.findByRole('button', { name: 'Run Design' })).toBeInTheDocument();
+    expect(screen.getByText('Underground')).toBeInTheDocument();
+    expect(screen.queryByText('Aerial box-to-box path')).not.toBeInTheDocument();
   });
 
   it('still needs poles for an aerial run', async () => {

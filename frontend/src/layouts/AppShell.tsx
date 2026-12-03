@@ -47,6 +47,7 @@ export default function AppShell() {
   const data = useShellData();
   const designWorkspace = pathname === '/network' && !!new URLSearchParams(search).get('design');
   const networkWorkspace = pathname === '/network';
+  const infrastructureMap = pathname === '/infrastructure' && new URLSearchParams(search).get('tab') === 'map';
 
   const { sidebar, setSidebar, sectionMenu, setSectionMenu } = useShellStore();
   const setTheme = useThemeStore(s => s.setPreference);
@@ -79,7 +80,7 @@ export default function AppShell() {
 
   const area = active.area?.pages?.length ? { ...active.area, pages: active.area.pages } : null;
   const taskArea = area?.id === 'tasks' ? area : null;
-  const sectionDocked = !!area && area.id !== 'tasks' && !compact && sectionMenu;
+  const sectionDocked = !!area && area.id !== 'tasks' && !compact && sectionMenu && !infrastructureMap;
   const criticalOpen = data.health.bySeverity.critical > 0;
 
   const openPalette = useCallback(() => setPaletteOpen(true), []);
@@ -173,7 +174,7 @@ export default function AppShell() {
         onOpenNav={() => setNavOpen(true)}
         onOpenPalette={openPalette}
         titleSlot={designWorkspace ? setDesignTitle : undefined}
-        sectionMenu={area && area.id !== 'tasks' && !compact ? { open: sectionMenu, onToggle: () => setSectionMenu(!sectionMenu) } : undefined}
+        sectionMenu={area && area.id !== 'tasks' && !compact && !infrastructureMap ? { open: sectionMenu, onToggle: () => setSectionMenu(!sectionMenu) } : undefined}
       />
 
       {designWorkspace ? <div ref={setDesignToolbar} id="design-toolbar-slot" className={styles.designToolbarSlot} /> : <HealthBar
@@ -184,7 +185,7 @@ export default function AppShell() {
         loading={data.loading}
       />}
 
-      {area && area.id !== 'tasks' && compact && <SectionTabs area={area} active={active} />}
+      {area && area.id !== 'tasks' && compact && !infrastructureMap && <SectionTabs area={area} active={active} />}
 
       <div className={styles.main} data-section-menu={sectionDocked || undefined}>
         {sectionDocked && area && (
@@ -198,7 +199,7 @@ export default function AppShell() {
             />
           </div>
         )}
-        <main id="main" ref={mainRef} tabIndex={-1} className={styles.page} data-map-page={networkWorkspace || undefined}>
+        <main id="main" ref={mainRef} tabIndex={-1} className={styles.page} data-map-page={networkWorkspace || infrastructureMap || undefined}>
           {taskArea && <TaskPageDropdown area={taskArea} active={active} onNavigate={navigate} />}
           {/* Keyed by route: navigating away always clears a page error */}
           <PageBoundary key={pathname}>

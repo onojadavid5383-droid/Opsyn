@@ -195,7 +195,7 @@ export function AutoDesignDrawer({ design, summary, status, onClose, onIssues }:
           <h3 id="ad-settings">Settings</h3>
           <div className={d.settings}>
             <FttxConfigFields value={settings} onChange={setSettings} showProject={false}
-              unavailableDeployments={UNAVAILABLE} deploymentNote="Only aerial can be designed automatically so far." />
+              unavailableDeployments={UNAVAILABLE} />
             <OpticalSettingsRecovery value={settings} onChange={next => { setSettings(next); setSettingsError(null); }} />
           </div>
           {settingsError && <p className={d.err} role="alert">{settingsError}</p>}

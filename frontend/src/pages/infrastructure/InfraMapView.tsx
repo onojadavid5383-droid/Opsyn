@@ -24,7 +24,7 @@ import { Link } from 'react-router-dom';
 import {
   Circle, CircleMarker, MapContainer, Marker, Polyline, ScaleControl, Tooltip, useMap,
 } from 'react-leaflet';
-import MarkerClusterGroup from 'react-leaflet-cluster';
+import clusterModule from 'react-leaflet-cluster';
 import type {
   InfraMapData, InfraMapRoute, InfraMapSite, InfraMapSplitter, InfraUtilisationPoint, OutageIncident, OutageSeverity,
   ShiftAssignment,
@@ -50,6 +50,9 @@ import { useMapPalette } from './map/mapPalette';
 import MapSearch from './map/MapSearch';
 import s from './map/InfraMap.module.css';
 
+// The package is CommonJS and some builds expose its exports object as the default.
+const MarkerClusterGroup = (clusterModule as { default?: typeof clusterModule }).default ?? clusterModule;
+
 // Leaflet focuses the map on mousedown, then restores only the WINDOW's
 // scroll. OpSyn scrolls inside <main>, so the focus scrolled the page between
 // mousedown and mouseup and the click on a marker was lost.
@@ -68,7 +71,8 @@ const BASEMAP_KEY = 'opsyn-map-basemap';
 function readLayers(): LayerState {
   try {
     const raw = localStorage.getItem(LAYERS_KEY);
-    return raw ? { ...DEFAULT_LAYERS, ...(JSON.parse(raw) as Partial<LayerState>) } : DEFAULT_LAYERS;
+    const saved = raw ? JSON.parse(raw) as Partial<LayerState> : {};
+    return { ...DEFAULT_LAYERS, heat: saved.heat ?? false, subscribers: saved.subscribers ?? false };
   } catch { return DEFAULT_LAYERS; }
 }
 

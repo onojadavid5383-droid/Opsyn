@@ -1,7 +1,7 @@
 // ============================================================
 // OPSYN NETWORK MAP — asset search (WAI-ARIA combobox).
 // "Search by" narrows the match to code or name. Results come from
-// GET /network/search (live assets only, exact code first), so every
+// GET /network/search in live mode, or the open map dataset, so every
 // result can be flown to and selected.
 // Keys: ↑/↓ move, Enter chooses, Esc clears.
 // ============================================================
@@ -35,13 +35,42 @@ function useDebounced<T>(value: T, ms: number): T {
   return v;
 }
 
+export interface MapSearchItem {
+  id: string;
+  code: string;
+  name: string;
+  label: string;
+  icon?: NetAssetType;
+  status?: string;
+  choose: () => void;
+}
+
+export interface MapSearchScope {
+  label: string;
+  items: MapSearchItem[];
+  pending: boolean;
+  error: boolean;
+}
+
+function matchItems(items: MapSearchItem[], term: string, field: NetworkSearchField) {
+  const query = term.trim().toLowerCase();
+  const score = (value: string) => value === query ? 3 : value.startsWith(query) ? 2 : value.includes(query) ? 1 : 0;
+  return items.map(item => ({
+    item,
+    rank: Math.max(field === 'name' ? 0 : score(item.code.toLowerCase()),
+      field === 'code' ? 0 : score(item.name.toLowerCase())),
+  })).filter(result => result.rank > 0).sort((a, b) => b.rank - a.rank)
+    .slice(0, 20).map(result => result.item);
+}
+
 interface Props {
+  scope?: MapSearchScope;
   typeLabel: (type: NetAssetType) => string;
   onChoose:  (asset: NetAssetSummary) => void;
   onCoordinates: (lat: number, lng: number) => void;
 }
 
-export function MapSearch({ typeLabel, onChoose, onCoordinates }: Props) {
+export function MapSearch({ scope, typeLabel, onChoose, onCoordinates }: Props) {
   const [q, setQ] = useState('');
   const [field, setField] = useState<SearchField>('any');
   const [coordinateError, setCoordinateError] = useState(false);
@@ -53,8 +82,16 @@ export function MapSearch({ typeLabel, onChoose, onCoordinates }: Props) {
   const toggleRef = useRef<HTMLButtonElement>(null);
   const term = useDebounced(q, 200);
   const coordinates = field === 'coordinates';
-  const { data, isFetching, isError } = useAssetSearch(coordinates ? '' : term, coordinates ? 'any' : field);
-  const results = term.trim().length >= 2 ? data ?? [] : [];
+  const live = useAssetSearch(scope || coordinates ? '' : term, coordinates ? 'any' : field);
+  const results: MapSearchItem[] = term.trim().length < 2 || coordinates ? [] : scope
+    ? matchItems(scope.items, term, field)
+    : (live.data ?? []).map(asset => ({
+      id: asset.id, code: asset.asset_code, name: asset.name ?? '', label: typeLabel(asset.asset_type),
+      icon: asset.asset_type, status: LIFECYCLE_LABEL[asset.lifecycle_status], choose: () => onChoose(asset),
+    }));
+  const isError = scope ? scope.error : live.isError;
+  const isFetching = scope ? scope.pending : live.isFetching;
+  const inputLabel = scope ? `Find an item in this ${scope.label}` : 'Find an asset';
   const showList = expanded && !coordinates && open && q.trim().length >= 2;
 
   useEffect(() => {
@@ -69,8 +106,8 @@ export function MapSearch({ typeLabel, onChoose, onCoordinates }: Props) {
     toggleRef.current?.focus();
   };
 
-  const choose = (a: NetAssetSummary) => {
-    onChoose(a);
+  const choose = (item: MapSearchItem) => {
+    item.choose();
     collapse();
   };
 
@@ -139,14 +176,14 @@ export function MapSearch({ typeLabel, onChoose, onCoordinates }: Props) {
               className={s.searchInput}
               type="search"
               role={coordinates ? undefined : 'combobox'}
-              aria-label={coordinates ? 'Latitude, longitude' : 'Find an asset'}
+              aria-label={coordinates ? 'Latitude, longitude' : inputLabel}
               aria-expanded={coordinates ? undefined : showList}
               aria-controls={coordinates ? undefined : listId}
               aria-autocomplete={coordinates ? undefined : 'list'}
               aria-invalid={coordinateError || undefined}
               aria-describedby={coordinateError ? `${listId}-coordinate-error` : undefined}
               aria-activedescendant={showList && results[active] ? `${listId}-${active}` : undefined}
-              placeholder={coordinates ? 'Lat, lng' : 'Find an asset'}
+              placeholder={coordinates ? 'Lat, lng' : inputLabel}
               value={q}
               onChange={e => { setQ(e.target.value); setCoordinateError(false); setOpen(true); setActive(0); }}
               onFocus={() => setOpen(true)}
@@ -166,7 +203,7 @@ export function MapSearch({ typeLabel, onChoose, onCoordinates }: Props) {
       )}
 
       {showList && (
-        <ul id={listId} role="listbox" aria-label="Matching assets" className={s.results}>
+        <ul id={listId} role="listbox" aria-label={scope ? 'Matching items' : 'Matching assets'} className={s.results}>
           {results.map((a, i) => (
             <li
               key={a.id}
@@ -177,20 +214,21 @@ export function MapSearch({ typeLabel, onChoose, onCoordinates }: Props) {
               onMouseDown={e => { e.preventDefault(); choose(a); }}
               onMouseEnter={() => setActive(i)}
             >
-              <img src={markerDataUrl(a.asset_type)} alt="" width={28} height={28} />
+              {a.icon ? <img src={markerDataUrl(a.icon)} alt="" width={28} height={28} /> : <span aria-hidden="true" />}
               <span style={{ minWidth: 0 }}>
-                <span className={s.resultCode}>{a.asset_code}</span>
+                <span className={s.resultCode}>{a.code || a.name}</span>
                 <span className={s.resultMeta}>
-                  {typeLabel(a.asset_type)}{a.name && a.name !== a.asset_code ? `, ${a.name}` : ''}
+                  {a.label}{a.code && a.name && a.name !== a.code ? `, ${a.name}` : ''}
                 </span>
               </span>
-              <span className={s.resultMeta}>{LIFECYCLE_LABEL[a.lifecycle_status]}</span>
+              {a.status && <span className={s.resultMeta}>{a.status}</span>}
             </li>
           ))}
           {!results.length && (
             <li className={s.resultNote} role="presentation">
               {isError ? 'Search is unavailable right now. Try again in a moment.'
                 : isFetching ? 'Searching…'
+                : scope ? `No item in this ${scope.label} matches "${term.trim()}".`
                 : `No asset in service matches "${term.trim()}". Check the code, or search by name instead.`}
             </li>
           )}

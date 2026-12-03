@@ -110,6 +110,25 @@ export const assetIconSizeExpr: ExpressionSpecification = [
   'interpolate', ['linear'], ['zoom'], 8, 0.55, 13, 0.8, 16, 1,
 ];
 
+const DESIGN_ICON_ZOOM: [number, number][] = [[8, 0.58], [13, 0.82], [16, 1], [19, 1.12], [21, 1.2]];
+
+export function previewIconSizeExpr(size: number): ExpressionSpecification {
+  return ['interpolate', ['linear'], ['zoom'], ...DESIGN_ICON_ZOOM.flatMap(([zoom, scale]) => [zoom, size * scale])] as ExpressionSpecification;
+}
+
+/** Use the preview's device scale and match its compact civil markers. */
+export const designIconSizeExpr = [
+  'interpolate', ['linear'], ['zoom'],
+  ...DESIGN_ICON_ZOOM.flatMap(([zoom, scale]) => [zoom, [
+    'match', ['get', 'asset_type'],
+    'FDT', scale,
+    'FAT', 0.68 * scale,
+    'HANDHOLE', 0.38,
+    'MANHOLE', 0.51,
+    0.8 * scale,
+  ]]),
+] as ExpressionSpecification;
+
 export const cableColorExpr: ExpressionSpecification = [
   'case',
   ['==', ['get', 'lifecycle_status'], 'FAULTY'], FAULT_COLOR,

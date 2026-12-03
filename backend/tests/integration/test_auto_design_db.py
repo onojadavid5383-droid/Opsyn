@@ -44,7 +44,7 @@ pytestmark = [
 ]
 
 TENANT = uuid.UUID("00000000-0000-0000-0000-000000000001")
-CALLER = types.SimpleNamespace(id=uuid.UUID("00000000-0000-0000-0000-000000000002"), username="t", staff_profile=None)
+CALLER = types.SimpleNamespace(id=uuid.UUID("00000000-0000-0000-0000-000000000002"), username="t", staff_profile=None, tenant_id=TENANT)
 
 # A 3x3 block grid (~110 m blocks) with homepasses every ~20 m along both
 # sides of the four east-west streets — dense enough for the engine's drop
@@ -308,3 +308,50 @@ async def test_a_design_in_review_refuses_the_output(db, design):
                                            method="AUTO", label="late")
     finally:
         await db.execute(text("UPDATE designs SET status = 'GENERATED' WHERE id = :d"), {"d": design.id})
+
+
+async def test_attach_underground_run_preserves_civil_design(db):
+    from app.modules.design.router import attach_design_run
+
+    project = await a_project(db, TENANT)
+    run = FttxDesignRun(tenant_id=TENANT, name="Underground run", status="draft", config={
+        "deployment_type": "underground", "ug_design_mode": "greenfield",
+        "homepass_field_name": "Customers", "coverage_pct": 100,
+    })
+    db.add(run)
+    await db.flush()
+    for key, content in (("road", ROADS), ("homepass", fc(HP))):
+        data = json.loads(content)
+        db.add(FttxDesignRunLayer(run_id=run.id, tenant_id=TENANT, layer_key=key, geojson=data,
+                                  feature_count=len(data["features"])))
+    await db.flush()
+    output = await run_like_the_task(db, run)
+    attached = await attach_design_run(str(project), DesignCreate(name="Imported underground", method="auto"),
+                                       str(run.id), db, CALLER)
+    design_id = uuid.UUID(attached["data"]["id"])
+    assert run.design_id == design_id
+    assert run.design_version_id is not None
+
+    counts = (await db.execute(text("""
+        SELECT
+          (SELECT count(*) FROM net_assets WHERE design_id = :d AND asset_type = 'HANDHOLE') AS chambers,
+          (SELECT count(*) FROM net_ducts WHERE design_id = :d) AS ducts,
+          (SELECT count(*) FROM net_cables WHERE design_id = :d AND installation_type IN ('DUCT', 'UNDERGROUND')) AS cables,
+          (SELECT count(*) FROM net_cable_ducts x JOIN net_cables c ON c.id = x.cable_id WHERE c.design_id = :d) AS links,
+          (SELECT count(*) FROM net_supports s JOIN net_assets a ON a.id = s.asset_id WHERE a.design_id = :d) AS mounts
+    """), {"d": design_id})).one()
+    assert counts.chambers == len(output.output_layers["ug_handholes"]["features"]) > 0
+    assert counts.ducts == len(output.output_layers["ug_duct_routes"]["features"]) > 0
+    assert counts.cables > 0 and counts.links > 0 and counts.mounts > 0
+    version = await db.get(DesignVersion, run.design_version_id)
+    assert version.boq_snapshot["underground"]
+    assert any(row["category"] == "COSTS_NOT_CONFIGURED"
+               for row in version.validation_summary["engine_findings"])
+
+    with pytest.raises(HTTPException) as exc:
+        async with db.begin_nested():
+            await attach_design_run(str(project), DesignCreate(name="Duplicate attach", method="auto"),
+                                    str(run.id), db, CALLER)
+    assert exc.value.status_code == 409
+    assert not (await db.execute(text("SELECT 1 FROM designs WHERE project_id = :p AND name = 'Duplicate attach'"),
+                                 {"p": project})).scalar_one_or_none()

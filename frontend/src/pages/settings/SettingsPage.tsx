@@ -244,7 +244,7 @@ export default function SettingsPage() {
   });
   const createRegion = useMutation({
     mutationFn: () => settingsApi.createRegion({ name: regionForm.name, code: regionForm.code, parent_id: regionForm.parent_id || undefined }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['settings', 'regions'] }); toast.success('Region created'); setRegionModal(false); setRegionForm({ name: '', code: '', parent_id: '' }); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['settings', 'regions'] }); qc.invalidateQueries({ queryKey: ['regions'] }); toast.success('Region created'); setRegionModal(false); setRegionForm({ name: '', code: '', parent_id: '' }); },
     onError: () => toast.error('Failed to create region'),
   });
   const createPipeline = useMutation({

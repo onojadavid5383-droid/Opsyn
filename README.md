@@ -1,253 +1,118 @@
-# Opsyn — Operational Intelligence Platform
+# OpSyn
 
-> **Powered by SlimTech**
+**Operational Intelligence Platform · Powered by SlimTech**
 
-Opsyn is a full-spectrum operational intelligence command platform — the single source of truth for workforce decisions, real-time network monitoring, incident command, and operational analytics. It is multi-tenant: each organisation's data is isolated from every other's at the database level.
+OpSyn brings fibre network planning, construction, and live inventory together with the day-to-day work of running a network. Teams can design an FTTx rollout, review its bill of quantities (BOQ), issue field work, reconcile as-built evidence, and promote approved changes into the live network. The same application manages customer work, staff, shifts, outages, and operational reporting. Each organisation works in its own tenant.
 
----
+## What you can do
 
-## What Opsyn Is
+| Workspace | Capabilities |
+| --- | --- |
+| Dashboard and reporting | See work queues and operational KPIs, review activity and audit history, and run reports and exports. |
+| Tasks and projects | Manage internal and external tasks in list, Kanban, Gantt, and calendar views. Assign work, track deadlines, review departmental inboxes, and analyse assignments. Group work into task projects with configurable pipelines and a project timeline. Engineering projects hold network designs, BOQs, and deployment records. |
+| Organisation and workforce | Configure departments, teams, regions, workflows, roles, permissions, and staff scopes. Invite and activate staff, process onboarding, and manage weekly rosters, shift comments, swaps, and reassignment requests. |
+| Customers and integrations | Manage customer records and customer forms. Accept external task and payment-confirmation events through authenticated integration endpoints. |
+| Outages and notifications | Track outages and their resolution, review availability and recovery metrics, and receive operational notifications. SmartOLT integration supports network event intake when configured. |
+| Forms | Build and publish versioned form schemas, preview forms, review submissions, and manage schema changes and migrations. Manage customer-facing forms through the customer workspace. |
+| Infrastructure and catalogue | Bulk-upload infrastructure, review import and deletion activity, configure classifications, and maintain equipment and BOQ catalogue data. |
+| Network map and design | Browse the live GIS inventory or open a project design workspace to import survey layers, draw and edit plans, generate aerial layouts, validate versions, and prepare BOQs for review. |
+| Construction and field collection | Issue construction packages, track construction progress and material movements, collect field evidence, review variations and defects, and approve as-built records. Configured installations can use ODK Central and ODK Collect for field capture. |
 
-| Capability | Description |
-|---|---|
-| **Command Center** | Real-time dashboard aggregating workforce, network, and task state |
-| **Operational Intelligence** | Historical and live analytics, trend detection, exportable reports |
-| **Real-Time Monitoring** | Live outage tracker, OLT node status, MTTR, uptime KPIs |
-| **Decision System** | RBAC-controlled workflows: onboarding approval, role assignment, escalation |
-| **Staff Management** | Full workforce lifecycle: provision, assign, scope, audit, deactivate |
-| **Task Intelligence** | Deadline-grouped kanban, Gantt, list views with my-task panel |
-| **Network GIS & FTTx design** | Infrastructure map, network assets, automated FTTx design runs, BOQ |
+The [frontend route map](frontend/src/App.tsx) and [API registration](backend/main.py) show how these workspaces are exposed. Access depends on the user's tenant, role, permissions, and scope.
 
----
+## Fibre planning through handover
 
-## Quick Start (development)
+### 1. Prepare a project design
 
-### Prerequisites
-- Docker + Docker Compose
-- Node.js 20.19+ (only for frontend work outside Docker)
+Open a project in the **Network** map to work on its saved designs. Bring in survey or planning layers such as roads, homepasses, poles, buildings, and pickup points. The design workspace supports input classification, project boundaries, drafting and editing network features, snapping, route generation, reuse of live assets, and recorded operations with undo and redo. Design versions can be inspected, compared, and restored. Outputs include mapped features, validation results, design summaries, and KMZ exports. [Saved design API](backend/app/modules/design/router.py)
 
-Backend dependencies are locked for Python 3.12 on Linux, so run backend
-tooling through Docker (`make test`, `make test-ci`) rather than a local venv.
+### 2. Generate or refine an aerial FTTx layout
 
-### 1. Clone and configure
-```bash
-git clone https://github.com/onojadavid5383-droid/Opsyn.git
-cd Opsyn
-cp .env.example .env
-```
-Edit `.env` and set, at minimum:
+Use **FTTx Designer** for a standalone run. Upload inputs, configure the run, queue execution, and review its status, logs, mapped results, and BOQ. Runs can be cancelled and failed runs can be retried. The wizard can produce a Detailed Engineering Design (DED) report, and eligible completed runs can be imported into a saved project design. Saved designs also support their own auto-generation workflow and manual refinement. Aerial routing includes pole-to-pole hopping. [Standalone run API](backend/app/modules/fttx_designer/router.py) · [Pole routing](backend/app/modules/fttx_designer/engine/pole_routing.py)
 
-| Variable | What it is |
-|---|---|
-| `POSTGRES_PASSWORD` | Password of the database owner role (`opsyn`) |
-| `OPSYN_APP_DB_PASSWORD` | Password of the restricted application role (`opsyn_app`) the API connects as |
-| `SECRET_KEY` | JWT signing key: `python -c "import secrets; print(secrets.token_hex(32))"` — template placeholders are refused at startup |
+**Deployment mode availability.** Aerial is the active automated strategy. Underground, drainage, and hybrid options are disabled in the wizard and rejected by the engine. Saved designs can import handholes and manholes for manual work, and the live inventory can model ducts and containment. Underground automation has algorithm components and a phased implementation and acceptance plan. [Strategy selection](backend/app/modules/fttx_designer/engine/pipeline.py) · [Underground implementation plan](docs/plans/underground_implementation_plan.md) · [Underground end-to-end test plan](docs/plans/underground_e2e_test_plan.md)
 
-### 2. Start the stack
-```bash
-make dev
-```
-Starts postgres (PostGIS), redis, a one-shot **migrate** job, backend (FastAPI, http://localhost:8000),
-celery worker, celery-beat and the frontend (Vite, http://localhost:5173). Migrations run automatically
-before the API starts.
+### 3. Review quantities and approve work
 
-### 3. Seed development data
-```bash
-make seed
-```
-Creates a dev organisation with an Admin (`admin@opsyn.ng` / `opsyn_admin_2026`) and a Manager.
-These are **published development credentials**: the seed scripts refuse to run unless
-`ENVIRONMENT` is `development` or `testing`, and re-running them never resets an existing password.
+Review design validation and the associated BOQ. Catalogue choices, pricing, allowances, templates, and adjustments support estimating and commercial review. The BOQ workspace tracks review requests and supports PDF output. Deployment uses the reviewed design as a baseline for proposals, dependencies, work packages, and progress quantities. [Design BOQ and versions](backend/app/modules/design) · [Approval](backend/app/modules/approval) · [Catalogue](backend/app/modules/catalogue)
 
-### 4. Open Opsyn
-Visit http://localhost:5173 and sign in.
+### 4. Build, capture, and reconcile
 
----
+Track packages and assignments, planned versus installed quantities, material movement, inspections, test results, defects, and supporting files. Review field submissions against the design and accept, reject, or record a variation. Field capture review supports locating and correcting captured geometry. As-built approval and BOQ workflows support handover and promotion into the live network. [Deployment API](backend/app/modules/deployment/router.py)
 
-## Architecture
+**ODK field collection.** The Field Collection workspace manages connections, form publications, collector setup, assignments, packages, discovery, intake, and progress. With the integration configured, teams can publish approved forms to ODK Central, set up ODK Collect, and review the resulting submissions in OpSyn. Set `FIELD_COLLECTION_CONFIG_FILE` to the mounted operator configuration and follow the host guide for database roles, ODK credentials, and publication validation. With the setting empty, collection endpoints return setup guidance with HTTP 503. [Host setup](backend/app/modules/field_collection/HOST.md) · [Collection API](backend/app/modules/field_collection/API.md)
 
-```
-Opsyn/
-├── backend/                  # FastAPI + SQLAlchemy (async) + Celery
-│   ├── app/core/             #   config, database (roles, RLS context), security
-│   ├── app/modules/          #   one package per domain (see below)
-│   ├── alembic/versions/     #   migrations 0001 … 0109
-│   ├── scripts/              #   seeds (dev only), create_platform_admin, lock-deps
-│   ├── tests/                #   unit/ (no database needed), integration/, e2e/
-│   ├── requirements.in       #   runtime dependencies (source of truth)
-│   └── requirements.txt      #   generated lock with hashes — `make lock`
-├── frontend/                 # React 18 + TypeScript + Vite
-│   └── shared-types/         #   shared TypeScript types
-├── infrastructure/
-│   ├── docker/               #   Dockerfile.backend, Dockerfile.frontend
-│   ├── nginx/                #   production reverse proxy + security headers
-│   ├── deploy/deploy.sh      #   production deploy (what CI runs over SSH)
-│   └── k8s/                  #   example Kubernetes manifest (not used by CI)
-├── docker-compose.yml        # development stack
-├── docker-compose.prod.yml   # production stack (standalone)
-├── docker-compose.test.yml   # CI-equivalent test run — `make test-ci`
-└── .github/workflows/ci.yml  # lint → test → build images → deploy
+### 5. Operate the live network
+
+Search assets and cables on the map, inspect asset timelines and observations, and track lifecycle changes through change sets. Model equipment mounted on supports, cables in ducts, fibre cores, ports, patching, splice trays, and splices. Use connection previews and confirmations, capacity views and claims, fibre tracing, and virtual cabinet layouts to see how the physical and logical network fit together. [Network API](backend/app/modules/network/router.py) · [Network map components](frontend/src/features/network-map)
+
+## Run locally
+
+Use Docker with Docker Compose v2. The backend image uses Python 3.12 and hash-locked dependencies. For frontend tooling on the host, use Node.js 20.19+ on the Node 20 line or a compatible newer release. GNU Make targets are available for Bash or WSL users.
+
+1. Open the repository root and copy `.env.example` to `.env`. In PowerShell, use `Copy-Item .env.example .env`.
+2. Set `POSTGRES_PASSWORD` for the database owner and `OPSYN_APP_DB_PASSWORD` for the restricted application role. Set `SECRET_KEY` to a unique value, for example the output of `python -c "import secrets; print(secrets.token_hex(32))"`. Startup rejects template signing keys.
+3. Start the stack and seed it after the API is up.
+
+   ```sh
+   docker compose up --build -d
+   docker compose exec backend python -m scripts.seed
+   ```
+
+4. Open <http://localhost:5173> and sign in with the published development account `admin@opsyn.ng` and password `opsyn_admin_2026`. The seed is restricted to development and testing and preserves existing passwords.
+
+Compose starts PostGIS, Redis, a one-shot Alembic migration service, FastAPI, general and design Celery workers, Celery Beat, and Vite. The API waits for migrations to finish. The API base is `/api/v1`, with local Swagger UI at <http://localhost:8000/api/docs> in development. <http://localhost:8000/health> checks PostgreSQL and Redis and returns HTTP 503 when either is unavailable. [Development Compose](docker-compose.yml) · [Environment template](.env.example)
+
+### Temporary public URL with Cloudflare
+
+For a short-lived demo, start the optional Cloudflare Quick Tunnel after the development stack is up:
+
+```powershell
+docker compose --profile cloudflare-tunnel up -d cloudflared
+docker compose logs -f cloudflared
 ```
 
-### Data access and tenant isolation
+Open the random `https://....trycloudflare.com` URL printed in the logs. Stop the tunnel with `docker compose stop cloudflared`. The URL is temporary and may change if the tunnel restarts. No Cloudflare account or owned domain is needed. This exposes the development app and API to the public internet; Quick Tunnel does not add authentication. Change the published development account password before enabling it, and do not use this for sensitive or production data.
 
-```
-React (Vite / nginx)  →  FastAPI  →  PostgreSQL 16 + PostGIS   (+ Redis, Celery)
-```
+| Command | Use |
+| --- | --- |
+| `make dev`, `make logs`, `make stop` | Start in the foreground, follow logs, or stop the development stack. |
+| `make seed`, `make migrate` | Seed development data or apply pending migrations in the running stack. |
+| `make migration MSG="describe change"` | Generate an Alembic migration. |
+| `make typecheck`, `make lint` | Run backend and frontend checks. Backend lint applies automatic fixes. |
+| `make lock` | Regenerate Python dependency locks after editing the requirements input files. |
 
-- The API connects as **`opsyn_app`**: no superuser, no `BYPASSRLS`. Every tenant table has one
-  row-level-security policy that is **deny by default** — with no tenant context, no rows are visible
-  or writable — and the tenant is applied to every transaction from the caller's JWT.
-- Work that crosses tenants on purpose (login lookup, migrations, Celery sweeps, seeding) uses the
-  owner role through `SYSTEM_DATABASE_URL`, explicitly.
-- The API refuses to start if `DATABASE_URL` can bypass RLS or `SYSTEM_DATABASE_URL` cannot
-  (except `ENVIRONMENT=testing`).
+## Architecture and access control
 
-**Rules:** no business logic in the frontend; no DB queries outside service classes; no cross-domain imports between modules.
+| Layer | Source |
+| --- | --- |
+| React and TypeScript SPA, Vite, TanStack Query, Zustand, MapLibre | [frontend/src](frontend/src) |
+| FastAPI entry point and domain services | [backend/main.py](backend/main.py) · [backend/app/modules](backend/app/modules) |
+| SQLAlchemy async sessions, tenant context, Redis, and Celery | [backend/app/core](backend/app/core) |
+| PostgreSQL 16 with PostGIS and Alembic migrations | [backend/alembic/versions](backend/alembic/versions) |
+| Docker images, nginx, CI, and deployment scripts | [infrastructure](infrastructure) · [CI workflow](.github/workflows/ci.yml) |
 
----
+Regular requests use the restricted `opsyn_app` database role. PostgreSQL row-level security applies tenant context to transactions and denies tenant data access when that context is absent. Explicit system operations such as migrations and cross-tenant jobs use `SYSTEM_DATABASE_URL`. OpSyn also enforces role and resource scope on the server. Staff creation checks organisational references and role hierarchy before provisioning and auditing the account.
 
-## Domain Modules
-
-All under `backend/app/modules/`.
-
-| Area | Modules |
-|---|---|
-| Identity & access | `auth`, `tenants`, `staff`, `roles`, `permissions`, `organisation`, `onboarding` |
-| Work | `tasks`, `projects`, `approval`, `shifts`, `forms`, `form_builder`, `customers` |
-| Network operations | `outage`, `smartolt`, `infrastructure`, `network`, `gis`, `design`, `fttx_designer`, `deployment` |
-| Insight & record | `dashboard`, `reports`, `activity`, `audit`, `notifications`, `settings` |
-| Integration | `webhooks` (signed inbound events), external task/payment endpoints in `customers` |
-
----
-
-## Role Levels
-
-| Role | Level | Can Create Staff? | Scope |
-|---|---|---|---|
-| Admin | 5 | Yes — any dept, any role | Whole organisation (tenant) |
-| Manager | 4 | Yes — own dept only | Own dept + teams |
-| Team Lead | 3 | Submit request only | Own team |
-| NOC Operator | 2 | No | Assigned NOC region |
-| MEC Reviewer | 2 | No | Assigned MEC domain |
-| Executive Viewer | 2 | No | Read-only dashboards |
-| Staff | 1 | No | Own profile only |
-
-Creating a new **organisation** is not a tenant role: only users listed in `PLATFORM_ADMIN_USER_IDS`
-can provision one (see *Production deployment*).
-
----
-
-## Common Commands
-
-```bash
-make dev              # Start the development stack
-make stop             # Stop it
-make logs             # Follow container logs
-make migrate          # Run Alembic migrations (also run automatically on start)
-make migration MSG="add xyz"  # Create a new migration
-make seed             # Seed dev data (development/testing only)
-make test             # Backend tests inside the running dev stack
-make test-ci          # Exactly what CI runs: lint, migrate, all suites (Python 3.12, PostGIS, Redis)
-make lint             # ruff + eslint
-make typecheck        # mypy + tsc
-make lock             # Re-lock backend dependencies after editing requirements*.in
-make build            # Build production Docker images
-make prod-deploy TAG=<image tag>   # Deploy that tag (same script CI runs)
-make prod-down        # Stop the production stack
-make clean            # Remove dev containers and volumes
-```
-
----
-
-## RBAC — Staff Creation Pipeline
-
-Every `POST /api/v1/staff` request passes through these steps:
-
-1. **JWT auth** — valid, non-expired token; tenant taken from its claims
-2. **User load** — active user with role loaded from DB
-3. **Role gate** — caller must be Manager (level 4) or Admin (level 5)
-4. **Pydantic validation** — all fields typed, formatted, enum-checked
-5. **Tenant check** — role, department, team, region and manager must belong to the caller's organisation
-6. **Scope check** — target department must be in caller's user_scopes
-7. **Hierarchy rule** — target role level must be < caller role level
-8. **Uniqueness** — email and staff code across all organisations, username within the organisation (409)
-9. **DB transaction** — INSERT users + staff_profiles atomically
-10. **Audit log** — immutable row written to audit_logs
-11. **Event emit** — staff.created domain event fired → Celery sends the invite email
-
-Any step failure → HTTP error, no partial DB write.
-
----
-
-## Security
-
-- **Tenant isolation** enforced by PostgreSQL row-level security (deny by default) for a restricted
-  application role, plus tenant filters in application queries.
-- **Passwords:** bcrypt, cost factor 12; never stored or logged in plaintext.
-- **Access tokens:** HS256 (PyJWT), 15-minute expiry, issuer and audience pinned.
-- **Refresh tokens:** 7-day sessions in an `httpOnly` cookie, stored in Redis by SHA-256 hash, rotated on
-  every use with reuse detection (a replayed token revokes the whole session family); 30-minute idle
-  and 7-day absolute timeouts. Refresh and logout require a CSRF header and an allowed `Origin`.
-- **Invite and password-reset links:** separate token types, single use (recorded in the same
-  transaction as the password change), per-IP rate limited.
-- **Login rate limiting:** 5 attempts / 15 minutes per IP + email in the API; nginx adds per-IP limits
-  in production.
-- **Organisation provisioning:** platform administrators only (`PLATFORM_ADMIN_USER_IDS`); there is no
-  public sign-up.
-- **Webhooks:** HMAC-SHA256 signatures are mandatory (SmartOLT and external integrations).
-- **Secrets:** template placeholder `SECRET_KEY` values are refused; the published test keys only work
-  with `ENVIRONMENT=testing`.
-- **Production edge:** nginx with TLS, HSTS, a Content-Security-Policy without inline scripts, and
-  security headers on every response.
-- **Audit log:** append-only; RBAC enforced server-side only — the frontend is untrusted.
-
----
+Access tokens use JWTs, and refresh sessions use HTTP-only cookies with server-side session controls. OpSyn records audit activity and supports signed webhook intake. Provisioning additional organisations requires a platform administrator listed in `PLATFORM_ADMIN_USER_IDS`. [Session controls](SECURITY_SESSION_HARDENING.md) · [API dependencies and database code](backend/app/core)
 
 ## Testing
 
-```bash
-make test-ci     # CI-equivalent: ruff, alembic upgrade head, unit + integration + e2e
-                 # on Python 3.12 with PostGIS and Redis — needs only Docker
-make test        # same suites inside the running dev stack
-cd frontend && npm test    # Vitest
-```
-
-- Unit tests need **no database**. Integration tests fail loudly if the database is unusable — they
-  never skip silently.
-- `tests/integration/test_app_role_isolation.py` runs as the restricted `opsyn_app` role to prove
-  tenant isolation holds at the database level.
-- The `*_db.py` network-GIS suites need their own database and run only when `NETWORK_GIS_DB_URL` is set.
-
----
+- `make test-ci` runs backend lint, migrations, GIS test database preparation, and the backend unit, integration, and API end-to-end suites in an isolated Compose stack. PowerShell users can run `docker compose -f docker-compose.test.yml run --rm --build tests` and then `docker compose -f docker-compose.test.yml down -v`. [Test Compose](docker-compose.test.yml)
+- `make test-unit`, `make test-int`, and `make test-e2e` target backend suites inside the running development stack. Some database suites require a dedicated database configured by `NETWORK_GIS_DB_URL`. Field Collection has additional database contract tests under [backend/contract_tests/field_collection](backend/contract_tests/field_collection).
+- From `frontend/`, run `npm ci --legacy-peer-deps` and `npm test` for Vitest. For browser journeys, install Chromium with `npx playwright install chromium` and run `npx playwright test` against a seeded development stack with the fixtures required by the selected specs. Playwright serves a production build on port 4173 by default. `OPSYN_E2E_BASE_URL` selects an existing frontend. [Playwright configuration](frontend/playwright.config.ts) · [Browser specs](frontend/e2e)
 
 ## Production deployment
 
-Production uses the standalone `docker-compose.prod.yml` (nginx + TLS, backend, celery, celery-beat,
-PostGIS, Redis), deployed by `infrastructure/deploy/deploy.sh`. CI runs that script over SSH on every push
-to `main` once the repository variable `DEPLOY_ENABLED` is `true`.
+Production uses the standalone [Compose file](docker-compose.prod.yml) and the [deployment script](infrastructure/deploy/deploy.sh). nginx serves the frontend over TLS and proxies API traffic. Compose runs migrations before bringing up the API and workers. The deploy script checks health through nginx.
 
-1. **On the server**, in the deploy directory: a `.env` (see `.env.example` — passwords, `SECRET_KEY`,
-   `ALLOWED_ORIGINS_STR`, `FRONTEND_URL`, `OPSYN_IMAGE_PREFIX`) and `ssl/opsyn.crt` + `ssl/opsyn.key`.
-2. **In GitHub:** variables `DEPLOY_ENABLED`, `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH`, `DEPLOY_URL`;
-   secrets `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan <host>`).
-3. **First install** — the database starts empty and seeds refuse to run in production, so create the
-   first organisation and admin on the server:
-   ```bash
-   export OPSYN_TAG=$(cat .deployed_tag)   # every manual compose command needs the deployed tag
+1. Prepare the server deploy directory with its `.env`, including database passwords, signing key, frontend URL, allowed origins, and registry image prefix. Install `ssl/opsyn.crt` and `ssl/opsyn.key`.
+2. For GitHub Actions deployment on pushes to `main`, configure `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH`, `DEPLOY_URL`, `DEPLOY_SSH_KEY`, and `DEPLOY_KNOWN_HOSTS` as documented in the workflow, and set `DEPLOY_ENABLED=true`. For a manual deployment, run `make prod-deploy TAG=<image-tag>`. [CI workflow](.github/workflows/ci.yml)
+3. After the first deployment, create the initial organisation and administrator on the server. The script prompts for the password. Add the returned user ID to the JSON array in `PLATFORM_ADMIN_USER_IDS` and redeploy.
+
+   ```sh
+   export OPSYN_TAG=$(cat .deployed_tag)
    docker compose -f docker-compose.prod.yml run --rm -it backend \
      python -m scripts.create_platform_admin --org-name "Your Org" --slug your-org \
      --email you@example.com --first-name First --last-name Last
    ```
-   It asks for the password at a hidden prompt. Put the printed user id in `PLATFORM_ADMIN_USER_IDS`
-   (a JSON array) and redeploy; that admin can then provision further organisations.
-
-A deploy reports success only after `/health` answers `healthy` through nginx; `/health` returns 503
-when the database or Redis is down.
-
----
-
-## Powered by SlimTech
-
-Opsyn v2.0 — Operational Intelligence Platform
-© 2026 SlimTech Engineering

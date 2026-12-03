@@ -1,0 +1,8 @@
+{
+"type": "FeatureCollection",
+"name": "G_pick",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:EPSG::32631" } },
+"features": [
+{ "type": "Feature", "properties": { "fid": 1 }, "geometry": { "type": "Point", "coordinates": [ 530580.753549033077434, 729349.98148576321546 ] } }
+]
+}

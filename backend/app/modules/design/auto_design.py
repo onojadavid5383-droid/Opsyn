@@ -214,6 +214,11 @@ async def _refuse_if_busy_or_full(db: AsyncSession, tid: uuid.UUID, design: Desi
     if run and run.status in ACTIVE_RUN_STATES:
         raise HTTPException(status.HTTP_409_CONFLICT, "An auto design is already running for this design; wait for it to finish.")
     assets, cables = await working_set_size(db, design.id)
+    has_ducts = not replace and not (assets or cables) and (await db.execute(text("""
+        SELECT EXISTS (SELECT 1 FROM net_ducts WHERE design_id = :d AND deleted_at IS NULL)
+    """), {"d": design.id})).scalar_one()
+    if has_ducts:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This design already has ducts. Confirm to replace its working set.")
     if (assets or cables) and not replace:
         raise HTTPException(status.HTTP_409_CONFLICT,
                             f"This design already has {assets} assets and {cables} cables. Confirm to replace them; "
@@ -359,7 +364,7 @@ async def _resolve_reuses(db: AsyncSession, tid: uuid.UUID, adapted: Adapted) ->
 
 
 async def _write_rows(db: AsyncSession, tid: uuid.UUID, design: Design, adapted: Adapted, method: str,
-                      actor_id: uuid.UUID | None) -> None:
+                      actor_id: uuid.UUID | None, *, underground: bool = False) -> None:
     reuses = await _resolve_reuses(db, tid, adapted)
     if reuses:
         # Existing live poles are referenced, never copied (D6, chunk 1.4)
@@ -382,19 +387,48 @@ async def _write_rows(db: AsyncSession, tid: uuid.UUID, design: Design, adapted:
                 "parent": ids.get(a.parent) if a.parent else None, "cap": a.capacity, "used": a.used_capacity,
                 "life": LIFECYCLE, "method": method, "attrs": json.dumps(a.attributes, default=str), "by": actor_id}
                for a in adapted.assets])
+    cable_ids = {c.asset_code: uuid.uuid4() for c in adapted.cables}
     if adapted.cables:
         await db.execute(text("""
-            INSERT INTO net_cables (tenant_id, design_id, project_id, asset_code, cable_category, name, geom, fiber_count,
+            INSERT INTO net_cables (id, tenant_id, design_id, project_id, asset_code, cable_category, name, geom, fiber_count,
                                     installation_type, route_method, source_asset_id, dest_asset_id, lifecycle_status,
                                     creation_method, attributes, created_by)
-            VALUES (:tid, :d, :p, :code, :cat, :name, ST_SetSRID(ST_GeomFromGeoJSON(:g), 4326), :fibres,
-                    'AERIAL', :route, :src, :dst, :life, :method, CAST(:attrs AS jsonb), :by)
-        """), [{"tid": tid, "d": design.id, "p": design.project_id, "code": c.asset_code[:100], "cat": c.cable_category,
+            VALUES (:id, :tid, :d, :p, :code, :cat, :name, ST_SetSRID(ST_GeomFromGeoJSON(:g), 4326), :fibres,
+                    :installation, :route, :src, :dst, :life, :method, CAST(:attrs AS jsonb), :by)
+        """), [{"id": cable_ids[c.asset_code], "installation": (
+                    "DUCT" if c.asset_code in adapted.cable_ducts else "UNDERGROUND"
+                ) if underground else "AERIAL", "tid": tid, "d": design.id, "p": design.project_id, "code": c.asset_code[:100], "cat": c.cable_category,
                 "name": (c.name or None) and c.name[:200],
                 "g": json.dumps({"type": "LineString", "coordinates": c.coordinates}), "fibres": c.fiber_count,
                 "route": c.route_method, "src": ids.get(c.source) if c.source else None,
                 "dst": ids.get(c.dest) if c.dest else None, "life": LIFECYCLE, "method": method,
                 "attrs": json.dumps(c.attributes, default=str), "by": actor_id} for c in adapted.cables])
+    duct_ids = {duct.code: uuid.uuid4() for duct in adapted.ducts}
+    if duct_ids:
+        await db.execute(text("""
+            INSERT INTO net_ducts (id, tenant_id, design_id, project_id, asset_code, name, geom, length_m,
+                                   from_asset_id, to_asset_id, size_mm, subduct_count, lifecycle_status,
+                                   creation_method, attributes, created_by)
+            SELECT :id, :tid, :d, :p, :code, :code, g, round(ST_Length(g::geography)::numeric, 2),
+                   :source, :dest, :size, :ways, :life, :method, CAST(:attrs AS jsonb), :by
+            FROM (SELECT ST_SetSRID(ST_GeomFromGeoJSON(:geom), 4326) AS g) AS geometry
+        """), [{"id": duct_ids[u.code], "tid": tid, "d": design.id, "p": design.project_id, "code": u.code,
+                "source": ids.get(u.source), "dest": ids.get(u.dest), "size": u.size_mm, "ways": u.ways,
+                "geom": json.dumps({"type": "LineString", "coordinates": u.coordinates}),
+                "life": LIFECYCLE, "method": method, "attrs": json.dumps(u.attributes), "by": actor_id}
+               for u in adapted.ducts])
+    if adapted.cable_ducts:
+        await db.execute(text("""
+            INSERT INTO net_cable_ducts (tenant_id, cable_id, duct_id, seq, created_by)
+            VALUES (:tid, :cable, :duct, :seq, :by)
+        """), [{"tid": tid, "cable": cable_ids[cable], "duct": duct_ids[duct], "seq": seq, "by": actor_id}
+               for cable, ducts in adapted.cable_ducts.items() for seq, duct in enumerate(ducts, 1)])
+    if adapted.supports:
+        await db.execute(text("""
+            INSERT INTO net_supports (tenant_id, asset_id, host_asset_id, created_by)
+            VALUES (:tid, :asset, :host, :by)
+        """), [{"tid": tid, "asset": ids[asset], "host": ids[host], "by": actor_id}
+               for asset, host in adapted.supports])
     links = [(ids[s], ids[t]) for s, t in adapted.links if s in ids and t in ids]
     if links:
         await db.execute(text("""
@@ -417,10 +451,11 @@ async def apply_output(db: AsyncSession, tid: uuid.UUID, design_id: uuid.UUID, *
 
     cfg = config_from_dict(run.config or {})
     profile = get_capacity_profile(cfg.pon_architecture)
+    underground = cfg.deployment_type.value == "underground"
     adapted = adapt_engine_output(
         output.output_layers or {}, fdt_capacity=profile.max_fdt_capacity, fat_ports=MAX_CUSTOMERS_PER_FAT,
         pon_architecture=cfg.pon_architecture.value, cascade=cfg.cascade_architecture.value,
-        input_poles=input_poles(pole_fc),
+        input_poles=input_poles(pole_fc), underground=underground,
         b2b_route_mode="pole" if cfg.b2b_routing_mode.value == "pole_to_pole" else "road",
     )
 
@@ -434,18 +469,21 @@ async def apply_output(db: AsyncSession, tid: uuid.UUID, design_id: uuid.UUID, *
     # The manual edit log refers to rows about to be replaced (Phase 6)
     from app.modules.design.operations import clear_log
     await clear_log(db, design.id)
-    for table in ("design_asset_refs", "net_connections", "net_cables", "net_assets"):
+    for table in ("design_asset_refs", "net_connections", "net_cables", "net_ducts", "net_assets"):
         await db.execute(text(f"DELETE FROM {table} WHERE design_id = :d AND tenant_id = :tid"), {"d": design.id, "tid": tid})
 
     actor_id = getattr(actor, "id", None) or run.created_by
-    await _write_rows(db, tid, design, adapted, method, actor_id)
+    await _write_rows(db, tid, design, adapted, method, actor_id, underground=underground)
     await audit.bulk(db, on=False)
 
     next_no = (await db.execute(text("SELECT coalesce(max(version_no), 0) + 1 FROM design_versions WHERE design_id = :d"),
                                 {"d": design.id})).scalar_one()
     version = DesignVersion(tenant_id=tid, design_id=design.id, version_no=next_no,
                             parent_version_id=current.id if current else None, creation_method=method, label=label[:200],
-                            boq_snapshot={"streets": output.boq_rows or [], "fdt_detail": output.boq_fdt_rows or []},
+                            boq_snapshot={"streets": output.boq_rows or [], "fdt_detail": output.boq_fdt_rows or [],
+                                          **({"underground": [f.get("properties") or {} for f in
+                                                               (output.output_layers.get("ug_boq") or {}).get("features", [])]}
+                                             if underground and output.output_layers else {})},
                             optical_summary=output.optical_loss_summary, created_by=actor_id,
                             validation_summary={"engine_findings": engine_findings(output.output_layers or {})})
     db.add(version)
@@ -475,26 +513,26 @@ def engine_findings(layers: dict[str, Any], cap: int = 300) -> list[dict[str, st
              "category": str((f.get("properties") or {}).get("category") or ""),
              "message": str((f.get("properties") or {}).get("message") or "")}
             for f in (layers.get("validation_results") or {}).get("features", [])]
+    rows.extend({"severity": str(p.get("Severity") or "WARNING").upper(),
+                 "category": str(p.get("Code") or ""), "message": str(p.get("Message") or "")}
+                for f in (layers.get("ug_survey_issues") or {}).get("features", [])
+                for p in [f.get("properties") or {}])
     rows = [r for r in rows if r["message"]]
-    rows.sort(key=lambda r: 0 if r["severity"] == "ERROR" else 1)
+    rows.sort(key=lambda r: 0 if r["severity"] in ("ERROR", "CRITICAL") else 1)
     return rows[:cap]
 
 
 # ── Import an existing run ───────────────────────────────────
 
 async def importable_runs(db: AsyncSession, tid: uuid.UUID, design: Design) -> list[dict[str, Any]]:
-    """Completed aerial FTTx Designer runs with results: standalone ones, or this design's own.
-
-    Designs are aerial-only (underground handover, Phase 0.5): apply_output knows no chambers or ducts, and
-    engine findings come from validation_results only, so an underground run would lose its civil design and
-    its ug_survey_issues findings (U50). Underground runs aren't offered; import_run refuses them."""
+    """Completed supported FTTx runs with results, either standalone or owned by this design."""
     rows = (await db.execute(text("""
         SELECT r.id, r.name, r.completed_at, r.result_summary, r.config, r.design_id
         FROM fttx_design_runs r
         WHERE r.tenant_id = :tid AND r.status = 'completed'
           AND (r.design_id IS NULL OR r.design_id = :d)
           AND EXISTS (SELECT 1 FROM fttx_design_run_outputs o WHERE o.run_id = r.id)
-          AND coalesce(r.config->>'deployment_type', 'aerial') = 'aerial'
+          AND coalesce(r.config->>'deployment_type', 'aerial') IN ('aerial', 'underground')
         ORDER BY r.completed_at DESC NULLS LAST
         LIMIT 50
     """), {"tid": tid, "d": design.id})).all()
@@ -516,18 +554,23 @@ async def import_run(db: AsyncSession, tid: uuid.UUID, caller: Any, design: Desi
         rid = uuid.UUID(run_id)
     except ValueError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Run not found") from None
-    run = (await db.execute(select(FttxDesignRun).where(FttxDesignRun.id == rid, FttxDesignRun.tenant_id == tid))
-           ).scalar_one_or_none()
+    run = (await db.execute(
+        select(FttxDesignRun)
+        .where(FttxDesignRun.id == rid, FttxDesignRun.tenant_id == tid)
+        .with_for_update()
+    )).scalar_one_or_none()
     if run is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Run not found")
     output = (await db.execute(select(FttxDesignRunOutput).where(FttxDesignRunOutput.run_id == run.id))).scalar_one_or_none()
     if run.status != "completed" or output is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Only a completed run with results can be imported.")
     deployment = (run.config or {}).get("deployment_type") or "aerial"
-    if deployment != "aerial":
-        # U50: see importable_runs
-        raise HTTPException(status.HTTP_409_CONFLICT,
-                            f"Only aerial runs can be imported into a design; this run is {deployment}.")
+    if run.design_id is not None and run.design_id != design.id:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This run already belongs to another design.")
+    if deployment not in ("aerial", "underground"):
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Importing {deployment} runs is unavailable.")
+    if deployment == "underground" and not (output.output_layers or {}).get("ug_duct_routes"):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This underground run has no stored duct layer to import.")
     await _refuse_if_busy_or_full(db, tid, design, replace)
 
     layers = {r.layer_key: r.geojson for r in (await db.execute(

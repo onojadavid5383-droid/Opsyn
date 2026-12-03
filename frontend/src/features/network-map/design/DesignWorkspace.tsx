@@ -79,11 +79,11 @@ export function DesignMapContent({ design, onPick }: { design: Design; onPick: (
 
 interface OverlayProps {
   design: Design;
-  /** Frame the map on a box (a new version arrived) */
   onFit:  (bbox: [number, number, number, number], coveredBottom?: number) => void;
+  onFitDesign: (bbox: [number, number, number, number]) => void;
 }
 
-export function DesignOverlays({ design, onFit }: OverlayProps) {
+export function DesignOverlays({ design, onFit, onFitDesign }: OverlayProps) {
   const qc = useQueryClient();
   const { drawer, setDrawer, focusIssue, setFocusIssue, manual, setManual, setRunner, send, setNote, change, view, setView, setMode } = useDesignMapStore();
   const versions = useVersions(design.id, !!view);
@@ -134,9 +134,9 @@ export function DesignOverlays({ design, onFit }: OverlayProps) {
   const lastVersion = useRef(design.current_version?.id);
   useEffect(() => {
     const v = design.current_version?.id;
-    if (lastVersion.current && v && v !== lastVersion.current && design.bbox) onFit(design.bbox);
+    if (lastVersion.current && v && v !== lastVersion.current && design.bbox) onFitDesign(design.bbox);
     lastVersion.current = v;
-  }, [design.current_version?.id, design.bbox, onFit]);
+  }, [design.current_version?.id, design.bbox, onFitDesign]);
 
   const summary = useDesignSummary(design.id);
   const validation = useDesignValidation(design.id);

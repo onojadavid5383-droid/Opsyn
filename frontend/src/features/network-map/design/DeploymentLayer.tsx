@@ -35,7 +35,7 @@ function drop(map: MlMap, layers: string[], sources: string[]) {
   for (const id of sources) if (map.getSource(id)) map.removeSource(id);
 }
 
-export function DeploymentStates({ designId }: { designId: string }) {
+export function DeploymentStates({ designId = null, features }: { designId?: string | null; features?: GeoJSON.FeatureCollection }) {
   const { map } = useMapInstance();
   const ws = useDesignFeatures(designId);
   useEffect(() => {
@@ -50,8 +50,8 @@ export function DeploymentStates({ designId }: { designId: string }) {
     return () => drop(map, ['design-deploy-ring', 'design-deploy-cable'], ['design-deploy']);
   }, [map]);
   useEffect(() => {
-    (map.getSource('design-deploy') as GeoJSONSource | undefined)?.setData(ws.data ?? EMPTY);
-  }, [map, ws.data]);
+    (map.getSource('design-deploy') as GeoJSONSource | undefined)?.setData(features ?? ws.data ?? EMPTY);
+  }, [map, features, ws.data]);
   return null;
 }
 

@@ -47,16 +47,20 @@ export function CabinetCreationFields({ capacity, onCapacity, config, onConfig, 
       <legend>Cabinet configuration</legend>
       <div className={s.attributeColumns}>
         {typeField && <FieldInput {...typeField} />}
+        <label>Design fibre capacity
+          <select value={capacity} onChange={event => onCapacity(event.target.value)}>
+            <option value="">Unconfigured</option>
+            <option value="144">144F</option>
+            <option value="288">288F</option>
+            <option value="576">576F</option>
+          </select>
+        </label>
         {!!capacity && <label>Configuration mode
           <select value={config.mode} onChange={event => onConfig({ ...DEFAULT_CABINET_CONFIG,
             connector: config.connector, polish: config.polish, mode: event.target.value === 'custom' ? 'custom' : 'standard' })}>
             <option value="standard">Standard</option><option value="custom">Custom</option>
           </select>
         </label>}
-      </div>
-      <div className={s.cabinetChoices} role="group" aria-label="Design fibre capacity">
-        {['144', '288', '576', ''].map(value => <button type="button" key={value} aria-pressed={capacity === value}
-          onClick={() => onCapacity(value)}>{value ? `${value}F` : 'Unconfigured'}</button>)}
       </div>
     </fieldset>
     {!!capacity && <>
